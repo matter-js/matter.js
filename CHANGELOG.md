@@ -9,6 +9,11 @@ The main work (all changes without a GitHub username in brackets in the below li
 	## __WORK IN PROGRESS__
 -->
 
+## __WORK IN PROGRESS__
+
+- @matter/protocol
+    - Feature: (@cwedgwood) `MdnsService.existingNames` returns the existing DNS-SD names service without creating it
+
 ## 0.18.2 (2026-12-13)
 
 - @matter/general
