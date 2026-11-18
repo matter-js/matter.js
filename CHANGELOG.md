@@ -9,6 +9,14 @@ The main work (all changes without a GitHub username in brackets in the below li
 	## __WORK IN PROGRESS__
 -->
 
+## __WORK IN PROGRESS__
+
+- @matter/node
+    - Feature: (@cwedgwood) Allow peer-loss suppression for individual endpoint reads
+
+- @matter/protocol
+    - Feature: (@cwedgwood) Allow peer-loss suppression for individual client reads
+
 ## 0.18.2 (2026-12-13)
 
 - @matter/general
