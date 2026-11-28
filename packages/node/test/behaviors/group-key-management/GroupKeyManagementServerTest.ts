@@ -413,6 +413,36 @@ describe("GroupKeyManagementServer", () => {
             expect(groups.endpoints.get(foreignGroup)).deep.equals([EndpointNumber(1)]);
         });
 
+        it("installs the bytes of an epoch key given as an ArrayBuffer", async () => {
+            const { node, exchange, groups } = await onlineNode({ device: undefined });
+            await using _node = node;
+            const epochKey0 = Bytes.of(keySet.epochKey0);
+
+            await node.online({ exchange, command: true }, agent =>
+                agent
+                    .get(GroupKeyManagementServer)
+                    .keySetWrite({ groupKeySet: { ...keySet, epochKey0: epochKey0.slice().buffer } }),
+            );
+
+            expect(Bytes.toHex(groups.keySets.asGroupKeySet(1)?.epochKey0 ?? new Uint8Array())).equals(
+                Bytes.toHex(epochKey0),
+            );
+        });
+
+        it("refuses a local state write of a key set without a first epoch key", async () => {
+            const { node, fabricIndex, groups } = await onlineNode({ device: undefined });
+            await using _node = node;
+
+            await expect(
+                node.setStateOf(GroupKeyManagementServer, {
+                    groupKeySets: [{ ...keySet, epochKey0: null, epochStartTime0: null, fabricIndex }],
+                }),
+            ).rejectedWith(/GroupKeySet 1 of FabricIndex 1 has no EpochKey0 or EpochStartTime0/);
+
+            expect(node.stateOf(GroupKeyManagementServer).groupKeySets).deep.equals([]);
+            expect(groups.keySets.forId(1)).undefined;
+        });
+
         it("installs a key set that a local state write adds", async () => {
             const { node, fabricIndex, groups } = await onlineNode({ device: undefined });
             await using _node = node;

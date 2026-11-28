@@ -232,6 +232,7 @@ export class GroupKeyManagementServer extends GroupKeyManagementBase {
         }
 
         // Validate the state
+        this.reactTo(this.events.groupKeySets$Changing, this.#validateGroupKeySets);
         this.reactTo(this.events.groupKeyMap$Changing, this.#validateGroupKeyMap);
         this.reactTo(this.events.groupTable$Changing, this.#validateGroupTable);
 
@@ -326,6 +327,18 @@ export class GroupKeyManagementServer extends GroupKeyManagementBase {
      */
     setMulticastPolicies(policies: GroupKeyManagementServer.MulticastPolicies) {
         this.internal.multicastPolicies = policies;
+    }
+
+    /** A key set without a first epoch key cannot be installed, so it would never reach the fabric. */
+    #validateGroupKeySets(groupKeySets: GroupKeyManagementServer.State["groupKeySets"]) {
+        for (const { groupKeySetId, fabricIndex, epochKey0, epochStartTime0 } of groupKeySets) {
+            if (epochKey0 === null || epochStartTime0 === null) {
+                throw new StatusResponseError(
+                    `GroupKeySet ${groupKeySetId} of FabricIndex ${fabricIndex} has no EpochKey0 or EpochStartTime0`,
+                    Status.ConstraintError,
+                );
+            }
+        }
     }
 
     #validateGroupKeyMap(groupKeyMap: GroupKeyManagement.GroupKeyMap[]) {
