@@ -327,6 +327,9 @@ export abstract class Behavior {
 
     /**
      * Create a new behavior with different default state values.
+     *
+     * Call `set()` on the final class, after `with()`, `alter()` and `enable()`.  These derivations select schema
+     * defaults again, so a later derivation may replace a value from `set()` that equals the schema default.
      */
     static set<This extends Behavior.Type>(this: This, defaults: Behavior.InputStateOf<This>) {
         return GeneratedClass({
