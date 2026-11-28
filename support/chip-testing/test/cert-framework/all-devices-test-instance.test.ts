@@ -5,7 +5,7 @@
  */
 
 import { Bytes, Duration, Seconds } from "@matter/general";
-import { Endpoint } from "@matter/main";
+import { CommonPositionTag, Endpoint } from "@matter/main";
 import { BridgedDeviceBasicInformationServer } from "@matter/main/behaviors/bridged-device-basic-information";
 import { DescriptorServer } from "@matter/main/behaviors/descriptor";
 import { ElectricalEnergyMeasurementServer } from "@matter/main/behaviors/electrical-energy-measurement";
@@ -19,6 +19,8 @@ import { OnOffSensorDevice } from "@matter/main/devices/on-off-sensor";
 import { ValidationError } from "@matter/main/types";
 import { AllDevicesTestInstance } from "../../src/AllDevicesTestInstance.js";
 import { listDeviceTypes, listLeafDeviceTypes } from "../../src/devices/DeviceTypeRegistry.js";
+
+const TaggedDescriptor = DescriptorServer.with("TagList");
 
 /** The smoke-co-alarm device adds its battery Power Source as one extra endpoint next to the alarm. */
 const EXTRA_ENDPOINTS_OF_LEAVES = 1;
@@ -66,6 +68,12 @@ describe("AllDevicesTestInstance --device", () => {
             };
             collect(node);
             expect(new Set(numbers).size).equals(numbers.length);
+
+            const powerSourceTags = [...node.parts]
+                .filter(part => part.type.name === "PowerSource")
+                .map(part => JSON.stringify(part.stateOf(TaggedDescriptor).tagList));
+            expect(powerSourceTags).length(2);
+            expect(new Set(powerSourceTags).size).equals(powerSourceTags.length);
         } finally {
             await node.close();
         }
@@ -147,6 +155,7 @@ describe("AllDevicesTestInstance --device", () => {
             ]);
             const powerSource = [...node.parts][1];
             expect(powerSource.stateOf(PowerSourceServer).endpointList).deep.equals([2, 1]);
+            expect(powerSource.stateOf(TaggedDescriptor).tagList).deep.equals([CommonPositionTag.Middle]);
         } finally {
             await node.close();
         }

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint } from "@matter/main";
+import { CommonPositionTag, Endpoint } from "@matter/main";
 import { SmokeCoAlarmServer } from "@matter/main/behaviors/smoke-co-alarm";
 import { SmokeCoAlarmDevice } from "@matter/main/devices/smoke-co-alarm";
 import { EndpointNumber } from "@matter/main/types";
@@ -21,7 +21,7 @@ registerDeviceType({
     async create(parent: Endpoint, endpoint: EndpointNumber, numbers: EndpointNumberAllocator) {
         const ep = new Endpoint(SmokeCoAlarm, { number: endpoint });
         await parent.add(ep);
-        await addBatteryPowerSource(parent, numbers.next(), endpoint);
+        await addBatteryPowerSource(parent, numbers.next(), CommonPositionTag.Middle, endpoint);
         return { endpoint: ep };
     },
 });
