@@ -8,5 +8,7 @@ describe("PWRTL", () => {
     chip("PWRTL/*").exclude(
         // run1 targets the CHIP energy-management (EVSE) app, which matter.js has no test subject for
         "PWRTL/2.1/run1",
+        // run3 targets the all-devices-app device type solar-power, which matter.js does not implement
+        "PWRTL/2.1/run3",
     );
 });
