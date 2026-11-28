@@ -25,12 +25,26 @@ Run from the repository root, in this order:
 npm run build        # `npm run build-clean` before opening a PR — incremental caches mask errors in dependent packages
 npm run format       # rewrites files in place; `npm run format-verify` only checks
 npm run lint
-npm test             # `npm test -- -p packages/<name>` while iterating on one package
+npm test -- esm      # ESM only, all packages; see "Test scope" below
 ```
 
 Use the project scripts, never invoke oxfmt, oxlint or the test runner directly — the scripts
 pick up project configuration a direct call misses. Single tests are fine for fast iteration, but
-the full suite gates completion.
+the test gate below decides completion.
+
+### Test scope
+
+CI runs ESM, CJS and web tests on every pull request to `main`, so the local gate is ESM only:
+
+- Run `npm test -- esm`. To save time, `npm test -- -p packages/<name> esm` for each changed package
+  and each package that depends on it is enough. A change in `general`, `types`, `model` or
+  `protocol` reaches almost every package; run all of them then.
+- Run the full `npm test` (ESM, CJS and web) when the change touches package `exports`/`imports`,
+  code that differs between ESM and CJS (dynamic `import()`, `require`), platform or browser code,
+  test fixtures or the test runner (`packages/testing`), or the build tooling.
+- `esm`, `cjs` and `web` are subcommands, not flags, and one call takes only one of them.
+  `npm test -- --esm` fails with `Unknown argument`; `npm test --esm` (without `--`) runs everything.
+- A pull request is green only when its CI checks have 0 failures.
 
 If a test fails after your change, assume the change broke it. Do not fix unrelated failures
 along the way; report them.

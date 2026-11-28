@@ -22,6 +22,9 @@ The main work (all changes without a GitHub username in brackets in the below li
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
 
+- @matter/testing
+    - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it
+
 ## 0.18.1 (2026-11-25)
 
 - @matter/examples
