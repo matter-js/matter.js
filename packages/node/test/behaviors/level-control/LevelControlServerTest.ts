@@ -92,14 +92,40 @@ describe("LevelControlServer", () => {
             { kind: "time", value: 40, ms: 0 },
 
             // Transitioning
-            { kind: "level", value: 96, ms: 1000 },
-            { kind: "level", value: 65, ms: 1000 },
-            { kind: "level", value: 33, ms: 1000 },
+            { kind: "level", value: 99, ms: 1000 },
+            { kind: "level", value: 68, ms: 1000 },
+            { kind: "level", value: 36, ms: 1000 },
+            { kind: "level", value: 4, ms: 1000 },
 
             // Transition complete
-            { kind: "level", value: 1, ms: 920 },
+            { kind: "level", value: 1, ms: 0 },
             { kind: "time", value: 0, ms: 0 },
         ]);
+    });
+
+    it("takes the requested time moving up", async () => {
+        const { node, endpoint, events, complete } = await setup();
+
+        await endpoint.set({ levelControl: { currentLevel: 1 }, onOff: { onOff: true } });
+
+        await node.online({ command: true }, async agent => {
+            const endpointAgent = endpoint.agentFor(agent.context);
+            await agent.context.transaction.addResources(endpointAgent.levelControl);
+            await endpointAgent.levelControl.moveToLevel({
+                level: 128,
+                transitionTime: 40,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+
+        await MockTime.resolve(complete, { stepMs: 10 });
+
+        expect(endpoint.state.levelControl.currentLevel).equals(128);
+
+        await node.close();
+
+        expect(events.reduce((total, { ms }) => total + ms, 0)).equals(4000);
     });
 
     it("emits RemainingTime with command changes", async () => {

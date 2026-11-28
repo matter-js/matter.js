@@ -56,7 +56,8 @@ const logger = Logger.get("Transition");
  * 4. You can also allow matter.js to operate a transition timer but apply value updates directly to hardware by
  *    overriding {@link applyUpdates} (and use `determineUpdates()` if needed) or {@link step}.  This is useful if your
  *    device does not support transitions natively, but you want to ensure that matter.js does not report values that
- *    do not reflect hardware state.
+ *    do not reflect hardware state.  An override of {@link step} that does not call the default implementation ends
+ *    a transition when the state reaches the target value, or when you invoke {@link finish}.
  *
  * Whichever approach you take, matter.js attempts to implement the Matter protocol as accurately as possible with the
  * information available.
@@ -69,6 +70,8 @@ export class Transitions<B extends Behavior> {
     #staticRemainingTime = 0;
     #prevPublishedRemainingTime = 0;
     #propertyStates = {} as Record<string, Transitions.PropertyState<B>>;
+    #publishedValues = new Map<string, number>();
+    #reachedTargets = new Array<Transitions.PropertyState<B>>();
     #observers?: ObserverGroup;
     #instrumentedProperties?: Set<string>;
 
@@ -168,7 +171,7 @@ export class Transitions<B extends Behavior> {
             configuration: transition,
             currentValue,
             changePerMs: changePerS / 1000,
-            prevStepAt: Timestamp(Time.nowMs - (this.#config.stepInterval ?? Transitions.DEFAULT_STEP_INTERVAL)),
+            prevStepAt: Time.nowMs,
             distanceLeft,
         };
 
@@ -256,12 +259,14 @@ export class Transitions<B extends Behavior> {
     stop(name?: Transitions.PropertyOf<B>) {
         if (name === undefined) {
             this.#propertyStates = {} as Record<any, any>;
+            this.#publishedValues.clear();
         } else {
             if (!(name in this.#propertyStates)) {
                 return;
             }
 
             delete this.#propertyStates[name];
+            this.#publishedValues.delete(name);
 
             if (Object.keys(this.#propertyStates).length) {
                 // Other transitions are ongoing
@@ -473,13 +478,17 @@ export class Transitions<B extends Behavior> {
 
             const { targetValue, targetDescription } = this.#determineTargetValue(prop);
 
+            // Steps add up rounding errors, so less than half a millisecond of change left counts as the target
+            const reachTolerance = Math.abs(changePerMs) / 2;
+            let reached = false;
+
             if (cyclic) {
                 let distanceLeft = this.#determineDistanceLeft(prop);
                 if (distanceLeft !== undefined && targetValue !== undefined) {
                     distanceLeft -= Math.abs(changeSinceLastStep);
-                    if (distanceLeft <= 0) {
-                        // We reached the target value
+                    if (distanceLeft <= reachTolerance) {
                         nextValue = targetValue;
+                        reached = true;
                         prop.distanceLeft = 0;
                     } else {
                         prop.distanceLeft = distanceLeft;
@@ -488,12 +497,14 @@ export class Transitions<B extends Behavior> {
             } else {
                 // Clamp nextValue to valid range
                 if (prop.changePerMs < 0) {
-                    if (targetValue !== undefined && nextValue < targetValue) {
+                    if (targetValue !== undefined && nextValue <= targetValue + reachTolerance) {
                         nextValue = targetValue;
+                        reached = true;
                     }
                 } else if (prop.changePerMs > 0) {
-                    if (targetValue !== undefined && nextValue > targetValue) {
+                    if (targetValue !== undefined && nextValue >= targetValue - reachTolerance) {
                         nextValue = targetValue;
+                        reached = true;
                     }
                 } else {
                     // This shouldn't happen
@@ -510,6 +521,9 @@ export class Transitions<B extends Behavior> {
             }
 
             prop.currentValue = nextValue;
+            if (reached) {
+                this.#reachedTargets.push(prop);
+            }
 
             // Invoke step callback, if any
             const callbackPromise = prop.configuration.onStep?.call(behavior, nextValue);
@@ -520,7 +534,14 @@ export class Transitions<B extends Behavior> {
             prop.prevStepAt = now;
         }
 
-        const applyPromise = this.applyUpdates(behavior, this.determineUpdates(behavior));
+        const updates = this.determineUpdates(behavior);
+        for (const [name, value] of Object.entries(updates)) {
+            if (typeof value === "number") {
+                this.#publishedValues.set(name, value);
+            }
+        }
+
+        const applyPromise = this.applyUpdates(behavior, updates);
         if (MaybePromise.is(applyPromise)) {
             await applyPromise;
         }
@@ -586,14 +607,27 @@ export class Transitions<B extends Behavior> {
             await this.step(behavior);
         };
 
+        // A transition ends once its last value is committed, so the end is never reported before that value
+        const finishReachedTargets = () => {
+            const reached = this.#reachedTargets;
+            this.#reachedTargets = [];
+            for (const state of reached) {
+                if (this.#propertyStates[state.name] === state) {
+                    this.finish(state.name);
+                }
+            }
+        };
+
         // Create a behavior to perform actual stepping
         const promise = (this.#outstandingTick = Promise.resolve(this.#endpoint.act("transition", executeStep))
+            .then(finishReachedTargets)
             .catch(error => {
                 logger.error(
                     this.#logPrefix,
                     "Aborting transition due to unhandled error during step management:",
                     error,
                 );
+                this.#reachedTargets = [];
                 this.stop();
             })
             .finally(() => {
@@ -648,10 +682,11 @@ export class Transitions<B extends Behavior> {
     }
 
     /**
-     * We add event handlers for any property we transition.  If the property reaches the target value we end the
-     * transition.
+     * We add event handlers for any property we transition.  If the property reaches the target value through a value
+     * the timer did not publish, we end the transition.
      *
-     * This allows us to detect "end of transition" independent of the means of transition.
+     * This detects the end of a transition that hardware or another writer performs.  The timer step ends the
+     * transitions it performs itself once their final value is committed.
      */
     #instrumentProperty(name: Transitions.PropertyOf<B>) {
         if (this.#instrumentedProperties === undefined) {
@@ -683,7 +718,8 @@ export class Transitions<B extends Behavior> {
 
             const { targetValue } = this.#determineTargetValue(state);
 
-            if (newValue === targetValue) {
+            // A value the timer published is rounded, so only the timer step ends its own transition
+            if (newValue === targetValue && newValue !== this.#publishedValues.get(name)) {
                 return this.finish(name);
             }
         });

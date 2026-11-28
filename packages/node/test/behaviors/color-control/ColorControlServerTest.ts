@@ -62,14 +62,15 @@ describe("ColorControlServer", () => {
             { kind: "time", value: 60, ms: 0 },
 
             // Transitioning
-            { kind: "hue", value: 86, ms: 1000 },
-            { kind: "hue", value: 43, ms: 1000 },
-            { kind: "hue", value: 1, ms: 1000 },
-            { kind: "hue", value: 214, ms: 1000 },
-            { kind: "hue", value: 171, ms: 1000 },
+            { kind: "hue", value: 90, ms: 1000 },
+            { kind: "hue", value: 48, ms: 1000 },
+            { kind: "hue", value: 5, ms: 1000 },
+            { kind: "hue", value: 218, ms: 1000 },
+            { kind: "hue", value: 176, ms: 1000 },
+            { kind: "hue", value: 133, ms: 1000 },
 
             // Transition complete
-            { kind: "hue", value: 129, ms: 920 },
+            { kind: "hue", value: 129, ms: 0 },
             { kind: "time", value: 0, ms: 0 },
         ]);
     });
@@ -102,24 +103,71 @@ describe("ColorControlServer", () => {
         return events.filter(({ kind }) => kind === "hue").map(({ value, ms }) => [value, ms]);
     }
 
+    it("runs a transition to the hue minimum for the requested time", async () => {
+        const { node, endpoint, events, complete } = await setup();
+
+        await endpoint.set({ colorControl: { currentHue: 254 } });
+
+        await node.online({ command: true }, async agent => {
+            const endpointAgent = endpoint.agentFor(agent.context);
+            await agent.context.transaction.addResources(endpointAgent.colorControl);
+            await endpointAgent.colorControl.moveToHue({
+                hue: 0,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+
+        await MockTime.resolve(complete, { stepMs: 10 });
+        await node.close();
+
+        const total = events.reduce((sum, { ms }) => sum + ms, 0);
+        expect(total).equals(10_000);
+    });
+
+    it("ends a transition when the target value is written", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.moveToHue({
+                hue: 200,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await MockTime.advance(Millis(1000));
+        await endpoint.set({ colorControl: { currentHue: 200 } });
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.remainingTime).equals(0);
+
+        await node.close();
+    });
+
     it("takes the shortest way across the hue minimum", async () => {
         expect(await hueValuesOfMoveToHue(1, 253, ColorControl.Direction.Shortest, 30)).deep.equals([
             [1, 0],
             [0, 1000],
             [254, 1000],
-            [253, 400],
+            [253, 1000],
         ]);
     });
 
     it("takes the longest way across the hue minimum", async () => {
         expect(await hueValuesOfMoveToHue(128, 129, ColorControl.Direction.Longest, 60)).deep.equals([
             [128, 0],
-            [86, 1000],
-            [43, 1000],
-            [1, 1000],
-            [214, 1000],
-            [171, 1000],
-            [129, 920],
+            [90, 1000],
+            [48, 1000],
+            [5, 1000],
+            [218, 1000],
+            [176, 1000],
+            [133, 1000],
+            [129, 0],
         ]);
     });
 });
