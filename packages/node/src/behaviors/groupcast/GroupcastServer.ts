@@ -11,6 +11,7 @@ import { NodeLifecycle } from "#node/NodeLifecycle.js";
 import {
     Bytes,
     deepCopy,
+    Immutable,
     ImplementationError,
     ipv6ToBytes,
     isIPv6,
@@ -154,8 +155,8 @@ export class GroupcastServer extends GroupcastBase {
         );
         this.reactTo(this.events.membership$Changed, this.#emitCommittedAuxAcl);
 
-        // The stored membership is committed; a derive that changes it emits again after its commit
-        this.#emitCommittedAuxAcl(this.state.membership);
+        // A derive that changes the membership emits again after its commit
+        this.#emitCommittedAuxAcl();
 
         // Membership is a derived-overwrite cache: fabric-scoping keeps it persisted, but #deriveMembership rebuilds
         // it from its sources on every input change, so the stored copy is never authoritative and cannot diverge.
@@ -734,15 +735,19 @@ export class GroupcastServer extends GroupcastBase {
     }
 
     /**
-     * Emit the auxiliary ACL entries of a committed membership.  Reacts after the commit, so a rolled back membership
-     * change never reaches the access control list.
+     * Emit the auxiliary ACL entries of the committed membership.  Reacts after the commit, so a rolled back membership
+     * change never reaches the access control list.  Reads the committed membership rather than the notified value,
+     * because a newer commit can finish while an older change notification is still dispatching.
      */
     #emitCommittedAuxAcl(
-        membership: readonly Groupcast.Membership[],
+        _membership?: readonly Groupcast.Membership[],
         _previous?: readonly Groupcast.Membership[],
         context: ActionContext = this.context,
     ) {
-        this.#emitAuxAcl(membership, this.internal.auxAclActors.get(context.transaction) ?? context);
+        this.#emitAuxAcl(
+            this.endpoint.stateOf(GroupcastBehavior).membership,
+            this.internal.auxAclActors.get(context.transaction) ?? context,
+        );
     }
 
     /**
@@ -787,7 +792,7 @@ export class GroupcastServer extends GroupcastBase {
      * Compute the auxiliary ACL entries of {@link membership} and emit them via the observable so AccessControlServer
      * updates.  The context identifies the administrating actor in the AuxiliaryAccessUpdated event.
      */
-    #emitAuxAcl(membership: readonly Groupcast.Membership[], context: ActionContext) {
+    #emitAuxAcl(membership: Immutable<Groupcast.Membership[]>, context: ActionContext) {
         if (!this.endpoint.behaviors.has(AccessControlServer)) return;
         // Auxiliary entries grant Operate per listener endpoint (core§11.27.10); sender-only memberships get none
         const entries = new Array<AccessControlTypes.AccessControlEntry>();

@@ -758,6 +758,44 @@ describe("GroupcastServer", () => {
             expect(node.stateOf(AccessControlServer).auxiliaryAcl?.filter(e => e.fabricIndex === fi)).to.have.length(0);
         });
 
+        it("keeps auxiliary ACLs at the committed membership when an older change notification arrives late", async () => {
+            await using node = await createGroupcastNode();
+            const fabric = await node.addFabric();
+            const fi = fabric.fabricIndex;
+            const exchange = fabricExchange(fi, AccessLevel.Administer);
+
+            await node.online({ exchange, command: true }, agent =>
+                agent.get(GroupcastServer).joinGroup({
+                    groupId: GroupId(0x0001),
+                    endpoints: [EndpointNumber(1)],
+                    keySetId: 1,
+                    key: TEST_KEY,
+                    useAuxiliaryAcl: true,
+                    mcastAddrPolicy: Groupcast.MulticastAddrPolicy.IanaAddr,
+                }),
+            );
+            const joinedMembership = node.stateOf(GroupcastServer).membership.map(m => ({
+                groupId: m.groupId,
+                endpoints: [...(m.endpoints ?? [])],
+                keySetId: m.keySetId,
+                hasAuxiliaryAcl: m.hasAuxiliaryAcl,
+                mcastAddrPolicy: m.mcastAddrPolicy,
+                fabricIndex: m.fabricIndex,
+            }));
+            await node.online({ exchange, command: true }, agent =>
+                agent.get(GroupcastServer).leaveGroup({ groupId: GroupId(0x0001) }),
+            );
+            await MockTime.yield3();
+            expect(node.stateOf(AccessControlServer).auxiliaryAcl?.filter(e => e.fabricIndex === fi)).to.have.length(0);
+
+            await node.act(agent => {
+                node.eventsOf(GroupcastServer).membership$Changed.emit(joinedMembership, [], agent.context);
+            });
+            await MockTime.yield3();
+
+            expect(node.stateOf(AccessControlServer).auxiliaryAcl?.filter(e => e.fabricIndex === fi)).to.have.length(0);
+        });
+
         it("membership KeySetId follows the GroupKeyMap link", async () => {
             await using node = await createGroupcastNode();
             const fabric = await node.addFabric();
