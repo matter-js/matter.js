@@ -19,7 +19,6 @@ import { ClusterType } from "@matter/types";
 import type { Behavior } from "../Behavior.js";
 import type { ClusterBehaviorType } from "../cluster/ClusterBehaviorType.js";
 import { DerivedState } from "../state/StateType.js";
-import { hasExplicitDefault } from "./ExplicitDefaults.js";
 
 /**
  * The input of a cluster behavior derivation.
@@ -67,8 +66,7 @@ const SCHEMA_DEFAULTS = Symbol("schemaDefaults");
  * - {@link KNOWN_DEFAULTS}: explicit defaults we erased due to conformance.  We reuse them in derivatives if the
  *   property is once again enabled.
  * - {@link SCHEMA_DEFAULTS}: the defaults the schema selected in the derivation that created the class.  A value still
- *   equal to it counts as selected by the schema.  A derivative replaces such a value with the default of its own
- *   schema, unless `set()` assigned the value.
+ *   equal to it counts as selected by the schema, so a derivative replaces it with the default of its own schema.
  */
 interface HasTrackedDefaults {
     [KNOWN_DEFAULTS]?: Val.Struct;
@@ -83,12 +81,9 @@ interface HasTrackedDefaults {
  * derivative selects it again from its own schema and conformance.  So an attribute that is mandatory in the base and
  * optional in the derivative has no default there, and a default that `alter()` changes takes effect.
  *
- * A value counts as set by the application when:
- * - it is the value `set()` assigned, see {@link hasExplicitDefault}
- * - it differs from the schema default of the base
- * - no derivation created the base or any class it extends
- *
- * A State class field equal to the schema default counts as selected by the schema.
+ * A value counts as set by the application when it differs from the schema default of the base, or when no derivation
+ * created the base or any class it extends.  A value equal to the schema default counts as selected by the schema, also
+ * where `set()` assigned it.  `set()` is meant for the final class, after all derivations.
  *
  * Note - we only use the schema for default values, not the cluster
  */
@@ -107,9 +102,7 @@ function createDerivedState({ scope, base, newProps }: DerivationContext) {
 
     const isExplicitDefault = (name: string) =>
         oldDefaults[name] !== undefined &&
-        (hasExplicitDefault(BaseState, name, oldDefaults[name]) ||
-            baseSchemaDefaults === undefined ||
-            !isDeepEqual(oldDefaults[name], baseSchemaDefaults[name]));
+        (baseSchemaDefaults === undefined || !isDeepEqual(oldDefaults[name], baseSchemaDefaults[name]));
 
     // Index schema members by name
     const props = {} as Record<string, ValueModel[]>;

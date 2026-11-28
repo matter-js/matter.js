@@ -6,7 +6,6 @@
 
 import { GeneratedClass } from "@matter/general";
 import { Val } from "@matter/protocol";
-import { explicitDefaultsOf, recordExplicitDefaults } from "../internal/ExplicitDefaults.js";
 
 /**
  * State is a plain JS object.
@@ -35,14 +34,12 @@ export interface DerivedState<Base extends StateType = StateType, Extension exte
  * Extend state with additional values.
  *
  * A value identical to the base's default is not recorded.  If no value differs, the result is `base` itself, or
- * {@link EmptyState} without a base.  With `explicit` the `values` are recorded as set by the application, also where
- * a value equals the base's default; a value the base has not recorded yet results in a new type.
+ * {@link EmptyState} without a base.
  */
 export function DerivedState<const Base extends StateType, const Extension extends Val.Struct>({
     base,
     values,
     name,
-    explicit,
 }: DerivedState.Options<Base, Extension>) {
     if (base === EmptyState) {
         base = undefined;
@@ -60,36 +57,15 @@ export function DerivedState<const Base extends StateType, const Extension exten
         }
     }
 
-    let explicitDefaults: undefined | Val.Struct;
-    if (explicit) {
-        const baseExplicitDefaults = base ? explicitDefaultsOf(base) : {};
-        for (const key in values) {
-            const value = (values as Val.Struct)[key];
-            if (
-                !Object.prototype.hasOwnProperty.call(baseExplicitDefaults, key) ||
-                baseExplicitDefaults[key] !== value
-            ) {
-                explicitDefaults ??= { ...baseExplicitDefaults };
-                explicitDefaults[key] = value;
-            }
-        }
-    }
-
-    if (!newDefaults && !explicitDefaults) {
+    if (!newDefaults) {
         return (base ?? EmptyState) as DerivedState<Base, Extension>;
     }
 
-    const type = GeneratedClass({
+    return GeneratedClass({
         name: name ?? base?.name ?? "State",
         base: base,
-        instanceProperties: newDefaults ?? {},
+        instanceProperties: newDefaults,
     }) as DerivedState<Base, Extension>;
-
-    if (explicitDefaults) {
-        recordExplicitDefaults(type, explicitDefaults);
-    }
-
-    return type;
 }
 
 export namespace DerivedState {
@@ -97,12 +73,5 @@ export namespace DerivedState {
         values: Values;
         base?: Base;
         name?: string;
-
-        /**
-         * Record `values` as set by the application, so a derived cluster behavior keeps them.
-         *
-         * @internal
-         */
-        explicit?: boolean;
     }
 }
