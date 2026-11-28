@@ -57,9 +57,9 @@ export class BdxProtocol implements ProtocolHandler {
     /**
      * Allows `peer` to start BDX transfers on files in the scope of `storage`.
      *
-     * Without {@link BdxProtocol.Config.allowedInitMessages} and {@link BdxProtocol.Config.fileDesignators} the peer
-     * may read and write every file in the scope. Restrict both when the peer only needs one transfer direction or
-     * one file, for example an OTA requestor that downloads one image.
+     * By default the peer may only read files, and every file in the scope.  Set
+     * {@link BdxProtocol.Config.allowedInitMessages} to let it write, and {@link BdxProtocol.Config.fileDesignators}
+     * to limit it to some files, for example the one image an OTA requestor was offered.
      *
      * Returns false when `storage` or `config` differ from the registration of a transfer of this peer in this scope
      * that is still running. Without a running transfer the new registration replaces the old one.
@@ -67,27 +67,24 @@ export class BdxProtocol implements ProtocolHandler {
     enablePeerForScope(peer: PeerAddress, storage: ScopedStorage, config?: BdxProtocol.Config) {
         const peerScopeStr = this.#peerScopeKey(peer, storage.scope);
         const peerDetails = this.#peerScopes.get(peerScopeStr);
-        if (peerDetails !== undefined) {
+        if (peerDetails !== undefined && this.#hasActiveSessionFor(peer, storage.scope)) {
+            // Only a transfer already under way is entitled to the config it started with
             const { storage: existingStorage, config: existingConfig } = peerDetails;
-            if (existingStorage !== storage || !isDeepEqual(config, existingConfig)) {
-                // A caller that derives its config from mutable state legitimately arrives with different values
-                // between transfers.  Only a transfer already under way is entitled to the config it started with.
-                if (this.#hasActiveSessionFor(peer, storage.scope)) {
-                    logger.warn(
-                        "Cannot enable BDX for peer",
-                        peer,
-                        "with different storage or config while a transfer is active:",
-                        config,
-                        "vs",
-                        existingConfig,
-                    );
-                    return false;
-                }
+            if (existingStorage === storage && isDeepEqual(config, existingConfig)) {
                 this.#peerScopes.set(peerScopeStr, { peer, storage, config });
+                return true;
             }
-        } else {
-            this.#peerScopes.set(peerScopeStr, { peer, storage, config });
+            logger.warn(
+                "Cannot enable BDX for peer",
+                peer,
+                "with different storage or config while a transfer is active:",
+                config,
+                "vs",
+                existingConfig,
+            );
+            return false;
         }
+        this.#peerScopes.set(peerScopeStr, { peer, storage, config });
         return true;
     }
 
@@ -98,6 +95,25 @@ export class BdxProtocol implements ProtocolHandler {
             }
         }
         return false;
+    }
+
+    /**
+     * Removes the registration of `peer` for the scope of `storage` that {@link enablePeerForScope} stored with this
+     * `config` object, and returns whether it did.  A later registration, which stores its own config object even when
+     * it equals this one, and the registration of a transfer that runs, stay.
+     */
+    releasePeerForScope(peer: PeerAddress, storage: ScopedStorage, config: BdxProtocol.Config | undefined) {
+        const key = this.#peerScopeKey(peer, storage.scope);
+        const registration = this.#peerScopes.get(key);
+        if (
+            registration === undefined ||
+            registration.config !== config ||
+            this.#hasActiveSessionFor(peer, storage.scope)
+        ) {
+            return false;
+        }
+        this.#peerScopes.delete(key);
+        return true;
     }
 
     async disablePeerForScope(peer: PeerAddress, storage: ScopedStorage, force = false) {
@@ -136,10 +152,16 @@ export class BdxProtocol implements ProtocolHandler {
                     const initMessage = new BdxInitMessageSchema().decode(payload);
                     const { fileDesignator: messageFileDesignator } = initMessage;
                     const fd = new FileDesignator(messageFileDesignator);
-                    const [storageScope, fileDesignator] = fd.text.split("/");
+                    const [storageScope, fileDesignator, ...rest] = fd.text.split("/");
                     const { storage, config } =
                         this.#peerScopes.get(this.#peerScopeKey(exchange.session.peerAddress, storageScope)) ?? {};
-                    if (storage === undefined || fileDesignator === undefined) {
+                    // The name maps to storage contexts at each "."; an empty part would address another context
+                    if (
+                        storage === undefined ||
+                        fileDesignator === undefined ||
+                        rest.length > 0 ||
+                        fileDesignator.split(".").includes("")
+                    ) {
                         throw new BdxError(
                             `No storage context found for BDX file designator "${fd.text}"`,
                             BdxStatusCode.FileDesignatorUnknown,
@@ -149,11 +171,11 @@ export class BdxProtocol implements ProtocolHandler {
                     const {
                         messageTimeout,
                         additionalMrpDelay,
-                        allowedInitMessages,
+                        allowedInitMessages = [BdxMessageType.ReceiveInit],
                         fileDesignators,
                         ...sessionConfig
                     } = config ?? {};
-                    if (allowedInitMessages !== undefined && !allowedInitMessages.includes(initMessageType)) {
+                    if (!allowedInitMessages.includes(initMessageType)) {
                         throw new BdxError(
                             `${BdxMessageType[initMessageType]} is not allowed for BDX file designator "${fd.text}"`,
                             BdxStatusCode.UnexpectedMessage,
@@ -254,7 +276,7 @@ export namespace BdxProtocol {
         /**
          * Init messages the peer may start a transfer with: {@link BdxMessageType.ReceiveInit} to read a file,
          * {@link BdxMessageType.SendInit} to write one. Any other Init message is answered with UNEXPECTED_MESSAGE.
-         * Both are allowed when not set.
+         * Only {@link BdxMessageType.ReceiveInit} is allowed when not set.
          *
          * @see {@link MatterSpecification.v161.Core} § 11.22.5.1, § 11.22.3.2
          */

@@ -3512,7 +3512,8 @@ describe("Ota", () => {
              * adds a consent for it, and a function that closes the device, so it answers nothing any more.
              *
              * `otaImage` is the image the device must receive when it applies an update, and `applyUpdatePromise`
-             * resolves when it did.  A download of the device waits for `holdDownload` before its ReceiveInit.
+             * resolves when it did.  The first download of the device waits for `holdDownload` before its ReceiveInit;
+             * `downloadHeld` resolves when it starts to wait.
              */
             async function addSecondDevice(otaImage?: TestOtaImageResult, holdDownload?: Promise<void>) {
                 const secondRequestor = InstrumentedOtaRequestorServer(
@@ -3522,9 +3523,13 @@ describe("Ota", () => {
                         expectedSoftwareVersion: otaImage.updateInfo.softwareVersion,
                     },
                 );
+                const downloadHeld = createPromise<void>();
+                let locationRequests = 0;
                 class SecondOtaRequestorServer extends secondRequestor.TestOtaRequestorServer {
+                    // A query asks for the location first to look for an earlier download, then for the download itself
                     override async getDownloadLocation() {
-                        if (this.state.updateState === OtaSoftwareUpdateRequestor.UpdateState.Downloading) {
+                        if (++locationRequests === 2 && holdDownload !== undefined) {
+                            downloadHeld.resolver();
                             await holdDownload;
                         }
                         return super.getDownloadLocation();
@@ -3543,6 +3548,7 @@ describe("Ota", () => {
                 return {
                     peerAddress: secondAddress,
                     applyUpdatePromise: secondRequestor.applyUpdatePromise,
+                    downloadHeld: downloadHeld.promise,
                     requestor: node.endpoints.for(second.parts.get("ota-requestor")!.number),
                     consentTo: (targetSoftwareVersion: number) =>
                         ota.otaProvider.act(agent =>
@@ -5452,6 +5458,7 @@ describe("Ota", () => {
                 transferSession,
                 stale = false,
                 cancelFails = false,
+                attemptEnded = false,
             }: {
                 transferSession?: (query: { id: number; activeTimestamp: Timestamp }) => {
                     id: number;
@@ -5459,6 +5466,8 @@ describe("Ota", () => {
                 };
                 stale?: boolean;
                 cancelFails?: boolean;
+                /** Ends the attempt before the query, so only its transfer is left. */
+                attemptEnded?: boolean;
             }) {
                 const ota = await initSiteWithoutTestImages();
                 const { otaProvider, peerAddress } = ota;
@@ -5471,6 +5480,9 @@ describe("Ota", () => {
                     const manager = agent.get(SoftwareUpdateManager);
                     const attempt = reportStatus(manager, peerAddress, 1, OtaUpdateStatus.Downloading);
                     const linked = isLinked(manager, attempt);
+                    if (attemptEnded) {
+                        attempt.end();
+                    }
                     const session = sessionOf(manager, peerAddress);
                     const bdxProtocol = manager.env.get(BdxProtocol);
                     if (transferSession !== undefined) {
@@ -5500,7 +5512,7 @@ describe("Ota", () => {
 
             for (const { what, options, expected } of [
                 {
-                    what: "ends a stale attempt and resets its update, also while its BDX transfer looks newer",
+                    what: "ends a stale attempt, resets its update and cancels its BDX transfer, also when it looks newer",
                     options: {
                         stale: true,
                         transferSession: ({ id, activeTimestamp }: { id: number; activeTimestamp: Timestamp }) => ({
@@ -5508,7 +5520,7 @@ describe("Ota", () => {
                             activeTimestamp: Timestamp(activeTimestamp + 1),
                         }),
                     },
-                    expected: { admitted: true, ended: true, stillLinked: false, suppressedStartUp: false, cancels: 0 },
+                    expected: { admitted: true, ended: true, stillLinked: false, suppressedStartUp: false, cancels: 1 },
                 },
                 {
                     what: "ends an attempt without a BDX transfer and resets its update",
@@ -5529,6 +5541,24 @@ describe("Ota", () => {
                         transferSession: ({ id }: { id: number }) => ({ id: id + 1, activeTimestamp: Timestamp(0) }),
                     },
                     expected: { ...running, cancels: 1 },
+                },
+                {
+                    what: "cancels a BDX transfer that is left without an attempt, on the session of the query",
+                    options: {
+                        attemptEnded: true,
+                        transferSession: (query: { id: number; activeTimestamp: Timestamp }) => query,
+                    },
+                    // The attempt ended outside the manager, so the queue still names it
+                    expected: { admitted: true, ended: true, stillLinked: true, suppressedStartUp: false, cancels: 1 },
+                },
+                {
+                    what: "cancels a BDX transfer that a restart left without an attempt and suppresses the startUp",
+                    options: {
+                        attemptEnded: true,
+                        transferSession: ({ id }: { id: number }) => ({ id: id + 1, activeTimestamp: Timestamp(0) }),
+                    },
+                    // The attempt ended outside the manager, so the queue still names it
+                    expected: { admitted: true, ended: true, stillLinked: true, suppressedStartUp: true, cancels: 1 },
                 },
                 {
                     what: "answers busy while the transfer runs on the session of the query",
@@ -6394,7 +6424,7 @@ describe("Ota", () => {
         // Characterization test
         it("downloads the offered image to two requestors at the same time", async () => {
             const ota = await initSiteWithoutTestImages();
-            const { otaProvider, provider } = ota;
+            const { otaProvider } = ota;
             await using _localSite = ota.site;
 
             const otaImage = await ota.storeImage(1, "prod");
@@ -6428,7 +6458,7 @@ describe("Ota", () => {
                     agent.get(SoftwareUpdateManager).internal.announcements!.announceOtaProvider(other.requestor),
                 ),
             );
-            await MockTime.resolve(provider.queryImageAnsweredPromise);
+            await MockTime.resolve(other.downloadHeld);
             await ota.forceUpdate(1);
             await MockTime.resolve(Promise.all([ota.requestor.applyUpdatePromise, other.applyUpdatePromise]));
 

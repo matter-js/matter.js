@@ -17,10 +17,14 @@ The main work (all changes without a GitHub username in brackets in the below li
 - @matter/node
     - Fix: A group invoke leaves the request object passed in unchanged
     - Fix: The OTA provider lets a requestor only download the image it offered, and no longer write into the update storage
+    - Fix: The OTA provider makes no offer to a node while a BDX transfer of the node is still open
+    - Fix: The OTA provider cancels a BDX transfer of a node that has no update attempt any more
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
-    - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to one transfer direction and to listed files
+    - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to transfer directions and files; `releasePeerForScope()` removes one registration
+    - Adjustment: A peer enabled with `BdxProtocol.enablePeerForScope()` may only read files unless `allowedInitMessages` allows SendInit
+    - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it

@@ -8,6 +8,7 @@ import {
     ScopedStorage,
 } from "#bdx/index.js";
 import { Message } from "#codec/MessageCodec.js";
+import { PeerAddress } from "#peer/PeerAddress.js";
 import type { ExchangeLogContext, ExchangeSendOptions } from "#protocol/MessageExchange.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
 import { SecureSession } from "#session/index.js";
@@ -107,7 +108,19 @@ export async function bdxTransfer(params: {
     serverExchangeManipulator?: (message: Message) => Message;
 
     /** Called with the responder's session as it starts, which is before it negotiates the transfer. */
-    observeResponder?: (session: BdxSession) => void;
+    observeResponder?: (
+        session: BdxSession,
+        bdxProtocol: BdxProtocol,
+        storage: ScopedStorage,
+        config: BdxProtocol.Config,
+    ) => void;
+    /** Called after the peer is enabled for the server scope and before the Init message reaches the server. */
+    beforeInit?: (
+        bdxProtocol: BdxProtocol,
+        peer: PeerAddress,
+        storage: ScopedStorage,
+        config: BdxProtocol.Config,
+    ) => void;
 
     /** Payload size of both channels, 1024 bytes by default. */
     maxPayloadSize?: number;
@@ -161,14 +174,18 @@ export async function bdxTransfer(params: {
     expect(clientExchangeData[0].type).equals(expectedInitialMessageType);
 
     const bdxProtocol = new BdxProtocol();
-    if (params.observeResponder !== undefined) {
-        bdxProtocol.sessionStarted.on(params.observeResponder);
+    const peer = (receivingExchange.session as SecureSession).peerAddress;
+    // Most transfers here start with a SendInit; a test that sets allowedInitMessages, even to undefined, decides
+    const serverConfig: BdxProtocol.Config =
+        serverLimits !== undefined && "allowedInitMessages" in serverLimits
+            ? serverLimits
+            : { allowedInitMessages: [BdxMessageType.SendInit, BdxMessageType.ReceiveInit], ...serverLimits };
+    expect(bdxProtocol.enablePeerForScope(peer, serverStorage, serverConfig)).equals(true);
+    const { observeResponder } = params;
+    if (observeResponder !== undefined) {
+        bdxProtocol.sessionStarted.on(session => observeResponder(session, bdxProtocol, serverStorage, serverConfig));
     }
-    bdxProtocol.enablePeerForScope(
-        (receivingExchange.session as SecureSession).peerAddress,
-        serverStorage,
-        serverLimits,
-    );
+    params.beforeInit?.(bdxProtocol, peer, serverStorage, serverConfig);
 
     let serverError: unknown;
     try {

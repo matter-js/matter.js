@@ -9,6 +9,7 @@ import {
     BdxReceiveInitMessage,
     BdxSession,
     BdxStatusResponseError,
+    FileDesignator,
     Flow,
 } from "#bdx/index.js";
 import { PersistedFileDesignator } from "#bdx/PersistedFileDesignator.js";
@@ -1543,6 +1544,59 @@ describe("BdxTest", () => {
                 });
             });
 
+            it("rejects a SendInit when the registration does not allow writes", async () => {
+                const data = crypto.randomBytes(100);
+
+                let fd: PersistedFileDesignator;
+                await bdxTransfer({
+                    prepare: async (clientStorage, _serverStorage, messenger) => {
+                        fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(clientStorage, "data", data);
+
+                        return {
+                            bdxClient: BdxClient.asSender(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.SendInit,
+                            serverLimits: { allowedInitMessages: undefined },
+                        };
+                    },
+                    validate: async (_clientStorage, serverStorage, { clientError }) => {
+                        expect(clientError).instanceOf(BdxStatusResponseError);
+                        expect(clientError.protocolStatusCode).equals(BdxStatusCode.UnexpectedMessage);
+                        expect(serverStorage.blobDriver.has(serverStorage.baseContexts, fd.blobName)).equals(false);
+                    },
+                });
+            });
+
+            // "data" exists, so the first designator fails on its extra path part; the storage refuses empty
+            // context names, so the others fail on the check instead of with an error the peer never hears of
+            for (const designator of ["ota/data/other", "ota/.data", "ota/x..data"]) {
+                it(`rejects a ReceiveInit for the malformed designator "${designator}"`, async () => {
+                    let sessions = 0;
+                    await bdxTransfer({
+                        prepare: async (clientStorage, serverStorage, messenger) => {
+                            writeBlob(serverStorage, "data", crypto.randomBytes(100));
+
+                            return {
+                                bdxClient: BdxClient.asReceiver(messenger, {
+                                    fileDesignator: new PersistedFileDesignator("data", clientStorage),
+                                    transferFileDesignator: new FileDesignator(designator),
+                                }),
+                                expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                            };
+                        },
+                        observeResponder: () => {
+                            sessions++;
+                        },
+                        validate: async (_clientStorage, _serverStorage, { clientError }) => {
+                            expect(clientError).instanceOf(BdxStatusResponseError);
+                            expect(clientError.protocolStatusCode).equals(BdxStatusCode.FileDesignatorUnknown);
+                            // Refused before a session starts, so no listener sees a transfer begin and fail
+                            expect(sessions).equals(0);
+                        },
+                    });
+                });
+            }
+
             it("rejects a ReceiveInit for an existing file that is not in the enabled file designators", async () => {
                 const data = crypto.randomBytes(100);
 
@@ -1566,6 +1620,103 @@ describe("BdxTest", () => {
                         expect(serverExchangeData[0].data.protocolStatus).equals(BdxStatusCode.FileDesignatorUnknown);
 
                         expect(clientStorage.blobDriver.has(clientStorage.baseContexts, fd.blobName)).equals(false);
+                    },
+                });
+            });
+
+            it("keeps the registration of a running transfer when it is released", async () => {
+                const data = crypto.randomBytes(100);
+                let released: boolean | undefined;
+                let fd: PersistedFileDesignator;
+                await bdxTransfer({
+                    prepare: async (clientStorage, serverStorage, messenger) => {
+                        fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(serverStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                        };
+                    },
+                    observeResponder: (session, bdxProtocol, storage, config) => {
+                        released = bdxProtocol.releasePeerForScope(session.peerAddress, storage, config);
+                    },
+                    validate: async (clientStorage, _serverStorage, { clientError }) => {
+                        expect(released).equals(false);
+                        expect(clientError).equals(undefined);
+                        expect(readBlob(clientStorage, fd.blobName)).deep.equals(data);
+                    },
+                });
+            });
+
+            it("refuses a transfer after the registration was released", async () => {
+                await bdxTransfer({
+                    prepare: async (clientStorage, serverStorage, messenger) => {
+                        writeBlob(serverStorage, "data", crypto.randomBytes(100));
+                        return {
+                            bdxClient: BdxClient.asReceiver(messenger, {
+                                fileDesignator: new PersistedFileDesignator("data", clientStorage),
+                            }),
+                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                        };
+                    },
+                    beforeInit: (bdxProtocol, peer, storage, config) => {
+                        expect(bdxProtocol.releasePeerForScope(peer, storage, config)).equals(true);
+                        expect(bdxProtocol.releasePeerForScope(peer, storage, config)).equals(false);
+                        expect(bdxProtocol.releasePeerForScope(peer, storage, undefined)).equals(false);
+                    },
+                    validate: async (_clientStorage, _serverStorage, { clientError }) => {
+                        expect(clientError).instanceOf(BdxStatusResponseError);
+                        expect(clientError.protocolStatusCode).equals(BdxStatusCode.FileDesignatorUnknown);
+                    },
+                });
+            });
+
+            it("keeps a later registration when an earlier one is released", async () => {
+                const data = crypto.randomBytes(100);
+                let fd: PersistedFileDesignator;
+                await bdxTransfer({
+                    prepare: async (clientStorage, serverStorage, messenger) => {
+                        fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(serverStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                        };
+                    },
+                    beforeInit: (bdxProtocol, peer, storage, config) => {
+                        // An equal config object of a later registration, as a replacing offer of the same image
+                        const later = { ...config };
+                        expect(bdxProtocol.enablePeerForScope(peer, storage, later)).equals(true);
+                        expect(bdxProtocol.releasePeerForScope(peer, storage, config)).equals(false);
+                    },
+                    validate: async (clientStorage, _serverStorage, { clientError }) => {
+                        expect(clientError).equals(undefined);
+                        expect(readBlob(clientStorage, fd.blobName)).deep.equals(data);
+                    },
+                });
+            });
+
+            it("lets a registration made during a transfer with an equal config be released after it", async () => {
+                const data = crypto.randomBytes(100);
+                let release: (() => boolean) | undefined;
+                await bdxTransfer({
+                    prepare: async (clientStorage, serverStorage, messenger) => {
+                        writeBlob(serverStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asReceiver(messenger, {
+                                fileDesignator: new PersistedFileDesignator("data", clientStorage),
+                            }),
+                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                        };
+                    },
+                    observeResponder: (session, bdxProtocol, storage, config) => {
+                        const later = { ...config };
+                        expect(bdxProtocol.enablePeerForScope(session.peerAddress, storage, later)).equals(true);
+                        release = () => bdxProtocol.releasePeerForScope(session.peerAddress, storage, later);
+                    },
+                    validate: async (_clientStorage, _serverStorage, { clientError }) => {
+                        expect(clientError).equals(undefined);
+                        expect(release?.()).equals(true);
                     },
                 });
             });
