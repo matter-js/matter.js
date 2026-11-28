@@ -10,6 +10,7 @@ describe("CNET", () => {
         "CNET/4.1",
         "CNET/4.9",
         "CNET/4.11",
+        "CNET/4.11.provisional",
         "CNET/4.15",
         "CNET/4.16",
         "CNET/4.23",

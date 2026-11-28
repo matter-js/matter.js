@@ -15,6 +15,8 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
 
 - @matter/node
+    - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
+    - Fix: Mode Select and the Mode Base derived servers replace a mode outside `supportedModes`, for example one stored before a firmware update, with a warning at startup instead of failing the node start
     - Fix: A group invoke leaves the request object passed in unchanged
     - Fix: `ColorControlServer` defaults `colorLoopDirection` to Decrement instead of Increment
     - Fix: `ColorControlServer` starts MoveHue, EnhancedMoveHue and the color loop when the hue is at its minimum moving down or at its maximum moving up
@@ -22,6 +24,9 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
+
+- @matter/testing
+    - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it
 
 ## 0.18.1 (2026-11-25)
 
@@ -109,6 +114,8 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A device accepts Invoke and Write requests that leave out a false SuppressResponse or TimedRequest, and group Write requests that leave out SuppressResponse, as the CHIP SDK sends them
     - Fix: A client emits an event that arrives before the data of its cluster in the same read, instead of dropping it as an event of an unsupported cluster
     - Fix: A derived cluster behavior drops the schema default of an attribute that is mandatory in its base and optional in the derivative, so the attribute is no longer exposed; a default the application set is kept
+    - Fix: A default changed with `alter()` takes effect for an attribute the base already supported
+    - Fix: A client behavior of a peer that reports a different cluster revision uses that revision as its `clusterRevision` default
     - Fix: `ThermostatServer` keeps the preset that the application activates with `setActivePresetRequest`
     - Fix: `ThermostatServer` treats `ControlSequenceOfOperation` CoolingWithReheat as the sequence without heating, instead of CoolingAndHeatingWithReheat, and automatic mode management in Auto turns the running mode off instead of failing when the sequence does not allow heating or cooling
     - Fix: `ThermostatServer` raises `NumberOfPresets` at startup to cover the stored presets, instead of failing to start after a configuration lowered it

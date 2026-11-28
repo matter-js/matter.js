@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { MaybePromise } from "@matter/general";
+import { ImplementationError, MaybePromise } from "@matter/general";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { RvcCleanMode } from "@matter/types/clusters/rvc-clean-mode";
 import { RvcCleanModeBehavior } from "./RvcCleanModeBehavior.js";
@@ -16,7 +16,11 @@ import { RvcCleanModeBehavior } from "./RvcCleanModeBehavior.js";
 export class RvcCleanModeServer extends RvcCleanModeBehavior {
     override initialize(): MaybePromise {
         this.#assertSupportedModes();
-        ModeUtils.assertMode(this.state.supportedModes, this.state.currentMode);
+        this.state.currentMode = ModeUtils.supportedModeOrFirst(
+            this.state.supportedModes,
+            this.state.currentMode,
+            `${this.endpoint}.${this.type.id}`,
+        );
         this.reactTo(this.events.currentMode$Changing, this.#assertMode);
     }
 
@@ -29,7 +33,7 @@ export class RvcCleanModeServer extends RvcCleanModeBehavior {
                 ),
             )
         ) {
-            throw new Error("Provided supportedModes need to include at least Vacuum or Mop mode tag");
+            throw new ImplementationError("Provided supportedModes need to include at least Vacuum or Mop mode tag");
         }
     }
 

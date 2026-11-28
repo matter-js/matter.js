@@ -216,18 +216,29 @@ export async function main(argv = process.argv) {
             return;
         }
 
-        // If no test types are specified explicitly, run all enabled types
-        const thisTestTypes = new Set(testTypes);
+        const enabled = new Set<TestType>();
+        if (pkg.supportsEsm) {
+            enabled.add(TestType.esm);
+        }
+        if (pkg.supportsCjs) {
+            enabled.add(TestType.cjs);
+        }
+        if ((args.web || testTypes.has(TestType.web)) && (!detectWeb || supportsWebTests(pkg))) {
+            enabled.add(TestType.web);
+        }
+
+        // Without explicit test types run all enabled ones
+        const thisTestTypes = testTypes.size ? new Set([...testTypes].filter(type => enabled.has(type))) : enabled;
+
+        // In a workspace, packages without the requested type are expected; a single package must say so
+        if (!detectWeb) {
+            const skipped = [...testTypes].filter(type => !enabled.has(type));
+            if (skipped.length) {
+                console.log(`${pkg.json.name ?? pkg.path} does not support ${skipped.join(", ")} tests, skipped`);
+            }
+        }
         if (!thisTestTypes.size) {
-            if (pkg.supportsEsm) {
-                thisTestTypes.add(TestType.esm);
-            }
-            if (pkg.supportsCjs) {
-                thisTestTypes.add(TestType.cjs);
-            }
-            if (args.web && (!detectWeb || supportsWebTests(pkg))) {
-                thisTestTypes.add(TestType.web);
-            }
+            return;
         }
 
         const repeat = args.repeat;
