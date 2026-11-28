@@ -44,6 +44,10 @@ export function isDeepEqual(a: unknown, b: unknown, ignoreUndefinedProperties = 
         if (!(a instanceof Date && b instanceof Date && a.getTime() === b.getTime())) {
             return false;
         }
+    } else if (a instanceof ArrayBuffer || b instanceof ArrayBuffer) {
+        if (!(a instanceof ArrayBuffer && b instanceof ArrayBuffer && isDeepEqualBuffer(a, b))) {
+            return false;
+        }
     } else if (a instanceof Map || b instanceof Map) {
         if (!(a instanceof Map && b instanceof Map && isDeepEqualMap(a, b, ignoreUndefinedProperties))) {
             return false;
@@ -118,4 +122,13 @@ function isDeepEqualSet(a: Set<unknown>, b: Set<unknown>, ignoreUndefinedPropert
         return false;
     }
     return true;
+}
+
+function isDeepEqualBuffer(a: ArrayBuffer, b: ArrayBuffer) {
+    if (a.byteLength !== b.byteLength) {
+        return false;
+    }
+    const aBytes = new Uint8Array(a);
+    const bBytes = new Uint8Array(b);
+    return aBytes.every((byte, index) => byte === bBytes[index]);
 }

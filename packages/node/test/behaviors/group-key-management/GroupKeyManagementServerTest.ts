@@ -443,6 +443,23 @@ describe("GroupKeyManagementServer", () => {
             expect(groups.keySets.forId(1)).undefined;
         });
 
+        it("installs a replacement epoch key given as an ArrayBuffer", async () => {
+            const { node, exchange, groups } = await onlineNode({ device: undefined });
+            await using _node = node;
+            const write = (epochKey0: ArrayBuffer) =>
+                node.online({ exchange, command: true }, agent =>
+                    agent.get(GroupKeyManagementServer).keySetWrite({ groupKeySet: { ...keySet, epochKey0 } }),
+                );
+            const replacement = Bytes.of(Bytes.fromHex("e0e1e2e3e4e5e6e7e8e9eaebecedeeef"));
+
+            await write(Bytes.of(keySet.epochKey0).slice().buffer);
+            await write(replacement.slice().buffer);
+
+            expect(Bytes.toHex(groups.keySets.asGroupKeySet(1)?.epochKey0 ?? new Uint8Array())).equals(
+                Bytes.toHex(replacement),
+            );
+        });
+
         it("installs a key set that a local state write adds", async () => {
             const { node, fabricIndex, groups } = await onlineNode({ device: undefined });
             await using _node = node;
