@@ -560,6 +560,204 @@ describe("Logger", () => {
         });
     });
 
+    describe("jsonFormat", () => {
+        function jsonLine(fn: () => void) {
+            const { message } = captureOne(() => {
+                Logger.format = LogFormat.JSON;
+                fn();
+            });
+            expect(message).not.contains("\n");
+            return JSON.parse(message);
+        }
+
+        it("writes the fixed keys", () => {
+            const now = new Date("2026-11-29T10:00:00.000Z");
+            const line = LogFormat.formats.json(
+                Diagnostic.message({ now, level: LogLevel.NOTICE, facility: "UnitTest", values: ["a", "test"] }),
+            );
+            expect(JSON.parse(line)).deep.equals({
+                time: "2026-11-29T10:00:00.000Z",
+                level: "notice",
+                facility: "UnitTest",
+                message: "a test",
+            });
+        });
+
+        it("keeps a multi-line message in one line", () => {
+            const { message } = jsonLine(() => logger.error("Failed:", new Error("boom")));
+            expect(message).match(/^Failed: boom\n/);
+        });
+
+        it("adds dictionary entries as keys", () => {
+            const line = jsonLine(() =>
+                logger.info(
+                    "Read",
+                    Diagnostic.dict({ node: 5, ok: true, peer: "@1:5", id: 1n, data: Bytes.fromHex("0a0b") }),
+                ),
+            );
+            expect(line).deep.include({ node: 5, ok: true, peer: "@1:5", id: "1", data: "0a0b" });
+            expect(line.message).equals("Read node: 5 ok: true peer: @1:5 id: 1 data: 0a0b");
+        });
+
+        it("adds each set flag as a key", () => {
+            const line = jsonLine(() =>
+                logger.info(
+                    "Started",
+                    Diagnostic.dict({
+                        flags: Diagnostic.asFlags({ offline: true, secure: true, test: false }),
+                        none: Diagnostic.asFlags({ test: false }),
+                    }),
+                ),
+            );
+            expect(line).deep.include({ message: "Started offline secure", offline: true, secure: true });
+            expect(line).not.have.any.keys("flags", "none", "test");
+        });
+
+        it("prefixes entries named like a fixed key", () => {
+            const line = jsonLine(() => logger.info("Changed", Diagnostic.dict({ level: 3, message: "x", time: 1 })));
+            expect(line).deep.include({
+                level: "info",
+                message: "Changed level: 3 message: x time: 1",
+                "fields.level": 3,
+                "fields.message": "x",
+                "fields.time": 1,
+            });
+        });
+
+        it("adds fields of a lazily produced message", () => {
+            let calls = 0;
+            const line = jsonLine(() =>
+                logger.info(() => {
+                    calls++;
+                    return ["Read", Diagnostic.asFlags({ secure: true }), Diagnostic.dict({ node: 5 })];
+                }),
+            );
+            expect(line).deep.include({ message: "Read secure node: 5", secure: true, node: 5 });
+            expect(calls).equals(1);
+        });
+
+        it("adds fields of a wrapped dictionary", () => {
+            const line = jsonLine(() => logger.info("Read", Diagnostic.weak(Diagnostic.dict({ attributes: 2 }))));
+            expect(line).deep.include({ attributes: 2 });
+        });
+
+        it("does not add entries of a nested dictionary", () => {
+            const line = jsonLine(() =>
+                logger.info(
+                    "Read",
+                    Diagnostic.dict({
+                        outer: Diagnostic.dict({ inner: 1, flags: Diagnostic.asFlags({ secure: true }) }),
+                    }),
+                ),
+            );
+            expect(line).deep.include({ outer: "inner: 1 secure" });
+            expect(line).not.have.any.keys("inner", "secure");
+        });
+
+        it("does not add entries of dictionaries in an array", () => {
+            const line = jsonLine(() =>
+                logger.info("ACL updated", [Diagnostic.dict({ subject: 1 }), Diagnostic.dict({ subject: 2 })]),
+            );
+            expect(line.message).equals("ACL updated subject: 1 subject: 2");
+            expect(line).not.have.key("subject");
+        });
+
+        it("adds only the message dictionary when a list follows it", () => {
+            const line = jsonLine(() =>
+                logger.info(
+                    "Invoke",
+                    Diagnostic.dict({ commands: 2 }),
+                    Diagnostic.list([
+                        ["on", Diagnostic.dict({ level: 1 })],
+                        ["off", Diagnostic.dict({ level: 2 })],
+                    ]),
+                ),
+            );
+            expect(line).deep.include({ commands: 2, level: "info" });
+            expect(line).not.have.key("fields.level");
+            expect(line.message).contains("on level: 1");
+            expect(line.message).contains("off level: 2");
+        });
+
+        it("adds fields of a lazily produced dictionary", () => {
+            expect(jsonLine(() => logger.info(() => Diagnostic.dict({ node: 5 })))).deep.include({ node: 5 });
+        });
+
+        it("adds fields of a lazily produced value next to other values", () => {
+            let calls = 0;
+            const line = jsonLine(() =>
+                logger.info("Read", () => {
+                    calls++;
+                    return Diagnostic.weak(Diagnostic.dict({ node: 5 }));
+                }),
+            );
+            expect(line).deep.include({ message: "Read node: 5", node: 5 });
+            expect(calls).equals(1);
+        });
+
+        it("adds fields of a dictionary that a getter creates on each read", () => {
+            const state = {
+                get [Diagnostic.value]() {
+                    return Diagnostic.dict({ node: 5 });
+                },
+            };
+            expect(jsonLine(() => logger.info("State", state))).deep.include({ message: "State node: 5", node: 5 });
+            expect(jsonLine(() => logger.info("State", Diagnostic.strong(state)))).deep.include({ node: 5 });
+        });
+
+        it("adds fields of a dictionary that a function in the diagnostic value produces", () => {
+            const request = {
+                isFabricFiltered: true,
+                [Diagnostic.value]: () => Diagnostic.dict({ attributes: "1/6/0" }),
+            };
+            expect(jsonLine(() => logger.info("Read", request))).deep.include({
+                message: "Read attributes: 1/6/0",
+                attributes: "1/6/0",
+            });
+
+            const commands = { [Diagnostic.value]: () => Diagnostic.list([Diagnostic.dict({ level: 1 })]) };
+            expect(jsonLine(() => logger.info("Invoke", commands))).not.have.key("fields.level");
+        });
+
+        it("renders the message like the plain format", () => {
+            const cases: unknown[][] = [
+                ["Invoke", () => Diagnostic.list(["on", "off"])],
+                ["Read", () => " padded "],
+                ["Read", { [Diagnostic.value]: () => Diagnostic.list(["a", "b"]) }],
+                [() => ["Read", Diagnostic.list(["a", "b"]), Diagnostic.dict({ node: 5 })]],
+                [() => Diagnostic.list(["a", "b"])],
+            ];
+            for (const values of cases) {
+                const line = JSON.parse(LogFormat.formats.json(Diagnostic.message({ facility: "Test", values })));
+                expect(line.message).equals(LogFormat.formats.plain(values));
+            }
+        });
+
+        it("keeps an entry named __proto__", () => {
+            const line = jsonLine(() => logger.info("Read", Diagnostic.dict(JSON.parse('{"__proto__": 1}'))));
+            expect(Object.hasOwn(line, "__proto__")).true;
+            expect(line["__proto__"]).equals(1);
+        });
+
+        it("keeps both an entry named like a fixed key and its prefixed name", () => {
+            const line = jsonLine(() =>
+                logger.info("Changed", Diagnostic.dict({ message: "first", "fields.message": "second" })),
+            );
+            expect(line).deep.include({ "fields.message": "first", "fields.fields.message": "second" });
+        });
+
+        it("names an origin with a parent", () => {
+            expect(
+                jsonLine(() => Logger.get("OriginTest", { name: "node-1", parent: { name: "root" } }).info("hello")),
+            ).deep.include({ origin: "node-1" });
+            expect(jsonLine(() => Logger.get("OriginTest", { name: "root" }).info("hello"))).not.have.key("origin");
+        });
+
+        it("formats a value that is not a message as plain text", () => {
+            expect(LogFormat.format(Diagnostic.dict({ foo: "bar", biz: 1 }), LogFormat.JSON)).equal("foo: bar biz: 1");
+        });
+    });
+
     describe("LogFormat.format", () => {
         it("renders plain string with default format", () => {
             expect(LogFormat.format("hello")).equal("hello");

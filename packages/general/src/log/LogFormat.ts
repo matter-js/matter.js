@@ -63,6 +63,12 @@ export namespace LogFormat {
     export const HTML = "html";
 
     /**
+     * Built in formatter that produces structured JSON, one object per line, with the keys `time`, `level`,
+     * `facility`, `origin` and `message`.  Keys passed via {@link Diagnostic.dict} are included as structured keys.
+     */
+    export const JSON = "json";
+
+    /**
      * Format a value to string using the specified format.
      */
     export function format(value: unknown, format: string | Formatter = PLAIN): string {
@@ -145,7 +151,7 @@ function originLabel(origin: Diagnostic.Origin | undefined) {
     return `[${origin.name}]`;
 }
 
-LogFormat.formats.plain = function plain(diagnostic: unknown, indents = 0) {
+function plainFormatter(indents: number) {
     const creator = plaintextCreator(indents);
 
     const formatter = {
@@ -170,7 +176,138 @@ LogFormat.formats.plain = function plain(diagnostic: unknown, indents = 0) {
         deleted: producer => `${creator.text("-")}${producer()}`,
     } satisfies Formatter;
 
-    return renderDiagnostic(diagnostic, formatter);
+    return formatter;
+}
+
+LogFormat.formats.plain = function plain(diagnostic: unknown, indents = 0) {
+    return renderDiagnostic(diagnostic, plainFormatter(indents));
+};
+
+const JSON_KEYS = new Set(["time", "level", "facility", "origin", "message"]);
+
+/**
+ * Escape a field key so that it neither replaces a fixed key nor collides with another escaped key.
+ */
+function jsonFieldKey(key: string) {
+    return JSON_KEYS.has(key) || key.startsWith("fields.") ? `fields.${key}` : key;
+}
+
+function fieldValue(entry: unknown) {
+    switch (typeof entry) {
+        case "string":
+        case "number":
+        case "boolean":
+            return entry;
+    }
+    return entry === null ? null : renderDiagnostic(entry, plainFormatter(0));
+}
+
+function evaluate(value: unknown) {
+    while (typeof value === "function") {
+        value = value();
+    }
+    return value;
+}
+
+/**
+ * Render the values of a message as text and collect the fields that describe the message, for a format that writes
+ * structured records.
+ *
+ * Fields come from the dictionaries and flags that are message values, also when produced lazily or wrapped in a
+ * presentation such as {@link Diagnostic.weak}.  A dictionary inside a sequence, such as one dictionary per list item,
+ * describes one of several records, so its entries appear only in the text.
+ *
+ * Each lazy message value is evaluated once.  A lazy value inside another value is evaluated for the text and again
+ * for the fields.
+ */
+function structuredMessage(values: unknown[], formatter: Formatter) {
+    let originalValues = values;
+    let messageValues = values.map(evaluate);
+    const [only] = messageValues;
+    if (messageValues.length === 1 && Array.isArray(only) && presentationFor(only) === undefined) {
+        originalValues = only;
+        messageValues = only.map(evaluate);
+    }
+
+    // A sequence groups lists and trims strings, but not functions, so an evaluated result stays wrapped in a function
+    const text = renderDiagnostic(
+        originalValues.map((value, index) => (typeof value === "function" ? () => messageValues[index] : value)),
+        formatter,
+    );
+
+    const fields = new Map<string, unknown>();
+
+    const addFlags = (flags: unknown) => {
+        for (const flag of `${flags}`.split(" ")) {
+            if (flag !== "") {
+                fields.set(flag, true);
+            }
+        }
+    };
+
+    const addDictionary = (dictionary: object) => {
+        for (const [key, entry] of dictionary instanceof Map ? dictionary.entries() : Object.entries(dictionary)) {
+            if (Diagnostic.presentationOf(entry) === Diagnostic.Presentation.Flag) {
+                addFlags(valueFor(entry));
+            } else {
+                fields.set(`${key}`, fieldValue(entry));
+            }
+        }
+    };
+
+    const addMessageValue = (value: unknown) => {
+        while (true) {
+            const inner = valueFor(value);
+            switch (presentationFor(value)) {
+                case Diagnostic.Presentation.Dictionary:
+                    if (typeof inner === "object" && inner !== null) {
+                        addDictionary(inner);
+                    }
+                    return;
+
+                case Diagnostic.Presentation.Flag:
+                    addFlags(inner);
+                    return;
+
+                case Diagnostic.Presentation.List:
+                case Diagnostic.Presentation.Squash:
+                case Diagnostic.Presentation.Message:
+                case Diagnostic.Presentation.Via:
+                    return;
+
+                default:
+                    if (inner === value) {
+                        return;
+                    }
+                    value = evaluate(inner);
+            }
+        }
+    };
+
+    for (const value of messageValues) {
+        addMessageValue(value);
+    }
+
+    return { text, fields };
+}
+
+LogFormat.formats.json = function json(diagnostic: unknown, indents = 0) {
+    const plain = plainFormatter(indents);
+
+    return renderDiagnostic(diagnostic, {
+        ...plain,
+        message: ({ now, level, facility, values, origin }) => {
+            const { text, fields } = structuredMessage(values, plain);
+            return JSON.stringify({
+                time: now.toISOString(),
+                level: LogLevel[level],
+                facility,
+                origin: origin?.parent === undefined ? undefined : origin.name,
+                message: text,
+                ...Object.fromEntries([...fields].map(([key, value]) => [jsonFieldKey(key), value])),
+            });
+        },
+    });
 };
 
 const ANSI_CODES = {
