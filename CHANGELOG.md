@@ -16,6 +16,9 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 - @matter/node
     - Fix: A group invoke leaves the request object passed in unchanged
+    - Fix: `ColorControlServer` defaults `colorLoopDirection` to Decrement instead of Increment
+    - Fix: `ColorControlServer` starts MoveHue, EnhancedMoveHue and the color loop when the hue is at its minimum moving down or at its maximum moving up
+    - Fix: `ColorControlServer` continues a hue transition from the highest hue to the lowest and back without skipping a value
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
@@ -26,6 +29,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: The controller examples log only the discovery options when commissioning, not the passcode or network credentials
 
 - @matter/general
+    - Fix: `addValueWithOverflow` includes both `min` and `max` in the range, so one above `max` is `min`
     - Feature: `Logger.logPayloads`, also set by the `log.payloads` variable, leaves decrypted message payloads out of message logs when set to false
     - Feature: `Logger.redactSecrets`, also set by the `log.redactSecrets` variable, turns off the replacement of secret values in log output when set to false
     - Feature: `Network.interfacesChanged` reports interface and address changes, checked every 60 seconds while observed

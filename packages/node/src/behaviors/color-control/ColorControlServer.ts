@@ -441,8 +441,6 @@ export class ColorControlBaseServer extends ColorControlBase {
             owner: this,
             changePerS: effectiveRate,
             targetValue: targetHue,
-            calculateCyclicDistance: (current, target) =>
-                this.#getHueDistanceByDirection(current, target, direction, maxHue),
         });
     }
 
@@ -565,13 +563,6 @@ export class ColorControlBaseServer extends ColorControlBase {
             owner: this,
             changePerS: effectiveRate,
             targetValue,
-            calculateCyclicDistance: (current, target) =>
-                this.#getHueDistanceByDirection(
-                    current,
-                    target,
-                    stepMode === ColorControl.StepMode.Up ? ColorControl.Direction.Up : ColorControl.Direction.Down,
-                    maxHue,
-                ),
         });
     }
 
@@ -1610,26 +1601,27 @@ export class ColorControlBaseServer extends ColorControlBase {
 
     /** Calculate the hue distance depending on the direction and the current and target hue. */
     #getHueDistanceByDirection(currentHue: number, targetHue: number, direction: ColorControl.Direction, max: number) {
-        const distance = (targetHue > currentHue ? targetHue : max + targetHue + 1) - currentHue;
+        const span = max - MIN_HUE_VALUE + 1;
+        const distance = addValueWithOverflow(targetHue - currentHue, 0, 0, max - MIN_HUE_VALUE);
         if (distance === 0) {
             return 0;
         }
         if (direction === ColorControl.Direction.Up) {
             return distance;
         } else if (direction === ColorControl.Direction.Down) {
-            return -(max - distance);
+            return -(span - distance);
         }
         if (direction === ColorControl.Direction.Shortest) {
-            if (Math.abs(distance) > max / 2) {
-                return -(max - distance);
+            if (distance > span / 2) {
+                return -(span - distance);
             }
             return distance;
         }
         if (direction === ColorControl.Direction.Longest) {
-            if (Math.abs(distance) > max / 2) {
+            if (distance > span / 2) {
                 return distance;
             }
-            return -(max - distance);
+            return -(span - distance);
         }
         throw new ImplementationError(`Unknown direction: ${direction}`);
     }
@@ -1962,7 +1954,7 @@ export namespace ColorControlBaseServer {
         override colorLoopTime = 25;
         override colorLoopStartEnhancedHue = 8960;
         override colorLoopActive = ColorControl.ColorLoopActive.Inactive;
-        override colorLoopDirection = ColorControl.ColorLoopDirection.Increment;
+        override colorLoopDirection = ColorControl.ColorLoopDirection.Decrement;
 
         [Val.properties](endpoint: Endpoint) {
             // An undefined value means the endpoint does not support the attribute

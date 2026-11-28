@@ -93,7 +93,8 @@ export class Transitions<B extends Behavior> {
 
     /**
      * Calculate the distance between two values in a cyclic range. This is the default implementation only caring
-     * about normal upwards and downwards transitions.
+     * about normal upwards and downwards transitions.  The range includes `min` and `max`, and the value after `max` is
+     * `min`.
      */
     protected calculateCyclicDistance(
         currentValue: number,
@@ -102,16 +103,8 @@ export class Transitions<B extends Behavior> {
         min: number,
         max: number,
     ): number {
-        if (changePerS > 0) {
-            // We want to transition upwards to target value or to max and then from min to target value
-            if (currentValue > targetValue) {
-                return Math.abs(currentValue - max) + Math.abs(max - targetValue);
-            }
-        } else if (currentValue < targetValue) {
-            // We want to transition downwards to target value or to min and then from max to target value
-            return Math.abs(currentValue - min) + Math.abs(min - targetValue);
-        }
-        return Math.abs(currentValue - targetValue);
+        const change = changePerS > 0 ? targetValue - currentValue : currentValue - targetValue;
+        return addValueWithOverflow(change, 0, 0, max - min);
     }
 
     /**
@@ -162,7 +155,7 @@ export class Transitions<B extends Behavior> {
             if (distanceLeft === 0) {
                 return;
             }
-        } else if (min !== undefined && max !== undefined) {
+        } else if (!cyclic && min !== undefined && max !== undefined) {
             if ((changePerS < 0 && currentValue === min) || (changePerS > 0 && currentValue === max)) {
                 return;
             }
@@ -541,7 +534,11 @@ export class Transitions<B extends Behavior> {
         for (const prop of this) {
             const { name, currentValue } = prop;
 
-            const nextValue = Math.round(currentValue);
+            const { cyclic, min, max } = this.#config.properties[name] ?? {};
+            const nextValue =
+                cyclic && min !== undefined && max !== undefined
+                    ? addValueWithOverflow(Math.round(currentValue), 0, min, max)
+                    : Math.round(currentValue);
             if (state[name] !== nextValue && (nextValue === null || typeof nextValue === "number")) {
                 //logger.debug(this.#logPrefix, "Stepping", Diagnostic.strong(name), "to", nextValue);
                 changes[name] = nextValue as unknown as Transitions.StateOf<B>[Transitions.PropertyOf<B>];
@@ -776,7 +773,7 @@ export namespace Transitions {
         readonly max?: number | undefined;
 
         /**
-         * Is the property transitioning ina cyclic manner? means it overflows to the min value when it reaches the max
+         * Whether the property is cyclic: the value after `max` is `min`, and the value before `min` is `max`.
          */
         cyclic?: boolean;
     }
@@ -832,6 +829,8 @@ export namespace Transitions {
 
         /**
          * Invoked every time the transitioning value changes before committing the mutating transaction.
+         *
+         * The value may be fractional.  For a cyclic property it lies in the range `min` up to, but excluding, `max + 1`.
          */
         onStep?: (this: B, value: number) => MaybePromise<void>;
     }
