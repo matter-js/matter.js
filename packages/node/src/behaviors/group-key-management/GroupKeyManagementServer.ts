@@ -11,6 +11,7 @@ import { FieldElement } from "@matter/model";
 import {
     assertRemoteActor,
     Fabric,
+    FabricGroups,
     FabricManager,
     GroupMulticastPolicy,
     hasRemoteActor,
@@ -67,12 +68,14 @@ const fabricGroupsSyncRole = {};
 
 /**
  * Bring the key sets, the group key id map, the endpoint map and, given {@link multicastPolicies}, the multicast address
- * policies in the {@link FabricGroups} of every fabric in line with the entries of the fabric in {@link state}.
+ * policies in the {@link FabricGroups} of every fabric in line with the entries of that fabric in the committed key sets,
+ * key map and group table.
  *
  * Removes only entries that an earlier sync installed, as recorded in {@link synced}, so entries other code writes to
  * the {@link FabricGroups} directly, such as those of a controller fabric, stay.  Within one sync, additions come before
  * the maps that refer to them and removals after, so a group never maps to a key set the fabric does not hold.
- * Unchanged key sets keep their derived keys and their message reception state.
+ * Unchanged key sets keep their derived keys and their message reception state.  A fabric whose sync fails is logged and
+ * skipped; the other fabrics still sync, and the next sync retries it.
  */
 async function syncFabricGroups(
     fabrics: FabricManager,
@@ -80,86 +83,119 @@ async function syncFabricGroups(
     synced: Map<FabricIndex, GroupKeyManagementServer.SyncedEntries>,
     multicastPolicies?: GroupKeyManagementServer.MulticastPolicies,
 ) {
-    // A FabricIndex can be reused by a later fabric, whose FabricGroups the entries of the removed one do not describe
+    // A fabric being removed is no longer iterated, and its FabricIndex can be reused by a fabric its entries do not
+    // describe
+    const present = new Set([...fabrics].map(({ fabricIndex }) => fabricIndex));
     for (const fabricIndex of [...synced.keys()]) {
-        if (!fabrics.has(fabricIndex)) {
+        if (!present.has(fabricIndex)) {
             synced.delete(fabricIndex);
         }
     }
 
     // Read every source before the first await, so one sync applies one consistent committed state
     const state = deepCopy({ groupKeySets, groupKeyMap, groupTable });
-    const policiesOfFabric = new Map(
-        [...fabrics].map(({ fabricIndex }) => [fabricIndex, multicastPolicies?.(fabricIndex)]),
-    );
+    const policiesOfFabric = new Map([...present].map(fabricIndex => [fabricIndex, multicastPolicies?.(fabricIndex)]));
 
     for (const { fabricIndex, groups } of fabrics) {
-        const previous = synced.get(fabricIndex);
-
-        const policies = policiesOfFabric.get(fabricIndex);
-        for (const [groupId, policy] of policies ?? []) {
-            groups.setGroupMulticastPolicy(groupId, policy);
+        try {
+            await syncFabric(fabricIndex, groups, synced, {
+                keySets: state.groupKeySets
+                    .filter(entry => entry.fabricIndex === fabricIndex)
+                    .map(({ fabricIndex: _fabricIndex, ...keySet }) => keySet),
+                keyMap: new Map(
+                    state.groupKeyMap
+                        .filter(entry => entry.fabricIndex === fabricIndex)
+                        .map(({ groupId, groupKeySetId }) => [groupId, groupKeySetId]),
+                ),
+                groupTable: state.groupTable.filter(entry => entry.fabricIndex === fabricIndex),
+                policies: policiesOfFabric.get(fabricIndex),
+            });
+        } catch (error) {
+            logger.warn(`Failed to sync the group state of fabric ${fabricIndex}:`, error);
         }
-
-        const keySets = state.groupKeySets.filter(entry => entry.fabricIndex === fabricIndex);
-        for (const { fabricIndex: _fabricIndex, ...keySet } of keySets) {
-            if (!isDeepEqual(groups.keySets.asGroupKeySet(keySet.groupKeySetId), keySet, true)) {
-                await groups.setFromGroupKeySet(deepCopy(keySet));
-            }
-        }
-
-        const keyMap = new Map(
-            state.groupKeyMap
-                .filter(entry => entry.fabricIndex === fabricIndex)
-                .map(({ groupId, groupKeySetId }) => [groupId, groupKeySetId]),
-        );
-        const { groupKeyIdMap } = groups;
-        for (const [groupId, keySetId] of keyMap) {
-            groupKeyIdMap.set(groupId, keySetId);
-        }
-        for (const groupId of previous?.keyMapGroups ?? []) {
-            if (!keyMap.has(groupId)) {
-                groupKeyIdMap.delete(groupId);
-            }
-        }
-
-        const { endpoints } = groups;
-        const groupTable = state.groupTable.filter(entry => entry.fabricIndex === fabricIndex);
-        const tableGroups = new Set(groupTable.map(({ groupId }) => groupId));
-        for (const groupId of previous?.tableGroups ?? []) {
-            if (!tableGroups.has(groupId)) {
-                endpoints.delete(groupId);
-            }
-        }
-        for (const { groupId, endpoints: groupEndpoints } of groupTable) {
-            if (!isDeepEqual(endpoints.get(groupId), groupEndpoints)) {
-                endpoints.set(groupId, [...groupEndpoints]);
-            }
-        }
-
-        const keySetIds = new Set(keySets.map(({ groupKeySetId }) => groupKeySetId));
-        for (const keySetId of previous?.keySetIds ?? []) {
-            if (!keySetIds.has(keySetId)) {
-                groups.removeGroupKeySet(keySetId);
-            }
-        }
-
-        const policyGroups = policies === undefined ? previous?.policyGroups : new Set(policies.keys());
-        if (policies !== undefined) {
-            for (const groupId of previous?.policyGroups ?? []) {
-                if (!policies.has(groupId)) {
-                    groups.removeGroupMulticastPolicy(groupId);
-                }
-            }
-        }
-
-        synced.set(fabricIndex, {
-            keySetIds,
-            keyMapGroups: new Set(keyMap.keys()),
-            tableGroups,
-            policyGroups: policyGroups ?? new Set(),
-        });
     }
+}
+
+/** The {@link syncFabricGroups} step for one fabric. */
+async function syncFabric(
+    fabricIndex: FabricIndex,
+    groups: FabricGroups,
+    synced: Map<FabricIndex, GroupKeyManagementServer.SyncedEntries>,
+    {
+        keySets,
+        keyMap,
+        groupTable,
+        policies,
+    }: {
+        keySets: GroupKeyManagement.GroupKeySet[];
+        keyMap: Map<GroupId, number>;
+        groupTable: readonly { groupId: GroupId; endpoints: readonly EndpointNumber[] }[];
+        policies: Map<GroupId, GroupMulticastPolicy> | undefined;
+    },
+) {
+    const previous = synced.get(fabricIndex);
+    const current: GroupKeyManagementServer.SyncedEntries = {
+        keySetIds: new Set(keySets.map(({ groupKeySetId }) => groupKeySetId)),
+        keyMapGroups: new Set(keyMap.keys()),
+        tableGroups: new Set(groupTable.map(({ groupId }) => groupId)),
+        policyGroups: policies === undefined ? (previous?.policyGroups ?? new Set()) : new Set(policies.keys()),
+    };
+
+    // Record old and new entries before installing anything, so a later sync can remove every entry this one may have
+    // installed, even if this one fails halfway
+    synced.set(fabricIndex, {
+        keySetIds: new Set([...(previous?.keySetIds ?? []), ...current.keySetIds]),
+        keyMapGroups: new Set([...(previous?.keyMapGroups ?? []), ...current.keyMapGroups]),
+        tableGroups: new Set([...(previous?.tableGroups ?? []), ...current.tableGroups]),
+        policyGroups: new Set([...(previous?.policyGroups ?? []), ...current.policyGroups]),
+    });
+
+    for (const [groupId, policy] of policies ?? []) {
+        groups.setGroupMulticastPolicy(groupId, policy);
+    }
+
+    for (const keySet of keySets) {
+        if (!isDeepEqual(groups.keySets.asGroupKeySet(keySet.groupKeySetId), keySet, true)) {
+            await groups.setFromGroupKeySet(deepCopy(keySet));
+        }
+    }
+
+    const { groupKeyIdMap } = groups;
+    for (const [groupId, keySetId] of keyMap) {
+        groupKeyIdMap.set(groupId, keySetId);
+    }
+    for (const groupId of previous?.keyMapGroups ?? []) {
+        if (!keyMap.has(groupId)) {
+            groupKeyIdMap.delete(groupId);
+        }
+    }
+
+    const { endpoints } = groups;
+    for (const groupId of previous?.tableGroups ?? []) {
+        if (!current.tableGroups.has(groupId)) {
+            endpoints.delete(groupId);
+        }
+    }
+    for (const { groupId, endpoints: groupEndpoints } of groupTable) {
+        if (!isDeepEqual(endpoints.get(groupId), groupEndpoints)) {
+            endpoints.set(groupId, [...groupEndpoints]);
+        }
+    }
+
+    for (const keySetId of previous?.keySetIds ?? []) {
+        // Key set 0 is the IPK, which only the removal of the fabric removes
+        if (keySetId !== 0 && !current.keySetIds.has(keySetId)) {
+            groups.removeGroupKeySet(keySetId);
+        }
+    }
+
+    for (const groupId of previous?.policyGroups ?? []) {
+        if (!current.policyGroups.has(groupId)) {
+            groups.removeGroupMulticastPolicy(groupId);
+        }
+    }
+
+    synced.set(fabricIndex, current);
 }
 
 function withoutMulticastPolicy<T extends GroupKeyManagement.GroupKeySet>({
@@ -479,8 +515,11 @@ export class GroupKeyManagementServer extends GroupKeyManagementBase {
 
         const fabric = this.context.session.associatedFabric;
 
-        // We use the fabric group manager to retrieve the group key set because he also has the id 0 and is synced anyway
-        const groupKeySet = fabric.groups.keySets.asGroupKeySet(groupKeySetId);
+        // Key set 0 is the IPK, which only the fabric holds
+        const groupKeySet =
+            groupKeySetId === 0
+                ? fabric.groups.keySets.asGroupKeySet(groupKeySetId)
+                : this.#keySetOfFabric(fabric.fabricIndex, groupKeySetId);
         if (groupKeySet === undefined) {
             throw new StatusResponseError(`GroupKeySet ${groupKeySetId} not found`, Status.NotFound);
         }
@@ -496,6 +535,18 @@ export class GroupKeyManagementServer extends GroupKeyManagementBase {
                     : {}),
             },
         };
+    }
+
+    /** The key set {@link groupKeySetId} of the fabric in the state of the current transaction. */
+    #keySetOfFabric(fabricIndex: FabricIndex, groupKeySetId: number) {
+        const entry = this.state.groupKeySets.find(
+            entry => entry.fabricIndex === fabricIndex && entry.groupKeySetId === groupKeySetId,
+        );
+        if (entry === undefined) {
+            return undefined;
+        }
+        const { fabricIndex: _fabricIndex, ...keySet } = entry;
+        return keySet;
     }
 
     override keySetRemove({ groupKeySetId }: GroupKeyManagement.KeySetRemoveRequest) {

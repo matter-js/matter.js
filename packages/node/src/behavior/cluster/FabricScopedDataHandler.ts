@@ -76,7 +76,8 @@ function computeFabricScopedUpdate(
  * Sanitize fabric-scoped attributes for an already-active endpoint via {@link Endpoint.setStateOf}.
  *
  * Resolves once the change is committed and its change events are emitted.  The update is computed before the write
- * takes its lock, so a reactor that removed the same entries meanwhile makes the write change nothing.
+ * takes its lock: when a reactor removed the same entries meanwhile, the write changes nothing, and a change to the same
+ * attribute that another transaction commits meanwhile is overwritten.
  */
 async function sanitizeAttributeData(
     endpoint: Endpoint,

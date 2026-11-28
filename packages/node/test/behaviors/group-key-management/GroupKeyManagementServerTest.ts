@@ -10,7 +10,7 @@ import { ServerNode } from "#node/index.js";
 import { Bytes } from "@matter/general";
 import { causeMessagesOf, MockExchange, MockServerNode, MockSite } from "@matter/node/testing";
 import { FabricManager, ProtocolMocks } from "@matter/protocol";
-import { EndpointNumber, FabricIndex, GroupId, NodeId, Status } from "@matter/types";
+import { EndpointNumber, FabricIndex, GroupId, NodeId, Status, StatusResponseError } from "@matter/types";
 import { GroupKeyManagement } from "@matter/types/clusters/group-key-management";
 
 describe("GroupKeyManagementServer", () => {
@@ -426,16 +426,101 @@ describe("GroupKeyManagementServer", () => {
             const { node, exchange, groups } = await onlineNode({ device: undefined });
             await using _node = node;
 
-            await expect(
-                node.online({ exchange, command: true }, async agent =>
+            let error: unknown;
+            try {
+                await node.online({ exchange, command: true }, async agent =>
                     agent
                         .get(GroupKeyManagementServer)
                         .keySetWrite({ groupKeySet: { ...keySet, epochStartTime0: 0xffffffffffffffffn } }),
-                ),
-            ).rejectedWith(/EpochKey0 and EpochStartTime0 must be set/);
+                );
+            } catch (e) {
+                error = e;
+            }
+            expect(error).instanceOf(StatusResponseError);
+            expect(error).property("code", Status.InvalidCommand);
+            expect(error)
+                .property("message")
+                .match(/EpochKey0 and EpochStartTime0 must be set/);
 
             expect(node.stateOf(GroupKeyManagementServer).groupKeySets).deep.equals([]);
             expect(groups.keySets.forId(1)).undefined;
+        });
+
+        it("removes a key set that a failed sync installed once the state no longer has it", async () => {
+            const { node, exchange, groups } = await onlineNode({ device: undefined });
+            await using _node = node;
+            const setFromGroupKeySet = groups.setFromGroupKeySet.bind(groups);
+            groups.setFromGroupKeySet = async groupKeySet => {
+                if (groupKeySet.groupKeySetId === 2) {
+                    throw new Error("Key derivation failed");
+                }
+                return setFromGroupKeySet(groupKeySet);
+            };
+            await node.online({ exchange, command: true }, async agent => {
+                const gkm = agent.get(GroupKeyManagementServer);
+                await gkm.keySetWrite({ groupKeySet: keySet });
+                await gkm.keySetWrite({ groupKeySet: { ...keySet, groupKeySetId: 2 } });
+            });
+            expect(groups.keySets.forId(1)).not.undefined;
+            groups.setFromGroupKeySet = setFromGroupKeySet;
+
+            await node.online({ exchange, command: true }, agent =>
+                agent.get(GroupKeyManagementServer).keySetRemove({ groupKeySetId: 1 }),
+            );
+
+            expect(groups.keySets.forId(1)).undefined;
+        });
+
+        it("syncs the other fabrics when the sync of one fabric fails", async () => {
+            const { node, fabricIndex, groups } = await onlineNode({ device: undefined });
+            await using _node = node;
+            const other = await node.addFabric();
+            const otherGroups = node.env.get(FabricManager).for(other.fabricIndex).groups;
+            groups.setFromGroupKeySet = async () => {
+                throw new Error("Key derivation failed");
+            };
+
+            await node.setStateOf(GroupKeyManagementServer, {
+                groupKeySets: [
+                    { ...keySet, fabricIndex },
+                    { ...keySet, fabricIndex: other.fabricIndex },
+                ],
+            });
+
+            expect(otherGroups.keySets.forId(1)).not.undefined;
+        });
+
+        it("keeps removing key sets after the IPK key set leaves the state", async () => {
+            const { node, fabricIndex, groups } = await onlineNode({ device: undefined });
+            await using _node = node;
+            const write = (...ids: number[]) =>
+                node.setStateOf(GroupKeyManagementServer, {
+                    groupKeySets: ids.map(groupKeySetId => ({ ...keySet, groupKeySetId, fabricIndex })),
+                });
+
+            await write(0);
+            await write();
+            await write(1);
+            await write();
+
+            expect(groups.keySets.forId(0)).not.undefined;
+            expect(groups.keySets.forId(1)).undefined;
+        });
+
+        it("reads a key set that the same transaction writes and not one it removes", async () => {
+            const { node, exchange } = await onlineNode({ device: undefined });
+            await using _node = node;
+
+            await node.online({ exchange, command: true }, async agent => {
+                const gkm = agent.get(GroupKeyManagementServer);
+                await gkm.keySetWrite({ groupKeySet: keySet });
+                const { groupKeySet } = gkm.keySetRead({ groupKeySetId: 1 });
+                expect(groupKeySet).deep.includes({ groupKeySetId: 1, epochKey0: null });
+                expect(groupKeySet).not.property("fabricIndex");
+
+                await gkm.keySetRemove({ groupKeySetId: 1 });
+                expect(() => gkm.keySetRead({ groupKeySetId: 1 })).throws(/GroupKeySet 1 not found/);
+            });
         });
 
         it("drops stored key sets of a fabric that no longer exists when going online", async () => {

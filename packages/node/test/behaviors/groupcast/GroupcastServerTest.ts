@@ -752,13 +752,14 @@ describe("GroupcastServer", () => {
                 agent.get(GroupKeyManagementServer).state.groupTable = [];
             });
             await MockTime.yield3();
+            await MockTime.yield3();
 
             const remaining = node.stateOf(GroupcastServer).membership.filter(m => m.fabricIndex === fi);
             expect(remaining).to.have.length(0);
             expect(node.stateOf(AccessControlServer).auxiliaryAcl?.filter(e => e.fabricIndex === fi)).to.have.length(0);
         });
 
-        it("keeps auxiliary ACLs at the committed membership when an older change notification arrives late", async () => {
+        it("removes auxiliary ACLs of a membership change whose storage commit fails", async () => {
             await using node = await createGroupcastNode();
             const fabric = await node.addFabric();
             const fi = fabric.fabricIndex;
@@ -774,25 +775,25 @@ describe("GroupcastServer", () => {
                     mcastAddrPolicy: Groupcast.MulticastAddrPolicy.IanaAddr,
                 }),
             );
-            const joinedMembership = node.stateOf(GroupcastServer).membership.map(m => ({
-                groupId: m.groupId,
-                endpoints: [...(m.endpoints ?? [])],
-                keySetId: m.keySetId,
-                hasAuxiliaryAcl: m.hasAuxiliaryAcl,
-                mcastAddrPolicy: m.mcastAddrPolicy,
-                fabricIndex: m.fabricIndex,
-            }));
-            await node.online({ exchange, command: true }, agent =>
-                agent.get(GroupcastServer).leaveGroup({ groupId: GroupId(0x0001) }),
-            );
-            await MockTime.yield3();
-            expect(node.stateOf(AccessControlServer).auxiliaryAcl?.filter(e => e.fabricIndex === fi)).to.have.length(0);
+            expect(node.stateOf(AccessControlServer).auxiliaryAcl?.filter(e => e.fabricIndex === fi)).to.have.length(1);
 
-            await node.act(agent => {
-                node.eventsOf(GroupcastServer).membership$Changed.emit(joinedMembership, [], agent.context);
-            });
+            await expect(
+                node.online({ exchange, command: true }, async agent => {
+                    agent.context.transaction.addParticipants({
+                        toString: () => "failing storage",
+                        commit2: () => {
+                            throw new Error("Storage write failed");
+                        },
+                    });
+                    await agent.get(GroupcastServer).configureAuxiliaryAcl({
+                        groupId: GroupId(0x0001),
+                        useAuxiliaryAcl: false,
+                    });
+                }),
+            ).rejected;
             await MockTime.yield3();
 
+            expect(node.stateOf(GroupcastServer).membership[0].hasAuxiliaryAcl).equals(false);
             expect(node.stateOf(AccessControlServer).auxiliaryAcl?.filter(e => e.fabricIndex === fi)).to.have.length(0);
         });
 
@@ -1042,6 +1043,8 @@ describe("GroupcastServer", () => {
             await node.online({ exchange, command: true }, agent =>
                 agent.get(GroupKeyManagementServer).removeEndpoint(realFabric, EndpointNumber(1)),
             );
+            await MockTime.yield3();
+            await MockTime.yield3();
             await MockTime.yield3();
 
             const gc = node.stateOf(GroupcastServer);

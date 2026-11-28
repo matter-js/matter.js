@@ -7,6 +7,7 @@
 import { ActionContext } from "#behavior/context/ActionContext.js";
 import { AccessControlServer } from "#behaviors/access-control";
 import { GroupKeyManagementServer } from "#behaviors/group-key-management";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { NodeLifecycle } from "#node/NodeLifecycle.js";
 import {
     Bytes,
@@ -81,6 +82,44 @@ const groupPropertiesStructFS = DatatypeElement(
  */
 const DEFAULT_TESTING_DURATION_SECONDS = 60;
 
+/** Role of the transaction participant that emits the auxiliary ACL entries once the transaction ends. */
+const auxAclEmitRole = {};
+
+/**
+ * Compute the auxiliary ACL entries of {@link membership} and emit them via {@link auxAcl} so AccessControlServer
+ * updates.  The context identifies the administrating actor in the AuxiliaryAccessUpdated event.
+ */
+function emitAuxAcl(
+    endpoint: Endpoint,
+    auxAcl: AccessControlServer.AuxAclObservable,
+    membership: Immutable<Groupcast.Membership[]>,
+    context: ActionContext,
+) {
+    if (!endpoint.behaviors.has(AccessControlServer)) return;
+    // Auxiliary entries grant Operate per listener endpoint (core§11.27.10); sender-only memberships get none
+    const entries = new Array<AccessControlTypes.AccessControlEntry>();
+    for (const m of membership) {
+        const { endpoints } = m;
+        if (!m.hasAuxiliaryAcl || endpoints === undefined || endpoints.length === 0) {
+            continue;
+        }
+        entries.push({
+            privilege: AccessControlTypes.AccessControlEntryPrivilege.Operate,
+            authMode: AccessControlTypes.AccessControlEntryAuthMode.Group,
+            subjects: [NodeId(BigInt(m.groupId))],
+            targets: endpoints.map(ep => ({
+                cluster: null,
+                endpoint: ep,
+                deviceType: null,
+            })),
+            auxiliaryType: AccessControlTypes.AccessControlAuxiliaryType.Groupcast,
+            fabricIndex: m.fabricIndex,
+        });
+    }
+
+    auxAcl.emit(entries, context);
+}
+
 // Listener and Sender meet the Root Node GroupcastListenerCond/GroupcastSenderCond of Matter 1.6.1, and PerGroup keeps
 // groups created through the Groups cluster on their per-group address as the migration to Groupcast requires
 const GroupcastBase = GroupcastBehavior.with("Listener", "Sender", "PerGroup");
@@ -153,14 +192,14 @@ export class GroupcastServer extends GroupcastBase {
                         ]),
                 ),
         );
-        this.reactTo(this.events.membership$Changed, this.#emitCommittedAuxAcl);
-
-        // A derive that changes the membership emits again after its commit
-        this.#emitCommittedAuxAcl();
+        this.reactTo(this.events.membership$Changing, this.#emitAuxAclAfterCommit);
 
         // Membership is a derived-overwrite cache: fabric-scoping keeps it persisted, but #deriveMembership rebuilds
         // it from its sources on every input change, so the stored copy is never authoritative and cannot diverge.
         this.#deriveMembership();
+
+        // A derive that leaves the membership unchanged emits nothing, but the entries must reach the access control list
+        emitAuxAcl(this.endpoint, this.internal.auxAcl, this.state.membership, this.context);
 
         this.reactTo(fabrics.events.added, this.#handleFabricAdded, { offline: true });
         this.reactTo(fabrics.events.deleted, this.#handleFabricDeleted, { offline: true });
@@ -589,7 +628,7 @@ export class GroupcastServer extends GroupcastBase {
             return;
         }
         // State writes use this reactor's own locked transaction; the writer's online context is recorded only so the
-        // AuxiliaryAccessUpdated event that follows the commit names the administering node
+        // AuxiliaryAccessUpdated event that follows the transaction names the administering node
         if (actorContext !== undefined) {
             this.internal.auxAclActors.set(this.context.transaction, actorContext);
         }
@@ -735,19 +774,31 @@ export class GroupcastServer extends GroupcastBase {
     }
 
     /**
-     * Emit the auxiliary ACL entries of the committed membership.  Reacts after the commit, so a rolled back membership
-     * change never reaches the access control list.  Reads the committed membership rather than the notified value,
-     * because a newer commit can finish while an older change notification is still dispatching.
+     * Emit the auxiliary ACL entries of the committed membership once the current transaction ends, whatever its
+     * outcome.  The membership is read at that moment:
+     *
+     * - after a rollback it is the unchanged membership, so the change never reaches the access control list
+     * - after a storage failure in commit phase two it is the new membership, although no change event is emitted
+     * - an older transaction that ends later never restores entries that a newer one removed
      */
-    #emitCommittedAuxAcl(
-        _membership?: readonly Groupcast.Membership[],
-        _previous?: readonly Groupcast.Membership[],
-        context: ActionContext = this.context,
-    ) {
-        this.#emitAuxAcl(
-            this.endpoint.stateOf(GroupcastBehavior).membership,
-            this.internal.auxAclActors.get(context.transaction) ?? context,
-        );
+    #emitAuxAclAfterCommit() {
+        const { transaction } = this.context;
+        if (transaction.getParticipant(auxAclEmitRole) !== undefined) {
+            return;
+        }
+
+        const { endpoint, internal, context } = this;
+        transaction.addParticipants({
+            role: auxAclEmitRole,
+            toString: () => `${endpoint}.groupcast.auxiliaryAcl`,
+            conclusion: () =>
+                emitAuxAcl(
+                    endpoint,
+                    internal.auxAcl,
+                    endpoint.stateOf(GroupcastBehavior).membership,
+                    internal.auxAclActors.get(transaction) ?? context,
+                ),
+        });
     }
 
     /**
@@ -786,36 +837,6 @@ export class GroupcastServer extends GroupcastBase {
         gkm.state.groupKeyMap = gkm.state.groupKeyMap.filter(
             e => !(e.fabricIndex === fabricIndex && e.groupId === groupId),
         );
-    }
-
-    /**
-     * Compute the auxiliary ACL entries of {@link membership} and emit them via the observable so AccessControlServer
-     * updates.  The context identifies the administrating actor in the AuxiliaryAccessUpdated event.
-     */
-    #emitAuxAcl(membership: Immutable<Groupcast.Membership[]>, context: ActionContext) {
-        if (!this.endpoint.behaviors.has(AccessControlServer)) return;
-        // Auxiliary entries grant Operate per listener endpoint (core§11.27.10); sender-only memberships get none
-        const entries = new Array<AccessControlTypes.AccessControlEntry>();
-        for (const m of membership) {
-            const { endpoints } = m;
-            if (!m.hasAuxiliaryAcl || endpoints === undefined || endpoints.length === 0) {
-                continue;
-            }
-            entries.push({
-                privilege: AccessControlTypes.AccessControlEntryPrivilege.Operate,
-                authMode: AccessControlTypes.AccessControlEntryAuthMode.Group,
-                subjects: [NodeId(BigInt(m.groupId))],
-                targets: endpoints.map(ep => ({
-                    cluster: null,
-                    endpoint: ep,
-                    deviceType: null,
-                })),
-                auxiliaryType: AccessControlTypes.AccessControlAuxiliaryType.Groupcast,
-                fabricIndex: m.fabricIndex,
-            });
-        }
-
-        this.internal.auxAcl.emit(entries, context);
     }
 
     /**
@@ -902,7 +923,7 @@ export namespace GroupcastServer {
 
         /**
          * The online context of the writer whose change a reactor derives in its own transaction, so the
-         * AuxiliaryAccessUpdated event after that transaction commits names the administering node.
+         * AuxiliaryAccessUpdated event after that transaction ends names the administering node.
          */
         auxAclActors = new WeakMap<Transaction, ActionContext>();
 
