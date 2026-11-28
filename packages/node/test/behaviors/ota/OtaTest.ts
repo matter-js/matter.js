@@ -36,6 +36,7 @@ import {
     ImplementationError,
     InternalError,
     MaybePromise,
+    MemoryBlobStorageDriver,
     Millis,
     Minutes,
     MockFetch,
@@ -47,9 +48,13 @@ import {
 } from "@matter/general";
 import { MockSite, subscribedPeer } from "@matter/node/testing";
 import {
+    BdxClient,
+    BdxMessenger,
     BdxProtocol,
     BdxSession,
+    BdxStatusResponseError,
     ClientSubscriptions,
+    ExchangeManager,
     FabricAuthority,
     FileDesignator,
     NodeSession,
@@ -59,11 +64,12 @@ import {
     PeerAddress,
     PersistedFileDesignator,
     RebootResubscribeArmer,
+    ScopedStorage,
     SecureSession,
     SessionManager,
     SustainedSubscription,
 } from "@matter/protocol";
-import { FabricIndex, NodeId, VendorId } from "@matter/types";
+import { BDX_PROTOCOL_ID, BdxStatusCode, FabricIndex, NodeId, VendorId } from "@matter/types";
 import { OtaSoftwareUpdateProvider } from "@matter/types/clusters/ota-software-update-provider";
 import { OtaSoftwareUpdateRequestor } from "@matter/types/clusters/ota-software-update-requestor";
 import {
@@ -3504,15 +3510,28 @@ describe("Ota", () => {
              * Commissions a second device with an OTA requestor into the controller and subscribes to it.  Returns the
              * peer address of its node, the requestor endpoint the manager announces its updates to, a function that
              * adds a consent for it, and a function that closes the device, so it answers nothing any more.
+             *
+             * `otaImage` is the image the device must receive when it applies an update, and `applyUpdatePromise`
+             * resolves when it did.  A download of the device waits for `holdDownload` before its ReceiveInit.
              */
-            async function addSecondDevice() {
+            async function addSecondDevice(otaImage?: TestOtaImageResult, holdDownload?: Promise<void>) {
+                const secondRequestor = InstrumentedOtaRequestorServer(
+                    {},
+                    otaImage && {
+                        expectedOtaImage: Bytes.of(otaImage.image),
+                        expectedSoftwareVersion: otaImage.updateInfo.softwareVersion,
+                    },
+                );
+                class SecondOtaRequestorServer extends secondRequestor.TestOtaRequestorServer {
+                    override async getDownloadLocation() {
+                        if (this.state.updateState === OtaSoftwareUpdateRequestor.UpdateState.Downloading) {
+                            await holdDownload;
+                        }
+                        return super.getDownloadLocation();
+                    }
+                }
                 const second = await ota.site.addDevice({
-                    parts: [
-                        {
-                            id: "ota-requestor",
-                            type: OtaRequestorEndpoint.with(InstrumentedOtaRequestorServer({}).TestOtaRequestorServer),
-                        },
-                    ],
+                    parts: [{ id: "ota-requestor", type: OtaRequestorEndpoint.with(SecondOtaRequestorServer) }],
                 });
                 const { passcode, discriminator } = second.state.commissioning;
                 const node = await MockTime.resolve(
@@ -3523,6 +3542,7 @@ describe("Ota", () => {
                 const secondAddress = PeerAddress(node.peerAddress!);
                 return {
                     peerAddress: secondAddress,
+                    applyUpdatePromise: secondRequestor.applyUpdatePromise,
                     requestor: node.endpoints.for(second.parts.get("ota-requestor")!.number),
                     consentTo: (targetSoftwareVersion: number) =>
                         ota.otaProvider.act(agent =>
@@ -6286,6 +6306,136 @@ describe("Ota", () => {
                 });
             }).timeout(10_000);
         }
+
+        // The update storage holds the images for all requestors, so an offer only lets the requestor read that image
+        for (const { what, upload, designator, status } of [
+            {
+                what: "sends the offered image into the update storage",
+                upload: true,
+                designator: (offered: string) => offered,
+                status: BdxStatusCode.UnexpectedMessage,
+            },
+            {
+                what: "sends a new file into the update storage",
+                upload: true,
+                designator: () => "ota/injected",
+                status: BdxStatusCode.UnexpectedMessage,
+            },
+            {
+                what: "reads a stored image it was not offered",
+                upload: false,
+                designator: (offered: string) => offered.replace(/\.1$/, ".2"),
+                status: BdxStatusCode.FileDesignatorUnknown,
+            },
+        ]) {
+            it(`refuses a requestor that ${what} after an offer`, async () => {
+                const ota = await initSiteWithoutTestImages();
+                const { otaProvider, provider } = ota;
+                await using _localSite = ota.site;
+
+                const otaImage = await ota.storeImage(1, "prod");
+                const notOffered = await ota.storeImage(2, "prod");
+                ota.expectImage(otaImage);
+                await ota.forceUpdate(1);
+                await MockTime.resolve(provider.queryImageAnsweredPromise);
+                const [answer] = provider.queryImageResponses;
+                expect(answer.imageUri?.startsWith("bdx://")).equals(true);
+                const offered = answer.imageUri!.split("/").slice(3).join("/");
+                expect(offered.endsWith(".1")).equals(true);
+
+                const [session] = ota.device.env.get(SessionManager).sessions;
+                const exchange = ota.device.env
+                    .get(ExchangeManager)
+                    .initiateExchangeForSession(session, BDX_PROTOCOL_ID);
+                const local = new PersistedFileDesignator(
+                    "local",
+                    new ScopedStorage(new MemoryBlobStorageDriver(), ["requestor"], "ota"),
+                );
+                await local.writeFromStream(streamFromBytes(new Uint8Array(1024).fill(0x55)));
+                const options = {
+                    fileDesignator: local,
+                    transferFileDesignator: new FileDesignator(designator(offered)),
+                };
+                const client = upload
+                    ? BdxClient.asSender(new BdxMessenger(exchange), options)
+                    : BdxClient.asReceiver(new BdxMessenger(exchange), options);
+
+                const error = await MockTime.resolve(
+                    client.processTransfer().then(
+                        () => undefined,
+                        (e: unknown) => e,
+                    ),
+                );
+                await exchange.close();
+                expect(error).instanceOf(BdxStatusResponseError).with.property("protocolStatusCode", status);
+
+                const bytesOf = async (file: PersistedFileDesignator) =>
+                    Bytes.of(new Uint8Array(await (await file.openBlob()).arrayBuffer()));
+                const stored = await otaProvider.act(async agent => {
+                    const storage = agent.get(SoftwareUpdateManager).storage;
+                    const fileOf = (designator: string) =>
+                        new PersistedFileDesignator(designator.slice("ota/".length), storage);
+                    return {
+                        injected: await fileOf("ota/injected").exists(),
+                        image: await bytesOf(fileOf(offered)),
+                        notOffered: await bytesOf(fileOf(offered.replace(/\.1$/, ".2"))),
+                    };
+                });
+                expect(stored.injected).equals(false);
+                expect(Bytes.areEqual(stored.image, Bytes.of(otaImage.image))).equals(true);
+                expect(Bytes.areEqual(stored.notOffered, Bytes.of(notOffered.image))).equals(true);
+                expect(Bytes.areEqual(await bytesOf(local), new Uint8Array(1024).fill(0x55))).equals(true);
+
+                // The requestor's own download of the offered image still works
+                await MockTime.resolve(ota.requestor.applyUpdatePromise);
+            }).timeout(10_000);
+        }
+
+        // Characterization test
+        it("downloads the offered image to two requestors at the same time", async () => {
+            const ota = await initSiteWithoutTestImages();
+            const { otaProvider, provider } = ota;
+            await using _localSite = ota.site;
+
+            const otaImage = await ota.storeImage(1, "prod");
+            ota.expectImage(otaImage);
+            const firstStarted = createPromise<void>();
+            const other = await ota.addSecondDevice(otaImage, firstStarted.promise);
+
+            const firstPeer = PeerAddress(ota.peerAddress).toString();
+            const sessions = await otaProvider.act(agent => {
+                const sessions = { running: 0, maxRunning: 0, peers: new Set<string>() };
+                const bdx = agent.get(SoftwareUpdateManager).env.get(BdxProtocol);
+                bdx.sessionStarted.on(session => {
+                    const peer = PeerAddress(session.peerAddress).toString();
+                    sessions.peers.add(peer);
+                    sessions.maxRunning = Math.max(sessions.maxRunning, ++sessions.running);
+                    if (peer === firstPeer) {
+                        firstStarted.resolver();
+                    }
+                });
+                bdx.sessionClosed.on(() => {
+                    sessions.running--;
+                });
+                return sessions;
+            });
+
+            // The second device gets its offer first and holds its download until the first device's transfer runs;
+            // announced directly because the manager announces one queued update at a time
+            await other.consentTo(1);
+            await MockTime.resolve(
+                otaProvider.act(agent =>
+                    agent.get(SoftwareUpdateManager).internal.announcements!.announceOtaProvider(other.requestor),
+                ),
+            );
+            await MockTime.resolve(provider.queryImageAnsweredPromise);
+            await ota.forceUpdate(1);
+            await MockTime.resolve(Promise.all([ota.requestor.applyUpdatePromise, other.applyUpdatePromise]));
+
+            expect(sessions.peers.size).equals(2);
+            expect(sessions.maxRunning).equals(2);
+            await other.close();
+        }).timeout(20_000);
 
         it("reports Querying for an offer once the consent it waited for is granted", async () => {
             const ota = await initSiteWithoutTestImages({ requireConsent: true, lateConsent: "recorded-again" });

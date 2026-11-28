@@ -1514,6 +1514,88 @@ describe("BdxTest", () => {
             });
         });
 
+        describe("scope restrictions", () => {
+            it("rejects a SendInit on a scope that allows only ReceiveInit", async () => {
+                const data = crypto.randomBytes(100);
+
+                let fd: PersistedFileDesignator;
+                await bdxTransfer({
+                    prepare: async (clientStorage, _serverStorage, messenger) => {
+                        fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(clientStorage, "data", data);
+
+                        return {
+                            bdxClient: BdxClient.asSender(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.SendInit,
+                            serverLimits: { allowedInitMessages: [BdxMessageType.ReceiveInit] },
+                        };
+                    },
+                    validate: async (_clientStorage, serverStorage, { serverExchangeData, clientError }) => {
+                        expect(clientError instanceof BdxStatusResponseError).equals(true);
+                        expect(clientError.protocolStatusCode).equals(BdxStatusCode.UnexpectedMessage);
+
+                        expect(serverExchangeData).length(1);
+                        expect(serverExchangeData[0].type).equals(SecureMessageType.StatusReport);
+                        expect(serverExchangeData[0].data.protocolStatus).equals(BdxStatusCode.UnexpectedMessage);
+
+                        expect(serverStorage.blobDriver.has(serverStorage.baseContexts, fd.blobName)).equals(false);
+                    },
+                });
+            });
+
+            it("rejects a ReceiveInit for an existing file that is not in the enabled file designators", async () => {
+                const data = crypto.randomBytes(100);
+
+                let fd: PersistedFileDesignator;
+                await bdxTransfer({
+                    prepare: async (clientStorage, serverStorage, messenger) => {
+                        fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(serverStorage, "data", data);
+
+                        return {
+                            bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                            serverLimits: { fileDesignators: ["ota/other"] },
+                        };
+                    },
+                    validate: async (clientStorage, _serverStorage, { serverExchangeData, clientError }) => {
+                        expect(clientError instanceof BdxStatusResponseError).equals(true);
+                        expect(clientError.protocolStatusCode).equals(BdxStatusCode.FileDesignatorUnknown);
+
+                        expect(serverExchangeData).length(1);
+                        expect(serverExchangeData[0].data.protocolStatus).equals(BdxStatusCode.FileDesignatorUnknown);
+
+                        expect(clientStorage.blobDriver.has(clientStorage.baseContexts, fd.blobName)).equals(false);
+                    },
+                });
+            });
+
+            it("transfers an enabled file with an allowed Init message", async () => {
+                const data = crypto.randomBytes(100);
+
+                let fd: PersistedFileDesignator;
+                await bdxTransfer({
+                    prepare: async (clientStorage, serverStorage, messenger) => {
+                        fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(serverStorage, "data", data);
+
+                        return {
+                            bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                            serverLimits: {
+                                allowedInitMessages: [BdxMessageType.ReceiveInit],
+                                fileDesignators: [fd.text],
+                            },
+                        };
+                    },
+                    validate: async (clientStorage, _serverStorage, { clientError }) => {
+                        expect(clientError).equals(undefined);
+                        expect(readBlob(clientStorage, fd.blobName)).deep.equals(data);
+                    },
+                });
+            });
+        });
+
         it("Request a file from peer that is larger than the data", async () => {
             const data = crypto.randomBytes(100);
 

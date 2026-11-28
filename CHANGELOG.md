@@ -16,9 +16,11 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 - @matter/node
     - Fix: A group invoke leaves the request object passed in unchanged
+    - Fix: The OTA provider lets a requestor only download the image it offered, and no longer write into the update storage
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
+    - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to one transfer direction and to listed files
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it

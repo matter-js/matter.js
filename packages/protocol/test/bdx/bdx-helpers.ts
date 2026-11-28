@@ -1,4 +1,3 @@
-import { BdxSessionConfiguration } from "#bdx/BdxSessionConfiguration.js";
 import {
     BdxClient,
     BdxMessage,
@@ -90,7 +89,7 @@ export async function bdxTransfer(params: {
     ) => MaybePromise<{
         bdxClient: BdxClient;
         expectedInitialMessageType: BdxMessageType;
-        serverLimits?: BdxSessionConfiguration.Config;
+        serverLimits?: BdxProtocol.Config;
     }>;
     validate: (
         clientStorage: ScopedStorage,

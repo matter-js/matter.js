@@ -54,6 +54,16 @@ export class BdxProtocol implements ProtocolHandler {
         return `${peer.toString()}-${scope}`;
     }
 
+    /**
+     * Allows `peer` to start BDX transfers on files in the scope of `storage`.
+     *
+     * Without {@link BdxProtocol.Config.allowedInitMessages} and {@link BdxProtocol.Config.fileDesignators} the peer
+     * may read and write every file in the scope. Restrict both when the peer only needs one transfer direction or
+     * one file, for example an OTA requestor that downloads one image.
+     *
+     * Returns false when `storage` or `config` differ from the registration of a transfer of this peer in this scope
+     * that is still running. Without a running transfer the new registration replaces the old one.
+     */
     enablePeerForScope(peer: PeerAddress, storage: ScopedStorage, config?: BdxProtocol.Config) {
         const peerScopeStr = this.#peerScopeKey(peer, storage.scope);
         const peerDetails = this.#peerScopes.get(peerScopeStr);
@@ -136,7 +146,25 @@ export class BdxProtocol implements ProtocolHandler {
                         );
                     }
 
-                    const { messageTimeout, additionalMrpDelay, ...sessionConfig } = config ?? {};
+                    const {
+                        messageTimeout,
+                        additionalMrpDelay,
+                        allowedInitMessages,
+                        fileDesignators,
+                        ...sessionConfig
+                    } = config ?? {};
+                    if (allowedInitMessages !== undefined && !allowedInitMessages.includes(initMessageType)) {
+                        throw new BdxError(
+                            `${BdxMessageType[initMessageType]} is not allowed for BDX file designator "${fd.text}"`,
+                            BdxStatusCode.UnexpectedMessage,
+                        );
+                    }
+                    if (fileDesignators !== undefined && !fileDesignators.includes(fd.text)) {
+                        throw new BdxError(
+                            `BDX file designator "${fd.text}" is not enabled for this peer`,
+                            BdxStatusCode.FileDesignatorUnknown,
+                        );
+                    }
                     if (additionalMrpDelay !== undefined) {
                         exchange.peerAdditionalMrpDelay = additionalMrpDelay;
                     }
@@ -160,7 +188,8 @@ export class BdxProtocol implements ProtocolHandler {
                     BdxError.accept(error);
                     await (messenger ?? new BdxMessenger(exchange)).sendError(error.code);
 
-                    logger.warn(`BDX session failed with error:`, error);
+                    // A peer can repeat a refused transfer, so this does not log at warn
+                    logger.info(`BDX session failed with error:`, error);
                     return;
                 }
                 break;
@@ -221,5 +250,23 @@ export namespace BdxProtocol {
          * Applies for the life of the exchange only, so it needs no teardown when the transfer ends.
          */
         additionalMrpDelay?: Duration;
+
+        /**
+         * Init messages the peer may start a transfer with: {@link BdxMessageType.ReceiveInit} to read a file,
+         * {@link BdxMessageType.SendInit} to write one. Any other Init message is answered with UNEXPECTED_MESSAGE.
+         * Both are allowed when not set.
+         *
+         * @see {@link MatterSpecification.v161.Core} § 11.22.5.1, § 11.22.3.2
+         */
+        allowedInitMessages?: (BdxMessageType.SendInit | BdxMessageType.ReceiveInit)[];
+
+        /**
+         * Complete file designators (`<scope>/<name>`, as {@link FileDesignator.text} renders them) the peer may
+         * transfer. Any other designator is answered with FILE_DESIGNATOR_UNKNOWN. Every file in the scope is allowed
+         * when not set.
+         *
+         * @see {@link MatterSpecification.v161.Core} § 11.22.3.2
+         */
+        fileDesignators?: string[];
     }
 }

@@ -25,6 +25,7 @@ import {
     PeerAddress,
     ScopedStorage,
 } from "@matter/protocol";
+import { BdxMessageType } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 import { OtaSoftwareUpdateProvider } from "@matter/types/clusters/ota-software-update-provider";
 import { OtaSoftwareUpdateProviderBehavior } from "./OtaSoftwareUpdateProviderBehavior.js";
@@ -254,6 +255,9 @@ export class OtaSoftwareUpdateProviderServer extends OtaSoftwareUpdateProviderBe
             const bdxProtocol = this.env.get(BdxProtocol);
             if (
                 !bdxProtocol.enablePeerForScope(peerAddress, this.updateStorage, {
+                    // The requestor only downloads the offered image; the update storage is shared by all requestors
+                    allowedInitMessages: [BdxMessageType.ReceiveInit],
+                    fileDesignators: [fileDesignator.text],
                     preferredDriverModes: [Flow.DriverMode.ReceiverDrive],
                     // That's also the default but especially stated for OTA, but let's set it explicitly
                     messageTimeout: Minutes(5),
