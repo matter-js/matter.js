@@ -25,7 +25,9 @@ import {
 } from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxMessageType, SecureMessageType } from "@matter/types";
 
-type MessageRecords = { type: BdxMessageType | SecureMessageType.StatusReport; data: any };
+const logger = Logger.get("bdx-helpers");
+
+export type MessageRecords = { type: BdxMessageType | SecureMessageType.StatusReport; data: any };
 
 /**
  * One log call captured by {@link captureLogs}: the facility name, the exact arguments passed to it, and `text` — the
@@ -107,12 +109,18 @@ export async function bdxTransfer(params: {
     clientExchangeManipulator?: (message: Message) => Message;
     serverExchangeManipulator?: (message: Message) => Message;
 
-    /** Called with the responder's session as it starts, which is before it negotiates the transfer. */
+    /**
+     * Called with the responder's session as it starts, which is before it negotiates the transfer.
+     *
+     * `repeatInit` delivers the Init message once more, on a new exchange of the same peer, and resolves with the first
+     * message the responder sends on that exchange.
+     */
     observeResponder?: (
         session: BdxSession,
         bdxProtocol: BdxProtocol,
         storage: ScopedStorage,
         config: BdxProtocol.Config,
+        repeatInit: () => Promise<MessageRecords>,
     ) => void;
     /** Called after the peer is enabled for the server scope and before the Init message reaches the server. */
     beforeInit?: (
@@ -174,6 +182,7 @@ export async function bdxTransfer(params: {
     expect(clientExchangeData[0].type).equals(expectedInitialMessageType);
 
     const bdxProtocol = new BdxProtocol();
+    const repeatedExchanges = new Array<RecordingExchange>();
     const peer = (receivingExchange.session as SecureSession).peerAddress;
     // Most transfers here start with a SendInit; a test that sets allowedInitMessages, even to undefined, decides
     const serverConfig: BdxProtocol.Config =
@@ -183,7 +192,18 @@ export async function bdxTransfer(params: {
     expect(bdxProtocol.enablePeerForScope(peer, serverStorage, serverConfig)).equals(true);
     const { observeResponder } = params;
     if (observeResponder !== undefined) {
-        bdxProtocol.sessionStarted.on(session => observeResponder(session, bdxProtocol, serverStorage, serverConfig));
+        const repeatInit = async () => {
+            const exchange = createExchange(1, params.maxPayloadSize);
+            repeatedExchanges.push(exchange);
+            await exchange.write(message);
+            const responded = exchange.read();
+            // A repeated Init that is accepted runs until the test ends, so only its first answer is awaited
+            bdxProtocol.onNewExchange(exchange, message).catch(error => logger.warn("Repeated BDX Init failed", error));
+            return parseMessage(await responded);
+        };
+        bdxProtocol.sessionStarted.on(session =>
+            observeResponder(session, bdxProtocol, serverStorage, serverConfig, repeatInit),
+        );
     }
     params.beforeInit?.(bdxProtocol, peer, serverStorage, serverConfig);
 
@@ -220,6 +240,10 @@ export async function bdxTransfer(params: {
     await receivingExchange.destroy();
     await sendingExchange.session[Symbol.asyncDispose]();
     await receivingExchange.session[Symbol.asyncDispose]();
+    for (const exchange of repeatedExchanges) {
+        await exchange.destroy();
+        await exchange.session[Symbol.asyncDispose]();
+    }
 }
 
 function parseMessage(message: Message): MessageRecords {

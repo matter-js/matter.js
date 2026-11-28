@@ -17,7 +17,7 @@ import type { BdxInit } from "#bdx/schema/BdxInitMessagesSchema.js";
 import { ScopedStorage } from "#bdx/ScopedStorage.js";
 import { Bytes, MemoryBlobStorageDriver, StandardCrypto } from "@matter/general";
 import { BdxMessageType, BdxStatusCode, GeneralStatusCode, SecureMessageType } from "@matter/types";
-import { bdxTransfer, captureLogs, SentMessageLog } from "./bdx-helpers.js";
+import { bdxTransfer, captureLogs, MessageRecords, SentMessageLog } from "./bdx-helpers.js";
 
 /** Write raw bytes into blob storage under a ScopedStorage's context hierarchy using synchronous set. */
 function writeBlob(storage: ScopedStorage, key: string, data: Bytes) {
@@ -1642,6 +1642,32 @@ describe("BdxTest", () => {
                     },
                     validate: async (clientStorage, _serverStorage, { clientError }) => {
                         expect(released).equals(false);
+                        expect(clientError).equals(undefined);
+                        expect(readBlob(clientStorage, fd.blobName)).deep.equals(data);
+                    },
+                });
+            });
+
+            it("answers a second Init of the peer for the scope with RESPONDER_BUSY while a transfer runs", async () => {
+                const data = crypto.randomBytes(100);
+                let fd: PersistedFileDesignator;
+                let secondAnswer: Promise<MessageRecords> | undefined;
+                await bdxTransfer({
+                    prepare: async (clientStorage, serverStorage, messenger) => {
+                        fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(serverStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                        };
+                    },
+                    observeResponder: (_session, _bdxProtocol, _storage, _config, repeatInit) => {
+                        secondAnswer ??= repeatInit();
+                    },
+                    validate: async (clientStorage, _serverStorage, { clientError }) => {
+                        const answer = await secondAnswer;
+                        expect(answer?.type).equals(SecureMessageType.StatusReport);
+                        expect(answer?.data.protocolStatus).equals(BdxStatusCode.ResponderBusy);
                         expect(clientError).equals(undefined);
                         expect(readBlob(clientStorage, fd.blobName)).deep.equals(data);
                     },

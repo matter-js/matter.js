@@ -23,7 +23,14 @@ import { BdxInitMessageSchema } from "./schema/BdxInitMessagesSchema.js";
 
 const logger = Logger.get("BdxProtocol");
 
-/** BDX protocol handler. */
+/**
+ * BDX protocol handler.
+ *
+ * One transfer runs per peer and scope. A second Init of that peer for that scope is answered with RESPONDER_BUSY while
+ * the first transfer runs.
+ *
+ * @see {@link MatterSpecification.v161.Core} § 11.22
+ */
 export class BdxProtocol implements ProtocolHandler {
     readonly id = BDX_PROTOCOL_ID;
     readonly requiresSecureSession = true;
@@ -187,6 +194,13 @@ export class BdxProtocol implements ProtocolHandler {
                             BdxStatusCode.FileDesignatorUnknown,
                         );
                     }
+                    // No await from here until #registerSession stores the session, so two Inits cannot both pass
+                    if (this.#hasActiveSessionFor(exchange.session.peerAddress, storageScope)) {
+                        throw new BdxError(
+                            `A BDX transfer for peer ${exchange.session.peerAddress} in scope "${storageScope}" is already running`,
+                            BdxStatusCode.ResponderBusy,
+                        );
+                    }
                     if (additionalMrpDelay !== undefined) {
                         exchange.peerAdditionalMrpDelay = additionalMrpDelay;
                     }
@@ -223,7 +237,11 @@ export class BdxProtocol implements ProtocolHandler {
         }
     }
 
-    /** Make sure only one BDX session can be active per exchange and that the exchange is closed with the BDX session. */
+    /**
+     * Make sure only one BDX session can be active per exchange and that the exchange is closed with the BDX session.
+     *
+     * Stores the session before its first await, so {@link onNewExchange} can check for a running transfer first.
+     */
     async #registerSession(messenger: BdxMessenger, bdxSession: BdxSession, scope: string) {
         const exchange = messenger.exchange;
         if (this.#activeBdxSessions.has(exchange)) {
