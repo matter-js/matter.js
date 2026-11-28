@@ -5,12 +5,13 @@
  */
 
 import { Bytes, Duration, Seconds } from "@matter/general";
-import { Endpoint } from "@matter/main";
+import { CommonPositionTag, Endpoint } from "@matter/main";
 import { BridgedDeviceBasicInformationServer } from "@matter/main/behaviors/bridged-device-basic-information";
 import { DescriptorServer } from "@matter/main/behaviors/descriptor";
 import { ElectricalEnergyMeasurementServer } from "@matter/main/behaviors/electrical-energy-measurement";
 import { ElectricalPowerMeasurementServer } from "@matter/main/behaviors/electrical-power-measurement";
 import { GeneralDiagnosticsServer } from "@matter/main/behaviors/general-diagnostics";
+import { PowerSourceServer } from "@matter/main/behaviors/power-source";
 import { Binding } from "@matter/main/clusters/binding";
 import { Identify } from "@matter/main/clusters/identify";
 import { OnOff } from "@matter/main/clusters/on-off";
@@ -18,6 +19,11 @@ import { OnOffSensorDevice } from "@matter/main/devices/on-off-sensor";
 import { ValidationError } from "@matter/main/types";
 import { AllDevicesTestInstance } from "../../src/AllDevicesTestInstance.js";
 import { listDeviceTypes, listLeafDeviceTypes } from "../../src/devices/DeviceTypeRegistry.js";
+
+const TaggedDescriptor = DescriptorServer.with("TagList");
+
+/** The smoke-co-alarm device adds its battery Power Source as one extra endpoint next to the alarm. */
+const EXTRA_ENDPOINTS_OF_LEAVES = 1;
 
 function setupWith(...appArgs: string[]) {
     return new AllDevicesTestInstance({ commandPipeFactory: async () => {}, appArgs }).setupServer();
@@ -51,7 +57,7 @@ describe("AllDevicesTestInstance --device", () => {
     it("adds every leaf device type for * on a node with groupcast", async () => {
         const node = await setupWith("--device", "*", "--groupcast");
         try {
-            expect([...node.parts].length).equals(listLeafDeviceTypes().length);
+            expect([...node.parts].length).equals(listLeafDeviceTypes().length + EXTRA_ENDPOINTS_OF_LEAVES);
 
             const numbers = new Array<number>();
             const collect = (endpoint: Endpoint) => {
@@ -62,6 +68,12 @@ describe("AllDevicesTestInstance --device", () => {
             };
             collect(node);
             expect(new Set(numbers).size).equals(numbers.length);
+
+            const powerSourceTags = [...node.parts]
+                .filter(part => part.type.name === "PowerSource")
+                .map(part => JSON.stringify(part.stateOf(TaggedDescriptor).tagList));
+            expect(powerSourceTags).length(2);
+            expect(new Set(powerSourceTags).size).equals(powerSourceTags.length);
         } finally {
             await node.close();
         }
@@ -70,10 +82,13 @@ describe("AllDevicesTestInstance --device", () => {
     it("numbers the devices of *:N from N", async () => {
         const node = await setupWith("--device", "*:3");
         try {
+            const leafCount = listLeafDeviceTypes().length;
             const numbers = [...node.parts].map(({ number }) => number);
-            expect(numbers.slice(0, listLeafDeviceTypes().length)).deep.equals(
+            expect(numbers.filter(number => number < 3 + leafCount)).deep.equals(
                 listLeafDeviceTypes().map((_type, index) => 3 + index),
             );
+            const extra = numbers.filter(number => number >= 3 + leafCount);
+            expect(extra).length(EXTRA_ENDPOINTS_OF_LEAVES);
         } finally {
             await node.close();
         }
@@ -117,10 +132,30 @@ describe("AllDevicesTestInstance --device", () => {
             expect(bridgedNodes.map(({ number }) => number)).deep.equals(
                 listLeafDeviceTypes().map((_type, index) => 2 + 2 * index),
             );
+            const extraNumbers = new Array<number>();
             for (const bridgedNode of bridgedNodes) {
                 expect(bridgedNode.type.name).equals("BridgedNode");
-                expect([...bridgedNode.parts].map(({ number }) => number)).deep.equals([bridgedNode.number + 1]);
+                const [device, ...extra] = [...bridgedNode.parts].map(({ number }) => number);
+                expect(device).equals(bridgedNode.number + 1);
+                extraNumbers.push(...extra);
             }
+            expect(extraNumbers).length(EXTRA_ENDPOINTS_OF_LEAVES);
+            expect(extraNumbers[0]).greaterThanOrEqual(2 + 2 * listLeafDeviceTypes().length);
+        } finally {
+            await node.close();
+        }
+    });
+
+    it("adds the battery Power Source of a smoke-co-alarm next to the alarm", async () => {
+        const node = await setupWith("--device", "smoke-co-alarm");
+        try {
+            expect(structureOf(node)).deep.equals([
+                [1, "SmokeCoAlarm", []],
+                [2, "PowerSource", []],
+            ]);
+            const powerSource = [...node.parts][1];
+            expect(powerSource.stateOf(PowerSourceServer).endpointList).deep.equals([2, 1]);
+            expect(powerSource.stateOf(TaggedDescriptor).tagList).deep.equals([CommonPositionTag.Middle]);
         } finally {
             await node.close();
         }
