@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { MaybePromise } from "@matter/general";
+import { ImplementationError, MaybePromise } from "@matter/general";
 import { DishwasherMode } from "@matter/types/clusters/dishwasher-mode";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { DishwasherModeBehavior } from "./DishwasherModeBehavior.js";
@@ -31,7 +31,7 @@ export class DishwasherModeServer extends DishwasherModeBehavior {
                 modeTags.some(({ value }) => value === DishwasherMode.ModeTag.Normal),
             )
         ) {
-            throw new Error("Provided supportedModes need to include at least Normal mode tag");
+            throw new ImplementationError("Provided supportedModes need to include at least Normal mode tag");
         }
     }
 

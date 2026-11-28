@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { MaybePromise } from "@matter/general";
+import { ImplementationError, MaybePromise } from "@matter/general";
 import { LaundryWasherMode } from "@matter/types/clusters/laundry-washer-mode";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { LaundryWasherModeBehavior } from "./LaundryWasherModeBehavior.js";
@@ -31,7 +31,7 @@ export class LaundryWasherModeServer extends LaundryWasherModeBehavior {
                 modeTags.some(({ value }) => value === LaundryWasherMode.ModeTag.Normal),
             )
         ) {
-            throw new Error("Provided supportedModes need to include at least Normal mode tag");
+            throw new ImplementationError("Provided supportedModes need to include at least Normal mode tag");
         }
     }
 

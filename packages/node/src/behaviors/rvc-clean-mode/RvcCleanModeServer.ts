@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { MaybePromise } from "@matter/general";
+import { ImplementationError, MaybePromise } from "@matter/general";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { RvcCleanMode } from "@matter/types/clusters/rvc-clean-mode";
 import { RvcCleanModeBehavior } from "./RvcCleanModeBehavior.js";
@@ -33,7 +33,7 @@ export class RvcCleanModeServer extends RvcCleanModeBehavior {
                 ),
             )
         ) {
-            throw new Error("Provided supportedModes need to include at least Vacuum or Mop mode tag");
+            throw new ImplementationError("Provided supportedModes need to include at least Vacuum or Mop mode tag");
         }
     }
 

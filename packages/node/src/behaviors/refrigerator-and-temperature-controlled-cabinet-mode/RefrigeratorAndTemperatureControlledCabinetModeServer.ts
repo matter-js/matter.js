@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { MaybePromise } from "@matter/general";
+import { ImplementationError, MaybePromise } from "@matter/general";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { RefrigeratorAndTemperatureControlledCabinetMode } from "@matter/types/clusters/refrigerator-and-temperature-controlled-cabinet-mode";
 import { RefrigeratorAndTemperatureControlledCabinetModeBehavior } from "./RefrigeratorAndTemperatureControlledCabinetModeBehavior.js";
@@ -31,7 +31,7 @@ export class RefrigeratorAndTemperatureControlledCabinetModeServer extends Refri
                 modeTags.some(({ value }) => value === RefrigeratorAndTemperatureControlledCabinetMode.ModeTag.Auto),
             )
         ) {
-            throw new Error("Provided supportedModes need to include at least Auto mode tag");
+            throw new ImplementationError("Provided supportedModes need to include at least Auto mode tag");
         }
     }
 
