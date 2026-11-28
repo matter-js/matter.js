@@ -366,6 +366,10 @@ describe("ClusterBehavior", () => {
             expect(AlteredBehavior.id).equals("myCluster");
         });
 
+        it("applies a changed default", () => {
+            expect(OnOffServer.alter({ attributes: { onOff: { default: true } } }).defaults.onOff).equals(true);
+        });
+
         it("extends correct event class", () => {
             const base = new MyEventedBehavior.Events();
             expect(typeof base.somethingHappened?.on).equals("function");
