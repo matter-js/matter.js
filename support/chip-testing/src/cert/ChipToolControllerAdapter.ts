@@ -2039,7 +2039,7 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
     readonly #logStream = new LineQueue();
     readonly #subscriptions = new Array<LiveSubscription>();
     readonly #eventSubscriptions = new Array<LiveEventSubscription>();
-    readonly #commissionerName: ChipToolCommissionerName;
+    #commissionerName?: ChipToolCommissionerName;
     readonly #transport?: ControllerTransport;
     readonly #groups?: readonly CertControllerGroup[];
     #storageDirectory?: string;
@@ -2058,22 +2058,10 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
             throw refusal("webrtc-requestor", "hosting a WebRTC transport requestor cluster", id);
         }
 
-        const commissionerName = COMMISSIONER_NAMES.find(name => !claimedCommissioners.has(name));
-        if (commissionerName === undefined) {
-            throw new InternalError(
-                `This adapter runs as one of the commissioner identities ${COMMISSIONER_NAMES.join(", ")} and all ` +
-                    `are held by live adapters (${[...claimedCommissioners.values()]
-                        .map(held => held.id)
-                        .join(", ")}); close one before building "${id}"`,
-            );
-        }
-
         this.id = id;
         this.#transport = options?.transport;
         validateControllerGroups(id, options?.groups);
         this.#groups = options?.groups;
-        this.#commissionerName = commissionerName;
-        claimedCommissioners.set(commissionerName, this);
         this.log = new LogFollower(this.#logStream.follow(), id);
     }
 
@@ -2086,7 +2074,10 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
         return this.#transport;
     }
 
-    /** The commissioner identity this adapter's chip-tool process was launched with. */
+    /**
+     * The commissioner identity this adapter's chip-tool process runs as, held from {@link start} until {@link close}
+     * or a failed start, and undefined otherwise.
+     */
     get commissionerName() {
         return this.#commissionerName;
     }
@@ -2100,9 +2091,11 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
         if (this.#closed) {
             throw new ImplementationError(`Controller adapter "${this.id}" was closed and cannot be restarted`);
         }
-        if (this.#client !== undefined) {
+        if (this.#client !== undefined || this.#commissionerName !== undefined) {
             throw new ImplementationError(`Controller adapter "${this.id}" was already started`);
         }
+
+        const commissionerName = this.#claimCommissionerName();
 
         // The commissioner name is released here rather than only in close(), so a caller that abandons
         // an adapter whose start() threw does not strand one of the three names for the whole process.
@@ -2114,7 +2107,7 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
             const client = new ChipToolClient({
                 binaryPath,
                 storageDirectory: this.#storageDirectory,
-                commissionerName: this.#commissionerName,
+                commissionerName,
                 port: portOverrideFor(this.id),
                 onLog: line => this.#logStream.push(line),
                 onAsyncResult: entry => this.#deliverReport(entry),
@@ -2359,11 +2352,28 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
         return GlobalFabricId.compute(Environment.default.get(Crypto), fabricId, rootPublicKey);
     }
 
-    #releaseCommissionerName() {
-        // Identity-checked: a second close() must not release a name a later adapter has claimed
-        if (claimedCommissioners.get(this.#commissionerName) === this) {
-            claimedCommissioners.delete(this.#commissionerName);
+    #claimCommissionerName() {
+        const commissionerName = COMMISSIONER_NAMES.find(name => !claimedCommissioners.has(name));
+        if (commissionerName === undefined) {
+            throw new ImplementationError(
+                `This adapter runs as one of the commissioner identities ${COMMISSIONER_NAMES.join(", ")} and all ` +
+                    `are held by live adapters (${[...claimedCommissioners.values()]
+                        .map(held => held.id)
+                        .join(", ")}); close one before starting "${this.id}"`,
+            );
         }
+        claimedCommissioners.set(commissionerName, this);
+        this.#commissionerName = commissionerName;
+        return commissionerName;
+    }
+
+    #releaseCommissionerName() {
+        const commissionerName = this.#commissionerName;
+        if (commissionerName === undefined) {
+            return;
+        }
+        this.#commissionerName = undefined;
+        claimedCommissioners.delete(commissionerName);
     }
 
     /**
@@ -2401,9 +2411,15 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
 
     #requireClient() {
         if (this.#client === undefined) {
-            throw new ImplementationError(`Controller adapter "${this.id}" was used before start()`);
+            throw this.#notRunning();
         }
         return this.#client;
+    }
+
+    #notRunning() {
+        return new ImplementationError(
+            `Controller adapter "${this.id}" was used while not running: before start(), after a failed start(), or after close()`,
+        );
     }
 
     /**
@@ -2521,7 +2537,11 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
      * value wraps at 4096, and no cert test comes close to either.
      */
     mintDiscriminator() {
-        return (this.#nextDiscriminator++ + DISCRIMINATOR_RANGES[this.#commissionerName] * 0x100) & 0xfff;
+        const commissionerName = this.#commissionerName;
+        if (commissionerName === undefined) {
+            throw this.#notRunning();
+        }
+        return (this.#nextDiscriminator++ + DISCRIMINATOR_RANGES[commissionerName] * 0x100) & 0xfff;
     }
 }
 

@@ -730,6 +730,8 @@ answer: a controller that cannot send a command says nothing about the device, a
   `sustained-subscription`, which only `certTest()` takes. A test is skipped
   when any controller role lacks one, helper roles included (each role is judged by the implementation that fills
   it). `transport: "tcp"` implies `tcp-transport`. A skipped step is counted in `controllerUnsupportedSkips`.
+  The steps after a skipped step still run, so a later step must not read module state that only a capability-gated
+  step sets: on a controller with that gap it runs against the unset value.
 - A python-wrapped case that needs a capability (`TC-DA-1.9`, the `certCameraCase` WebRTC cases) does not go through
   `certTest()`, so it calls `skipOnControllerGap()` itself, before it builds a controller or starts a process. That
   writes the same no-device `controller-gap` bundle and skips.
@@ -1504,8 +1506,9 @@ call site — there's no guard for it; the caller is expected to know the TH's s
 
 Why the correlation is by subscription id rather than by counting callbacks: chip-tool accumulates
 `ReadClient`s inside one command object, so a TC that subscribed to a path N times sees N reports per
-change, and chip-tool's report JSON carries no subscription id to tell them apart. Counting `onUpdate`
-calls therefore fails on the chip-tool controller leg. Both device flavors' logs carry the id, which
+change, and chip-tool's report JSON carries no subscription id to tell them apart. The adapter hands each
+report to every subscription covering its path, so each of the N subscriptions gets N `onUpdate` calls per
+change. Counting `onUpdate` calls therefore fails on the chip-tool controller leg. Both device flavors' logs carry the id, which
 is what the helper matches on (`expectSubscriptionId`); the in-order subsequence is what confirms the
 reports themselves.
 
