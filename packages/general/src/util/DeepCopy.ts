@@ -28,6 +28,8 @@ export function deepCopy<T>(value: T): T {
             } else if (ArrayBuffer.isView(value)) {
                 const ViewType = value.constructor as unknown as { from(v: typeof value): typeof value };
                 clone = ViewType.from(value);
+            } else if (value instanceof ArrayBuffer) {
+                clone = value.slice(0);
             } else if (value instanceof Date) {
                 clone = new Date(value.getTime());
             } else if (value instanceof Set) {
