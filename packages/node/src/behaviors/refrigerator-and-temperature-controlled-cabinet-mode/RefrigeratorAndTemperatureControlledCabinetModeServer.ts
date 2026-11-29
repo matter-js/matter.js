@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { MaybePromise } from "@matter/general";
+import { ImplementationError, MaybePromise } from "@matter/general";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { RefrigeratorAndTemperatureControlledCabinetMode } from "@matter/types/clusters/refrigerator-and-temperature-controlled-cabinet-mode";
 import { RefrigeratorAndTemperatureControlledCabinetModeBehavior } from "./RefrigeratorAndTemperatureControlledCabinetModeBehavior.js";
@@ -16,7 +16,11 @@ import { RefrigeratorAndTemperatureControlledCabinetModeBehavior } from "./Refri
 export class RefrigeratorAndTemperatureControlledCabinetModeServer extends RefrigeratorAndTemperatureControlledCabinetModeBehavior {
     override initialize(): MaybePromise {
         this.#assertSupportedModes();
-        ModeUtils.assertMode(this.state.supportedModes, this.state.currentMode);
+        this.state.currentMode = ModeUtils.supportedModeOrFirst(
+            this.state.supportedModes,
+            this.state.currentMode,
+            `${this.endpoint}.${this.type.id}`,
+        );
         this.reactTo(this.events.currentMode$Changing, this.#assertMode);
     }
 
@@ -27,7 +31,7 @@ export class RefrigeratorAndTemperatureControlledCabinetModeServer extends Refri
                 modeTags.some(({ value }) => value === RefrigeratorAndTemperatureControlledCabinetMode.ModeTag.Auto),
             )
         ) {
-            throw new Error("Provided supportedModes need to include at least Auto mode tag");
+            throw new ImplementationError("Provided supportedModes need to include at least Auto mode tag");
         }
     }
 
