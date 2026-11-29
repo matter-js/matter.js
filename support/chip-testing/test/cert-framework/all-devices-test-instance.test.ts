@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Duration, Seconds } from "@matter/general";
+import { Bytes, Duration, NotImplementedError, Seconds } from "@matter/general";
 import { CommonPositionTag, Endpoint } from "@matter/main";
 import { BridgedDeviceBasicInformationServer } from "@matter/main/behaviors/bridged-device-basic-information";
 import { DescriptorServer } from "@matter/main/behaviors/descriptor";
@@ -12,6 +12,7 @@ import { ElectricalEnergyMeasurementServer } from "@matter/main/behaviors/electr
 import { ElectricalPowerMeasurementServer } from "@matter/main/behaviors/electrical-power-measurement";
 import { GeneralDiagnosticsServer } from "@matter/main/behaviors/general-diagnostics";
 import { PowerSourceServer } from "@matter/main/behaviors/power-source";
+import { SoilMeasurementServer } from "@matter/main/behaviors/soil-measurement";
 import { Binding } from "@matter/main/clusters/binding";
 import { Identify } from "@matter/main/clusters/identify";
 import { OnOff } from "@matter/main/clusters/on-off";
@@ -379,6 +380,40 @@ describe("AllDevicesTestInstance electrical-sensor", () => {
     it("refuses a trigger for another endpoint", async () => {
         await withSensor(async node => {
             await expect(trigger(node, 0x0091_0002_0000_0001n)).rejectedWith("Wrong test event");
+        });
+    });
+});
+
+describe("AllDevicesTestInstance soil-sensor", () => {
+    async function withSoilSensor(fn: (instance: AllDevicesTestInstance, sensor: Endpoint) => Promise<void>) {
+        const instance = new AllDevicesTestInstance({
+            commandPipeFactory: async () => {},
+            appArgs: ["--device", "soil-sensor:1"],
+        });
+        const node = await instance.setupServer();
+        try {
+            const [sensor] = [...node.parts];
+            await fn(instance, sensor);
+        } finally {
+            await node.close();
+        }
+    }
+
+    it("sets the measured soil moisture and clears it with null", async () => {
+        await withSoilSensor(async (instance, sensor) => {
+            await instance.backchannel({ name: "setSimulatedSoilMoisture", endpointId: 1, soilMoistureValue: 99 });
+            expect(sensor.stateOf(SoilMeasurementServer).soilMoistureMeasuredValue).equals(99);
+
+            await instance.backchannel({ name: "setSimulatedSoilMoisture", endpointId: 1, soilMoistureValue: null });
+            expect(sensor.stateOf(SoilMeasurementServer).soilMoistureMeasuredValue).equals(null);
+        });
+    });
+
+    it("refuses a soil moisture for an endpoint the node does not have", async () => {
+        await withSoilSensor(async instance => {
+            await expect(
+                instance.backchannel({ name: "setSimulatedSoilMoisture", endpointId: 2, soilMoistureValue: 10 }),
+            ).rejectedWith(NotImplementedError, "Backchannel setSimulatedSoilMoisture");
         });
     });
 });
