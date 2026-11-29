@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { Behavior } from "#behavior/Behavior.js";
+import { Transitions } from "#behavior/Transitions.js";
 import { ColorControlServer } from "#behaviors/color-control";
 import { ExtendedColorLightDevice } from "#devices/extended-color-light";
 import { Agent } from "#endpoint/Agent.js";
@@ -149,6 +151,35 @@ describe("ColorControlServer", () => {
         await node.close();
     });
 
+    it("ends a transition when the target value is written again after the timer wrote it", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        await endpoint.set({ colorControl: { currentHue: 254 } });
+
+        await invoke(agent =>
+            agent.colorControl.moveToHue({
+                hue: 0,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        // The rounded value reaches the target after half the transition time
+        await MockTime.advance(Millis(6000));
+        expect(endpoint.state.colorControl.currentHue).equals(0);
+        expect(endpoint.state.colorControl.remainingTime).greaterThan(0);
+
+        await endpoint.set({ colorControl: { currentHue: 1 } });
+        await endpoint.set({ colorControl: { currentHue: 0 } });
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.remainingTime).equals(0);
+
+        await node.close();
+    });
+
     it("takes the shortest way across the hue minimum", async () => {
         expect(await hueValuesOfMoveToHue(1, 253, ColorControl.Direction.Shortest, 30)).deep.equals([
             [1, 0],
@@ -171,6 +202,112 @@ describe("ColorControlServer", () => {
         ]);
     });
 });
+
+/** Sends the transition steps to "hardware" and leaves the state to hardware feedback. */
+class HardwareTransitions<B extends Behavior> extends Transitions<B> {
+    static sent = new Array<string>();
+
+    protected override applyUpdates(_behavior: B, changes: Partial<Transitions.StateOf<B>>) {
+        HardwareTransitions.sent.push(...Object.entries(changes).map(([name, value]) => `${name}=${value}`));
+        return changes;
+    }
+}
+
+class HardwareColorControlServer extends ColorControlServer.with(
+    "HueSaturation",
+    "EnhancedHue",
+    "ColorLoop",
+    "Xy",
+    "ColorTemperature",
+) {
+    override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+        return new HardwareTransitions(this.endpoint, config);
+    }
+}
+
+describe("ColorControl with hardware feedback", () => {
+    before(MockTime.enable);
+
+    it("sends nothing more for a property that waits while another one still moves", async () => {
+        const { node, invoke } = await setupHardwareColorLight();
+
+        await invoke(async colorControl => {
+            await colorControl.moveToSaturation({
+                saturation: 100,
+                transitionTime: 10,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+            await colorControl.moveToHue({
+                hue: 100,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 50,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+
+        await MockTime.advance(Millis(3000));
+
+        expect(HardwareTransitions.sent.filter(sent => sent === "currentSaturation=100").length).equals(1);
+
+        await node.close();
+    });
+
+    it("reports a remaining time of zero when the last moving transition ends while a short one waits", async () => {
+        const { node, endpoint, reports, invoke } = await setupHardwareColorLight();
+
+        await invoke(async colorControl => {
+            await colorControl.moveToHue({
+                hue: 100,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 5,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+            await colorControl.moveToSaturation({
+                saturation: 100,
+                transitionTime: 50,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+
+        await MockTime.advance(Millis(1000));
+        expect(reports).deep.equals([50]);
+
+        await endpoint.set({ colorControl: { currentSaturation: 100 } });
+        await MockTime.yield();
+
+        expect(reports).deep.equals([50, 0]);
+
+        await node.close();
+    });
+});
+
+async function setupHardwareColorLight() {
+    MockTime.reset();
+    HardwareTransitions.sent = [];
+
+    const device = ExtendedColorLightDevice.with(HardwareColorControlServer);
+    const node = await MockServerNode.createOnline(undefined, { device: undefined });
+    const endpoint = await node.add(device, {
+        ...colorLightState(true),
+        colorControl: { ...colorLightState(true).colorControl, currentHue: 0, currentSaturation: 0 },
+    });
+
+    const reports = new Array<number>();
+    endpoint.events.colorControl.remainingTime$Changed!.online.on(value => {
+        reports.push(value);
+    });
+
+    const invoke = (actor: (colorControl: Agent.Instance<typeof device>["colorControl"]) => Promise<void>) =>
+        node.online({ command: true }, async agent => {
+            await actor(endpoint.agentFor(agent.context).colorControl);
+        });
+
+    return { node, endpoint, reports, invoke };
+}
 
 describe("ColorControl hue move", () => {
     before(MockTime.enable);

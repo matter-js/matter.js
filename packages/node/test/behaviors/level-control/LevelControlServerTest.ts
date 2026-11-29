@@ -4,10 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { LevelControlServer } from "#behaviors/level-control";
+import { Behavior } from "#behavior/Behavior.js";
+import { Transitions } from "#behavior/Transitions.js";
+import { LevelControlBaseServer, LevelControlServer } from "#behaviors/level-control";
 import { DimmableLightDevice } from "#devices/dimmable-light";
 import { Endpoint } from "#endpoint/Endpoint.js";
-import { Time } from "@matter/general";
+import { Millis, Time } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { LevelControl } from "@matter/types/clusters/level-control";
 
@@ -128,6 +130,44 @@ describe("LevelControlServer", () => {
         expect(events.reduce((total, { ms }) => total + ms, 0)).equals(4000);
     });
 
+    it("ends a running transition on a command to the level the state holds", async () => {
+        const { node, endpoint, events } = await setup();
+
+        await moveLevel(node, endpoint, 128, 40);
+        await MockTime.advance(Millis(1000));
+        await moveLevel(node, endpoint, endpoint.state.levelControl.currentLevel!, 40);
+
+        expect(events.filter(({ kind }) => kind === "time").map(({ value }) => value)).deep.equals([40, 0]);
+
+        await node.close();
+    });
+
+    it("reports the end of a transition that a command without transition time replaces", async () => {
+        const { node, endpoint, events } = await setup();
+
+        await moveLevel(node, endpoint, 128, 40);
+        await MockTime.advance(Millis(1000));
+        await moveLevel(node, endpoint, 200, 0);
+
+        expect(events.filter(({ kind }) => kind === "time").map(({ value }) => value)).deep.equals([40, 0]);
+
+        await node.close();
+    });
+
+    it("reports the end of a transition that a command shorter than a second replaces", async () => {
+        const { node, endpoint, events, complete } = await setup();
+
+        await moveLevel(node, endpoint, 128, 40);
+        await MockTime.advance(Millis(1000));
+        await moveLevel(node, endpoint, 200, 5);
+        await MockTime.resolve(complete, { stepMs: 10 });
+
+        expect(events.filter(({ kind }) => kind === "time").map(({ value }) => value)).deep.equals([40, 0]);
+        expect(endpoint.state.levelControl.currentLevel).equals(200);
+
+        await node.close();
+    });
+
     it("emits RemainingTime with command changes", async () => {
         const { node, endpoint } = await initializeDimmableLight();
 
@@ -203,9 +243,160 @@ describe("LevelControlServer", () => {
     });
 });
 
+const TRANSITION_TIMER = "transition-node0.part0-LevelControlBaseServer";
+
 function expectTimers(count: number) {
-    expect(MockTime.timerCountFor("transition-node0.part0-LevelControlBaseServer"), "transition timer").equals(count);
+    expect(MockTime.timerCountFor(TRANSITION_TIMER), "transition timer").equals(count);
     expect(MockTime.timerCountFor("delayed emit"), "deferred emit timer").equals(count);
+}
+
+/** Sends the transition steps to "hardware" and leaves the state to hardware feedback. */
+class HardwareTransitions<B extends Behavior> extends Transitions<B> {
+    static sent = new Array<string>();
+
+    protected override applyUpdates(_behavior: B, changes: Partial<Transitions.StateOf<B>>) {
+        HardwareTransitions.sent.push(...Object.entries(changes).map(([name, value]) => `${name}=${value}`));
+        return changes;
+    }
+}
+
+class HardwareLevelControlServer extends LevelControlServer.with(
+    LevelControl.Feature.Lighting,
+    LevelControl.Feature.OnOff,
+) {
+    override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+        return new HardwareTransitions(this.endpoint, config);
+    }
+}
+
+describe("LevelControl with hardware feedback", () => {
+    before(MockTime.enable);
+
+    it("ends a transition when the feedback reaches the target", async () => {
+        const { node, endpoint, remainingTimeReports, moveToLevel, transitionOf } = await setupHardwareLight();
+
+        await moveToLevel(128);
+        await MockTime.advance(Millis(3000));
+
+        // The final step goes to the hardware once, then the timer waits for feedback
+        expect(HardwareTransitions.sent.filter(sent => sent === "currentLevel=128").length).equals(1);
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
+        expect(endpoint.state.levelControl.currentLevel).equals(1);
+        expect(endpoint.state.levelControl.remainingTime).equals(0);
+        expect(remainingTimeReports).deep.equals([20, 0]);
+        expect(transitionOf()?.awaitingFeedback).equals(true);
+
+        await endpoint.set({ levelControl: { currentLevel: 128 } });
+        await MockTime.yield();
+
+        expect(transitionOf()).equals(undefined);
+        expect(remainingTimeReports).deep.equals([20, 0]);
+
+        await node.close();
+    });
+
+    it("keeps waiting when the feedback differs from the target", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight();
+
+        await moveToLevel(128);
+        await MockTime.advance(Millis(3000));
+        await endpoint.set({ levelControl: { currentLevel: 127 } });
+        await MockTime.advance(Millis(3000));
+
+        expect(transitionOf()?.awaitingFeedback).equals(true);
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
+        expect(HardwareTransitions.sent.filter(sent => sent === "currentLevel=128").length).equals(1);
+
+        await node.close();
+    });
+
+    it("ends a waiting transition on a command to the level the state holds", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight();
+
+        await moveToLevel(128);
+        await MockTime.advance(Millis(3000));
+
+        const levelReports = new Array<number | null>();
+        endpoint.events.levelControl.currentLevel$Changed.online.on(value => {
+            levelReports.push(value);
+        });
+        await endpoint.set({ levelControl: { currentLevel: 126 } });
+        await endpoint.set({ levelControl: { currentLevel: 127 } });
+        await MockTime.yield();
+        expect(levelReports).deep.equals([126]);
+
+        await moveToLevel(127);
+
+        // The end of a transition reports the level at once
+        expect(levelReports).deep.equals([126, 127]);
+        expect(transitionOf()).equals(undefined);
+
+        await node.close();
+    });
+
+    it("starts the timer again on a new command while waiting", async () => {
+        const { node, moveToLevel, transitionOf } = await setupHardwareLight();
+
+        await moveToLevel(128);
+        await MockTime.advance(Millis(3000));
+
+        await moveToLevel(200);
+
+        expect(transitionOf()?.awaitingFeedback).equals(false);
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(1);
+
+        await MockTime.advance(Millis(3000));
+
+        expect(HardwareTransitions.sent.filter(sent => sent === "currentLevel=200").length).equals(1);
+
+        await node.close();
+    });
+
+    it("ends a waiting transition on Stop", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight();
+
+        await moveToLevel(128);
+        await MockTime.advance(Millis(3000));
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.stop({ optionsMask: {}, optionsOverride: {} });
+        });
+
+        expect(transitionOf()).equals(undefined);
+
+        await node.close();
+    });
+});
+
+async function setupHardwareLight() {
+    MockTime.reset();
+    HardwareTransitions.sent = [];
+
+    const node = await MockServerNode.createOnline(undefined, { device: undefined });
+    const endpoint = await node.add(DimmableLightDevice.with(HardwareLevelControlServer), {
+        onOff: { onOff: true },
+        levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+    });
+
+    const remainingTimeReports = new Array<number>();
+    endpoint.events.levelControl.remainingTime$Changed.online.on(value => {
+        remainingTimeReports.push(value);
+    });
+
+    const moveToLevel = (level: number) =>
+        node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                level,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+
+    const transitionOf = () =>
+        endpoint.behaviors.internalsOf(LevelControlBaseServer).transitions?.stateOf("currentLevel");
+
+    return { node, endpoint, remainingTimeReports, moveToLevel, transitionOf };
 }
 
 describe("LevelControl stop", () => {
@@ -302,6 +493,22 @@ async function setup() {
     );
 
     return { node, endpoint, events, complete };
+}
+
+function moveLevel(
+    node: MockServerNode,
+    endpoint: Endpoint<DimmableLightDevice>,
+    level: number,
+    transitionTime: number,
+) {
+    return node.online({ command: true }, async agent => {
+        await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+            level,
+            transitionTime,
+            optionsMask: {},
+            optionsOverride: {},
+        });
+    });
 }
 
 async function initializeDimmableLight() {

@@ -22,6 +22,9 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `ColorControlServer` starts MoveHue, EnhancedMoveHue and the color loop when the hue is at its minimum moving down or at its maximum moving up
     - Fix: `ColorControlServer` continues a hue transition from the highest hue to the lowest and back without skipping a value
     - Fix: A transition that matter.js runs with its own timer takes the requested transition time and reports its end after the final value, instead of ending one step early or as soon as the rounded value equals the target
+    - Fix: A transition whose `applyUpdates` override leaves the state to hardware feedback sends the final value once instead of on every step, and reports a remaining time of 0 when the transition time is over
+    - Fix: A command that replaces a transition without starting a gradual one, such as one with transition time 0 or a target equal to the current value, reports the end of the transition, and so does a command shorter than a second once it is done
+    - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
