@@ -91,6 +91,15 @@ describe("DeepCopy", () => {
         expect(copiedMap.get("self")).to.equal(copiedMap);
     });
 
+    it("should copy an ArrayBuffer as an ArrayBuffer with the same bytes", () => {
+        const buffer = new Uint8Array([1, 2, 3]).buffer;
+        const copy = deepCopy({ buffer }).buffer;
+
+        expect(copy).instanceOf(ArrayBuffer);
+        expect(copy).not.equal(buffer);
+        expect([...new Uint8Array(copy)]).deep.equals([1, 2, 3]);
+    });
+
     it("should copy a Date as a Date", () => {
         const date = new Date("2026-09-02T12:00:00.000Z");
 

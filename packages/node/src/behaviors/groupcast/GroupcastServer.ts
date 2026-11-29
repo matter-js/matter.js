@@ -7,10 +7,12 @@
 import { ActionContext } from "#behavior/context/ActionContext.js";
 import { AccessControlServer } from "#behaviors/access-control";
 import { GroupKeyManagementServer } from "#behaviors/group-key-management";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { NodeLifecycle } from "#node/NodeLifecycle.js";
 import {
     Bytes,
     deepCopy,
+    Immutable,
     ImplementationError,
     ipv6ToBytes,
     isIPv6,
@@ -19,6 +21,7 @@ import {
     Seconds,
     SynchronousTransactionConflictError,
     Timer,
+    Transaction,
 } from "@matter/general";
 import { AccessLevel, DataModelPath, DatatypeElement, FieldElement } from "@matter/model";
 import {
@@ -79,6 +82,44 @@ const groupPropertiesStructFS = DatatypeElement(
  */
 const DEFAULT_TESTING_DURATION_SECONDS = 60;
 
+/** Role of the transaction participant that emits the auxiliary ACL entries once the transaction ends. */
+const auxAclEmitRole = {};
+
+/**
+ * Compute the auxiliary ACL entries of {@link membership} and emit them via {@link auxAcl} so AccessControlServer
+ * updates.  The context identifies the administrating actor in the AuxiliaryAccessUpdated event.
+ */
+function emitAuxAcl(
+    endpoint: Endpoint,
+    auxAcl: AccessControlServer.AuxAclObservable,
+    membership: Immutable<Groupcast.Membership[]>,
+    context: ActionContext,
+) {
+    if (!endpoint.behaviors.has(AccessControlServer)) return;
+    // Auxiliary entries grant Operate per listener endpoint (core§11.27.10); sender-only memberships get none
+    const entries = new Array<AccessControlTypes.AccessControlEntry>();
+    for (const m of membership) {
+        const { endpoints } = m;
+        if (!m.hasAuxiliaryAcl || endpoints === undefined || endpoints.length === 0) {
+            continue;
+        }
+        entries.push({
+            privilege: AccessControlTypes.AccessControlEntryPrivilege.Operate,
+            authMode: AccessControlTypes.AccessControlEntryAuthMode.Group,
+            subjects: [NodeId(BigInt(m.groupId))],
+            targets: endpoints.map(ep => ({
+                cluster: null,
+                endpoint: ep,
+                deviceType: null,
+            })),
+            auxiliaryType: AccessControlTypes.AccessControlAuxiliaryType.Groupcast,
+            fabricIndex: m.fabricIndex,
+        });
+    }
+
+    auxAcl.emit(entries, context);
+}
+
 // Listener and Sender meet the Root Node GroupcastListenerCond/GroupcastSenderCond of Matter 1.6.1, and PerGroup keeps
 // groups created through the Groups cluster on their per-group address as the migration to Groupcast requires
 const GroupcastBase = GroupcastBehavior.with("Listener", "Sender", "PerGroup");
@@ -107,7 +148,8 @@ const schema = GroupcastBase.schema.extend(
  * Key behaviors:
  * - Derives the Membership attribute from its single-owner sources (groupProperties + GKM groupTable/groupKeyMap);
  *   legacy Groups cluster groups appear automatically via their groupTable entries.
- * - Drives {@link FabricGroups} multicast address policy from the derived membership.
+ * - Supplies the multicast address policies of the committed membership to the {@link FabricGroups} sync of
+ *   {@link GroupKeyManagementServer}.
  * - Registers an {@link AccessControlServer.AuxAclObservable} to supply synthetic ACL entries for groups
  *   with `hasAuxiliaryAcl=true`. AccessControlServer calls back to collect entries when needed.
  */
@@ -137,9 +179,27 @@ export class GroupcastServer extends GroupcastBase {
 
         const fabrics = this.env.get(FabricManager);
 
+        const { endpoint } = this;
+        this.agent.get(GroupKeyManagementServer).setMulticastPolicies(
+            fabricIndex =>
+                new Map(
+                    endpoint
+                        .stateOf(GroupcastBehavior)
+                        .membership.filter(m => m.fabricIndex === fabricIndex)
+                        .map(({ groupId, mcastAddrPolicy }) => [
+                            groupId,
+                            mcastAddrPolicy === Groupcast.MulticastAddrPolicy.PerGroup ? "perGroupId" : "ianaAddr",
+                        ]),
+                ),
+        );
+        this.reactTo(this.events.membership$Changing, this.#emitAuxAclAfterCommit);
+
         // Membership is a derived-overwrite cache: fabric-scoping keeps it persisted, but #deriveMembership rebuilds
         // it from its sources on every input change, so the stored copy is never authoritative and cannot diverge.
         this.#deriveMembership();
+
+        // A derive that leaves the membership unchanged emits nothing, but the entries must reach the access control list
+        emitAuxAcl(this.endpoint, this.internal.auxAcl, this.state.membership, this.context);
 
         this.reactTo(fabrics.events.added, this.#handleFabricAdded, { offline: true });
         this.reactTo(fabrics.events.deleted, this.#handleFabricDeleted, { offline: true });
@@ -244,19 +304,10 @@ export class GroupcastServer extends GroupcastBase {
             throw new StatusResponseError("MaxMcastAddrCount limit reached", Status.ResourceExhausted);
         }
 
-        // Installs key material in the fabric's operational key store, which a failed transaction does not roll back,
-        // so the capacity checks run first
         await this.#applyKeySet(fabricIndex, keySetId, key);
 
         const gkm = this.agent.get(GroupKeyManagementServer);
         const fabric = this.env.get(FabricManager).for(fabricIndex);
-
-        // Set the policy before writing endpoints so the endpoint-driven multicast bind uses the right address up
-        // front; ServerGroupNetworking rebinds on a policy change, so this order only saves a rebind
-        fabric.groups.setGroupMulticastPolicy(
-            groupId,
-            policy === Groupcast.MulticastAddrPolicy.PerGroup ? "perGroupId" : "ianaAddr",
-        );
 
         let keepsSenderOnly = false;
         if (this.features.listener) {
@@ -276,7 +327,7 @@ export class GroupcastServer extends GroupcastBase {
             }
         }
 
-        this.#setGroupKeyMapping(fabric, fabricIndex, groupId, keySetId);
+        this.#setGroupKeyMapping(fabricIndex, groupId, keySetId);
 
         this.#upsertGroupProperties(fabricIndex, groupId, {
             mcastAddrPolicy: policy,
@@ -360,7 +411,7 @@ export class GroupcastServer extends GroupcastBase {
             gkm.removeEndpoint(fabric, ep, groupId);
         }
         if (entryRemoved) {
-            this.#removeGroupKeyMappings(fabric, fabricIndex, new Set([groupId]));
+            this.#removeGroupKeyMapping(fabricIndex, groupId);
             this.#removeGroupProperties(fabricIndex, groupId);
         }
 
@@ -383,7 +434,7 @@ export class GroupcastServer extends GroupcastBase {
 
         await this.#applyKeySet(fabricIndex, keySetId, key);
 
-        this.#setGroupKeyMapping(this.env.get(FabricManager).for(fabricIndex), fabricIndex, groupId, keySetId);
+        this.#setGroupKeyMapping(fabricIndex, groupId, keySetId);
 
         this.#deriveMembership();
     }
@@ -524,7 +575,7 @@ export class GroupcastServer extends GroupcastBase {
         this.#deriveNow();
     }
 
-    /** The fabric add event carries no writer context, so this derive emits its aux ACL without an admin. */
+    /** The fabric add event carries no writer context, so an AuxiliaryAccessUpdated event of this derive names no admin. */
     #handleFabricAdded() {
         this.#deriveNow();
     }
@@ -576,9 +627,12 @@ export class GroupcastServer extends GroupcastBase {
             this.#scheduleDerive();
             return;
         }
-        // State writes use this reactor's own locked transaction; the writer's online context is passed through only so
-        // the emitted AuxiliaryAccessUpdated event names the administering node
-        this.#applyPendingAndDerive(actorContext ?? this.context);
+        // State writes use this reactor's own locked transaction; the writer's online context is recorded only so the
+        // AuxiliaryAccessUpdated event that follows the transaction names the administering node
+        if (actorContext !== undefined) {
+            this.internal.auxAclActors.set(this.context.transaction, actorContext);
+        }
+        this.#applyPendingAndDerive();
     }
 
     /**
@@ -601,7 +655,7 @@ export class GroupcastServer extends GroupcastBase {
                 // Cleared only once the lock is held: a trigger arriving during the same cascade is coalesced into this
                 // run, while a genuinely later change reschedules.
                 self.internal.derivePending = false;
-                self.#applyPendingAndDerive(self.context);
+                self.#applyPendingAndDerive();
             });
         } catch (error) {
             // endpoint.act asserts the endpoint is active synchronously, so it can throw during teardown; resetting the
@@ -623,7 +677,7 @@ export class GroupcastServer extends GroupcastBase {
      * groupcast command marked them sender-only (spec kKeepGroupIfEmpty), consuming the mark so a later external
      * removal still deletes them.  A group re-added before this runs is left untouched.
      */
-    #applyPendingAndDerive(context: ActionContext) {
+    #applyPendingAndDerive() {
         const fabricCleanups = this.internal.pendingFabricCleanups;
         const tableRemovals = this.internal.pendingTableRemovals;
 
@@ -665,7 +719,7 @@ export class GroupcastServer extends GroupcastBase {
             }
         }
 
-        this.#deriveMembership(context);
+        this.#deriveMembership();
 
         if (fabricCleanups.size) {
             this.internal.pendingFabricCleanups = new Set<FabricIndex>();
@@ -684,9 +738,8 @@ export class GroupcastServer extends GroupcastBase {
      * present in groupProperties (a groupcast join) or groupTable (legacy/shared endpoints); groupKeyMap alone does
      * not create membership.  Idempotent and writes no GKM state, so the source-change reactors cannot feed back.
      */
-    #deriveMembership(context?: ActionContext) {
+    #deriveMembership() {
         const gkm = this.agent.get(GroupKeyManagementServer);
-        const previousKeys = this.state.membership.map(m => ({ fabricIndex: m.fabricIndex, groupId: m.groupId }));
         const next = new Array<Groupcast.Membership>();
 
         const byKey = new Map<string, { fabricIndex: FabricIndex; groupId: GroupId }>();
@@ -717,35 +770,35 @@ export class GroupcastServer extends GroupcastBase {
 
         this.state.membership = next;
         this.#updateUsedMcastAddrCount();
-        this.#applyPoliciesAndAuxAcl(previousKeys, next, context ?? this.context);
+        gkm.syncFabricGroupsAfterCommit();
     }
 
     /**
-     * Apply the multicast address policy of each derived membership entry to its fabric's FabricGroups, drop the
-     * policy of groups no longer present, and re-emit the auxiliary ACL entries.  Never writes GKM
-     * groupTable/groupKeyMap.
+     * Emit the auxiliary ACL entries of the committed membership once the current transaction ends, whatever its
+     * outcome.  The membership is read at that moment:
+     *
+     * - after a rollback it is the unchanged membership, so the change never reaches the access control list
+     * - after a storage failure in commit phase two it is the new membership, although no change event is emitted
+     * - an older transaction that ends later never restores entries that a newer one removed
      */
-    #applyPoliciesAndAuxAcl(
-        previousKeys: { fabricIndex: FabricIndex; groupId: GroupId }[],
-        next: Groupcast.Membership[],
-        context: ActionContext,
-    ) {
-        const fabrics = this.env.get(FabricManager);
-        for (const m of next) {
-            if (!fabrics.has(m.fabricIndex)) {
-                continue;
-            }
-            const policy = m.mcastAddrPolicy === Groupcast.MulticastAddrPolicy.PerGroup ? "perGroupId" : "ianaAddr";
-            fabrics.for(m.fabricIndex).groups.setGroupMulticastPolicy(m.groupId, policy);
+    #emitAuxAclAfterCommit() {
+        const { transaction } = this.context;
+        if (transaction.getParticipant(auxAclEmitRole) !== undefined) {
+            return;
         }
-        const present = new Set(next.map(m => `${m.fabricIndex}:${m.groupId}`));
-        for (const { fabricIndex, groupId } of previousKeys) {
-            if (present.has(`${fabricIndex}:${groupId}`) || !fabrics.has(fabricIndex)) {
-                continue;
-            }
-            fabrics.for(fabricIndex).groups.removeGroupMulticastPolicy(groupId);
-        }
-        this.#emitAuxAcl(context);
+
+        const { endpoint, internal, context } = this;
+        transaction.addParticipants({
+            role: auxAclEmitRole,
+            toString: () => `${endpoint}.groupcast.auxiliaryAcl`,
+            conclusion: () =>
+                emitAuxAcl(
+                    endpoint,
+                    internal.auxAcl,
+                    endpoint.stateOf(GroupcastBehavior).membership,
+                    internal.auxAclActors.get(transaction) ?? context,
+                ),
+        });
     }
 
     /**
@@ -762,7 +815,7 @@ export class GroupcastServer extends GroupcastBase {
             if (gkm.validateKeySetId(fabricIndex, keySetId)) {
                 throw new StatusResponseError(`KeySet ${keySetId} already exists for fabric`, Status.AlreadyExists);
             }
-            await gkm.createKeySetForGroupcast(this.env.get(FabricManager).for(fabricIndex), keySetId, Bytes.of(key));
+            gkm.createKeySetForGroupcast(fabricIndex, keySetId, Bytes.of(key));
         } else {
             if (!gkm.validateKeySetId(fabricIndex, keySetId)) {
                 throw new StatusResponseError(`KeySet ${keySetId} not found for fabric`, Status.NotFound);
@@ -770,68 +823,20 @@ export class GroupcastServer extends GroupcastBase {
         }
     }
 
-    /**
-     * Write a group→keySet mapping to the persisted GroupKeyMap attribute (source for the derived KeySetId) and the
-     * operational fabric key-id map (runtime group-message decryption).
-     */
-    #setGroupKeyMapping(fabric: Fabric, fabricIndex: FabricIndex, groupId: GroupId, keySetId: number) {
+    /** Write a group→keySet mapping to the persisted GroupKeyMap attribute, the source for the derived KeySetId. */
+    #setGroupKeyMapping(fabricIndex: FabricIndex, groupId: GroupId, keySetId: number) {
         const gkm = this.agent.get(GroupKeyManagementServer);
         gkm.state.groupKeyMap = [
             ...gkm.state.groupKeyMap.filter(e => !(e.fabricIndex === fabricIndex && e.groupId === groupId)),
             { groupId, groupKeySetId: keySetId, fabricIndex },
         ];
-        this.#syncOperationalKeyMap(fabric, fabricIndex, gkm);
     }
 
-    /** Remove group→keySet mappings for the given groups from the persisted attribute and the operational map. */
-    #removeGroupKeyMappings(fabric: Fabric, fabricIndex: FabricIndex, groupIds: Set<GroupId>) {
+    #removeGroupKeyMapping(fabricIndex: FabricIndex, groupId: GroupId) {
         const gkm = this.agent.get(GroupKeyManagementServer);
         gkm.state.groupKeyMap = gkm.state.groupKeyMap.filter(
-            e => e.fabricIndex !== fabricIndex || !groupIds.has(e.groupId),
+            e => !(e.fabricIndex === fabricIndex && e.groupId === groupId),
         );
-        this.#syncOperationalKeyMap(fabric, fabricIndex, gkm);
-    }
-
-    /**
-     * Rebuild the fabric's operational key-id map from the persisted GroupKeyMap (the source of truth), so unmapped
-     * groups are excluded.  Done synchronously because GroupKeyManagement's own reactor updates it only on a later
-     * tick, whereas commands and group-message decryption need it immediately.
-     */
-    #syncOperationalKeyMap(fabric: Fabric, fabricIndex: FabricIndex, gkm: GroupKeyManagementServer) {
-        fabric.groups.groupKeyIdMap = new Map<GroupId, number>(
-            gkm.state.groupKeyMap.filter(e => e.fabricIndex === fabricIndex).map(e => [e.groupId, e.groupKeySetId]),
-        );
-    }
-
-    /**
-     * Recompute auxiliary ACL entries and emit them via the observable so AccessControlServer updates.  The context
-     * identifies the administrating actor in the AuxiliaryAccessUpdated event; pass the triggering context when the
-     * recomputation runs in an offline reactor.
-     */
-    #emitAuxAcl(context: ActionContext = this.context) {
-        if (!this.endpoint.behaviors.has(AccessControlServer)) return;
-        // Auxiliary entries grant Operate per listener endpoint (core§11.27.10); sender-only memberships get none
-        const entries = new Array<AccessControlTypes.AccessControlEntry>();
-        for (const m of this.state.membership) {
-            const { endpoints } = m;
-            if (!m.hasAuxiliaryAcl || endpoints === undefined || endpoints.length === 0) {
-                continue;
-            }
-            entries.push({
-                privilege: AccessControlTypes.AccessControlEntryPrivilege.Operate,
-                authMode: AccessControlTypes.AccessControlEntryAuthMode.Group,
-                subjects: [NodeId(BigInt(m.groupId))],
-                targets: endpoints.map(ep => ({
-                    cluster: null,
-                    endpoint: ep,
-                    deviceType: null,
-                })),
-                auxiliaryType: AccessControlTypes.AccessControlAuxiliaryType.Groupcast,
-                fabricIndex: m.fabricIndex,
-            });
-        }
-
-        this.internal.auxAcl.emit(entries, context);
     }
 
     /**
@@ -915,6 +920,12 @@ export namespace GroupcastServer {
          * (LeaveGroup with the Sender feature = kKeepGroupIfEmpty).
          */
         retainedSenderOnly = new Set<string>();
+
+        /**
+         * The online context of the writer whose change a reactor derives in its own transaction, so the
+         * AuxiliaryAccessUpdated event after that transaction ends names the administering node.
+         */
+        auxAclActors = new WeakMap<Transaction, ActionContext>();
 
         /** True while a debounced derive is scheduled but has not yet acquired the groupcast.state lock. */
         derivePending = false;
