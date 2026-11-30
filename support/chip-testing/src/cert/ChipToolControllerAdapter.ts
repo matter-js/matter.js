@@ -2044,6 +2044,8 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
     readonly #groups?: readonly CertControllerGroup[];
     #storageDirectory?: string;
     #client?: ChipToolClient;
+    #running = false;
+    #startFailure?: unknown;
     #nextNodeId = FIRST_NODE_ID;
     #nextDiscriminator = 0;
     readonly #globalFabricIds = new Map<string, Promise<GlobalFabricId>>();
@@ -2115,7 +2117,9 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
             this.#client = client;
 
             await client.start();
+            this.#running = true;
         } catch (e) {
+            this.#startFailure = e;
             this.#releaseCommissionerName();
             throw e;
         }
@@ -2123,6 +2127,7 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
 
     async close(): Promise<void> {
         this.#closed = true;
+        this.#running = false;
         try {
             await this.#client?.close();
         } finally {
@@ -2410,7 +2415,7 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
     }
 
     #requireClient() {
-        if (this.#client === undefined) {
+        if (!this.#running || this.#client === undefined) {
             throw this.#notRunning();
         }
         return this.#client;
@@ -2419,6 +2424,7 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
     #notRunning() {
         return new ImplementationError(
             `Controller adapter "${this.id}" was used while not running: before start(), after a failed start(), or after close()`,
+            { cause: this.#startFailure },
         );
     }
 

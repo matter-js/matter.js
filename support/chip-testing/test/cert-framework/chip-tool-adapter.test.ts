@@ -2917,6 +2917,7 @@ describe("ChipToolControllerAdapter", function () {
             const started = new ChipToolControllerAdapter("dut");
             adapter = started;
             await rejectionOf(started.start());
+            expectNotRunning(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 })), true);
 
             const storageDirectory = started.storageDirectory;
             if (storageDirectory === undefined) {
@@ -2929,10 +2930,8 @@ describe("ChipToolControllerAdapter", function () {
 
             expect(existsSync(storageDirectory)).equal(false);
             expect(started.storageDirectory).equal(undefined);
-            // The spawn failure, not a generic Error: a closed adapter must still say why it is unusable
-            expect(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 }))).instanceOf(
-                ChipToolStartupError,
-            );
+            // A closed adapter must still say why it never ran
+            expectNotRunning(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 })), true);
         } finally {
             await rm(emptyDir, { recursive: true, force: true });
         }
@@ -2979,10 +2978,29 @@ describe("ChipToolControllerAdapter", function () {
         const started = new ChipToolControllerAdapter("dut");
         adapter = started;
 
-        expect(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 }))).instanceOf(
-            ImplementationError,
-        );
+        expectNotRunning(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 })), false);
     });
+
+    it("rejects use after close", async () => {
+        const closed = await start();
+        await closed.close();
+        adapter = undefined;
+
+        expectNotRunning(await rejectionOf(closed.commission({ passcode: 1, discriminator: 1 })), false);
+        expect(fake.commands).deep.equal([]);
+    });
+
+    function expectNotRunning(error: unknown, afterFailedStart: boolean) {
+        if (!(error instanceof ImplementationError)) {
+            throw new InternalError(`Expected the not-running ImplementationError, got ${error}`);
+        }
+        expect(error.message).match(/used while not running/);
+        if (afterFailedStart) {
+            expect(error.cause).instanceOf(ChipToolStartupError);
+        } else {
+            expect(error.cause).equal(undefined);
+        }
+    }
 
     describe("commissioner identities", () => {
         const helperFakes = new Array<FakeChipTool>();
@@ -3014,12 +3032,15 @@ describe("ChipToolControllerAdapter", function () {
         }
 
         it("hands each live adapter its own commissioner identity, and releases it on close", async () => {
-            const first = await started("dut");
-            const second = await started("th_cr2");
-            const third = await started("th_cr3");
+            const first = new ChipToolControllerAdapter("dut");
+            const second = new ChipToolControllerAdapter("th_cr2");
+            const third = new ChipToolControllerAdapter("th_cr3");
             const fourth = new ChipToolControllerAdapter("th_cr4");
 
             try {
+                await first.start();
+                await second.start();
+                await third.start();
                 expect([first.commissionerName, second.commissionerName, third.commissionerName]).deep.equal([
                     "alpha",
                     "beta",
