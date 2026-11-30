@@ -38,7 +38,7 @@ import {
     UnsupportedByControllerError,
 } from "@matter/testing";
 import { ControllerCommandError } from "../../src/cert/controller-command-error.js";
-import { expectMdns, markMdns } from "../../src/cert/mdns-check.js";
+import { checkMdns, expectMdns } from "../../src/cert/mdns-check.js";
 import { OnboardingPayloadRefusedError } from "../../src/cert/onboarding-payload.js";
 import {
     describeError,
@@ -67,13 +67,10 @@ import {
  * transition the step will check, once the follower has caught up with what the device already
  * wrote.
  *
- * **The network cannot supply the other half of this.** A commissionable mDNS record can be dated
- * (`DnssdName` stamps `installedAt`), but not attributed: `DnssdNames` installs records from a
- * *query's* known-answer list as readily as from a response, so any other commissioner on the LAN
- * refreshes the date with the device silent — and soliciting for one ourselves attaches the record
- * we hold as a known answer, which tells the responder to suppress the very reply we want
- * (`MdnsServer`'s known-answer suppression). A device's own log line is what witnesses a transition
- * here; see this directory's AGENTS.md.
+ * **The network cannot supply the other half of this.** An mDNS probe shows that a device answers
+ * now, not which transition made it answer: a device that kept advertising across the transition
+ * answers it too. A device's own log line is what witnesses a transition here; see this directory's
+ * AGENTS.md.
  */
 export type TransitionMark = number;
 
@@ -86,7 +83,7 @@ export async function markTransition(cx: CertStepContext, th = theTh(cx)): Promi
 export const COMMISSIONING_LOG_TIMEOUT = Seconds(30);
 export const MDNS_TIMEOUT = Seconds(30);
 
-/** How long a withdrawn operational instance has to stay silent; an absence check holds its whole window. */
+/** How long a withdrawn operational instance has to fall silent. */
 const WITHDRAWAL_TIMEOUT = Seconds(10);
 
 /**
@@ -1175,7 +1172,7 @@ const INSTANCE_NAME_DELAY = Seconds(2);
 /**
  * The instance names `th`'s log says it advertises as commissionable under, from log line `from` on. A TH draws each name at random, so
  * a record that another device or an earlier TH left for the same discriminator carries another one. A matter.js TH
- * draws a new name each time it advertises again, and peers may still cache the earlier ones, so every name counts.
+ * draws a new name each time it advertises again, so every name the log shows counts.
  *
  * Waits up to {@link COMMISSIONING_LOG_TIMEOUT} for the TH to decide what to advertise, which every platform logs, and
  * then up to {@link INSTANCE_NAME_DELAY} for a name. Empty when the log names none by then, as a chip platform build on
@@ -1608,8 +1605,8 @@ export async function recordVendorOutcome(
  * which the device states twice in its own log: the removal succeeded, and the removed fabric's
  * sessions are gone.
  *
- * The network says it a third time: the removed fabric's operational instance stops answering. The mDNS mark is
- * taken before the removal, so a goodbye the device sends while removing the fabric is named in the check's detail.
+ * The network says it a third time: the removed fabric's operational instance stops answering. Before the removal the
+ * instance has to answer, which fails the step there; an absence check on a name nobody answers would prove nothing.
  *
  * The fabric index is read while the fabric is still there; the in-process controller drops the peer
  * as the device announces the removal, so it cannot be read afterwards. Both log checks search from the
@@ -1626,7 +1623,7 @@ export async function recordUnpair(
     /** The device being unpaired, where the plan names more than one. */
     th = theTh(cx),
     /** Overridden by the unit tests, which have no mDNS to answer. */
-    watchWithdrawal: WithdrawalWatch = watchOperationalWithdrawal,
+    check: typeof checkMdns = checkMdns,
 ): Promise<TransitionMark> {
     const ref = commissioned.require("dut");
     const node = cx.controllers.dut.node(ref);
@@ -1634,9 +1631,11 @@ export async function recordUnpair(
     const fabricIndex = await readOwnFabricIndex(node);
     const operationalInstanceName = await node.operationalMdnsInstanceName();
 
+    const live = await check(th, { operationalRecords: 1 }, { timeoutMs: MDNS_TIMEOUT, operationalInstanceName });
+    record(cx, live.check, `${th.id} answered for ${operationalInstanceName} before the removal`);
+
     const since = await markTransition(cx, th);
     const from = since;
-    const withdrawal = await watchWithdrawal(th, operationalInstanceName);
     await node.decommission();
     commissioned.clear("dut");
     cx.recorder.check({
@@ -1646,12 +1645,15 @@ export async function recordUnpair(
     });
 
     await withChecks(cx, async checks => {
-        const withdrawn = withdrawal().catch((error): CheckRecord => ({
-            type: "network",
-            verdict: "fail",
-            detail: describeError(error),
-        }));
-        checks.push({ check: () => withdrawn, what: `${th.id} stopped answering for ${operationalInstanceName}` });
+        const gone = check(
+            th,
+            { operationalRecords: 0 },
+            { timeoutMs: WITHDRAWAL_TIMEOUT, operationalInstanceName, control: live.control },
+        ).then(
+            result => result.check,
+            (error): CheckRecord => ({ type: "network", verdict: "fail", detail: describeError(error) }),
+        );
+        checks.push({ check: () => gone, what: `${th.id} stopped answering for ${operationalInstanceName}` });
 
         const removed = await expectDeviceLog(th.log, th.flavor, removeFabricSucceeded(fabricIndex), from, LOG_TIMEOUT);
         checks.push({ check: () => removed.check, what: `${th.id} reported a successful fabric removal` });
@@ -1661,18 +1663,6 @@ export async function recordUnpair(
     });
 
     return since;
-}
-
-/**
- * Starts watching `operationalInstanceName` before an action that withdraws it, and returns the check to run after the
- * action. See {@link recordUnpair}.
- */
-export type WithdrawalWatch = (th: CertDevice, operationalInstanceName: string) => Promise<() => Promise<CheckRecord>>;
-
-async function watchOperationalWithdrawal(th: CertDevice, operationalInstanceName: string) {
-    const since = await markMdns();
-    return () =>
-        expectMdns(th, { operationalRecords: 0 }, { timeoutMs: WITHDRAWAL_TIMEOUT, operationalInstanceName, since });
 }
 
 /**

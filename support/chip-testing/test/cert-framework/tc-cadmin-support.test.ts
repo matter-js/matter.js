@@ -25,6 +25,7 @@ import {
     isFabricConflictRefusal,
     isPostRemovalRefusal,
     messageReceivedOnFabric,
+    noRecordOrNoPase,
     PASE_ESTABLISHED,
     removeFabricResponseFailure,
     WINDOW_CLOSED,
@@ -158,6 +159,26 @@ describe("TC-CADMIN-1.1's step 11 outcome", () => {
     it("fails when a record exists and the TH accepted PASE", () => {
         expect(eitherNoRecordOrNoPase(fail, fail).verdict).equal("fail");
         expect(eitherNoRecordOrNoPase(undefined, fail).verdict).equal("fail");
+    });
+});
+
+describe("noRecordOrNoPase", () => {
+    it("fails the mDNS half, without probing, for a window no presence check ran for", async () => {
+        const source = new LineQueue();
+        const follower = new LogFollower(source.follow(), "th");
+        source.push(MATTERJS.paseEstablished);
+        try {
+            const result = await noRecordOrNoPase(
+                { log: follower, flavor: "matterjs" },
+                { target: { manualPairingCode: "34970112332" }, discriminator: 3840 },
+                0,
+            );
+            expect(result.verdict).equal("fail");
+            expect(result.detail).match(/No presence check result for discriminator 3840/);
+        } finally {
+            source.close();
+            await follower.close();
+        }
     });
 });
 
