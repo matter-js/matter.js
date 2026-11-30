@@ -381,37 +381,42 @@ error.
 
 ## `expectMdns` (`src/cert/mdns-check.ts`)
 
-- **Only evidence received in the check's window counts, never a record that was only cached before it.** The
-  checks (`src/cert/mdns-evidence.ts`) send their own queries once per second with no known answers, so a live
-  device answers even while the shared `DnssdNames` cache holds its records.
-  - Presence needs an answer received at or after `options.since` (default: the call's start) that no later SRV
-    goodbye retracted. It settles as soon as every expected instance answered.
-  - Absence settles on the state at the end of the window, which must be at least 4 s. Answers count from 1 s after
-    the call's start, inclusive; an earlier one may reply to an earlier check's query. An instance is withdrawn when
-    an SRV goodbye received after `options.since` retracted its last counted answer, or when 2 queries sent after
-    that answer went unanswered, the last 1.5 s or more after it (with no counted answer: after the 1 s point).
-    Two queries, because RFC 6762 §6 lets a live device hold back an answer for a second after its last one.
-    Otherwise the instance is not withdrawn, which also covers a host whose queries never left.
-  - Only an SRV goodbye withdraws: a live device sends TXT and subtype PTR goodbyes when its TXT or commissioning
-    mode changes. A goodbye that comes in one packet with a new SRV for the instance replaces it and does not count.
-  - The detail names per instance what decided it: the answer, the SRV goodbye (with its interface), the
-    unanswered queries, or "no answer and no goodbye" when there were too few queries.
-- **Take `since` with `markMdns()` before the action under test** when the goodbye matters. Taking the mark
-  starts recording SRV goodbyes for the life of that `DnssdNames` socket, so the check sees a goodbye that arrived
-  before the check began. Only goodbyes use the mark; absence answers still count from the check's own start plus
-  1 s. `recordUnpair` and step 7 of TC-CADMIN-1.17 and 1.18 (`fabricRemovalCase`) do this. A mark from an
-  `MdnsService` that was closed and created again since makes the check throw `ImplementationError`.
-- **A query counts once it left on any interface**, not necessarily the one the device listens on: the interface
-  a record arrived on is known only for AAAA records. On a host with several interfaces, set
-  `MATTER_MDNS_NETWORKINTERFACE`.
-- `commissionable: true|false` is scoped to the device via its `commissioning.discriminator`: an instance
-  counts when the discriminator's `_L<d>` subtype PTR points to it or its TXT `D` names it. Every cert TH
-  uses discriminator 3840, so the discriminator alone also accepts an earlier TH that still answers. For the TH, pass `options.commissionableInstanceNames` from
-  `thCommissionableInstanceNames(th)` (`tc-dd-support.ts`): every instance the TH's log names once it
-  decided to advertise. A matter.js TH draws a new instance each time it advertises again, and peers may
-  still cache the earlier ones, so all count. A chip platform build on Darwin may name none at boot; the list is then
-  empty and the check matches by discriminator. `commissionableCheck(th)`, `recordCommissionable` and
-  `recordDiscoveredTh` do this. A window opened with a fresh discriminator needs no instance name.
+- **Only answers received on the wire after the call started are evidence; no cache is read.** `probeMdns`
+  (`src/cert/mdns-probe.ts`) works on the shared `MdnsService` socket only: it lists the interfaces
+  (`network.getNetInterfaces()`, or the socket's own interface), sends with `MdnsSocket.send`, reads
+  `MdnsSocket.receipt`, and registers its query names with `registerRelevantNames` for the check's lifetime.
+  Registering turns the relevance filter on for that socket if no owner had done so. Queries carry no known answers
+  (RFC 6762 §7.1), and only records from responses count, never another host's known-answer list. The verdict rule
+  is written once, in the JSDoc of `Observation.stateAt` there; read it there.
+- **Every absence check needs a positive control.** `checkMdns` returns, next to the `CheckRecord`, an
+  `MdnsControl`: per target, the interfaces on which an answer to one of its own probes arrived. An announcement or
+  an answer to another querier proves nothing unless it lands inside a probe's grace on that interface; multicast
+  answers carry no query id, so that one case cannot be told apart. The absence check takes the control as
+  `options.control` and counts only probes that left on every address family of a proven interface. A target the
+  control did not prove fails at once, and a missing `control` throws `ImplementationError`. So a wrong instance
+  name, or a device our probes do not reach, fails instead of passing as withdrawn. The control stays out of the
+  recorded `CheckRecord`. `recordUnpair`, step 7 of TC-CADMIN-1.17 and 1.18 (`fabricRemovalCase`) and every window a
+  later `noRecordOrNoPase` probes (`checkWindowAdvertised`, which keeps the control as `OpenedWindow.advertised`)
+  record the presence check before the action, so a device that does not answer fails the step there.
+- **A goodbye is named only if it arrives during the absence check's window**, which starts after the action. A
+  goodbye sent during `decommission()` or `RemoveFabric` is therefore normally not seen, and its absence from the
+  detail says nothing about whether the device sent one.
+- **On win32 a presence check always fails.** There the interface of a received packet is the numeric IPv6 scope
+  id, which matches no interface name a probe left on. That is a false fail only; cert does not run on Windows.
+- `commissionable: true|false` is scoped to the device via its `commissioning.discriminator`: the probe asks for
+  the `_L<d>` subtype PTR, and a PTR record counts in the answer or the additional section of a response. A
+  commissionable absence check takes no instance names: every PTR answer counts against it, so a TH that
+  advertises again under a new name fails it, and so does another device that still advertises the same
+  discriminator. `noRecordOrNoPase` accepts that false fail because its PASE half decides then; all THs share one
+  host, so their answers cannot be told apart by source address. Every cert TH uses discriminator 3840, so the
+  discriminator alone also accepts an earlier TH that still answers. For the TH, pass
+  `options.commissionableInstanceNames` from `thCommissionableInstanceNames(th)` (`tc-dd-support.ts`): every
+  instance the TH's log names once it decided to advertise. A matter.js TH draws a new instance each time it
+  advertises again, so all count. A chip platform build on Darwin may name none at boot; the list is then empty and
+  the check matches by discriminator. `commissionableCheck(th)`, `recordCommissionable` and `recordDiscoveredTh` do
+  this. A window opened with a fresh discriminator needs no instance name.
+- `operationalRecords` is all or none: the number of `options.operationalInstanceName` entries, or 0. Any other
+  count throws `ImplementationError`.
 - `operationalRecords: n` **requires** `options.operationalInstanceName`. There is no way to derive a
   device's operational mDNS instance name from `CertDevice` alone (it needs the compressed fabric id
   and assigned node id, known only to whichever `ControllerAdapter` commissioned it). Obtain it after
@@ -1176,16 +1181,12 @@ and gets rejected there. Both are legitimate ways to satisfy "verify read/write 
 expected"; `expectRejection` accepts either rather than asserting a specific failure latency or error
 identity.
 
-## `expectMdns`'s `operationalInstanceName` now also accepts an array (`TC-CADMIN-1.17`)
+## `expectMdns`'s `operationalInstanceName` accepts an array (`TC-CADMIN-1.17`)
 
-Step 10 needs "exactly 2 of {dut's, th_cr3's} operational advertisements are live" — a genuinely
-different check from the single-fabric "is this one instance present, 0 or 1" the option was built for
-for `FRAMEWORK-MDNS-CHECK`/`TC-IDM-2.1`. `expectMdns`'s `options.operationalInstanceName` (`mdns-check.ts`) now accepts
-`string | string[]`; internally it's always normalized to an array, and `checkOperationalRecords` counts
-how many of the given names answer for their SRV record in the window and compares that count to
-`expectations.operationalRecords`. A single-name call is unchanged in behavior (a 1-element array's count
-is still 0 or 1). Obtaining each name is unchanged — one `ControllerAdapter.node(ref)
-.operationalMdnsInstanceName()` call per fabric whose presence should count.
+Step 10 needs both of {dut's, th_cr3's} operational instances to answer. `expectMdns`'s
+`options.operationalInstanceName` (`mdns-check.ts`) accepts `string | string[]`, and `operationalRecords` is then
+the number of names (every one answers) or 0 (none does). Each name comes from one
+`ControllerAdapter.node(ref).operationalMdnsInstanceName()` call per fabric whose presence should count.
 
 ## Python-wrapped mode (`TC-SC-3.5`)
 
@@ -2243,23 +2244,22 @@ caused by the previous step's `decommission()`, so a mark taken inside
 before removing the fabric, and TC-DD-3.20 threads it into step 4 — the same capture-in-one-step,
 use-in-a-later-one shape TC-CADMIN-1.17 uses for its operational instance name.
 
-**The network now settles the removal too.** `recordUnpair` takes the removed fabric's operational
-instance name and an mDNS mark before `decommission()`, and then checks `operationalRecords: 0` for that
-name over 10 s alongside the two log lines. An earlier revision of this check failed on chip-local: it
-observed a live SRV for the removed instance after its full 30 s window. That check never queried a name
-whose record it still held, and observed that no goodbye retired the cached record within the window; why is not
-established. The check now queries without known answers and judges only answers received in its window, so a
-device that withdrew the record but sent no goodbye shows as unanswered queries, and one that sent a goodbye
-shows the goodbye.
+**The network settles the removal too.** `recordUnpair` takes the removed fabric's operational instance name,
+records that it answers before `decommission()`, and then checks `operationalRecords: 0` for that name within 10 s
+with that presence check as its control, alongside the two log lines. The check probes without known answers and
+judges only answers received in its window, so a device that withdrew the record shows as unanswered probes. A
+goodbye is named only if it arrives inside that window, which starts after `decommission()`. A cache-based check
+once failed here on chip-local with a live SRV after its 30 s window; it never queried a name whose record it still
+held, so that result says nothing about chip.
 
 What the *code* establishes, independently of any run: chip's fabric-removal path does update its
 advertising. `OperationalCredentialsCluster::OnFabricRemoved` is a `FabricTable::Delegate` and calls
 `DnssdServer::StartServer()`, which runs `RemoveServices()` and then re-advertises only the fabrics
 that remain.
 
-**Not established: whether chip sends a goodbye for the removed instance.** The check's detail now
-records it per run; a missing goodbye is a CHIP finding only once a capture of port 5353 shows that none
-left the device, because the detail cannot tell a goodbye that was never sent from one that was lost.
+**Not established: whether chip sends a goodbye for the removed instance.** The check cannot tell: it listens only
+after the removal, when the goodbye has normally gone already. A missing goodbye is a CHIP finding only once a capture
+of port 5353 taken across the removal shows that none left the device.
 TC-CADMIN-1.17 step 10 runs the same check for one fabric of three.
 
 **The fabric index is read before the fabric comes off**, because the in-process controller drops the
@@ -2288,20 +2288,13 @@ the condition was already true beforehand. The instrument that witnesses a trans
 **device's own log**. The network shows that a device answers now, not which transition made it
 answer.
 
-**The mDNS probe witnesses that a device answers now, not which transition made it answer.** The checks
-count only answers received in their window (see "`expectMdns`" above). Two things kept that out of reach
-before, and both are gone:
-
-- `DnssdNames.#processMessage` used to install records from a **query's** known-answer list, so any other
-  commissioner on the LAN refreshed `installedAt` while the device said nothing. It now ignores every
-  message that is not a response.
-- The shared solicitor puts the records we hold into a query as known answers, and a responder's
-  known-answer suppression then keeps it silent while the record has more than half its TTL left. The
-  checks therefore send their own queries with no known answers through `DnssdNames.socket`.
-
-Measured before this changed, in TC-DD-3.20: its step-4 probe passed at 13:05:44.088 off a record cached
-in step 1, and the device published the record at 13:05:44.123. A probe started after the cause now needs
-a fresh answer, but a device that kept advertising across the transition still answers it. So a step
+**The mDNS probe witnesses that a device answers now, not which transition made it answer.** The checks count
+only answers received in their window (see "`expectMdns`" above), and they do not use the shared solicitor: that
+solicitor puts the records we hold into its queries as known answers, and a responder's known-answer suppression
+then keeps it silent while the record has more than half its TTL left. A cache-based probe once passed TC-DD-3.20
+step 4 at 13:05:44.088 off a record cached in step 1, while the device published the record at 13:05:44.123. A
+probe started after the cause needs a fresh answer, but a device that kept advertising across the transition still
+answers it. So a step
 that proves a transition keeps taking the device's own line:
 `mDNS service published: _matterc._udp` (chip) / `MdnsAdvertisement Publishing kind: commissionable`
 (matter.js), which is what `recordBackInCommissioningMode` requires, with the probe beside it as
@@ -4250,6 +4243,9 @@ commissioning window. `tc-cadmin-support.ts` holds both as `fabricRemovalCase` (
   window. On matter.js the fabric pattern also takes the `Ignore «` line an existing exchange writes for a message it
   drops; a message dropped before any exchange took it is logged with its transport address only
   (`ExchangeManager`), so it cannot be attributed to a fabric.
+- **Step 9's presence check is the control of step 11's mDNS half** (`checkWindowAdvertised`). With a chip TH on
+  Darwin the log names no instance, so that check accepts any `_L3840` PTR, also one from another TH on the host;
+  step 11's absence half then fails while that TH answers, and the PASE half decides.
 - **Step 3.b is gated on `CADMIN.M.UserInterfaceDisplay`.** The CHIP PICS file answers 1. All three overlays answer
   0: none of the controllers has a display a user enters a code into. The matterjs-server's dashboard is a client of
   the WebSocket controller and hands the typed code to `commission_with_code`. Where the step runs, the DUT parses the
@@ -4274,13 +4270,12 @@ commissioning window. `tc-cadmin-support.ts` holds both as `fabricRemovalCase` (
   `CommissioningRefusals` tracks both attempts under the role that made them, so the finalizer removes a fabric that
   a wrongly successful attempt left.
 - **matterjs-server skips the BCM cases at collection**: its overlay answers `CADMIN.C.C01.Tx` 0.
-- **Step 10 proves the removed fabric's record withdrawn at the end of its own window.** Step 7 takes an mDNS mark
-  before its `RemoveFabric`, which only the goodbye uses; step 10's `operationalRecords: 0` check for TH_CR2's
-  instance queries it without known answers and counts answers from its own start plus 1 s, by the absence rule in
-  "`expectMdns`" above. Its detail says whether TH_CE sent a goodbye for the instance. An earlier check failed here
-  (1.17 and 1.18) on chip-local on macOS: no goodbye retired the cached record, and that check never queried a name
-  it still held, so it waited out the record's TTL. Whether the new check passes
-  on chip-local has not been run yet; "Commission, unpair, re-commission" above has what is still not established.
+- **Step 10 proves the removed fabric's record withdrawn.** Step 7 records that TH_CR2's instance answers before
+  its `RemoveFabric`; step 10's `operationalRecords: 0` check for that instance uses step 7's check as its control
+  and applies the absence rule in "`expectMdns`" above. Its detail names a goodbye from TH_CE only if one arrived
+  inside that check's window, after the removal. A cache-based check failed here (1.17 and 1.18) on chip-local on
+  macOS; it never queried a name it still held, so it waited out the record's TTL. This check has not run on
+  chip-local yet; "Commission, unpair, re-commission" above has what is still not established.
 
 ## The window-handling cases (`TC-CADMIN-1.7`, `1.8`)
 
@@ -4296,7 +4291,8 @@ window, and TH_CR3 not after it. 1.7 opens enhanced windows, 1.8 basic ones. The
   requires the `WindowNotOpen` cluster status (`isWindowNotOpenRefusal`), the TH's own line for it
   (`REVOKE_WINDOW_NOT_OPEN`), and no window-open or window-closed line for 5 s after the revoke.
 - **Every absence has a positive control in the same run.** Steps 1 and 11 match `PASE_ESTABLISHED`. Each
-  window-opening step finds the window's commissionable record with the same mDNS probe. Steps 5 and 6 match the two
+  window-opening step finds the window's commissionable record (`checkWindowAdvertised`), and the mDNS half of
+  `noRecordOrNoPase` uses that check as its control and takes no instance names. Steps 5 and 6 match the two
   window patterns that step 8 looks for.
 - **Step 4 waits out the whole window, and is not `longRunning`**, for the same reason as TC-CADMIN-1.1 step 14:
   skipped, it would leave step 2's window open for step 5. The window's lifetime is the time between the follower
