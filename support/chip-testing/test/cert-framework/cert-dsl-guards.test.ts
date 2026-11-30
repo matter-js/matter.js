@@ -1657,7 +1657,7 @@ describe("skipOnControllerGap", () => {
         const restore = replaceControllerAdapterRegistrationForTesting("matterjs-server", {
             factory: id => fakeAdapter(id),
             helperImplementation: "matterjs",
-            gaps: { "webrtc-requestor": "no requestor" },
+            gaps: { "noc-update": "no NOC update" },
             outOfScope: { "icd-client": "not for controllers" },
         });
         try {
@@ -1698,11 +1698,11 @@ describe("skipOnControllerGap", () => {
     });
 
     it("records a gap where a required capability is a gap and another out of scope", async () => {
-        const { thrown, result } = await skippedUnderServer(["icd-client", "webrtc-requestor"]);
+        const { thrown, result } = await skippedUnderServer(["icd-client", "noc-update"]);
 
         expect(thrown).instanceOf(Skipped);
         expect(result.verdict).equal("controller-gap");
-        expect(result.controllerGap).contain('controller "matterjs-server" lacks webrtc-requestor');
+        expect(result.controllerGap).contain('controller "matterjs-server" lacks noc-update');
         expect(result.outOfScope).undefined;
     });
 

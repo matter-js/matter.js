@@ -3357,7 +3357,7 @@ wrong device, not the case being wrong.
 
 The first case whose peer invokes commands *on the controller*. A WebRTC provider answers a
 solicitation by invoking `Offer` back on the requestor cluster, so a controller that hosts no such
-cluster gives the command nowhere to land and the case cannot run at all. Three things follow, and
+cluster gives the command nowhere to land and the case cannot run at all. Several things follow, and
 none of them is visible from the plan document:
 
 - **The controller has to be a node with an endpoint.** `ControllerAdapterOptions.webRtcRequestor`
@@ -3365,6 +3365,13 @@ none of them is visible from the plan document:
   build that supports WebRTC; its adapter reads the endpoint number from the server's `camera-controller ready endpoint#:` log
   line, because the WebSocket API does not report it. chip-tool's adapter refuses the option, since a
   commissioner process is not a node, so the cases skip there as a controller gap.
+- **Every leg needs `MATTER_CERT_CAMERA_APP_PATH`.** Without it a case skips before the controller-gap
+  check and writes no evidence, so a chip-tool leg without the path skips for the missing app, not
+  for the gap. The matterjs-server leg runs the cases only where its CI sets the path; matterjs-server's
+  `cert-controller.yml` does not set it yet.
+- **On the matterjs-server leg, refusals and held sessions come from the server's debug log.** The
+  patterns for the requestor's refused, registered and removed lines (`matter-server-webrtc.ts`) are
+  checked against the server's matter.js source only, until a live server-leg run captures them.
 - **The provider's Offer can arrive before a registration made after the solicitation's response.**
   chip's camera app sends its `Offer` from its local-SDP callback, which it schedules apart from its
   response, so the Offer can arrive before the response is processed, and a session registered on the

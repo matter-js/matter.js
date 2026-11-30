@@ -88,7 +88,7 @@ export class MatterServerWebRtcClosedError extends MatterServerWebRtcError {}
  * The number of the server's camera-controller endpoint, its WebRTC requestor, read from the server's log (see
  * {@link CAMERA_CONTROLLER_READY_LINE}). Reads the whole log, so call it on the log of the server's whole run.
  *
- * @throws MatterServerWebRtcError where the log does not show the endpoint within `timeout`
+ * @throws MatterServerWebRtcError where the log does not show the endpoint within `timeout`, or ends before it shows it
  */
 export async function cameraControllerEndpointOf(log: LogFollower, timeout: Duration = LOG_LAG): Promise<number> {
     let line;
