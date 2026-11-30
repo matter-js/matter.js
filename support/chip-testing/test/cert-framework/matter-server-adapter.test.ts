@@ -36,6 +36,7 @@ import { registerCertCustomCluster } from "../../src/cert/custom-clusters.js";
 import { InProcessControllerAdapter } from "../../src/cert/InProcessControllerAdapter.js";
 import { describesController, MATTERJS_SERVER_CONTROLLER_PICS } from "../../src/cert/matter-server-controller-pics.js";
 import { MATTERJS_SERVER_PICS } from "../../src/cert/matter-server-pics.js";
+import { MatterServerWebRtcClosedError, MatterServerWebRtcError } from "../../src/cert/matter-server-webrtc.js";
 import {
     MATTERJS_SERVER_CAPABILITY_GAPS,
     MATTERJS_SERVER_OUT_OF_SCOPE,
@@ -2322,10 +2323,7 @@ describe("MatterServerControllerAdapter", () => {
 
 describe("MatterServerControllerAdapter construction", () => {
     it("refuses options the server cannot honour, for the reason it declares", () => {
-        const cases: [ControllerAdapterOptions, MatterServerGap][] = [
-            [{ transport: "tcp" }, "tcp-transport"],
-            [{ webRtcRequestor: true }, "webrtc-requestor"],
-        ];
+        const cases: [ControllerAdapterOptions, MatterServerGap][] = [[{ transport: "tcp" }, "tcp-transport"]];
         for (const [options, capability] of cases) {
             let adapter: ControllerAdapter | undefined;
             let error: unknown;
@@ -2337,19 +2335,6 @@ describe("MatterServerControllerAdapter construction", () => {
             expectDeclaredRefusal(error, capability);
             expect(adapter).equals(undefined);
         }
-    });
-
-    it("refuses webRtcRequestor naming the early-signal reason", () => {
-        let error: unknown;
-        try {
-            new MatterServerControllerAdapter("dut", { webRtcRequestor: true });
-        } catch (e) {
-            error = e;
-        }
-        expect(error).instanceOf(UnsupportedByControllerError);
-        expect(messageOf(error))
-            .contains("Offer or Answer")
-            .and.contains("before it has processed the SolicitOffer or ProvideOffer response");
     });
 
     it("stops a server that finished starting after the adapter was closed", async () => {
@@ -2526,6 +2511,119 @@ describe("MatterServerControllerAdapter construction", () => {
             } finally {
                 await close();
             }
+        });
+    });
+
+    describe("with a WebRTC requestor", () => {
+        const READY_LINE =
+            "2026-11-30 15:15:41.185 INFO Endpoint server-1-fff1.camera-controller ready endpoint#: 3 " +
+            "type: CameraController (0x0147, rev 1) behaviors: ✓webRtcTransportRequestor ✓descriptor";
+
+        let server: FakeMatterServer;
+        let lines: LineQueue;
+        let launched: boolean;
+        let connectionClosed: boolean;
+        let onConnectionClose: () => void;
+
+        beforeEach(async () => {
+            server = await FakeMatterServer.start();
+            lines = new LineQueue();
+            launched = false;
+            connectionClosed = false;
+            onConnectionClose = () => {};
+        });
+
+        afterEach(async () => {
+            lines.close();
+            await server.close();
+        });
+
+        function webRtcAdapter() {
+            return new MatterServerControllerAdapter("dut", { webRtcRequestor: true }, async () => {
+                const client = await MatterServerClient.connect(server.url);
+                launched = true;
+                return {
+                    client,
+                    entry: "fake-entry",
+                    httpUrl: server.httpUrl,
+                    log: new LogFollower(lines.follow(), "dut"),
+                    close: async () => {
+                        onConnectionClose();
+                        connectionClosed = true;
+                        await client.close();
+                        lines.close();
+                    },
+                };
+            });
+        }
+
+        it("builds the requestor on start() on the endpoint the server's log names", async () => {
+            const adapter = webRtcAdapter();
+            try {
+                expect(adapter.webRtcRequestor).equals(undefined);
+                lines.push(READY_LINE);
+
+                await adapter.start();
+
+                expect(adapter.webRtcRequestor?.endpoint).equals(3);
+            } finally {
+                await adapter.close();
+            }
+        });
+
+        it("closes the requestor before the server connection, and stops reporting it", async () => {
+            const adapter = webRtcAdapter();
+            let refusalAtConnectionClose: Promise<unknown> | undefined;
+            try {
+                lines.push(READY_LINE);
+                await adapter.start();
+                const requestor = adapter.webRtcRequestor;
+                if (requestor === undefined) {
+                    expect.fail("start() built no requestor");
+                }
+                onConnectionClose = () =>
+                    (refusalAtConnectionClose = rejectionOf(
+                        requestor.solicitOffer({ peer: NODE, endpoint: 1, streamUsage: 0 }),
+                    ));
+            } finally {
+                await adapter.close();
+            }
+
+            expect(adapter.webRtcRequestor).equals(undefined);
+            expect(await refusalAtConnectionClose).instanceOf(MatterServerWebRtcClosedError);
+            expect(server.requests.some(({ command }) => command === "send_webrtc_provider_command")).equals(false);
+        });
+
+        it("fails start() naming WebRTC where the server's log ends without the endpoint", async () => {
+            const adapter = webRtcAdapter();
+            try {
+                lines.close();
+
+                const error = await rejectionOf(adapter.start());
+
+                expect(error).instanceOf(MatterServerWebRtcError);
+                expect(messageOf(error)).contains("before it ended").and.contains("is WebRTC enabled on the server?");
+                expect(adapter.webRtcRequestor).equals(undefined);
+            } finally {
+                await adapter.close();
+            }
+            expect(connectionClosed).equals(true);
+        });
+
+        it("ends start() as closed when close() comes while it waits for the endpoint", async () => {
+            const adapter = webRtcAdapter();
+            const starting = rejectionOf(adapter.start());
+            await waitFor(() => launched, "the server launch");
+            const closedAt = Date.now();
+
+            await adapter.close();
+
+            expect(Date.now() - closedAt).lessThan(5_000);
+            const error = await starting;
+            expect(error).instanceOf(ClosedError);
+            expect(messageOf(error)).contains("camera-controller endpoint");
+            expect(adapter.webRtcRequestor).equals(undefined);
+            expect(connectionClosed).equals(true);
         });
     });
 

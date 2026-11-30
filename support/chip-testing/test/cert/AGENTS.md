@@ -3350,13 +3350,22 @@ wrong device, not the case being wrong.
 
 The first case whose peer invokes commands *on the controller*. A WebRTC provider answers a
 solicitation by invoking `Offer` back on the requestor cluster, so a controller that hosts no such
-cluster gives the command nowhere to land and the case cannot run at all. Three things follow, and
+cluster gives the command nowhere to land and the case cannot run at all. Several things follow, and
 none of them is visible from the plan document:
 
 - **The controller has to be a node with an endpoint.** `ControllerAdapterOptions.webRtcRequestor`
-  adds a camera-controller endpoint to the in-process controller; chip-tool's adapter refuses the
-  option, since a commissioner process is not a node. A case wanting this must therefore skip on any
-  other controller implementation, which is what makes it matter.js-only rather than a flavor gap.
+  adds a camera-controller endpoint to the in-process controller. matterjs-server hosts one in every
+  build that supports WebRTC; its adapter reads the endpoint number from the server's `camera-controller ready endpoint#:` log
+  line, because the WebSocket API does not report it. chip-tool's adapter refuses the option, since a
+  commissioner process is not a node, so the cases skip there as a controller gap.
+- **Every leg needs `MATTER_CERT_CAMERA_APP_PATH`.** Without it a case skips before the controller-gap
+  check and writes no evidence, so a chip-tool leg without the path skips for the missing app, not
+  for the gap. The matterjs-server leg runs the cases only where its CI sets the path: matterjs-server's
+  `cert-controller.yml` sets it on the `chip-local` leg, not on the `matterjs` leg.
+- **On the matterjs-server leg, refusals and held sessions come from the server's debug log.** The
+  refused and registered patterns (`matter-server-webrtc.ts`) match lines captured in a live
+  server-leg run of TC-WEBRTCR-2.1; the removed pattern is checked against the server's matter.js
+  source only, until a live run captures it.
 - **The provider's Offer can arrive before a registration made after the solicitation's response.**
   chip's camera app sends its `Offer` from its local-SDP callback, which it schedules apart from its
   response, so the Offer can arrive before the response is processed, and a session registered on the
@@ -3364,8 +3373,10 @@ none of them is visible from the plan document:
   adapter's `WebRtcRequestorApi.solicitOffer`/`provideOffer` keep a
   `WebRtcTransportRequestorServer.holdUnknownSignals` hold for the provider while they send the
   request and register the session. The provider's signaling for an id the requestor does not track
-  waits until that session is registered, the hold is disposed, or 5 seconds have passed. A controller
-  that registers only after the response, without a hold, can fail this case.
+  waits until that session is registered, the hold is disposed, or 5 seconds have passed.
+  matterjs-server takes the same hold itself before it sends `SolicitOffer` or `ProvideOffer`, so its
+  adapter adds none. A controller that registers only after the response, without a hold, can fail
+  this case.
 - **A refusal is only evidence once something comparable was accepted.** The requestor refuses
   signaling for every id it does not track, so "it answered `NOT_FOUND`" is satisfied by an
   implementation that looked at nothing. Tracking the session the provider allocated is necessary but
@@ -3394,8 +3405,9 @@ Two more things the first live run settled, neither of which is visible from the
   session with `InvalidTransportType`, which is what the specification's "Large Message Quality"
   section states. An adapter with no TCP interface lets the solicitation stall and then fail as
   `Peer has been unreachable for 15s` — a message that names neither the transport nor the command.
-  `webRtcRequestor` therefore implies TCP: the in-process adapter turns it on with the requestor, and
-  a case does not also ask for `transport: "tcp"`.
+  `webRtcRequestor` therefore implies TCP: the in-process adapter turns it on with the requestor,
+  matterjs-server runs its node with TCP on and picks it for these commands itself, and a case does
+  not also ask for `transport: "tcp"`.
 - **On macOS the harness container advertises on the Docker bridge, not on the LAN interface.** The
   usual `MATTER_MDNS_NETWORKINTERFACE=en0` pins the controller to an interface the container's
   records never reach, and the case fails in commissioning with nothing discovered. Name the bridge

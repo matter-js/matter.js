@@ -1551,9 +1551,9 @@ export interface WebRtcRequestorApi {
      *
      * The provider's signaling for the new session can arrive before its response is processed: chip's
      * camera app sends its `Offer` from its local-SDP callback, which it schedules apart from the response.
-     * An implementation should accept that signaling; the matterjs-server adapter does not yet, so a case that
-     * depends on it can fail there. Where the response names no session id, it throws an error and holds no session
-     * for that solicitation.
+     * Every implementation accepts that signaling: the in-process adapter holds unknown signaling from the provider
+     * while it sends the request, and matterjs-server takes the same hold itself. Where the response names no
+     * session id, it throws an error and holds no session for that solicitation.
      *
      * @see {@link MatterSpecification.v161.Cluster} § 11.5.6.1
      */

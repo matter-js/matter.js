@@ -593,8 +593,8 @@ describe("matterjs-server camera-controller endpoint", () => {
     /** What matter.js logs once an endpoint is initialized. */
     function readyLine(id: string, number: number) {
         return (
-            `2026-11-13 10:00:00.010 INFO Endpoint matter-server.${id} ready endpoint#: ${number} ` +
-            `type: CameraController (0x147, rev 1) behaviors: [descriptor, webRtcTransportRequestor]`
+            `2026-11-30 15:15:41.185 INFO Endpoint server-1-fff1.${id} ready endpoint#: ${number} ` +
+            `type: CameraController (0x0147, rev 1) behaviors: ✓webRtcTransportRequestor ✓descriptor`
         );
     }
 
