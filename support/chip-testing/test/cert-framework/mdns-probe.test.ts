@@ -289,6 +289,20 @@ async function stillReceives(socket: MdnsSocket, device: Device) {
     return seen;
 }
 
+/** A response carrying `records`, as `socket` would emit it for a packet received on `sourceIntf`. */
+function received(socket: MdnsSocket, records: DnsRecord[], sourceIntf: string) {
+    return socket.receipt.emit({
+        transactionId: 0,
+        messageType: DnsMessageType.Response,
+        queries: [],
+        answers: records,
+        authorities: [],
+        additionalRecords: [],
+        sourceIp: "abcd::1",
+        sourceIntf,
+    });
+}
+
 describe("mdns-probe", () => {
     beforeEach(() => MockTime.enable());
     afterEach(() => MockTime.disable());
@@ -387,7 +401,23 @@ describe("mdns-probe", () => {
             await announcing;
 
             expect(result.matched, result.detail).false;
-            expect(result.detail).match(/last answer 1.\ds after the start, answered no probe/);
+            expect(result.detail).match(/last answer 1\.\ds after the start, answered no probe/);
+        });
+
+        it("counts an answer on a second interface inside that interface's own send window", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            // The send on eth1 completes at 2 s, after the one on fake0, so its grace ends at 3 s
+            const socket = await site.policySocket(intf => (intf === OTHER_INTF ? "hang" : "send"));
+            device.answering = false;
+
+            const running = run(socket, [operational], presence());
+            const answering = after(1_500, () => received(socket, device.records, OTHER_INTF));
+            const result = await running;
+            await answering;
+
+            expect(result.matched, result.detail).true;
+            expect([...result.control.interfacesOf(key)]).deep.equal([OTHER_INTF]);
         });
 
         it("counts an answer in the additional records of a response", async () => {
@@ -616,23 +646,33 @@ describe("mdns-probe", () => {
             device.answering = false;
 
             const running = run(socket, [operational], absence(control));
-            const answering = after(2_500, () =>
-                socket.receipt.emit({
-                    transactionId: 0,
-                    messageType: DnsMessageType.Response,
-                    queries: [],
-                    answers: device.records,
-                    authorities: [],
-                    additionalRecords: [],
-                    sourceIp: "abcd::1",
-                    sourceIntf: OTHER_INTF,
-                }),
-            );
+            const answering = after(2_500, () => received(socket, device.records, OTHER_INTF));
             const result = await running;
             await answering;
 
             expect(result.matched, result.detail).false;
             expect(result.detail).match(/last answer 2.5s after the start, answered no probe/);
+        });
+
+        it("does not count a send as silent when an answer arrived while it was still sending", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            let afterControl = false;
+            const socket = await site.policySocket(intf =>
+                intf === OTHER_INTF ? "none" : afterControl ? "hang" : "send",
+            );
+            const control = await controlOf(socket, [operational]);
+            afterControl = true;
+            device.answering = false;
+
+            // The first send on fake0 starts at 0 s and completes at 2 s; the answer arrives in between
+            const running = run(socket, [operational], absence(control, Seconds(7)));
+            const answering = after(1_000, () => received(socket, device.records, DEVICE_INTF));
+            const result = await running;
+            await answering;
+
+            expect(result.matched, result.detail).false;
+            expect(result.detail).match(/1 unanswered probe since that answer/);
         });
 
         it("rejects with the abort reason before deciding on an unproven target", async () => {
