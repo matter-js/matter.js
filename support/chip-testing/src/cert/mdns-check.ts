@@ -81,8 +81,8 @@ export async function expectMdns(
  * exact instance name. A device commissioned onto several fabrics advertises one instance per fabric, so
  * `operationalInstanceName` also accepts an array; `operationalRecords` is then their number or 0.
  *
- * Never throws for a mismatch — returns a `"fail"` {@link CheckRecord} instead, so a step decides whether the mismatch
- * aborts the step or is itself the condition under test.
+ * Never throws for a mismatch — returns a `"fail"` {@link CheckRecord} instead, so a step decides whether the
+ * mismatch aborts the step or is itself the condition under test.
  *
  * @throws ImplementationError when no expectation is given, `operationalRecords` comes without instance names or is
  * neither 0 nor their number, an absence check has no `options.control` or a window shorter than

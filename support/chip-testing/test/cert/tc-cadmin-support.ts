@@ -307,7 +307,7 @@ async function noCommissionableRecord({ discriminator, advertised }: OpenedWindo
         return {
             type: "network",
             verdict: "fail",
-            detail: `No presence check of discriminator ${discriminator} ran after the window opened`,
+            detail: `No presence check result for discriminator ${discriminator} is stored on this window`,
         };
     }
     return expectMdns(

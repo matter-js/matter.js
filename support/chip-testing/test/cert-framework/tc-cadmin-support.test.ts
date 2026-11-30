@@ -174,7 +174,7 @@ describe("noRecordOrNoPase", () => {
                 0,
             );
             expect(result.verdict).equal("fail");
-            expect(result.detail).match(/No presence check of discriminator 3840/);
+            expect(result.detail).match(/No presence check result for discriminator 3840/);
         } finally {
             source.close();
             await follower.close();

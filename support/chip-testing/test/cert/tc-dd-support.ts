@@ -67,13 +67,10 @@ import {
  * transition the step will check, once the follower has caught up with what the device already
  * wrote.
  *
- * **The network cannot supply the other half of this.** A commissionable mDNS record can be dated
- * (`DnssdName` stamps `installedAt`), but not attributed: `DnssdNames` installs records from a
- * *query's* known-answer list as readily as from a response, so any other commissioner on the LAN
- * refreshes the date with the device silent — and soliciting for one ourselves attaches the record
- * we hold as a known answer, which tells the responder to suppress the very reply we want
- * (`MdnsServer`'s known-answer suppression). A device's own log line is what witnesses a transition
- * here; see this directory's AGENTS.md.
+ * **The network cannot supply the other half of this.** An mDNS probe shows that a device answers
+ * now, not which transition made it answer: a device that kept advertising across the transition
+ * answers it too. A device's own log line is what witnesses a transition here; see this directory's
+ * AGENTS.md.
  */
 export type TransitionMark = number;
 

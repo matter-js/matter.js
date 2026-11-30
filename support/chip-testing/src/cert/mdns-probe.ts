@@ -70,8 +70,9 @@ export function operationalTarget(instanceQname: string): MdnsProbeTarget {
 }
 
 /**
- * A target for the `_L<discriminator>` subtype PTR of `_matterc._udp` (Matter Core § 4.3.1.3), answered by a PTR record
- * that names an instance whose first label is one of `instanceNames`, or any instance if `instanceNames` is empty.
+ * A target for the `_L<discriminator>` subtype PTR of `_matterc._udp` (Matter Core § 4.3.1.3), answered by a PTR
+ * record that names an instance whose first label is one of `instanceNames`, or any instance if `instanceNames` is
+ * empty.
  */
 export function commissionableTarget(discriminator: number, instanceNames: readonly string[]): MdnsProbeTarget {
     const qname = getLongDiscriminatorQname(discriminator);
@@ -104,9 +105,13 @@ export class MdnsControl {
         return this.#proven.get(key) ?? new Set();
     }
 
-    /** A control that proves what this one and `other` prove. */
+    /** A control that proves, per target, every interface this one or `other` proves. */
     with(other: MdnsControl) {
-        return new MdnsControl(new Map([...this.#proven, ...other.#proven]));
+        const merged = new Map(this.#proven);
+        for (const [key, interfaces] of other.#proven) {
+            merged.set(key, new Set([...(merged.get(key) ?? []), ...interfaces]));
+        }
+        return new MdnsControl(merged);
     }
 }
 
@@ -198,10 +203,11 @@ class Observation {
         const after = (at: Timestamp) => `${Duration.format(Millis(at - startedAt))} after the start`;
         const { unanswered, liveOn } = this.stateAt(now, rounds);
         const lastAnswerAt = this.answers.at(-1)?.at;
+        const since = lastAnswerAt === undefined ? "the start" : "that answer";
         const parts = [
             lastAnswerAt === undefined ? "no answer" : `last answer ${after(lastAnswerAt)}`,
-            `answered a probe on ${liveOn.size ? [...liveOn].join(", ") : "no interface"}`,
-            `then ${unanswered} unanswered probes`,
+            liveOn.size ? `answered a probe on ${[...liveOn].join(", ")}` : "answered no probe",
+            `${count(unanswered, "unanswered probe")} since ${since}`,
         ];
         if (this.reach !== undefined) {
             parts.push(`counting probes on ${this.reach.size ? [...this.reach].join(", ") : "no interface"}`);
@@ -222,11 +228,12 @@ class Observation {
  * {@link ANSWER_GRACE}, passes once the rule holds for every target, and fails at the end of the window otherwise.
  *
  * An absence check counts, per target, only rounds that left on every address family of an interface on which the
- * target answered a probe of `options.control`. A target the control did not prove therefore cannot pass as withdrawn: a wrong name, or a device
- * our probes do not reach, fails the check.
+ * target answered a probe of `options.control`. A target the control did not prove therefore cannot pass as
+ * withdrawn: a wrong name, or a device our probes do not reach, fails the check.
  *
  * @throws ImplementationError for no targets, or an absence check without `options.control` or with a window shorter
  * than {@link MIN_ABSENCE_WINDOW}
+ * @throws the reason of `options.abort` when it is aborted before or while the check runs
  */
 export async function probeMdns(
     socket: MdnsSocket,
@@ -238,6 +245,7 @@ export async function probeMdns(
         throw new ImplementationError("An mDNS probe needs at least one target");
     }
     assertProbeOptions(expectsLive, window, control);
+    Abort.checkerFor(abort)();
     if (!expectsLive) {
         const unproven = targets.filter(({ key }) => control?.interfacesOf(key).size === 0);
         if (unproven.length) {
@@ -294,7 +302,7 @@ export async function probeMdns(
             matched,
             detail:
                 `expected ${expectsLive ? "answering" : "silent"}: ${perTarget.join("; ")}; ` +
-                `${rounds.length} probes left the host`,
+                `${count(rounds.length, "probe")} left the host`,
             control: new MdnsControl(proven),
         };
     };
@@ -340,6 +348,10 @@ export async function probeMdns(
 }
 
 let probeCount = 0;
+
+function count(n: number, noun: string) {
+    return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
 
 /**
  * @throws ImplementationError for an absence check without `control` or with a window shorter than

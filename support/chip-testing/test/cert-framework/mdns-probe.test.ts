@@ -301,14 +301,14 @@ describe("mdns-probe", () => {
             const socket = await site.socket();
             device.answering = false;
 
-            // The first probe's grace ends about 1.1 s after the start, the second probe leaves at 2 s
+            // Sending takes 100 ms here, so the first probe's 1 s grace ends at 1.1 s; the second probe leaves at 2 s
             const running = run(socket, [operational], presence(Seconds(1.9)));
             const announcing = after(1_500, () => device.announce());
             const result = await running;
             await announcing;
 
             expect(result.matched, result.detail).false;
-            expect(result.detail).match(/last answer .* answered a probe on no interface/);
+            expect(result.detail).match(/last answer .*, answered no probe/);
         });
 
         it("does not count an answer on an interface its probe did not leave on", async () => {
@@ -405,7 +405,7 @@ describe("mdns-probe", () => {
             const result = await run(socket, [operational], absence(control));
 
             expect(result.matched, result.detail).true;
-            expect(result.detail).match(/no answer, answered a probe on no interface, then 2 unanswered probes/);
+            expect(result.detail).match(/no answer, answered no probe, 2 unanswered probes since the start/);
             expect(device.queries.length - queriesBefore).equal(2);
             expect(Time.nowUs - startedAt, "settled on the second unanswered probe").lessThan(Seconds(4));
         });
@@ -422,7 +422,7 @@ describe("mdns-probe", () => {
             const result = await run(socket, [operational], absence(control, Seconds(4.5)));
 
             expect(result.matched, result.detail).false;
-            expect(result.detail).match(/then 1 unanswered probes/);
+            expect(result.detail).match(/1 unanswered probe since that answer/);
         });
 
         it("starts counting again after an answer", async () => {
@@ -437,7 +437,7 @@ describe("mdns-probe", () => {
             const result = await run(socket, [operational], absence(control, Seconds(5.5)));
 
             expect(result.matched, result.detail).false;
-            expect(result.detail).match(/last answer .* then 1 unanswered probes/);
+            expect(result.detail).match(/last answer .*, 1 unanswered probe since that answer/);
         });
 
         it("fails when a rate-limited device skips a probe after answering another host", async () => {
@@ -515,7 +515,7 @@ describe("mdns-probe", () => {
             const result = await run(socket, [operational], absence(control));
 
             expect(result.matched, result.detail).false;
-            expect(result.detail).match(/then 0 unanswered probes, counting probes on fake0/);
+            expect(result.detail).match(/0 unanswered probes since the start, counting probes on fake0/);
         });
 
         it("proves presence, but not silence, with a probe that left on only one address family", async () => {
@@ -528,7 +528,7 @@ describe("mdns-probe", () => {
             const result = await run(socket, [operational], absence(control));
 
             expect(result.matched, result.detail).false;
-            expect(result.detail).match(/then 0 unanswered probes/);
+            expect(result.detail).match(/0 unanswered probes since/);
         });
 
         it("counts silence on a proven interface whose probes left on every address family", async () => {
@@ -541,6 +541,45 @@ describe("mdns-probe", () => {
             const result = await run(socket, [operational], absence(control));
 
             expect(result.matched, result.detail).true;
+        });
+
+        it("starts counting again after an answer on an interface outside the control", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            const socket = await site.socket();
+            const control = await controlOf(socket, [operational]);
+            device.answering = false;
+
+            const running = run(socket, [operational], absence(control));
+            const answering = after(2_500, () =>
+                socket.receipt.emit({
+                    transactionId: 0,
+                    messageType: DnsMessageType.Response,
+                    queries: [],
+                    answers: device.records,
+                    authorities: [],
+                    additionalRecords: [],
+                    sourceIp: "abcd::1",
+                    sourceIntf: OTHER_INTF,
+                }),
+            );
+            const result = await running;
+            await answering;
+
+            expect(result.matched, result.detail).false;
+            expect(result.detail).match(/last answer 2.5s after the start, answered no probe/);
+        });
+
+        it("rejects with the abort reason before deciding on an unproven target", async () => {
+            await using site = new Site();
+            const socket = await site.socket();
+            const abort = new AbortController();
+            abort.abort(new AbortedError("aborted before the check"));
+
+            await expect(probeMdns(socket, [operational], { ...absence(new MdnsControl()), abort })).rejectedWith(
+                AbortedError,
+                /aborted before the check/,
+            );
         });
 
         it("refuses an absence check without a control", async () => {
