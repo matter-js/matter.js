@@ -23,6 +23,11 @@ import { BdxInitMessageSchema } from "./schema/BdxInitMessagesSchema.js";
 
 const logger = Logger.get("BdxProtocol");
 
+interface PeerScope {
+    storage: ScopedStorage;
+    config?: BdxProtocol.Config;
+}
+
 /**
  * BDX protocol handler.
  *
@@ -35,7 +40,7 @@ export class BdxProtocol implements ProtocolHandler {
     readonly id = BDX_PROTOCOL_ID;
     readonly requiresSecureSession = true;
     readonly #activeBdxSessions = new Map<MessageExchange, { session: BdxSession; scope: string }>();
-    #peerScopes = new Map<string, { peer: PeerAddress; storage: ScopedStorage; config?: BdxProtocol.Config }>();
+    #peerScopes = new Map<string, PeerScope>();
     #sessionStarted = Observable<[session: BdxSession, scope: string]>();
     #sessionClosed = Observable<[session: BdxSession, scope: string]>();
 
@@ -62,37 +67,53 @@ export class BdxProtocol implements ProtocolHandler {
     }
 
     /**
-     * Allows `peer` to start BDX transfers on files in the scope of `storage`.
+     * Allows `peer` to start BDX transfers on files in the scope of `storage`, until {@link BdxProtocol.Registration.release}
+     * or {@link disablePeerForScope} ends this.
      *
      * By default the peer may only read files, and every file in the scope.  Set
      * {@link BdxProtocol.Config.allowedInitMessages} to let it write, and {@link BdxProtocol.Config.fileDesignators}
      * to limit it to some files, for example the one image an OTA requestor was offered.
      *
-     * Returns false when `storage` or `config` differ from the registration of a transfer of this peer in this scope
-     * that is still running. Without a running transfer the new registration replaces the old one.
+     * Returns undefined when `storage` or `config` differ from the registration of a transfer of this peer in this
+     * scope that is still running. Otherwise the new registration replaces the old one.
      */
-    enablePeerForScope(peer: PeerAddress, storage: ScopedStorage, config?: BdxProtocol.Config) {
-        const peerScopeStr = this.#peerScopeKey(peer, storage.scope);
-        const peerDetails = this.#peerScopes.get(peerScopeStr);
-        if (peerDetails !== undefined && this.#hasActiveSessionFor(peer, storage.scope)) {
+    enablePeerForScope(
+        peer: PeerAddress,
+        storage: ScopedStorage,
+        config?: BdxProtocol.Config,
+    ): BdxProtocol.Registration | undefined {
+        const key = this.#peerScopeKey(peer, storage.scope);
+        const existing = this.#peerScopes.get(key);
+        if (existing !== undefined && this.#hasActiveSessionFor(peer, storage.scope)) {
             // Only a transfer already under way is entitled to the config it started with
-            const { storage: existingStorage, config: existingConfig } = peerDetails;
-            if (existingStorage === storage && isDeepEqual(config, existingConfig)) {
-                this.#peerScopes.set(peerScopeStr, { peer, storage, config });
-                return true;
+            const { storage: existingStorage, config: existingConfig } = existing;
+            if (existingStorage !== storage || !isDeepEqual(config, existingConfig)) {
+                logger.warn(
+                    "Cannot enable BDX for peer",
+                    peer,
+                    "with different storage or config while a transfer is active:",
+                    config,
+                    "vs",
+                    existingConfig,
+                );
+                return undefined;
             }
-            logger.warn(
-                "Cannot enable BDX for peer",
-                peer,
-                "with different storage or config while a transfer is active:",
-                config,
-                "vs",
-                existingConfig,
-            );
-            return false;
         }
-        this.#peerScopes.set(peerScopeStr, { peer, storage, config });
-        return true;
+
+        const peerScope: PeerScope = { storage, config };
+        this.#peerScopes.set(key, peerScope);
+        return {
+            release: () => {
+                if (this.#peerScopes.get(key) !== peerScope) {
+                    return false;
+                }
+                this.#peerScopes.delete(key);
+                this.sessionFor(peer, storage.scope)?.cancel(
+                    new BdxError("BDX registration released", BdxStatusCode.TransferFailedUnknownError),
+                );
+                return true;
+            },
+        };
     }
 
     #hasActiveSessionFor(peer: PeerAddress, scope: string) {
@@ -105,24 +126,10 @@ export class BdxProtocol implements ProtocolHandler {
     }
 
     /**
-     * Removes the registration of `peer` for the scope of `storage` that {@link enablePeerForScope} stored with this
-     * `config` object, and returns whether it did.  A later registration, which stores its own config object even when
-     * it equals this one, and the registration of a transfer that runs, stay.
+     * Removes the registration of `peer` for the scope of `storage`, whichever {@link enablePeerForScope} made it.
+     * Throws while the peer runs a transfer in that scope, unless `force` is set.  `force` ends that transfer with
+     * {@link BdxSession.close} and closes its exchange: at once and without a StatusReport, because the peer may be gone.
      */
-    releasePeerForScope(peer: PeerAddress, storage: ScopedStorage, config: BdxProtocol.Config | undefined) {
-        const key = this.#peerScopeKey(peer, storage.scope);
-        const registration = this.#peerScopes.get(key);
-        if (
-            registration === undefined ||
-            registration.config !== config ||
-            this.#hasActiveSessionFor(peer, storage.scope)
-        ) {
-            return false;
-        }
-        this.#peerScopes.delete(key);
-        return true;
-    }
-
     async disablePeerForScope(peer: PeerAddress, storage: ScopedStorage, force = false) {
         if (this.#activeBdxSessions.size > 0) {
             for (const { session, scope } of this.#activeBdxSessions.values()) {
@@ -218,7 +225,11 @@ export class BdxProtocol implements ProtocolHandler {
                     try {
                         await bdxSession.processTransfer();
                     } catch (error) {
-                        logger.warn(`Error processing BDX transfer:`, error);
+                        if (error !== messenger.cancelReason) {
+                            logger.warn(`Error processing BDX transfer:`, error);
+                        } else {
+                            logger.info(`BDX transfer cancelled:`, error);
+                        }
                     }
                 } catch (error) {
                     BdxError.accept(error);
@@ -281,6 +292,17 @@ export class BdxProtocol implements ProtocolHandler {
 }
 
 export namespace BdxProtocol {
+    /** A registration that {@link BdxProtocol.enablePeerForScope} made. */
+    export interface Registration {
+        /**
+         * Removes this registration and cancels the transfer of its peer in its scope with {@link BdxSession.cancel}.
+         * Returns true when it removed the registration.  Does nothing and returns false when this registration is no
+         * longer the current one: already released, replaced by a later registration that keeps its transfer, or
+         * removed by {@link BdxProtocol.disablePeerForScope}.
+         */
+        release(): boolean;
+    }
+
     export interface Config extends BdxSessionConfiguration.Config {
         messageTimeout?: Duration;
 

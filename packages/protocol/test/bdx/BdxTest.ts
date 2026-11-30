@@ -6,6 +6,8 @@ import {
     BdxClient,
     BdxError,
     BdxMessage,
+    BdxMessenger,
+    BdxProtocol,
     BdxReceiveInitMessage,
     BdxSession,
     BdxStatusResponseError,
@@ -15,9 +17,10 @@ import {
 import { PersistedFileDesignator } from "#bdx/PersistedFileDesignator.js";
 import type { BdxInit } from "#bdx/schema/BdxInitMessagesSchema.js";
 import { ScopedStorage } from "#bdx/ScopedStorage.js";
+import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
 import { Bytes, MemoryBlobStorageDriver, StandardCrypto } from "@matter/general";
-import { BdxMessageType, BdxStatusCode, GeneralStatusCode, SecureMessageType } from "@matter/types";
-import { bdxTransfer, captureLogs, MessageRecords, SentMessageLog } from "./bdx-helpers.js";
+import { BDX_PROTOCOL_ID, BdxMessageType, BdxStatusCode, GeneralStatusCode, SecureMessageType } from "@matter/types";
+import { bdxTransfer, captureLogs, MessageRecords, ResponderContext, SentMessageLog } from "./bdx-helpers.js";
 
 /** Write raw bytes into blob storage under a ScopedStorage's context hierarchy using synchronous set. */
 function writeBlob(storage: ScopedStorage, key: string, data: Bytes) {
@@ -1624,44 +1627,255 @@ describe("BdxTest", () => {
                 });
             });
 
-            it("keeps the registration of a running transfer when it is released", async () => {
-                const data = crypto.randomBytes(100);
-                let released: boolean | undefined;
-                let fd: PersistedFileDesignator;
-                await bdxTransfer({
-                    prepare: async (clientStorage, serverStorage, messenger) => {
+            /**
+             * A transfer that downloads `data` from the responder as an OTA requestor does, with the client messenger
+             * handed to `client`.
+             */
+            function download(data: Bytes, client?: (messenger: BdxMessenger) => void) {
+                let fd: PersistedFileDesignator | undefined;
+                const serverLimits: BdxProtocol.Config = {
+                    allowedInitMessages: [BdxMessageType.ReceiveInit],
+                    preferredDriverModes: [Flow.DriverMode.ReceiverDrive],
+                };
+                return {
+                    prepare: async (
+                        clientStorage: ScopedStorage,
+                        serverStorage: ScopedStorage,
+                        messenger: BdxMessenger,
+                    ) => {
                         fd = new PersistedFileDesignator("data", clientStorage);
                         writeBlob(serverStorage, "data", data);
+                        client?.(messenger);
                         return {
                             bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
                             expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                            serverLimits,
                         };
                     },
-                    observeResponder: (session, bdxProtocol, storage, config) => {
-                        released = bdxProtocol.releasePeerForScope(session.peerAddress, storage, config);
+                    downloaded: (clientStorage: ScopedStorage) => readBlob(clientStorage, fd?.blobName ?? ""),
+                };
+            }
+
+            function expectCancelStatus(clientError: unknown) {
+                expect(clientError).instanceOf(BdxStatusResponseError);
+                expect(clientError instanceof BdxStatusResponseError && clientError.protocolStatusCode).equals(
+                    BdxStatusCode.TransferFailedUnknownError,
+                );
+            }
+
+            const sentTypes = (sent: SentMessageLog[]) => sent.map(({ type }) => type);
+
+            it("cancels the running transfer and removes its registration when it is released", async () => {
+                let released: boolean | undefined;
+                let responder: ResponderContext | undefined;
+                await bdxTransfer({
+                    prepare: download(crypto.randomBytes(5000)).prepare,
+                    observeResponder: (session, context) => {
+                        responder = context;
+                        session.progressInfo.on(bytesTransferred => {
+                            if (bytesTransferred > 0) {
+                                released ??= context.registration.release();
+                            }
+                        });
                     },
-                    validate: async (clientStorage, _serverStorage, { clientError }) => {
-                        expect(released).equals(false);
+                    validate: async (_clientStorage, _serverStorage, { clientError, serverSent }) => {
+                        expect(released).equals(true);
+                        expectCancelStatus(clientError);
+                        expect(sentTypes(serverSent).at(-1)).equals(SecureMessageType.StatusReport);
+                        expect(responder?.registration.release()).equals(false);
+                        const answer = await responder?.repeatInit();
+                        expect(answer?.type).equals(SecureMessageType.StatusReport);
+                        expect(answer?.data.protocolStatus).equals(BdxStatusCode.FileDesignatorUnknown);
+                    },
+                });
+            });
+
+            it("cancels a transfer that is still negotiating before it accepts it", async () => {
+                let session: BdxSession | undefined;
+                await bdxTransfer({
+                    prepare: download(crypto.randomBytes(100)).prepare,
+                    observeResponder: (started, { registration }) => {
+                        session = started;
+                        registration.release();
+                    },
+                    validate: async (_clientStorage, _serverStorage, { clientError, serverSent }) => {
+                        expectCancelStatus(clientError);
+                        expect(sentTypes(serverSent)).deep.equals([SecureMessageType.StatusReport]);
+                        expect(session?.transferParameters).equals(undefined);
+                    },
+                });
+            });
+
+            it("sends no further Block after it cancels the transfer", async () => {
+                let registration: BdxProtocol.Registration | undefined;
+                await bdxTransfer({
+                    prepare: download(crypto.randomBytes(5000)).prepare,
+                    beforeInit: context => {
+                        registration = context.registration;
+                    },
+                    clientExchangeManipulator: message => {
+                        const { payloadHeader, payload } = message;
+                        if (
+                            payloadHeader.messageType === BdxMessageType.BlockQuery &&
+                            BdxMessage.decode(BdxMessageType.BlockQuery, payload).message.blockCounter === 1
+                        ) {
+                            registration?.release();
+                        }
+                        return message;
+                    },
+                    validate: async (_clientStorage, _serverStorage, { clientError, serverSent }) => {
+                        expectCancelStatus(clientError);
+                        expect(sentTypes(serverSent)).deep.equals([
+                            BdxMessageType.ReceiveAccept,
+                            BdxMessageType.Block,
+                            SecureMessageType.StatusReport,
+                        ]);
+                    },
+                });
+            });
+
+            it("finishes a transfer whose BlockEof is already sent when it is cancelled", async () => {
+                const data = crypto.randomBytes(5000);
+                const { prepare, downloaded } = download(data);
+                let released: boolean | undefined;
+                let finished = false;
+                await bdxTransfer({
+                    prepare,
+                    observeResponder: (session, { registration }) => {
+                        session.progressFinished.on(() => {
+                            finished = true;
+                        });
+                        session.progressInfo.on(bytesTransferred => {
+                            if (bytesTransferred === data.byteLength) {
+                                released ??= registration.release();
+                            }
+                        });
+                    },
+                    validate: async (clientStorage, _serverStorage, { clientError, serverSent }) => {
+                        expect(released).equals(true);
+                        expect(finished).equals(true);
+                        expect(sentTypes(serverSent)).not.includes(SecureMessageType.StatusReport);
                         expect(clientError).equals(undefined);
-                        expect(readBlob(clientStorage, fd.blobName)).deep.equals(data);
+                        expect(downloaded(clientStorage)).deep.equals(data);
+                    },
+                });
+            });
+
+            it("sends a status when it cancels a received transfer after its BlockEof arrived", async () => {
+                const data = crypto.randomBytes(100);
+                await bdxTransfer({
+                    prepare: async (clientStorage, _serverStorage, messenger) => {
+                        writeBlob(clientStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asSender(messenger, {
+                                fileDesignator: new PersistedFileDesignator("data", clientStorage),
+                            }),
+                            expectedInitialMessageType: BdxMessageType.SendInit,
+                        };
+                    },
+                    observeResponder: (session, { registration }) => {
+                        session.progressInfo.on(bytesTransferred => {
+                            if (bytesTransferred === data.byteLength) {
+                                registration.release();
+                            }
+                        });
+                    },
+                    validate: async (_clientStorage, _serverStorage, { clientError, serverSent }) => {
+                        expectCancelStatus(clientError);
+                        expect(sentTypes(serverSent)).deep.equals([
+                            BdxMessageType.SendAccept,
+                            SecureMessageType.StatusReport,
+                        ]);
+                    },
+                });
+            });
+
+            it("closes a transfer without a status when its scope is disabled with force", async () => {
+                let clientMessenger: BdxMessenger | undefined;
+                let forced: Promise<void> | undefined;
+                let responder: ResponderContext | undefined;
+                await bdxTransfer({
+                    prepare: download(crypto.randomBytes(5000), messenger => {
+                        clientMessenger = messenger;
+                    }).prepare,
+                    observeResponder: (session, context) => {
+                        responder = context;
+                        const { bdxProtocol, peer, storage } = context;
+                        session.progressInfo.on(bytesTransferred => {
+                            if (bytesTransferred > 0) {
+                                // The client waits for a Block that never comes, so it gives up here
+                                forced ??= bdxProtocol
+                                    .disablePeerForScope(peer, storage, true)
+                                    .then(() =>
+                                        clientMessenger?.cancel(
+                                            new BdxError("Client gave up", BdxStatusCode.TransferFailedUnknownError),
+                                        ),
+                                    );
+                            }
+                        });
+                    },
+                    validate: async (_clientStorage, _serverStorage, { serverSent }) => {
+                        await forced;
+                        expect(sentTypes(serverSent)).not.includes(SecureMessageType.StatusReport);
+                        expect(
+                            responder?.bdxProtocol.enablePeerForScope(
+                                responder.peer,
+                                responder.storage,
+                                responder.config,
+                            ),
+                        ).not.equals(undefined);
+                        const answer = await responder?.repeatInit();
+                        expect(answer?.type).equals(BdxMessageType.ReceiveAccept);
+                    },
+                });
+            });
+
+            it("sends no status when a forced disable follows the release of a running transfer", async () => {
+                let clientMessenger: BdxMessenger | undefined;
+                let forced: Promise<void> | undefined;
+                let responder: ResponderContext | undefined;
+                await bdxTransfer({
+                    prepare: download(crypto.randomBytes(5000), messenger => {
+                        clientMessenger = messenger;
+                    }).prepare,
+                    beforeInit: context => {
+                        responder = context;
+                    },
+                    clientExchangeManipulator: message => {
+                        const { payloadHeader, payload } = message;
+                        if (
+                            responder !== undefined &&
+                            forced === undefined &&
+                            payloadHeader.messageType === BdxMessageType.BlockQuery &&
+                            BdxMessage.decode(BdxMessageType.BlockQuery, payload).message.blockCounter === 1
+                        ) {
+                            // As when the node is forgotten: its attempt ends, then its transfer is closed
+                            const { bdxProtocol, peer, storage, registration } = responder;
+                            registration.release();
+                            forced = bdxProtocol
+                                .disablePeerForScope(peer, storage, true)
+                                .then(() =>
+                                    clientMessenger?.cancel(
+                                        new BdxError("Client gave up", BdxStatusCode.TransferFailedUnknownError),
+                                    ),
+                                );
+                        }
+                        return message;
+                    },
+                    validate: async (_clientStorage, _serverStorage, { serverSent }) => {
+                        await forced;
+                        expect(sentTypes(serverSent)).deep.equals([BdxMessageType.ReceiveAccept, BdxMessageType.Block]);
                     },
                 });
             });
 
             it("answers a second Init of the peer for the scope with RESPONDER_BUSY while a transfer runs", async () => {
                 const data = crypto.randomBytes(100);
-                let fd: PersistedFileDesignator;
+                const { prepare, downloaded } = download(data);
                 let secondAnswer: Promise<MessageRecords> | undefined;
                 await bdxTransfer({
-                    prepare: async (clientStorage, serverStorage, messenger) => {
-                        fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
-                        return {
-                            bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
-                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
-                        };
-                    },
-                    observeResponder: (_session, _bdxProtocol, _storage, _config, repeatInit) => {
+                    prepare,
+                    observeResponder: (_session, { repeatInit }) => {
                         secondAnswer ??= repeatInit();
                     },
                     validate: async (clientStorage, _serverStorage, { clientError }) => {
@@ -1669,26 +1883,17 @@ describe("BdxTest", () => {
                         expect(answer?.type).equals(SecureMessageType.StatusReport);
                         expect(answer?.data.protocolStatus).equals(BdxStatusCode.ResponderBusy);
                         expect(clientError).equals(undefined);
-                        expect(readBlob(clientStorage, fd.blobName)).deep.equals(data);
+                        expect(downloaded(clientStorage)).deep.equals(data);
                     },
                 });
             });
 
             it("refuses a transfer after the registration was released", async () => {
                 await bdxTransfer({
-                    prepare: async (clientStorage, serverStorage, messenger) => {
-                        writeBlob(serverStorage, "data", crypto.randomBytes(100));
-                        return {
-                            bdxClient: BdxClient.asReceiver(messenger, {
-                                fileDesignator: new PersistedFileDesignator("data", clientStorage),
-                            }),
-                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
-                        };
-                    },
-                    beforeInit: (bdxProtocol, peer, storage, config) => {
-                        expect(bdxProtocol.releasePeerForScope(peer, storage, config)).equals(true);
-                        expect(bdxProtocol.releasePeerForScope(peer, storage, config)).equals(false);
-                        expect(bdxProtocol.releasePeerForScope(peer, storage, undefined)).equals(false);
+                    prepare: download(crypto.randomBytes(100)).prepare,
+                    beforeInit: ({ registration }) => {
+                        expect(registration.release()).equals(true);
+                        expect(registration.release()).equals(false);
                     },
                     validate: async (_clientStorage, _serverStorage, { clientError }) => {
                         expect(clientError).instanceOf(BdxStatusResponseError);
@@ -1699,50 +1904,36 @@ describe("BdxTest", () => {
 
             it("keeps a later registration when an earlier one is released", async () => {
                 const data = crypto.randomBytes(100);
-                let fd: PersistedFileDesignator;
+                const { prepare, downloaded } = download(data);
                 await bdxTransfer({
-                    prepare: async (clientStorage, serverStorage, messenger) => {
-                        fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
-                        return {
-                            bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
-                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
-                        };
-                    },
-                    beforeInit: (bdxProtocol, peer, storage, config) => {
-                        // An equal config object of a later registration, as a replacing offer of the same image
-                        const later = { ...config };
-                        expect(bdxProtocol.enablePeerForScope(peer, storage, later)).equals(true);
-                        expect(bdxProtocol.releasePeerForScope(peer, storage, config)).equals(false);
+                    prepare,
+                    beforeInit: ({ bdxProtocol, peer, storage, config, registration }) => {
+                        expect(bdxProtocol.enablePeerForScope(peer, storage, config)).not.equals(undefined);
+                        expect(registration.release()).equals(false);
                     },
                     validate: async (clientStorage, _serverStorage, { clientError }) => {
                         expect(clientError).equals(undefined);
-                        expect(readBlob(clientStorage, fd.blobName)).deep.equals(data);
+                        expect(downloaded(clientStorage)).deep.equals(data);
                     },
                 });
             });
 
-            it("lets a registration made during a transfer with an equal config be released after it", async () => {
+            it("keeps the transfer of a registration made during it when the earlier one is released", async () => {
                 const data = crypto.randomBytes(100);
-                let release: (() => boolean) | undefined;
+                const { prepare, downloaded } = download(data);
+                let releasedEarlier: boolean | undefined;
+                let later: BdxProtocol.Registration | undefined;
                 await bdxTransfer({
-                    prepare: async (clientStorage, serverStorage, messenger) => {
-                        writeBlob(serverStorage, "data", data);
-                        return {
-                            bdxClient: BdxClient.asReceiver(messenger, {
-                                fileDesignator: new PersistedFileDesignator("data", clientStorage),
-                            }),
-                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
-                        };
+                    prepare,
+                    observeResponder: (_session, { bdxProtocol, peer, storage, config, registration }) => {
+                        later = bdxProtocol.enablePeerForScope(peer, storage, config);
+                        releasedEarlier = registration.release();
                     },
-                    observeResponder: (session, bdxProtocol, storage, config) => {
-                        const later = { ...config };
-                        expect(bdxProtocol.enablePeerForScope(session.peerAddress, storage, later)).equals(true);
-                        release = () => bdxProtocol.releasePeerForScope(session.peerAddress, storage, later);
-                    },
-                    validate: async (_clientStorage, _serverStorage, { clientError }) => {
+                    validate: async (clientStorage, _serverStorage, { clientError }) => {
+                        expect(releasedEarlier).equals(false);
                         expect(clientError).equals(undefined);
-                        expect(release?.()).equals(true);
+                        expect(downloaded(clientStorage)).deep.equals(data);
+                        expect(later?.release()).equals(true);
                     },
                 });
             });
@@ -1967,6 +2158,28 @@ describe("BdxTest", () => {
                     expect(serverStorage.blobDriver.has(serverStorage.baseContexts, fd.text)).equals(false);
                 },
             });
+        });
+    });
+
+    describe("BdxMessenger cancel", () => {
+        const reason = new BdxError("Transfer cancelled", BdxStatusCode.TransferFailedUnknownError);
+
+        it("ends a read that waits for a message", async () => {
+            const exchange = new ProtocolMocks.Exchange({ protocolId: BDX_PROTOCOL_ID });
+            const messenger = new BdxMessenger(exchange);
+            const read = messenger.readBlockQuery();
+            messenger.cancel(reason);
+            await expect(read).rejectedWith(reason);
+            await exchange.destroy();
+        });
+
+        it("ends a read with a message already queued", async () => {
+            const exchange = new ProtocolMocks.Exchange({ protocolId: BDX_PROTOCOL_ID });
+            const messenger = new BdxMessenger(exchange);
+            await exchange.writeStatus();
+            messenger.cancel(reason);
+            await expect(messenger.readBlockQuery()).rejectedWith(reason);
+            await exchange.destroy();
         });
     });
 

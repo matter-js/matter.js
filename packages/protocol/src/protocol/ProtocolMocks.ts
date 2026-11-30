@@ -11,6 +11,7 @@ import { NodeSession as RealNodeSession } from "#session/NodeSession.js";
 import { Session } from "#session/Session.js";
 import { SessionParameters } from "#session/SessionParameters.js";
 import {
+    Abort,
     AsyncObservable,
     b$,
     Bytes,
@@ -23,6 +24,7 @@ import {
     MAX_UDP_MESSAGE_SIZE,
     MaybePromise,
     Millis,
+    Minutes,
     MockCrypto,
     Observable,
     ServerAddress,
@@ -41,7 +43,7 @@ import {
     VendorId,
 } from "@matter/types";
 import { MessageChannel as RealMessageChannel } from "./MessageChannel.js";
-import { MessageExchange, MessageExchangeContext } from "./MessageExchange.js";
+import { ExchangeReceiveOptions, MessageExchange, MessageExchangeContext } from "./MessageExchange.js";
 
 export namespace ProtocolMocks {
     /**
@@ -301,8 +303,16 @@ export namespace ProtocolMocks {
             return this.#mockChannel.readReady;
         }
 
-        override nextMessage() {
-            return this.#responses.read();
+        /** Ends with `options.abort`, and after one minute like the mock queue without an abort. */
+        override async nextMessage(options?: ExchangeReceiveOptions) {
+            using abort = new Abort({ abort: options?.abort, timeout: Minutes.one });
+            return await this.#responses.read(abort);
+        }
+
+        /** Ends a pending {@link nextMessage}, as the real exchange does once it is closed. */
+        override async close(cause?: Error) {
+            this.#responses.close(cause);
+            await super.close(cause);
         }
 
         get #mockChannel() {

@@ -262,7 +262,8 @@ export class OtaSoftwareUpdateProviderServer extends OtaSoftwareUpdateProviderBe
                 messageTimeout: Minutes(5),
                 ...manager.bdxTransferOptionsFor(peerAddress),
             };
-            if (!bdxProtocol.enablePeerForScope(peerAddress, this.updateStorage, bdxConfig)) {
+            const bdxRegistration = bdxProtocol.enablePeerForScope(peerAddress, this.updateStorage, bdxConfig);
+            if (bdxRegistration === undefined) {
                 // We could not enable BDX for this scope because another process is registered with different details
                 logger.info("Could not enable Bdx");
                 return {
@@ -298,7 +299,7 @@ export class OtaSoftwareUpdateProviderServer extends OtaSoftwareUpdateProviderBe
             bdxProtocol.sessionStarted.on(sessionListener);
             attempt.onEnd(() => {
                 bdxProtocol.sessionStarted.off(sessionListener);
-                bdxProtocol.releasePeerForScope(peerAddress, this.updateStorage, bdxConfig);
+                bdxRegistration.release();
             });
 
             // And keep it open until a minimum 5 minutes after the last block transfer to allow partial downloads

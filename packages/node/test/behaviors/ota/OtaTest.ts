@@ -2944,6 +2944,7 @@ describe("Ota", () => {
                             id: BDX_FAKE_SESSION_ID,
                             activeTimestamp: 0 as Timestamp, // epoch zero → always older than any live session
                         },
+                        cancel() {},
                     } as any;
                 }
                 return originalSessionFor(peer, scope);
@@ -4898,7 +4899,7 @@ describe("Ota", () => {
                 if (blockBdx) {
                     // Each MockSite test has its own Environment, so the patched BdxProtocol is discarded with the site
                     await otaProvider.act(agent => {
-                        agent.get(SoftwareUpdateManager).env.get(BdxProtocol).enablePeerForScope = () => false;
+                        agent.get(SoftwareUpdateManager).env.get(BdxProtocol).enablePeerForScope = () => undefined;
                     });
                 }
 
