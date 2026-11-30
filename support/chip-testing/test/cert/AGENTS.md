@@ -3370,8 +3370,9 @@ none of them is visible from the plan document:
   for the gap. The matterjs-server leg runs the cases only where its CI sets the path; matterjs-server's
   `cert-controller.yml` does not set it yet.
 - **On the matterjs-server leg, refusals and held sessions come from the server's debug log.** The
-  patterns for the requestor's refused, registered and removed lines (`matter-server-webrtc.ts`) are
-  checked against the server's matter.js source only, until a live server-leg run captures them.
+  refused and registered patterns (`matter-server-webrtc.ts`) match lines captured in a live
+  server-leg run of TC-WEBRTCR-2.1; the removed pattern is checked against the server's matter.js
+  source only, until a live run captures it.
 - **The provider's Offer can arrive before a registration made after the solicitation's response.**
   chip's camera app sends its `Offer` from its local-SDP callback, which it schedules apart from its
   response, so the Offer can arrive before the response is processed, and a session registered on the
