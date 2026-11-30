@@ -19,6 +19,7 @@ import {
 } from "@matter/general";
 import { WebRtcTransportProvider } from "@matter/main/clusters";
 import type { NodeId } from "@matter/main/types";
+import { CertLogClosedError } from "@matter/testing";
 import type {
     CertNodeRef,
     LogFollower,
@@ -68,8 +69,6 @@ export const WEBRTC_SESSION_REMOVED_LINE =
  * Matches the line matter.js's `Endpoint` logs once the server's camera-controller endpoint is ready, which carries the
  * endpoint's number. The server adds that endpoint with id `camera-controller` and lets matter.js number it, so the
  * number depends on the endpoints the server adds before it, and the WebSocket API does not report it.
- *
- * Provisional until verified against a live server log.
  */
 export const CAMERA_CONTROLLER_READY_LINE = /\bcamera-controller ready endpoint#: (?<number>\d+)\b/;
 
@@ -96,8 +95,10 @@ export async function cameraControllerEndpointOf(log: LogFollower, timeout: Dura
     try {
         line = await log.expectPattern(CAMERA_CONTROLLER_READY_LINE, { from: 0, timeoutMs: timeout });
     } catch (error) {
+        const when = error instanceof CertLogClosedError ? "before it ended" : `within ${Duration.format(timeout)}`;
         throw new MatterServerWebRtcError(
-            `The server's log showed no ready camera-controller endpoint within ${Duration.format(timeout)}`,
+            `The server's log showed no ready camera-controller endpoint ${when}; is WebRTC enabled on the ` +
+                "server? The adapter needs a server that adds its camera-controller endpoint",
             { cause: error },
         );
     }

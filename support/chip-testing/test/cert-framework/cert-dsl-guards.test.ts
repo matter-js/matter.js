@@ -1629,7 +1629,7 @@ describe("skipOnControllerGap", () => {
             await underController("matterjs-server", outDir, async () => {
                 try {
                     await skipOnControllerGap(context, { tc, plan: "n/a", controllers: { dut: "dut" } }, [
-                        "webrtc-requestor",
+                        "noc-update",
                     ]);
                 } catch (e) {
                     thrown = e;
@@ -1643,7 +1643,7 @@ describe("skipOnControllerGap", () => {
             }
             const result = JSON.parse(await readFile(join(outDir, runDir, "result.json"), "utf-8"));
             expect(result.verdict).equal("controller-gap");
-            expect(result.controllerGap).contain('controller "matterjs-server" lacks webrtc-requestor');
+            expect(result.controllerGap).contain('controller "matterjs-server" lacks noc-update');
             expect(result.run.controller).equal("dut");
             expect(result.run.devices).deep.equal([]);
         } finally {
