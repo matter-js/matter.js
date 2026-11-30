@@ -3367,8 +3367,8 @@ none of them is visible from the plan document:
   commissioner process is not a node, so the cases skip there as a controller gap.
 - **Every leg needs `MATTER_CERT_CAMERA_APP_PATH`.** Without it a case skips before the controller-gap
   check and writes no evidence, so a chip-tool leg without the path skips for the missing app, not
-  for the gap. The matterjs-server leg runs the cases only where its CI sets the path; matterjs-server's
-  `cert-controller.yml` does not set it yet.
+  for the gap. The matterjs-server leg runs the cases only where its CI sets the path: matterjs-server's
+  `cert-controller.yml` sets it on the `chip-local` leg, not on the `matterjs` leg.
 - **On the matterjs-server leg, refusals and held sessions come from the server's debug log.** The
   refused and registered patterns (`matter-server-webrtc.ts`) match lines captured in a live
   server-leg run of TC-WEBRTCR-2.1; the removed pattern is checked against the server's matter.js
