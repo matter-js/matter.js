@@ -31,7 +31,7 @@ import { certTest, flavorFamily } from "@matter/testing";
 import { ControllerCommandError } from "../../src/cert/controller-command-error.js";
 import { NoCommissionedPeerError } from "../../src/cert/InProcessControllerAdapter.js";
 import { MatterServerCommissioningError } from "../../src/cert/MatterServerControllerAdapter.js";
-import { expectMdns, markMdns, type MdnsMark } from "../../src/cert/mdns-check.js";
+import { expectMdns, type MdnsCheckRecord } from "../../src/cert/mdns-check.js";
 import {
     ABSENT_DEVICE_GIVE_UP,
     ABSENT_DEVICE_WAIT,
@@ -40,6 +40,7 @@ import {
     isCommissioningGiveUp,
     PARSES_PAYLOAD,
     qrPayloadFields,
+    thCommissionableInstanceNames,
     thQrPayload,
 } from "./tc-dd-support.js";
 import {
@@ -286,12 +287,24 @@ export function isGiveUpOrRefusedPase(error: unknown) {
     return isCommissioningGiveUp(error) || error instanceof MatterServerCommissioningError;
 }
 
-/** {@link eitherNoRecordOrNoPase} over an mDNS probe for `discriminator` and the TH log from `from` on. */
-export async function noRecordOrNoPase(th: CertDevice, discriminator: number | undefined, from: number) {
+/**
+ * {@link eitherNoRecordOrNoPase} over an mDNS probe for the discriminator of `window` and the TH log from `from` on. The
+ * probe's control is {@link OpenedWindow.advertised}.
+ */
+export async function noRecordOrNoPase(th: CertDevice, window: OpenedWindow, from: number) {
+    const { discriminator, advertised } = window;
     const [noRecord, noPase] = await Promise.all([
         discriminator === undefined
             ? undefined
-            : expectMdns({ commissioning: { discriminator } }, { commissionable: false }, { timeoutMs: 10_000 }),
+            : expectMdns(
+                  { commissioning: { discriminator } },
+                  { commissionable: false },
+                  {
+                      timeoutMs: 10_000,
+                      commissionableInstanceNames: advertised?.instanceNames,
+                      control: advertised?.check,
+                  },
+              ),
         expectNoDeviceLog(th.log, th.flavor, PASE_ESTABLISHED, from, Millis(0)),
     ]);
     return eitherNoRecordOrNoPase(noRecord, noPase);
@@ -328,6 +341,33 @@ export interface OpenedWindow {
 
     /** The device's own window-open line, absent where the running flavor has no pattern for it. */
     openLine?: LogLine;
+
+    /**
+     * The check that the window's commissionable record answered after the window opened, and the instance names it
+     * was scoped to, set by {@link checkWindowAdvertised}. A later absence check for the record uses both.
+     */
+    advertised?: { check: MdnsCheckRecord; instanceNames: string[] };
+}
+
+/**
+ * Records that `window`'s commissionable record answers, scoped to the instances the TH's log names from line `from`
+ * on, and keeps the check on the window as {@link OpenedWindow.advertised}. Does nothing for a window whose
+ * discriminator is unknown.
+ */
+export async function checkWindowAdvertised(cx: CertStepContext, window: OpenedWindow, from: number) {
+    const { discriminator } = window;
+    if (discriminator === undefined) {
+        return;
+    }
+    // A basic window advertises the device's own discriminator, which an earlier TH that still advertises answers too
+    const instanceNames = await thCommissionableInstanceNames(cx.devices.th, from);
+    const check = await expectMdns(
+        { commissioning: { discriminator } },
+        { commissionable: true },
+        { timeoutMs: WINDOW_ADVERTISEMENT_TIMEOUT, commissionableInstanceNames: instanceNames },
+    );
+    window.advertised = { check, instanceNames };
+    record(cx, check, "Commissionable record for the window's discriminator, which the refused steps look for");
 }
 
 /**
@@ -653,6 +693,9 @@ const EXPECTED_CR2_FABRIC_INDEX = 2;
  */
 const POST_REMOVAL_TIMEOUT = Seconds(60);
 
+/** How long a newly opened window's commissionable record has to answer. */
+const WINDOW_ADVERTISEMENT_TIMEOUT = Seconds(10);
+
 /** The step texts 1.17 and 1.18 word differently beyond the method's name. */
 interface FabricRemovalTexts {
     step6: string;
@@ -694,8 +737,8 @@ export function fabricRemovalCase(tc: string, method: CommissioningMethod): void
     // Captured in step 7 while TH_CR2 can still be asked: chip-tool derives the name from a live fabric
     // read, and the in-process controller deletes the peer once the device announces the removal.
     let cr2OperationalInstanceName: string | undefined;
-    // Taken in step 7 before the removal, so step 10 sees a goodbye TH_CE sends while it removes the fabric
-    let cr2RemovalMark: MdnsMark | undefined;
+    // Step 7's check that TH_CR2's instance answered before the removal, the control of step 10's absence check
+    let cr2Live: MdnsCheckRecord | undefined;
     // Set only once step 7's log checks confirm TH_CE actually removed th_cr2's fabric — until then
     // `commissioned` keeps owning th_cr2, so an inconclusive check leaves the finalizer able to
     // decommission it. Step 8 needs this ref to reach the now-decommissioned node.
@@ -811,7 +854,12 @@ export function fabricRemovalCase(tc: string, method: CommissioningMethod): void
                 cr2OperationalInstanceName = await cx.controllers.th_cr2
                     .node(commissioned.require("th_cr2"))
                     .operationalMdnsInstanceName();
-                cr2RemovalMark = await markMdns();
+                cr2Live = await expectMdns(
+                    th,
+                    { operationalRecords: 1 },
+                    { timeoutMs: 20_000, operationalInstanceName: cr2OperationalInstanceName },
+                );
+                record(cx, cr2Live, "TH_CR2's operational mDNS record answers before the removal");
 
                 const from = await th.log.markSettled();
                 const response = await dut.node(dutRef).invoke("OperationalCredentials", "removeFabric", {
@@ -941,9 +989,9 @@ export function fabricRemovalCase(tc: string, method: CommissioningMethod): void
                 const dutRef = commissioned.require("dut");
                 const cr3Ref = commissioned.require("th_cr3");
 
-                if (cr2OperationalInstanceName === undefined || cr2RemovalMark === undefined) {
+                if (cr2OperationalInstanceName === undefined || cr2Live === undefined) {
                     throw new InternalError(
-                        "Step ran before step 7 captured TH_CR2's operational instance name and mDNS mark",
+                        "Step ran before step 7 captured TH_CR2's operational instance name and checked its record",
                     );
                 }
 
@@ -966,7 +1014,7 @@ export function fabricRemovalCase(tc: string, method: CommissioningMethod): void
                         {
                             timeoutMs: 10_000,
                             operationalInstanceName: cr2OperationalInstanceName,
-                            since: cr2RemovalMark,
+                            control: cr2Live,
                         },
                     ),
                 ]);
@@ -1272,7 +1320,12 @@ export function administratorBehaviorCase(tc: string, method: CommissioningMetho
         .step(
             9,
             `DUT_CR2 sends command to TH_CE to open a commissioning window ${enhanced ? "using" : "with"} a commissioning timeout of ${CW_DURATION_SECONDS} seconds using ${abbreviation} (${methodName})`,
-            async cx => pendingWindow.set(await dutOpensWindow(cx)),
+            async cx => {
+                const from = await cx.devices.th.log.markSettled();
+                const window = await dutOpensWindow(cx);
+                pendingWindow.set(window);
+                await checkWindowAdvertised(cx, window, from);
+            },
             {
                 pics: windowPics,
                 expected: `${enhanced ? "Verify " : ""}TH_CE opens its Commissioning window to allow a new commissioning`,
@@ -1310,7 +1363,8 @@ export function administratorBehaviorCase(tc: string, method: CommissioningMetho
             async cx => {
                 const th = cx.devices.th;
                 const th_cr3 = cx.controllers.th_cr3;
-                const { target, discriminator } = pendingWindow.require();
+                const window = pendingWindow.require();
+                const { target } = window;
                 const chipTool = cx.controllerSelection.helper === "chip-tool";
                 const from = await th.log.markSettled();
                 const cr3From = await th_cr3.log.markSettled();
@@ -1327,7 +1381,7 @@ export function administratorBehaviorCase(tc: string, method: CommissioningMetho
                     { what: "TH_CR3 could not commission", check: () => refused },
                     {
                         what: "No commissionable record for the window's discriminator, or TH_CE refused PASE",
-                        check: () => noRecordOrNoPase(th, discriminator, from),
+                        check: () => noRecordOrNoPase(th, window, from),
                     },
                 ];
                 if (chipTool) {

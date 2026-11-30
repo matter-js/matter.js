@@ -1550,15 +1550,24 @@ class UnpairFixture {
         this.#source.close();
     }
 
-    /** A {@link WithdrawalWatch} that records when it was started and answers with `verdict`. */
-    watchWithdrawal(verdict: CheckRecord["verdict"] | "rejected" = "pass"): WithdrawalWatch {
+    /**
+     * A {@link WithdrawalWatch} that records when it was started, answers its presence check with `liveVerdict` and its
+     * withdrawal check with `verdict`.
+     */
+    watchWithdrawal(
+        verdict: CheckRecord["verdict"] | "rejected" = "pass",
+        liveVerdict: CheckRecord["verdict"] = "pass",
+    ): WithdrawalWatch {
         return async (_th, instanceName) => {
             this.calls.push(`watchWithdrawal ${instanceName}`);
-            return async () => {
-                if (verdict === "rejected") {
-                    throw new InternalError("mDNS check broke");
-                }
-                return { type: "network", verdict, detail: `${instanceName} withdrawn` };
+            return {
+                live: { type: "network", verdict: liveVerdict, detail: `${instanceName} answered` },
+                withdrawn: async () => {
+                    if (verdict === "rejected") {
+                        throw new InternalError("mDNS check broke");
+                    }
+                    return { type: "network", verdict, detail: `${instanceName} withdrawn` };
+                },
             };
         };
     }
@@ -1606,6 +1615,20 @@ describe("thCodeParts", () => {
 });
 
 describe("recordUnpair", () => {
+    it("fails before the removal when the operational instance does not answer first", async () => {
+        const fixture = new UnpairFixture("chip-local", {
+            onDecommission: () => fixture.push(CHIP_FABRIC_REMOVED, CHIP_SESSIONS_EXPIRED),
+        });
+
+        await expect(
+            recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal("pass", "fail")),
+        ).rejectedWith(CertCheckFailedError, /answered for .* before the removal/);
+
+        expect(fixture.calls).not.contains("decommission");
+        expect(fixture.commissioned.get("dut"), "cleanup still owns the fabric").not.equal(undefined);
+        expect(fixture.checks.map(check => `${check.type}:${check.verdict}`)).deep.equal(["network:fail"]);
+    });
+
     it("records the removal and the ended sessions, and gives up the ref", async () => {
         const fixture = new UnpairFixture("chip-local", {
             onDecommission: () => fixture.push(CHIP_FABRIC_REMOVED, CHIP_SESSIONS_EXPIRED),
@@ -1615,6 +1638,7 @@ describe("recordUnpair", () => {
 
         expect(fixture.commissioned.get("dut")).equal(undefined);
         expect(fixture.checks.map(check => `${check.type}:${check.verdict}`)).deep.equal([
+            "network:pass",
             "response:pass",
             "network:pass",
             "device-log:pass",
@@ -1647,6 +1671,7 @@ describe("recordUnpair", () => {
         await recordUnpair(fixture.cx, fixture.commissioned, fixture.device, fixture.watchWithdrawal());
 
         expect(fixture.checks.map(check => `${check.type}:${check.verdict}`)).deep.equal([
+            "network:pass",
             "response:pass",
             "network:pass",
             "device-log:pass",
@@ -1668,7 +1693,7 @@ describe("recordUnpair", () => {
         );
 
         // The removal line names no fabric on chip, so only the session line can tell fabric 2 from 1
-        expect(fixture.checks.map(check => check.verdict)).deep.equal(["pass", "pass", "pass", "fail"]);
+        expect(fixture.checks.map(check => check.verdict)).deep.equal(["pass", "pass", "pass", "pass", "fail"]);
     });
 
     // matter.js closes the removed fabric's sessions before it answers the invoke, so a search
@@ -1685,7 +1710,7 @@ describe("recordUnpair", () => {
 
         await recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal());
 
-        expect(fixture.checks.map(check => check.verdict)).deep.equal(["pass", "pass", "pass", "pass"]);
+        expect(fixture.checks.map(check => check.verdict)).deep.equal(["pass", "pass", "pass", "pass", "pass"]);
     });
 
     // The contract TC-DD-3.20's steps 4 and 5 rest on: the mark predates the removal, so a check
@@ -1727,7 +1752,7 @@ describe("recordUnpair", () => {
             CertCheckFailedError,
         );
 
-        expect(fixture.checks.map(check => check.verdict)).deep.equal(["pass", "pass", "pass", "fail"]);
+        expect(fixture.checks.map(check => check.verdict)).deep.equal(["pass", "pass", "pass", "pass", "fail"]);
     });
 
     // The bundle must carry the session-end outcome even though the removal check ahead of it is what
@@ -1744,7 +1769,7 @@ describe("recordUnpair", () => {
             CertCheckFailedError,
         );
 
-        expect(fixture.checks.map(check => check.verdict)).deep.equal(["pass", "pass", "fail", "pass"]);
+        expect(fixture.checks.map(check => check.verdict)).deep.equal(["pass", "pass", "pass", "fail", "pass"]);
     });
 
     it("fails when the removed fabric's operational instance keeps answering", async () => {
@@ -1757,6 +1782,7 @@ describe("recordUnpair", () => {
         ).rejectedWith(CertCheckFailedError, /stopped answering for/);
 
         expect(fixture.checks.map(check => `${check.type}:${check.verdict}`)).deep.equal([
+            "network:pass",
             "response:pass",
             "network:fail",
             "device-log:pass",
@@ -1774,6 +1800,7 @@ describe("recordUnpair", () => {
         ).rejectedWith(CertCheckFailedError, /mDNS check broke/);
 
         expect(fixture.checks.map(check => `${check.type}:${check.verdict}`)).deep.equal([
+            "network:pass",
             "response:pass",
             "network:fail",
             "device-log:pass",

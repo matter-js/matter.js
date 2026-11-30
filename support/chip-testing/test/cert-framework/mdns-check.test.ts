@@ -4,14 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, Millis, Time } from "@matter/main";
 import { certTest } from "@matter/testing";
-import { expectMdns, markMdns } from "../../src/cert/mdns-check.js";
+import { expectMdns } from "../../src/cert/mdns-check.js";
 import { CertCheckFailedError } from "../cert/tc-support.js";
 
-// An `operationalRecords: 0` check only settles at its window's end, so this bounds the step's own
-// wall-clock cost as well as the proof below that the check held the window.
-const WITHDRAWAL_WINDOW_MS = 5_000;
+const WITHDRAWAL_WINDOW_MS = 10_000;
 
 certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
     .step(1, "Uncommissioned DUT advertises commissionable via mDNS", async cx => {
@@ -55,7 +52,7 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
             const liveContradictsAbsence = await expectMdns(
                 th,
                 { operationalRecords: 0 },
-                { timeoutMs: 4_000, operationalInstanceName },
+                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName, control: present },
             );
             if (liveContradictsAbsence.verdict !== "fail") {
                 throw new CertCheckFailedError(
@@ -70,29 +67,18 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
                 detail: `absence check against a live record correctly failed (${liveContradictsAbsence.detail})`,
             });
 
-            const since = await markMdns();
             await dut.node(ref).decommission();
             fabricLive = false;
 
-            const start = Time.nowUs;
             const withdrawn = await expectMdns(
                 th,
                 { operationalRecords: 0 },
-                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName, since },
+                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName, control: present },
             );
-            const elapsed = Millis(Time.nowUs - start);
             cx.recorder.check(withdrawn);
             if (withdrawn.verdict !== "pass") {
                 throw new CertCheckFailedError(
                     `Expected the operational record withdrawn after decommission, got ${JSON.stringify(withdrawn)}`,
-                );
-            }
-            // A pass settled early would mean the check took an unheard name for a withdrawn one
-            if (elapsed < Millis(WITHDRAWAL_WINDOW_MS - 500)) {
-                throw new CertCheckFailedError(
-                    `Absence settled after ${Duration.format(elapsed)} — it is only provable by the whole ` +
-                        Duration.format(Millis(WITHDRAWAL_WINDOW_MS)) +
-                        " window",
                 );
             }
         } finally {

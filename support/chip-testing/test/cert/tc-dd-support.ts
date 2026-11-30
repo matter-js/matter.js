@@ -38,7 +38,7 @@ import {
     UnsupportedByControllerError,
 } from "@matter/testing";
 import { ControllerCommandError } from "../../src/cert/controller-command-error.js";
-import { expectMdns, markMdns } from "../../src/cert/mdns-check.js";
+import { expectMdns } from "../../src/cert/mdns-check.js";
 import { OnboardingPayloadRefusedError } from "../../src/cert/onboarding-payload.js";
 import {
     describeError,
@@ -86,7 +86,7 @@ export async function markTransition(cx: CertStepContext, th = theTh(cx)): Promi
 export const COMMISSIONING_LOG_TIMEOUT = Seconds(30);
 export const MDNS_TIMEOUT = Seconds(30);
 
-/** How long a withdrawn operational instance has to stay silent; an absence check holds its whole window. */
+/** How long a withdrawn operational instance has to fall silent. */
 const WITHDRAWAL_TIMEOUT = Seconds(10);
 
 /**
@@ -1608,8 +1608,8 @@ export async function recordVendorOutcome(
  * which the device states twice in its own log: the removal succeeded, and the removed fabric's
  * sessions are gone.
  *
- * The network says it a third time: the removed fabric's operational instance stops answering. The mDNS mark is
- * taken before the removal, so a goodbye the device sends while removing the fabric is named in the check's detail.
+ * The network says it a third time: the removed fabric's operational instance stops answering. Before the removal the
+ * instance has to answer, which fails the step there; an absence check on a name nobody answers would prove nothing.
  *
  * The fabric index is read while the fabric is still there; the in-process controller drops the peer
  * as the device announces the removal, so it cannot be read afterwards. Both log checks search from the
@@ -1634,9 +1634,11 @@ export async function recordUnpair(
     const fabricIndex = await readOwnFabricIndex(node);
     const operationalInstanceName = await node.operationalMdnsInstanceName();
 
+    const { live, withdrawn } = await watchWithdrawal(th, operationalInstanceName);
+    record(cx, live, `${th.id} answered for ${operationalInstanceName} before the removal`);
+
     const since = await markTransition(cx, th);
     const from = since;
-    const withdrawal = await watchWithdrawal(th, operationalInstanceName);
     await node.decommission();
     commissioned.clear("dut");
     cx.recorder.check({
@@ -1646,12 +1648,12 @@ export async function recordUnpair(
     });
 
     await withChecks(cx, async checks => {
-        const withdrawn = withdrawal().catch((error): CheckRecord => ({
+        const gone = withdrawn().catch((error): CheckRecord => ({
             type: "network",
             verdict: "fail",
             detail: describeError(error),
         }));
-        checks.push({ check: () => withdrawn, what: `${th.id} stopped answering for ${operationalInstanceName}` });
+        checks.push({ check: () => gone, what: `${th.id} stopped answering for ${operationalInstanceName}` });
 
         const removed = await expectDeviceLog(th.log, th.flavor, removeFabricSucceeded(fabricIndex), from, LOG_TIMEOUT);
         checks.push({ check: () => removed.check, what: `${th.id} reported a successful fabric removal` });
@@ -1664,15 +1666,25 @@ export async function recordUnpair(
 }
 
 /**
- * Starts watching `operationalInstanceName` before an action that withdraws it, and returns the check to run after the
- * action. See {@link recordUnpair}.
+ * Checks before an action that `operationalInstanceName` answers (`live`), and returns the check to run after the
+ * action that it stopped answering (`withdrawn`), with `live` as its control. See {@link recordUnpair}.
  */
-export type WithdrawalWatch = (th: CertDevice, operationalInstanceName: string) => Promise<() => Promise<CheckRecord>>;
+export type WithdrawalWatch = (
+    th: CertDevice,
+    operationalInstanceName: string,
+) => Promise<{ live: CheckRecord; withdrawn: () => Promise<CheckRecord> }>;
 
 async function watchOperationalWithdrawal(th: CertDevice, operationalInstanceName: string) {
-    const since = await markMdns();
-    return () =>
-        expectMdns(th, { operationalRecords: 0 }, { timeoutMs: WITHDRAWAL_TIMEOUT, operationalInstanceName, since });
+    const live = await expectMdns(th, { operationalRecords: 1 }, { timeoutMs: MDNS_TIMEOUT, operationalInstanceName });
+    return {
+        live,
+        withdrawn: () =>
+            expectMdns(
+                th,
+                { operationalRecords: 0 },
+                { timeoutMs: WITHDRAWAL_TIMEOUT, operationalInstanceName, control: live },
+            ),
+    };
 }
 
 /**
