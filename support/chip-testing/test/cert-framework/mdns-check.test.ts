@@ -6,7 +6,7 @@
 
 import { Duration, Millis, Time } from "@matter/main";
 import { certTest } from "@matter/testing";
-import { expectMdns } from "../../src/cert/mdns-check.js";
+import { expectMdns, markMdns } from "../../src/cert/mdns-check.js";
 import { CertCheckFailedError } from "../cert/tc-support.js";
 
 // An `operationalRecords: 0` check only settles at its window's end, so this bounds the step's own
@@ -55,7 +55,7 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
             const liveContradictsAbsence = await expectMdns(
                 th,
                 { operationalRecords: 0 },
-                { timeoutMs: 2_000, operationalInstanceName },
+                { timeoutMs: 4_000, operationalInstanceName },
             );
             if (liveContradictsAbsence.verdict !== "fail") {
                 throw new CertCheckFailedError(
@@ -70,6 +70,7 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
                 detail: `absence check against a live record correctly failed (${liveContradictsAbsence.detail})`,
             });
 
+            const since = await markMdns();
             await dut.node(ref).decommission();
             fabricLive = false;
 
@@ -77,7 +78,7 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
             const withdrawn = await expectMdns(
                 th,
                 { operationalRecords: 0 },
-                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName },
+                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName, since },
             );
             const elapsed = Millis(Time.nowUs - start);
             cx.recorder.check(withdrawn);
