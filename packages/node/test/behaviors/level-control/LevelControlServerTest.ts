@@ -148,8 +148,11 @@ describe("LevelControlServer", () => {
         await moveLevel(node, endpoint, 128, 40);
         await MockTime.advance(Millis(1000));
         await moveLevel(node, endpoint, 200, 0);
+        await MockTime.yield();
 
         expect(events.filter(({ kind }) => kind === "time").map(({ value }) => value)).deep.equals([40, 0]);
+
+        expect(events.slice(-2).map(({ kind, value }) => `${kind}=${value}`)).deep.equals(["level=200", "time=0"]);
 
         await node.close();
     });
@@ -417,6 +420,29 @@ describe("LevelControl stop", () => {
         await node.close();
     });
 
+    it("reports the end of a transition that turning on replaces with the OnLevel", async () => {
+        const { node, endpoint } = await transitioningWhileOff(200);
+        await MockTime.advance(Millis(1000));
+
+        const events = new Array<string>();
+        endpoint.events.levelControl.remainingTime$Changed.online.on(value => void events.push(`time=${value}`));
+        endpoint.events.levelControl.currentLevel$Changed.online.on(value => void events.push(`level=${value}`));
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveToLevelWithOnOff({
+                level: 200,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.yield();
+
+        expect(events.slice(-2)).deep.equals(["level=200", "time=0"]);
+
+        await node.close();
+    });
+
     it("leaves a transition running on Stop while the device is off", async () => {
         const { node, endpoint } = await transitioningWhileOff();
 
@@ -435,14 +461,14 @@ describe("LevelControl stop", () => {
 });
 
 /** A device that is off, with a transition underway that only an ExecuteIfOff override could have started. */
-async function transitioningWhileOff() {
+async function transitioningWhileOff(onLevel: number | null = null) {
     MockTime.reset();
 
     const node = await MockServerNode.createOnline(undefined, { device: undefined });
 
     const endpoint = await node.add(DimmableLightDevice, {
         onOff: { onOff: false },
-        levelControl: { managedTransitionTimeHandling: true, currentLevel: 1, options: {} },
+        levelControl: { managedTransitionTimeHandling: true, currentLevel: 1, options: {}, onLevel },
     });
 
     await node.online({ command: true }, async agent => {

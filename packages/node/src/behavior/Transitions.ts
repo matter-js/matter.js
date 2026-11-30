@@ -77,6 +77,7 @@ export class Transitions<B extends Behavior> {
     #prevPublishedRemainingTime = 0;
     #propertyStates = {} as Record<string, Transitions.PropertyState<B>>;
     #stepContexts = new WeakSet<ActionContext>();
+    #pendingEnds = new Set<string>();
     #reachedTargets = new Array<Transitions.PropertyState<B>>();
     #observers?: ObserverGroup;
     #instrumentedProperties?: Set<string>;
@@ -119,30 +120,90 @@ export class Transitions<B extends Behavior> {
     /**
      * Initiate transition of an attribute.
      *
-     * A transition of the attribute in progress ends.  Where no gradual transition replaces it, the change of the
+     * A transition of the attribute in progress ends.  Where no gradual transition follows, the change of the
      * remaining time is reported as a change a command causes, and a remaining time of zero once no transition steps.
+     * These reports follow the commit of the owner's transaction.  Where a transition ended and the committed value
+     * changes, they also follow the report of that value, so a client never sees the end of a transition before its
+     * new value.  Where {@link applyUpdates} leaves the state to hardware feedback, the end may come first.
      */
     start(transition: Transitions.Transition<B>) {
         const { name, owner } = transition;
+        this.#pendingEnds.delete(name);
+
+        const replaced = name in this.#propertyStates;
+        this.stop(name);
+
         const currentValue = (owner.state as Record<string, number>)[name];
+        const result = currentValue === transition.targetValue ? undefined : this.#begin(transition, currentValue);
 
-        let result: MaybePromise = undefined;
-        if (currentValue === transition.targetValue) {
-            this.finish(name);
-        } else {
-            this.stop(name);
-            result = this.#begin(transition, currentValue);
+        if (name in this.#propertyStates) {
+            return result;
         }
 
-        if (!(name in this.#propertyStates)) {
-            if (this.#hasStepsLeft()) {
-                this.#updateRemainingTime(undefined, true);
-            } else {
-                this.#reportEndIfNoStepsLeft();
+        if (!replaced) {
+            owner.context.transaction.onFinalize(() => {
+                if (!(name in this.#propertyStates)) {
+                    this.#reportCommandEnd();
+                }
+            });
+            return result;
+        }
+
+        // The $Changed observer reports the end once the new value is reported
+        const valueBefore = this.#committedValueOf(name);
+        this.#pendingEnds.add(name);
+        owner.context.transaction.onFinalize(() => {
+            if (!this.#pendingEnds.has(name)) {
+                return;
             }
-        }
+            if (this.#committedValueOf(name) !== valueBefore && this.#changedEvent(name) !== undefined) {
+                return;
+            }
+            this.#endPending(name);
+        });
 
         return result;
+    }
+
+    /**
+     * End a transition that a command replaced without starting another one, once its new value is reported.
+     */
+    #endPending(name: string) {
+        this.#pendingEnds.delete(name);
+        this.#emitQuieterNow(name);
+        this.#reportCommandEnd();
+    }
+
+    #committedValueOf(name: string) {
+        return this.#endpoint.stateOf(this.#config.type.id)[name];
+    }
+
+    /**
+     * Report the remaining time after a command changed a property without a gradual transition.
+     */
+    #reportCommandEnd() {
+        if (this.#hasStepsLeft()) {
+            this.#updateRemainingTime(undefined, true);
+        } else {
+            this.#reportEndIfNoStepsLeft();
+        }
+    }
+
+    /**
+     * Per specification, quieter events always emit at the end of a transition.  This will need an option in the
+     * property configuration if this is ever not the case.
+     */
+    #emitQuieterNow(name: string) {
+        const event = this.#changedEvent(name);
+        if (event?.isQuieter) {
+            event.quiet.emitNow();
+        }
+    }
+
+    #changedEvent(name: string) {
+        return (this.#endpoint.events as Events.Generic<ClusterEvents.ChangedObservable<any>>)[this.#config.type.id]?.[
+            `${name}$Changed`
+        ];
     }
 
     #begin(transition: Transitions.Transition<B>, currentValue: number) {
@@ -343,16 +404,7 @@ export class Transitions<B extends Behavior> {
             logger.debug(this.#logPrefix, "Transition of", Diagnostic.strong(name), "finished");
 
             this.stop(state.name);
-
-            const event = (this.#endpoint.events as Events.Generic<ClusterEvents.ChangedObservable<any>>)[
-                this.#config.type.id
-            ]?.[`${name}$Changed`];
-
-            // Per specification, quieter events always emit at end of transition.  This will need an option in the
-            // property configuration if this is ever not the case
-            if (event?.isQuieter) {
-                event.quiet.emitNow();
-            }
+            this.#emitQuieterNow(name);
         };
 
         if (typeof name === "string") {
@@ -385,15 +437,7 @@ export class Transitions<B extends Behavior> {
         this.stop(name);
 
         for (const stopped of names) {
-            const event = (this.#endpoint.events as Events.Generic<ClusterEvents.ChangedObservable<any>>)[
-                this.#config.type.id
-            ]?.[`${stopped}$Changed`];
-
-            // Per specification a quieter event always emits at the end of a transition, and a command that stops one
-            // ends it
-            if (event?.isQuieter) {
-                event.quiet.emitNow();
-            }
+            this.#emitQuieterNow(stopped);
         }
 
         if (Object.keys(this.#propertyStates).length) {
@@ -429,6 +473,7 @@ export class Transitions<B extends Behavior> {
             this.#observers = undefined;
         }
         this.#instrumentedProperties = undefined;
+        this.#pendingEnds.clear();
     }
 
     /**
@@ -663,10 +708,12 @@ export class Transitions<B extends Behavior> {
             const reached = this.#reachedTargets;
             this.#reachedTargets = [];
             const committed = this.#endpoint.stateOf(this.#config.type.id);
+            let settled = false;
             for (const state of reached) {
                 if (this.#propertyStates[state.name] !== state) {
                     continue;
                 }
+                settled = true;
                 const { targetValue } = this.#determineTargetValue(state);
                 if (committed[state.name] === targetValue) {
                     this.finish(state.name);
@@ -684,7 +731,9 @@ export class Transitions<B extends Behavior> {
                 }
             }
 
-            this.#reportEndIfNoStepsLeft();
+            if (settled) {
+                this.#reportEndIfNoStepsLeft();
+            }
         };
 
         // Create a behavior to perform actual stepping
@@ -768,9 +817,7 @@ export class Transitions<B extends Behavior> {
 
         this.#instrumentedProperties.add(name);
 
-        const event = (this.#endpoint.events as Events.Generic<ClusterEvents.ChangedObservable<any>>)[
-            this.#config.type.id
-        ]?.[`${name}$Changed`];
+        const event = this.#changedEvent(name);
         if (!event) {
             return;
         }
@@ -780,15 +827,17 @@ export class Transitions<B extends Behavior> {
         }
 
         this.#observers.on(event, (newValue, _oldValue, context) => {
-            const state = this.#propertyStates[name];
-            if (state === undefined) {
+            // The timer writes rounded values, so a timer step ends its own transition only after its last step
+            if (context !== undefined && this.#stepContexts.has(context)) {
                 return;
             }
 
-            const { targetValue } = this.#determineTargetValue(state);
+            if (this.#pendingEnds.has(name)) {
+                return this.#endPending(name);
+            }
 
-            // The timer writes rounded values, so a timer step ends its own transition only after its last step
-            if (newValue === targetValue && (context === undefined || !this.#stepContexts.has(context))) {
+            const state = this.#propertyStates[name];
+            if (state !== undefined && newValue === this.#determineTargetValue(state).targetValue) {
                 return this.finish(name);
             }
         });
