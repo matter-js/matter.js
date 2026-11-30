@@ -221,7 +221,7 @@ export function windowHandlingCase(tc: string, method: CommissioningMethod): voi
         pendingWindow.set(window);
         const { discriminator } = window;
         if (discriminator !== undefined) {
-            // A basic window advertises the device's own discriminator, which a record an earlier TH left matches too
+            // A basic window advertises the device's own discriminator, which an earlier TH that still advertises answers too
             const commissionableInstanceNames = await thCommissionableInstanceNames(th, beforeOpen);
             record(
                 cx,

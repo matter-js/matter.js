@@ -31,7 +31,7 @@ import { certTest, flavorFamily } from "@matter/testing";
 import { ControllerCommandError } from "../../src/cert/controller-command-error.js";
 import { NoCommissionedPeerError } from "../../src/cert/InProcessControllerAdapter.js";
 import { MatterServerCommissioningError } from "../../src/cert/MatterServerControllerAdapter.js";
-import { expectMdns } from "../../src/cert/mdns-check.js";
+import { expectMdns, markMdns, type MdnsMark } from "../../src/cert/mdns-check.js";
 import {
     ABSENT_DEVICE_GIVE_UP,
     ABSENT_DEVICE_WAIT,
@@ -694,6 +694,8 @@ export function fabricRemovalCase(tc: string, method: CommissioningMethod): void
     // Captured in step 7 while TH_CR2 can still be asked: chip-tool derives the name from a live fabric
     // read, and the in-process controller deletes the peer once the device announces the removal.
     let cr2OperationalInstanceName: string | undefined;
+    // Taken in step 7 before the removal, so step 10 sees a goodbye TH_CE sends while it removes the fabric
+    let cr2RemovalMark: MdnsMark | undefined;
     // Set only once step 7's log checks confirm TH_CE actually removed th_cr2's fabric — until then
     // `commissioned` keeps owning th_cr2, so an inconclusive check leaves the finalizer able to
     // decommission it. Step 8 needs this ref to reach the now-decommissioned node.
@@ -809,6 +811,7 @@ export function fabricRemovalCase(tc: string, method: CommissioningMethod): void
                 cr2OperationalInstanceName = await cx.controllers.th_cr2
                     .node(commissioned.require("th_cr2"))
                     .operationalMdnsInstanceName();
+                cr2RemovalMark = await markMdns();
 
                 const from = await th.log.markSettled();
                 const response = await dut.node(dutRef).invoke("OperationalCredentials", "removeFabric", {
@@ -938,8 +941,10 @@ export function fabricRemovalCase(tc: string, method: CommissioningMethod): void
                 const dutRef = commissioned.require("dut");
                 const cr3Ref = commissioned.require("th_cr3");
 
-                if (cr2OperationalInstanceName === undefined) {
-                    throw new InternalError("Step ran before TH_CR2's operational instance name was captured");
+                if (cr2OperationalInstanceName === undefined || cr2RemovalMark === undefined) {
+                    throw new InternalError(
+                        "Step ran before step 7 captured TH_CR2's operational instance name and mDNS mark",
+                    );
                 }
 
                 const [dutInstanceName, cr3InstanceName] = await Promise.all([
@@ -958,7 +963,11 @@ export function fabricRemovalCase(tc: string, method: CommissioningMethod): void
                     expectMdns(
                         th,
                         { operationalRecords: 0 },
-                        { timeoutMs: 10_000, operationalInstanceName: cr2OperationalInstanceName },
+                        {
+                            timeoutMs: 10_000,
+                            operationalInstanceName: cr2OperationalInstanceName,
+                            since: cr2RemovalMark,
+                        },
                     ),
                 ]);
                 await recordAll(cx, [
