@@ -13,6 +13,7 @@ import {
     MdnsSocket,
     Millis,
     MockNetwork,
+    Network,
     NetworkError,
     NetworkSimulator,
     PtrRecord,
@@ -20,6 +21,7 @@ import {
     SrvRecord,
     Time,
     UdpMulticastServer,
+    UdpSocketOptions,
 } from "@matter/general";
 import { expect } from "chai";
 import { expectMdns } from "../../src/cert/mdns-check.js";
@@ -131,7 +133,10 @@ class Device {
 }
 
 /** What a {@link PolicySocket} does with a send on one interface. */
-type SendPolicy = "send" | "some" | "none" | "reject" | "pretend";
+type SendPolicy = "send" | "some" | "none" | "reject" | "pretend" | "hang";
+
+/** How long a send with the `hang` policy takes. */
+const HANGING_SEND = Seconds(2);
 
 /** A network with the simulator's interface and {@link OTHER_INTF}, where nothing listens. */
 class TwoInterfaceNetwork extends MockNetwork {
@@ -140,10 +145,33 @@ class TwoInterfaceNetwork extends MockNetwork {
     }
 }
 
+/** `network`, except that listing its interfaces takes `delay` ms of virtual time. */
+class SlowListingNetwork extends Network {
+    constructor(
+        readonly network: Network,
+        readonly delay: number,
+    ) {
+        super();
+    }
+
+    override async getNetInterfaces() {
+        await Time.sleep("slow interface listing", Millis(this.delay));
+        return this.network.getNetInterfaces();
+    }
+
+    override getIpMac(netInterface: string) {
+        return this.network.getIpMac(netInterface);
+    }
+
+    override createUdpSocket(options: UdpSocketOptions) {
+        return this.network.createUdpSocket(options);
+    }
+}
+
 /**
  * A socket whose send on each interface follows `policy(intf, index)`, `index` counting the sends on that interface:
  * `send` sends, `some` sends and reports a failure on one address family, `none` reports no family, `reject` throws,
- * and `pretend` reports the send as left without sending.
+ * `pretend` reports the send as left without sending, and `hang` does so after {@link HANGING_SEND}.
  */
 class PolicySocket extends MdnsSocket {
     readonly #sends = new Map<string, number>();
@@ -173,6 +201,9 @@ class PolicySocket extends MdnsSocket {
                 throw new NetworkError("no family of the interface could send");
             case "pretend":
                 return { kind: "all" };
+            case "hang":
+                await Time.sleep("hanging send", HANGING_SEND);
+                return { kind: "all" };
         }
     }
 }
@@ -192,9 +223,11 @@ class Site {
     }
 
     /** A check socket on {@link TwoInterfaceNetwork} whose sends follow `policy`. */
-    async policySocket(policy: (intf: string, index: number) => SendPolicy) {
+    async policySocket(policy: (intf: string, index: number) => SendPolicy, listDelay = 0) {
+        const twoInterfaces = new TwoInterfaceNetwork(this.#simulator, CHECK_MAC, ["10.10.10.2", "abcd::2"]);
+        const network = listDelay ? new SlowListingNetwork(twoInterfaces, listDelay) : twoInterfaces;
         const server = await UdpMulticastServer.create({
-            network: new TwoInterfaceNetwork(this.#simulator, CHECK_MAC, ["10.10.10.2", "abcd::2"]),
+            network,
             listeningPort: MdnsSocket.BROADCAST_PORT,
             broadcastAddressIpv4: MdnsSocket.BROADCAST_IPV4,
             broadcastAddressIpv6: MdnsSocket.BROADCAST_IPV6,
@@ -323,6 +356,38 @@ describe("mdns-probe", () => {
             await announcing;
 
             expect(result.matched, result.detail).false;
+        });
+
+        it("does not count an announcement received before the send on its interface started", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            const socket = await site.policySocket(intf => (intf === OTHER_INTF ? "none" : "send"), 500);
+            device.answering = false;
+
+            // The interfaces are listed at 0.5 s, so the send on fake0 starts after the announcement at 0.2 s
+            const running = run(socket, [operational], presence(Seconds(1.9)));
+            const announcing = after(200, () => device.announce());
+            const result = await running;
+            await announcing;
+
+            expect(result.matched, result.detail).false;
+            expect(result.detail).match(/answered no probe/);
+        });
+
+        it("does not extend an interface's grace by a slow send on another interface", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            const socket = await site.policySocket(intf => (intf === OTHER_INTF ? "hang" : "send"));
+            device.answering = false;
+
+            // The grace of the send on fake0 ends at about 1.1 s; the send on eth1 completes at 2 s
+            const running = run(socket, [operational], presence(Seconds(1.9)));
+            const announcing = after(1_600, () => device.announce());
+            const result = await running;
+            await announcing;
+
+            expect(result.matched, result.detail).false;
+            expect(result.detail).match(/last answer 1.\ds after the start, answered no probe/);
         });
 
         it("counts an answer in the additional records of a response", async () => {

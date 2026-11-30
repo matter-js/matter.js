@@ -142,14 +142,18 @@ export interface MdnsProbeResult {
 
 /** One round of probes, on the monotonic clock. */
 interface Round {
-    /** When sending started; an answer received from here on may answer the round. */
+    /** The query of the round per interface it left on, on at least one address family. */
+    sends: ReadonlyMap<string, Send>;
+}
+
+/** The query of a round on one interface, on the monotonic clock. */
+interface Send {
+    /** When sending on the interface started; an answer received on it from here on may answer the query. */
     sentAt: Timestamp;
-    /** When a live responder has answered the round at the latest. */
+    /** When a live responder has answered the query at the latest: the send's completion plus the grace. */
     answerableAt: Timestamp;
-    /** The interfaces the round's query left on, on at least one address family. */
-    interfaces: ReadonlySet<string>;
-    /** The interfaces the round's query left on, on every address family. */
-    complete: ReadonlySet<string>;
+    /** Whether the query left on every address family of the interface. */
+    complete: boolean;
 }
 
 /** A record with TTL > 0 that answered a target. */
@@ -174,10 +178,10 @@ class Observation {
      *
      * | Field    | True when                                                                                       |
      * |----------|-------------------------------------------------------------------------------------------------|
-     * | `live`   | an answer with TTL > 0 arrived on an interface a round left on, between the round's send and    |
-     * |          | the end of its {@link ANSWER_GRACE}                                                             |
-     * | `silent` | {@link SILENT_PROBES} rounds that left on a `reach` interface on every address family, sent      |
-     * |          | after the last answer with TTL > 0 on any interface, are past their grace with no answer         |
+     * | `live`   | an answer with TTL > 0 arrived on interface X between the start of a round's send on X and the  |
+     * |          | end of that send's {@link ANSWER_GRACE}                                                          |
+     * | `silent` | {@link SILENT_PROBES} rounds each have a send on a `reach` interface that left on every address  |
+     * |          | family, started after the last answer with TTL > 0 on any interface, and is past its grace       |
      *
      * `liveOn` lists the interfaces that made the target `live`. A goodbye (TTL 0, RFC 6762 §10.1) is named in the
      * detail and decides nothing.
@@ -185,16 +189,24 @@ class Observation {
     stateAt(now: Timestamp, rounds: readonly Round[]) {
         const liveOn = new Set<string>();
         for (const { at, intf } of this.answers) {
-            if (rounds.some(round => round.interfaces.has(intf) && round.sentAt <= at && at <= round.answerableAt)) {
+            if (
+                rounds.some(({ sends }) => {
+                    const send = sends.get(intf);
+                    return send !== undefined && send.sentAt <= at && at <= send.answerableAt;
+                })
+            ) {
                 liveOn.add(intf);
             }
         }
         const lastAnswerAt = this.answers.at(-1)?.at;
-        const unanswered = rounds.filter(
-            ({ sentAt, answerableAt, complete }) =>
-                (lastAnswerAt === undefined || sentAt > lastAnswerAt) &&
-                answerableAt <= now &&
-                [...complete].some(intf => this.reach === undefined || this.reach.has(intf)),
+        const unanswered = rounds.filter(({ sends }) =>
+            [...sends].some(
+                ([intf, { sentAt, answerableAt, complete }]) =>
+                    complete &&
+                    (this.reach === undefined || this.reach.has(intf)) &&
+                    (lastAnswerAt === undefined || sentAt > lastAnswerAt) &&
+                    answerableAt <= now,
+            ),
         ).length;
         return { live: liveOn.size > 0, liveOn, silent: unanswered >= SILENT_PROBES, unanswered };
     }
@@ -327,9 +339,9 @@ export async function probeMdns(
         socket.receipt.on(onMessage);
         for (;;) {
             const sentAt = Time.nowUs;
-            const { interfaces, complete } = await sender.query(queries);
-            if (interfaces.size) {
-                rounds.push({ sentAt, answerableAt: Timestamp(Time.nowUs + ANSWER_GRACE), interfaces, complete });
+            const sends = await sender.query(queries);
+            if (sends.size) {
+                rounds.push({ sends });
             }
             await pauseUntil(Time.nowUs + ANSWER_GRACE);
             const result = evaluate();
@@ -384,11 +396,10 @@ const unsentNoticed = new WeakSet<MdnsSocket>();
 class ProbeSender {
     constructor(readonly socket: MdnsSocket) {}
 
-    /** Resolves to the interfaces the query left on, on at least one address family and on every one. */
+    /** Resolves to the query's {@link Send} per interface it left on, on at least one address family. */
     async query(queries: DnsQuery[]) {
         const { socket } = this;
-        const left = new Set<string>();
-        const complete = new Set<string>();
+        const sends = new Map<string, Send>();
         let interfaces: string[];
         try {
             interfaces =
@@ -402,28 +413,28 @@ class ProbeSender {
         await Promise.all(
             interfaces.map(async intf => {
                 try {
+                    const sentAt = Time.nowUs;
                     const reach = await socket.send({ messageType: DnsMessageType.Query, queries }, intf);
                     if (reach === undefined || reach.kind === "none") {
                         return;
                     }
-                    left.add(intf);
+                    const answerableAt = Timestamp(Time.nowUs + ANSWER_GRACE);
+                    sends.set(intf, { sentAt, answerableAt, complete: reach.kind === "all" });
                     if (reach.kind === "some") {
                         this.#fail(reach.failure);
-                    } else {
-                        complete.add(intf);
                     }
                 } catch (error) {
                     this.#fail(error);
                 }
             }),
         );
-        if (left.size) {
+        if (sends.size) {
             unsentNoticed.delete(socket);
         } else if (!unsentNoticed.has(socket)) {
             unsentNoticed.add(socket);
             logger.notice("An mDNS probe left the host on no interface; checks see no device until one does");
         }
-        return { interfaces: left, complete };
+        return sends;
     }
 
     #fail(error: unknown) {
