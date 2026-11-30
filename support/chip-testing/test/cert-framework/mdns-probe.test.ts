@@ -19,13 +19,13 @@ import {
     Seconds,
     SrvRecord,
     Time,
-    TxtRecord,
     UdpMulticastServer,
 } from "@matter/general";
 import { expect } from "chai";
 import { expectMdns } from "../../src/cert/mdns-check.js";
 import {
     commissionableTarget,
+    MdnsControl,
     MdnsProbeOptions,
     MdnsProbeTarget,
     operationalTarget,
@@ -33,6 +33,7 @@ import {
 } from "../../src/cert/mdns-probe.js";
 
 const DEVICE_MAC = "00:11:22:33:44:55";
+const SECOND_DEVICE_MAC = "00:11:22:33:44:66";
 const CHECK_MAC = "AA:BB:CC:DD:EE:FF";
 const OTHER_MAC = "12:34:56:78:9A:BC";
 const HOSTNAME = "0011223344550000.local";
@@ -40,15 +41,25 @@ const TTL = Seconds(120);
 const OPERATIONAL = "7B3105DAA3B83C21-0000000000000001._matter._tcp.local";
 const OTHER_OPERATIONAL = "7B3105DAA3B83C21-0000000000000002._matter._tcp.local";
 const DISCRIMINATOR = 3840;
-const COMMISSIONABLE_ID = "245375FD9D5602FE";
-const COMMISSIONABLE = `${COMMISSIONABLE_ID}._matterc._udp.local`;
 const SUBTYPE = `_L${DISCRIMINATOR}._sub._matterc._udp.local`;
+const TH_INSTANCE = "245375FD9D5602FE";
+const OTHER_INSTANCE = "0000000000000001";
+const NEW_INSTANCE = "0000000000000002";
+
+/** The interface every simulated packet arrives on. */
+const DEVICE_INTF = "fake0";
+/** A second interface the policy socket claims a send left on, although nothing listens there. */
+const OTHER_INTF = "eth1";
 
 function operationalRecords(qname: string, ttl = TTL): DnsRecord[] {
     return [
         SrvRecord(qname, { priority: 0, weight: 0, port: 5540, target: HOSTNAME }, ttl),
         AAAARecord(HOSTNAME, "abcd::1", ttl),
     ];
+}
+
+function subtypePtr(instance: string) {
+    return PtrRecord(SUBTYPE, `${instance}._matterc._udp.local`, TTL);
 }
 
 /**
@@ -60,8 +71,8 @@ function operationalRecords(qname: string, ttl = TTL): DnsRecord[] {
 class Device {
     answering = true;
     rateLimited = false;
-    /** When set, only the records this returns for a query's time are sent, or none for undefined. */
-    respond?: (at: number) => DnsRecord[] | undefined;
+    /** When set, only the records this returns for a query are sent, or none for undefined. */
+    respond?: () => DnsRecord[] | undefined;
     readonly queries = new Array<{ at: number; message: MdnsSocket.Message }>();
     answers = 0;
     #lastMulticastAt?: number;
@@ -69,13 +80,13 @@ class Device {
 
     constructor(
         readonly socket: MdnsSocket,
-        readonly records: DnsRecord[],
+        public records: DnsRecord[],
     ) {
-        const names = new Set(records.map(record => record.name.toLowerCase()));
         socket.receipt.on(async message => {
             if (!DnsMessageType.isQuery(message.messageType)) {
                 return;
             }
+            const names = new Set(this.records.map(record => record.name.toLowerCase()));
             if (!message.queries.some(query => names.has(query.name.toLowerCase()))) {
                 return;
             }
@@ -86,7 +97,7 @@ class Device {
             }
             this.queries.push({ at: Time.nowUs, message });
             if (this.respond !== undefined) {
-                const records = this.respond(Time.nowUs);
+                const records = this.respond();
                 if (records !== undefined) {
                     await this.announce(records);
                 }
@@ -119,10 +130,50 @@ class Device {
     }
 }
 
-/** A socket whose sends never leave the host: they reject as when no address family of the interface could send. */
-class UnreachableSocket extends MdnsSocket {
-    override async send(): Promise<UdpMulticastServer.Reach | undefined> {
-        throw new NetworkError("no family of the interface could send");
+/** What a {@link PolicySocket} does with a send on one interface. */
+type SendPolicy = "send" | "some" | "none" | "reject" | "pretend";
+
+/** A network with the simulator's interface and {@link OTHER_INTF}, where nothing listens. */
+class TwoInterfaceNetwork extends MockNetwork {
+    override getNetInterfaces() {
+        return [{ name: DEVICE_INTF }, { name: OTHER_INTF }];
+    }
+}
+
+/**
+ * A socket whose send on each interface follows `policy(intf, index)`, `index` counting the sends on that interface:
+ * `send` sends, `some` sends and reports a failure on one address family, `none` reports no family, `reject` throws,
+ * and `pretend` reports the send as left without sending.
+ */
+class PolicySocket extends MdnsSocket {
+    readonly #sends = new Map<string, number>();
+    readonly #policy: (intf: string, index: number) => SendPolicy;
+
+    constructor(server: UdpMulticastServer, policy: (intf: string, index: number) => SendPolicy) {
+        super(server);
+        this.#policy = policy;
+    }
+
+    override async send(...args: Parameters<MdnsSocket["send"]>): Promise<UdpMulticastServer.Reach | undefined> {
+        const [message, intf] = args;
+        if (intf === undefined) {
+            return super.send(...args);
+        }
+        const index = this.#sends.get(intf) ?? 0;
+        this.#sends.set(intf, index + 1);
+        switch (this.#policy(intf, index)) {
+            case "send":
+                return super.send(message, intf);
+            case "some":
+                await super.send(message, intf);
+                return { kind: "some", failure: new NetworkError("IPv4 send failed") };
+            case "none":
+                return { kind: "none" };
+            case "reject":
+                throw new NetworkError("no family of the interface could send");
+            case "pretend":
+                return { kind: "all" };
+        }
     }
 }
 
@@ -136,18 +187,19 @@ class Site {
         return socket;
     }
 
-    async device(records: DnsRecord[]) {
-        return new Device(await this.socket(DEVICE_MAC, "abcd::1"), records);
+    async device(records: DnsRecord[], mac = DEVICE_MAC, ip = "abcd::1") {
+        return new Device(await this.socket(mac, ip), records);
     }
 
-    async unreachableSocket() {
+    /** A check socket on {@link TwoInterfaceNetwork} whose sends follow `policy`. */
+    async policySocket(policy: (intf: string, index: number) => SendPolicy) {
         const server = await UdpMulticastServer.create({
-            network: new MockNetwork(this.#simulator, CHECK_MAC, ["10.10.10.2", "abcd::2"]),
+            network: new TwoInterfaceNetwork(this.#simulator, CHECK_MAC, ["10.10.10.2", "abcd::2"]),
             listeningPort: MdnsSocket.BROADCAST_PORT,
             broadcastAddressIpv4: MdnsSocket.BROADCAST_IPV4,
             broadcastAddressIpv6: MdnsSocket.BROADCAST_IPV6,
         });
-        const socket = new UnreachableSocket(server);
+        const socket = new PolicySocket(server, policy);
         this.#sockets.push(socket);
         return socket;
     }
@@ -178,8 +230,30 @@ function presence(window = Seconds(5)): MdnsProbeOptions {
     return { expectsLive: true, window };
 }
 
-function absence(control: string[], window = Seconds(5)): MdnsProbeOptions {
+function absence(control: MdnsControl, window = Seconds(5)): MdnsProbeOptions {
     return { expectsLive: false, window, control };
+}
+
+/** The control of a presence check of `targets` against a device that answers now. */
+async function controlOf(socket: MdnsSocket, targets: MdnsProbeTarget[]) {
+    const result = await run(socket, targets, presence(Seconds(3)));
+    expect(result.matched, result.detail).true;
+    return result.control;
+}
+
+/** Whether a `_matter._tcp` response sent after the check still reaches an observer of `socket`. */
+async function stillReceives(socket: MdnsSocket, device: Device) {
+    let seen = false;
+    const spy = (message: MdnsSocket.Message) => {
+        if (!DnsMessageType.isQuery(message.messageType)) {
+            seen = true;
+        }
+    };
+    socket.receipt.on(spy);
+    await device.announce();
+    await deliver();
+    socket.receipt.off(spy);
+    return seen;
 }
 
 describe("mdns-probe", () => {
@@ -187,9 +261,10 @@ describe("mdns-probe", () => {
     afterEach(() => MockTime.disable());
 
     const operational = operationalTarget(OPERATIONAL);
+    const key = OPERATIONAL.toLowerCase();
 
     describe("presence", () => {
-        it("passes on an answer to a query without known answers, and names it as answered", async () => {
+        it("passes on an answer to its own probe, and proves the interface it came on", async () => {
             await using site = new Site();
             const device = await site.device(operationalRecords(OPERATIONAL));
             const socket = await site.socket();
@@ -198,9 +273,8 @@ describe("mdns-probe", () => {
             const result = await run(socket, [operational], presence());
 
             expect(result.matched, result.detail).true;
-            expect(result.answered).deep.equal([OPERATIONAL.toLowerCase()]);
+            expect([...result.control.interfacesOf(key)]).deep.equal([DEVICE_INTF]);
             expect(Time.nowUs - startedAt, "settled on the first answer").lessThan(Seconds(2));
-            expect(device.queries.length).greaterThan(0);
             for (const { message } of device.queries) {
                 expect(message.answers).deep.equal([]);
             }
@@ -217,8 +291,38 @@ describe("mdns-probe", () => {
             const result = await run(socket, [operational], presence(Seconds(3)));
 
             expect(result.matched, result.detail).false;
-            expect(result.answered).deep.equal([]);
+            expect(result.control.interfacesOf(key).size).equal(0);
             expect(result.detail).match(/no answer/);
+        });
+
+        it("does not count an announcement that answers no probe of its own", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            const socket = await site.socket();
+            device.answering = false;
+
+            // The first probe's grace ends about 1.1 s after the start, the second probe leaves at 2 s
+            const running = run(socket, [operational], presence(Seconds(1.9)));
+            const announcing = after(1_500, () => device.announce());
+            const result = await running;
+            await announcing;
+
+            expect(result.matched, result.detail).false;
+            expect(result.detail).match(/last answer .* answered a probe on no interface/);
+        });
+
+        it("does not count an answer on an interface its probe did not leave on", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            const socket = await site.policySocket(intf => (intf === OTHER_INTF ? "pretend" : "reject"));
+            device.answering = false;
+
+            const running = run(socket, [operational], presence(Seconds(1.9)));
+            const announcing = after(300, () => device.announce());
+            const result = await running;
+            await announcing;
+
+            expect(result.matched, result.detail).false;
         });
 
         it("counts an answer in the additional records of a response", async () => {
@@ -256,17 +360,6 @@ describe("mdns-probe", () => {
             expect(result.matched, result.detail).false;
         });
 
-        it("is not filtered away by another owner's relevant names on the socket", async () => {
-            await using site = new Site();
-            await site.device(operationalRecords(OPERATIONAL));
-            const socket = await site.socket();
-            socket.registerRelevantNames("unrelated owner", ["_unrelated._tcp.local"]);
-
-            const result = await run(socket, [operational], presence(Seconds(3)));
-
-            expect(result.matched, result.detail).true;
-        });
-
         it("needs every target to answer", async () => {
             await using site = new Site();
             await site.device(operationalRecords(OPERATIONAL));
@@ -275,25 +368,45 @@ describe("mdns-probe", () => {
             const result = await run(socket, [operational, operationalTarget(OTHER_OPERATIONAL)], presence(Seconds(3)));
 
             expect(result.matched, result.detail).false;
-            expect(result.answered).deep.equal([OPERATIONAL.toLowerCase()]);
+            expect(result.control.interfacesOf(key).size).equal(1);
+            expect(result.control.interfacesOf(OTHER_OPERATIONAL.toLowerCase()).size).equal(0);
         });
-    });
 
-    describe("absence", () => {
-        const control = [OPERATIONAL.toLowerCase()];
-
-        it("passes after 2 unanswered probes", async () => {
+        it("stops at the deadline without sending another probe", async () => {
             await using site = new Site();
             const device = await site.device(operationalRecords(OPERATIONAL));
             const socket = await site.socket();
             device.answering = false;
 
+            // The deadline falls between the first probe's grace and the second probe
+            await run(socket, [operational], presence(Seconds(1.5)));
+
+            expect(device.queries.length).equal(1);
+        });
+
+        it("refuses a check without targets", async () => {
+            await using site = new Site();
+            const socket = await site.socket();
+
+            await expect(probeMdns(socket, [], presence())).rejectedWith(ImplementationError, /at least one target/);
+        });
+    });
+
+    describe("absence", () => {
+        it("passes after 2 unanswered probes", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            const socket = await site.socket();
+            const control = await controlOf(socket, [operational]);
+            device.answering = false;
+            const queriesBefore = device.queries.length;
+
             const startedAt = Time.nowUs;
             const result = await run(socket, [operational], absence(control));
 
             expect(result.matched, result.detail).true;
-            expect(result.detail).match(/no answer, then 2 unanswered probes/);
-            expect(device.queries.length).equal(2);
+            expect(result.detail).match(/no answer, answered a probe on no interface, then 2 unanswered probes/);
+            expect(device.queries.length - queriesBefore).equal(2);
             expect(Time.nowUs - startedAt, "settled on the second unanswered probe").lessThan(Seconds(4));
         });
 
@@ -301,7 +414,9 @@ describe("mdns-probe", () => {
             await using site = new Site();
             const device = await site.device(operationalRecords(OPERATIONAL));
             const socket = await site.socket();
-            device.respond = () => (device.queries.length === 1 ? device.records : undefined);
+            const control = await controlOf(socket, [operational]);
+            const answeredBefore = device.queries.length;
+            device.respond = () => (device.queries.length === answeredBefore + 1 ? device.records : undefined);
 
             // Probes at 0, 2 and 4 s; the window ends before the third one's answer is due
             const result = await run(socket, [operational], absence(control, Seconds(4.5)));
@@ -314,8 +429,10 @@ describe("mdns-probe", () => {
             await using site = new Site();
             const device = await site.device(operationalRecords(OPERATIONAL));
             const socket = await site.socket();
+            const control = await controlOf(socket, [operational]);
+            const answeredBefore = device.queries.length;
             // Answers the second probe only, so the first unanswered probe is followed by an answer
-            device.respond = () => (device.queries.length === 2 ? device.records : undefined);
+            device.respond = () => (device.queries.length === answeredBefore + 2 ? device.records : undefined);
 
             const result = await run(socket, [operational], absence(control, Seconds(5.5)));
 
@@ -328,9 +445,12 @@ describe("mdns-probe", () => {
             const device = await site.device(operationalRecords(OPERATIONAL));
             const other = await site.socket(OTHER_MAC, "abcd::3");
             const socket = await site.socket();
+            const control = await controlOf(socket, [operational]);
+            await MockTime.advance(2_000);
             device.rateLimited = true;
+            const before = device.queries.length - device.answers;
 
-            // The other host's answer goes out 0.5 s before the probe at 2 s, so the device drops that probe's answer
+            // The device answers the other host's query 0.5 s before the probe at 2 s, so it drops that probe's answer
             const running = run(socket, [operational], absence(control));
             const querying = after(1_500, () =>
                 other.send({ messageType: DnsMessageType.Query, queries: [operational.query] }),
@@ -339,37 +459,88 @@ describe("mdns-probe", () => {
             await querying;
 
             expect(result.matched, result.detail).false;
-            expect(device.queries.length - device.answers, "the probe at 2 s went unanswered").equal(1);
+            expect(device.queries.length - device.answers - before, "the probe at 2 s went unanswered").equal(1);
         });
 
         it("spaces its probes 2 s apart", async () => {
             await using site = new Site();
             const device = await site.device(operationalRecords(OPERATIONAL));
             const socket = await site.socket();
+            const control = await controlOf(socket, [operational]);
             device.answering = false;
+            const queriesBefore = device.queries.length;
 
             await run(socket, [operational], absence(control, Seconds(8)));
 
-            expect(device.queries.length).greaterThan(1);
-            for (let index = 1; index < device.queries.length; index++) {
-                expect(device.queries[index].at - device.queries[index - 1].at).gte(Seconds(2));
+            const queries = device.queries.slice(queriesBefore);
+            expect(queries.length).greaterThan(1);
+            for (let index = 1; index < queries.length; index++) {
+                expect(queries[index].at - queries[index - 1].at).gte(Seconds(2));
             }
         });
 
-        it("fails at once, without probing, for a target the control did not hear", async () => {
+        it("fails at once, without probing, for a target the control did not prove", async () => {
             await using site = new Site();
-            const device = await site.device(operationalRecords(OPERATIONAL));
-            const socket = await site.socket();
-            device.answering = false;
+            await site.device(operationalRecords(OPERATIONAL));
+            let sends = 0;
+            const socket = await site.policySocket(() => {
+                sends++;
+                return "send";
+            });
             const wrongName = operationalTarget(OTHER_OPERATIONAL);
             const control = await run(socket, [wrongName], presence(Seconds(2)));
             expect(control.matched, "the wrong name does not answer").false;
+            const sendsBefore = sends;
 
-            const result = await run(socket, [wrongName], absence(control.answered));
+            const result = await run(socket, [wrongName], absence(control.control));
 
             expect(result.matched, result.detail).false;
-            expect(result.detail).match(/did not answer the presence check/);
-            expect(device.queries.length).equal(0);
+            expect(result.detail).match(/answered no probe of the presence check/);
+            expect(sends - sendsBefore, "no probe left").equal(0);
+        });
+
+        it("counts only probes that left on an interface the control proved", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            // The control's probes reach the device; later ones fail on its interface and leave only on the other
+            let afterControl = false;
+            const socket = await site.policySocket(intf =>
+                intf === OTHER_INTF ? "pretend" : afterControl ? "reject" : "send",
+            );
+            const control = await controlOf(socket, [operational]);
+            expect([...control.interfacesOf(key)]).deep.equal([DEVICE_INTF]);
+            afterControl = true;
+            device.answering = false;
+
+            const result = await run(socket, [operational], absence(control));
+
+            expect(result.matched, result.detail).false;
+            expect(result.detail).match(/then 0 unanswered probes, counting probes on fake0/);
+        });
+
+        it("proves presence, but not silence, with a probe that left on only one address family", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            const socket = await site.policySocket(intf => (intf === OTHER_INTF ? "none" : "some"));
+            const control = await controlOf(socket, [operational]);
+            device.answering = false;
+
+            const result = await run(socket, [operational], absence(control));
+
+            expect(result.matched, result.detail).false;
+            expect(result.detail).match(/then 0 unanswered probes/);
+        });
+
+        it("counts silence on a proven interface whose probes left on every address family", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            const socket = await site.policySocket(intf => (intf === OTHER_INTF ? "none" : "send"));
+            const control = await controlOf(socket, [operational]);
+            device.answering = false;
+
+            const result = await run(socket, [operational], absence(control));
+
+            expect(result.matched, result.detail).true;
         });
 
         it("refuses an absence check without a control", async () => {
@@ -386,7 +557,7 @@ describe("mdns-probe", () => {
             await using site = new Site();
             const socket = await site.socket();
 
-            await expect(probeMdns(socket, [operational], absence(control, Seconds(3)))).rejectedWith(
+            await expect(probeMdns(socket, [operational], absence(new MdnsControl(), Seconds(3)))).rejectedWith(
                 ImplementationError,
                 /at least 4s/,
             );
@@ -396,6 +567,7 @@ describe("mdns-probe", () => {
             await using site = new Site();
             const device = await site.device(operationalRecords(OPERATIONAL));
             const socket = await site.socket();
+            const control = await controlOf(socket, [operational]);
             device.answering = false;
 
             const running = run(socket, [operational], absence(control));
@@ -411,6 +583,7 @@ describe("mdns-probe", () => {
             await using site = new Site();
             const device = await site.device(operationalRecords(OPERATIONAL));
             const socket = await site.socket();
+            const control = await controlOf(socket, [operational]);
 
             const running = run(socket, [operational], absence(control));
             const leaving = after(300, () => device.goodbye());
@@ -423,7 +596,11 @@ describe("mdns-probe", () => {
 
         it("fails when no probe leaves the host", async () => {
             await using site = new Site();
-            const socket = await site.unreachableSocket();
+            await site.device(operationalRecords(OPERATIONAL));
+            let afterControl = false;
+            const socket = await site.policySocket(() => (afterControl ? "reject" : "send"));
+            const control = await controlOf(socket, [operational]);
+            afterControl = true;
 
             const result = await run(socket, [operational], absence(control));
 
@@ -434,33 +611,34 @@ describe("mdns-probe", () => {
 
     describe("commissionable", () => {
         const target = commissionableTarget(DISCRIMINATOR, []);
-        const subtypePtr = PtrRecord(SUBTYPE, COMMISSIONABLE, TTL);
+        const subtype = SUBTYPE.toLowerCase();
 
         it("counts a subtype PTR answer without additional records", async () => {
             await using site = new Site();
-            const device = await site.device([subtypePtr]);
+            const device = await site.device([subtypePtr(TH_INSTANCE)]);
             const socket = await site.socket();
 
             const result = await run(socket, [target], presence(Seconds(3)));
 
             expect(result.matched, result.detail).true;
-            expect(result.answered).deep.equal([SUBTYPE.toLowerCase()]);
+            expect(result.control.interfacesOf(subtype).size).equal(1);
             expect(device.queries[0].message.queries.map(({ name }) => name)).deep.equal([SUBTYPE]);
         });
 
         it("counts only a PTR that names one of the given instances", async () => {
             await using site = new Site();
-            await site.device([subtypePtr, TxtRecord(COMMISSIONABLE, [`D=${DISCRIMINATOR}`], TTL)]);
+            await site.device([subtypePtr(TH_INSTANCE)]);
             const socket = await site.socket();
+            await site.device([subtypePtr(OTHER_INSTANCE)], SECOND_DEVICE_MAC, "abcd::5");
 
             const own = await run(
                 socket,
-                [commissionableTarget(DISCRIMINATOR, [COMMISSIONABLE_ID.toLowerCase()])],
+                [commissionableTarget(DISCRIMINATOR, [TH_INSTANCE.toLowerCase()])],
                 presence(Seconds(3)),
             );
             const other = await run(
                 socket,
-                [commissionableTarget(DISCRIMINATOR, ["0000000000000000"])],
+                [commissionableTarget(DISCRIMINATOR, ["ffffffffffffffff"])],
                 presence(Seconds(3)),
             );
 
@@ -468,33 +646,92 @@ describe("mdns-probe", () => {
             expect(other.matched, other.detail).false;
         });
 
-        it("does not take a control scoped to an instance for an absence check of any instance", async () => {
+        it("proves a withdrawn subtype with a control scoped to the device's instance", async () => {
             await using site = new Site();
-            await site.device([subtypePtr]);
+            const th = await site.device([subtypePtr(TH_INSTANCE)]);
             const socket = await site.socket();
-            const control = await run(
-                socket,
-                [commissionableTarget(DISCRIMINATOR, [COMMISSIONABLE_ID])],
-                presence(Seconds(3)),
-            );
-            expect(control.matched, control.detail).true;
+            const control = await controlOf(socket, [commissionableTarget(DISCRIMINATOR, [TH_INSTANCE])]);
+            th.answering = false;
 
-            const result = await run(socket, [target], absence(control.answered));
-
-            expect(result.matched, result.detail).false;
-            expect(result.detail).match(/did not answer the presence check/);
-        });
-
-        it("proves a withdrawn subtype", async () => {
-            await using site = new Site();
-            const device = await site.device([subtypePtr]);
-            const socket = await site.socket();
-            const control = await run(socket, [target], presence(Seconds(3)));
-            device.answering = false;
-
-            const result = await run(socket, [target], absence(control.answered));
+            const result = await run(socket, [target], absence(control));
 
             expect(result.matched, result.detail).true;
+        });
+
+        it("fails while another device with the discriminator answers", async () => {
+            await using site = new Site();
+            const th = await site.device([subtypePtr(TH_INSTANCE)]);
+            await site.device([subtypePtr(OTHER_INSTANCE)], SECOND_DEVICE_MAC, "abcd::5");
+            const socket = await site.socket();
+            const control = await controlOf(socket, [commissionableTarget(DISCRIMINATOR, [TH_INSTANCE])]);
+            th.answering = false;
+
+            const result = await run(socket, [target], absence(control));
+
+            expect(result.matched, result.detail).false;
+        });
+
+        it("fails when the device advertises again under a new instance name", async () => {
+            await using site = new Site();
+            const th = await site.device([subtypePtr(TH_INSTANCE)]);
+            const socket = await site.socket();
+            const control = await controlOf(socket, [commissionableTarget(DISCRIMINATOR, [TH_INSTANCE])]);
+            th.records = [subtypePtr(NEW_INSTANCE)];
+
+            const result = await run(socket, [target], absence(control));
+
+            expect(result.matched, result.detail).false;
+        });
+    });
+
+    describe("cleanup", () => {
+        it("leaves no observer and no relevant names behind after a check", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            const socket = await site.socket();
+            socket.registerRelevantNames("bystander", ["_unrelated._tcp.local"]);
+            const observedBefore = socket.receipt.isObserved;
+
+            await run(socket, [operational], presence(Seconds(3)));
+
+            expect(socket.receipt.isObserved).equal(observedBefore);
+            expect(await stillReceives(socket, device), "the probe's names left the filter").false;
+        });
+
+        it("leaves no observer and no relevant names behind after an abort", async () => {
+            await using site = new Site();
+            const device = await site.device(operationalRecords(OPERATIONAL));
+            const socket = await site.socket();
+            socket.registerRelevantNames("bystander", ["_unrelated._tcp.local"]);
+            device.answering = false;
+            const observedBefore = socket.receipt.isObserved;
+            const abort = new AbortController();
+
+            const running = probeMdns(socket, [operational], { ...presence(Seconds(30)), abort });
+            const rejected = expect(running).rejectedWith(AbortedError);
+            await MockTime.advance(2_500);
+            abort.abort(new AbortedError("test aborted the check"));
+            await MockTime.resolve(rejected);
+
+            expect(socket.receipt.isObserved).equal(observedBefore);
+            expect(await stillReceives(socket, device), "the probe's names left the filter").false;
+        });
+
+        it("keeps a concurrent check's relevant names when another check ends", async () => {
+            await using site = new Site();
+            await site.device(operationalRecords(OPERATIONAL));
+            const late = await site.device(operationalRecords(OTHER_OPERATIONAL), SECOND_DEVICE_MAC, "abcd::5");
+            const socket = await site.socket();
+            socket.registerRelevantNames("bystander", ["_unrelated._tcp.local"]);
+            late.answering = false;
+
+            const short = probeMdns(socket, [operational], presence(Seconds(3)));
+            const long = probeMdns(socket, [operationalTarget(OTHER_OPERATIONAL)], presence(Seconds(10)));
+            const answering = after(4_000, () => (late.answering = true));
+            const [first, second] = await MockTime.resolve(Promise.all([short, long, answering]));
+
+            expect(first.matched, first.detail).true;
+            expect(second.matched, second.detail).true;
         });
     });
 
@@ -505,7 +742,7 @@ describe("mdns-probe", () => {
         device.answering = false;
         const abort = new AbortController();
 
-        const running = probeMdns(socket, [operational], { expectsLive: true, window: Seconds(30), abort });
+        const running = probeMdns(socket, [operational], { ...presence(Seconds(30)), abort });
         const rejected = expect(running).rejectedWith(AbortedError);
         await MockTime.advance(2_500);
         abort.abort(new AbortedError("test aborted the check"));
@@ -535,6 +772,16 @@ describe("mdns-probe", () => {
                 ImplementationError,
                 /presence check/,
             );
+        });
+
+        it("refuses instance names for a commissionable absence check", async () => {
+            await expect(
+                expectMdns(
+                    device,
+                    { commissionable: false },
+                    { timeoutMs: 5_000, control: new MdnsControl(), commissionableInstanceNames: [TH_INSTANCE] },
+                ),
+            ).rejectedWith(ImplementationError, /scope from options.control/);
         });
     });
 });

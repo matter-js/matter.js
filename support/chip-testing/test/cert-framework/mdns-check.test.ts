@@ -5,7 +5,7 @@
  */
 
 import { certTest } from "@matter/testing";
-import { expectMdns } from "../../src/cert/mdns-check.js";
+import { checkMdns, expectMdns } from "../../src/cert/mdns-check.js";
 import { CertCheckFailedError } from "../cert/tc-support.js";
 
 const WITHDRAWAL_WINDOW_MS = 10_000;
@@ -23,7 +23,7 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
             );
         }
     })
-    .step(2, "Commissioned DUT advertises exactly one operational mDNS record, withdrawn on decommission", async cx => {
+    .step(2, "Commissioned DUT answers for its operational mDNS record, withdrawn on decommission", async cx => {
         const dut = cx.controllers.dut;
         const th = cx.devices.th;
 
@@ -37,7 +37,7 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
         let fabricLive = true;
         try {
             const operationalInstanceName = await dut.node(ref).operationalMdnsInstanceName();
-            const present = await expectMdns(
+            const { check: present, control } = await checkMdns(
                 th,
                 { operationalRecords: 1 },
                 { timeoutMs: 15_000, operationalInstanceName },
@@ -45,14 +45,14 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
             cx.recorder.check(present);
             if (present.verdict !== "pass") {
                 throw new CertCheckFailedError(
-                    `Expected exactly one operational mDNS record, got ${JSON.stringify(present)}`,
+                    `Expected the operational mDNS record to answer, got ${JSON.stringify(present)}`,
                 );
             }
 
             const liveContradictsAbsence = await expectMdns(
                 th,
                 { operationalRecords: 0 },
-                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName, control: present },
+                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName, control },
             );
             if (liveContradictsAbsence.verdict !== "fail") {
                 throw new CertCheckFailedError(
@@ -73,7 +73,7 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
             const withdrawn = await expectMdns(
                 th,
                 { operationalRecords: 0 },
-                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName, control: present },
+                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName, control },
             );
             cx.recorder.check(withdrawn);
             if (withdrawn.verdict !== "pass") {

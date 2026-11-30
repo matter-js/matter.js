@@ -38,7 +38,7 @@ import {
     UnsupportedByControllerError,
 } from "@matter/testing";
 import { ControllerCommandError } from "../../src/cert/controller-command-error.js";
-import { expectMdns } from "../../src/cert/mdns-check.js";
+import { checkMdns, expectMdns } from "../../src/cert/mdns-check.js";
 import { OnboardingPayloadRefusedError } from "../../src/cert/onboarding-payload.js";
 import {
     describeError,
@@ -1175,7 +1175,7 @@ const INSTANCE_NAME_DELAY = Seconds(2);
 /**
  * The instance names `th`'s log says it advertises as commissionable under, from log line `from` on. A TH draws each name at random, so
  * a record that another device or an earlier TH left for the same discriminator carries another one. A matter.js TH
- * draws a new name each time it advertises again, and peers may still cache the earlier ones, so every name counts.
+ * draws a new name each time it advertises again, so every name the log shows counts.
  *
  * Waits up to {@link COMMISSIONING_LOG_TIMEOUT} for the TH to decide what to advertise, which every platform logs, and
  * then up to {@link INSTANCE_NAME_DELAY} for a name. Empty when the log names none by then, as a chip platform build on
@@ -1626,7 +1626,7 @@ export async function recordUnpair(
     /** The device being unpaired, where the plan names more than one. */
     th = theTh(cx),
     /** Overridden by the unit tests, which have no mDNS to answer. */
-    watchWithdrawal: WithdrawalWatch = watchOperationalWithdrawal,
+    check: typeof checkMdns = checkMdns,
 ): Promise<TransitionMark> {
     const ref = commissioned.require("dut");
     const node = cx.controllers.dut.node(ref);
@@ -1634,8 +1634,8 @@ export async function recordUnpair(
     const fabricIndex = await readOwnFabricIndex(node);
     const operationalInstanceName = await node.operationalMdnsInstanceName();
 
-    const { live, withdrawn } = await watchWithdrawal(th, operationalInstanceName);
-    record(cx, live, `${th.id} answered for ${operationalInstanceName} before the removal`);
+    const live = await check(th, { operationalRecords: 1 }, { timeoutMs: MDNS_TIMEOUT, operationalInstanceName });
+    record(cx, live.check, `${th.id} answered for ${operationalInstanceName} before the removal`);
 
     const since = await markTransition(cx, th);
     const from = since;
@@ -1648,11 +1648,14 @@ export async function recordUnpair(
     });
 
     await withChecks(cx, async checks => {
-        const gone = withdrawn().catch((error): CheckRecord => ({
-            type: "network",
-            verdict: "fail",
-            detail: describeError(error),
-        }));
+        const gone = check(
+            th,
+            { operationalRecords: 0 },
+            { timeoutMs: WITHDRAWAL_TIMEOUT, operationalInstanceName, control: live.control },
+        ).then(
+            result => result.check,
+            (error): CheckRecord => ({ type: "network", verdict: "fail", detail: describeError(error) }),
+        );
         checks.push({ check: () => gone, what: `${th.id} stopped answering for ${operationalInstanceName}` });
 
         const removed = await expectDeviceLog(th.log, th.flavor, removeFabricSucceeded(fabricIndex), from, LOG_TIMEOUT);
@@ -1663,28 +1666,6 @@ export async function recordUnpair(
     });
 
     return since;
-}
-
-/**
- * Checks before an action that `operationalInstanceName` answers (`live`), and returns the check to run after the
- * action that it stopped answering (`withdrawn`), with `live` as its control. See {@link recordUnpair}.
- */
-export type WithdrawalWatch = (
-    th: CertDevice,
-    operationalInstanceName: string,
-) => Promise<{ live: CheckRecord; withdrawn: () => Promise<CheckRecord> }>;
-
-async function watchOperationalWithdrawal(th: CertDevice, operationalInstanceName: string) {
-    const live = await expectMdns(th, { operationalRecords: 1 }, { timeoutMs: MDNS_TIMEOUT, operationalInstanceName });
-    return {
-        live,
-        withdrawn: () =>
-            expectMdns(
-                th,
-                { operationalRecords: 0 },
-                { timeoutMs: WITHDRAWAL_TIMEOUT, operationalInstanceName, control: live },
-            ),
-    };
 }
 
 /**

@@ -31,7 +31,7 @@ import { certTest, flavorFamily } from "@matter/testing";
 import { ControllerCommandError } from "../../src/cert/controller-command-error.js";
 import { NoCommissionedPeerError } from "../../src/cert/InProcessControllerAdapter.js";
 import { MatterServerCommissioningError } from "../../src/cert/MatterServerControllerAdapter.js";
-import { expectMdns, type MdnsCheckRecord } from "../../src/cert/mdns-check.js";
+import { checkMdns, expectMdns, type MdnsControl } from "../../src/cert/mdns-check.js";
 import {
     ABSENT_DEVICE_GIVE_UP,
     ABSENT_DEVICE_WAIT,
@@ -289,25 +289,32 @@ export function isGiveUpOrRefusedPase(error: unknown) {
 
 /**
  * {@link eitherNoRecordOrNoPase} over an mDNS probe for the discriminator of `window` and the TH log from `from` on. The
- * probe's control is {@link OpenedWindow.advertised}.
+ * probe's control is {@link OpenedWindow.advertised}; a window without one fails the mDNS half.
  */
-export async function noRecordOrNoPase(th: CertDevice, window: OpenedWindow, from: number) {
-    const { discriminator, advertised } = window;
+export async function noRecordOrNoPase(th: Pick<CertDevice, "log" | "flavor">, window: OpenedWindow, from: number) {
     const [noRecord, noPase] = await Promise.all([
-        discriminator === undefined
-            ? undefined
-            : expectMdns(
-                  { commissioning: { discriminator } },
-                  { commissionable: false },
-                  {
-                      timeoutMs: 10_000,
-                      commissionableInstanceNames: advertised?.instanceNames,
-                      control: advertised?.check,
-                  },
-              ),
+        noCommissionableRecord(window),
         expectNoDeviceLog(th.log, th.flavor, PASE_ESTABLISHED, from, Millis(0)),
     ]);
     return eitherNoRecordOrNoPase(noRecord, noPase);
+}
+
+async function noCommissionableRecord({ discriminator, advertised }: OpenedWindow): Promise<CheckRecord | undefined> {
+    if (discriminator === undefined) {
+        return;
+    }
+    if (advertised === undefined) {
+        return {
+            type: "network",
+            verdict: "fail",
+            detail: `No presence check of discriminator ${discriminator} ran after the window opened`,
+        };
+    }
+    return expectMdns(
+        { commissioning: { discriminator } },
+        { commissionable: false },
+        { timeoutMs: 10_000, control: advertised },
+    );
 }
 
 /**
@@ -343,10 +350,10 @@ export interface OpenedWindow {
     openLine?: LogLine;
 
     /**
-     * The check that the window's commissionable record answered after the window opened, and the instance names it
-     * was scoped to, set by {@link checkWindowAdvertised}. A later absence check for the record uses both.
+     * What the presence check of {@link checkWindowAdvertised} proved after the window opened; it proved nothing when
+     * that check failed. A later absence check for the record uses it as its control.
      */
-    advertised?: { check: MdnsCheckRecord; instanceNames: string[] };
+    advertised?: MdnsControl;
 }
 
 /**
@@ -360,13 +367,13 @@ export async function checkWindowAdvertised(cx: CertStepContext, window: OpenedW
         return;
     }
     // A basic window advertises the device's own discriminator, which an earlier TH that still advertises answers too
-    const instanceNames = await thCommissionableInstanceNames(cx.devices.th, from);
-    const check = await expectMdns(
+    const commissionableInstanceNames = await thCommissionableInstanceNames(cx.devices.th, from);
+    const { check, control } = await checkMdns(
         { commissioning: { discriminator } },
         { commissionable: true },
-        { timeoutMs: WINDOW_ADVERTISEMENT_TIMEOUT, commissionableInstanceNames: instanceNames },
+        { timeoutMs: WINDOW_ADVERTISEMENT_TIMEOUT, commissionableInstanceNames },
     );
-    window.advertised = { check, instanceNames };
+    window.advertised = control;
     record(cx, check, "Commissionable record for the window's discriminator, which the refused steps look for");
 }
 
@@ -738,7 +745,7 @@ export function fabricRemovalCase(tc: string, method: CommissioningMethod): void
     // read, and the in-process controller deletes the peer once the device announces the removal.
     let cr2OperationalInstanceName: string | undefined;
     // Step 7's check that TH_CR2's instance answered before the removal, the control of step 10's absence check
-    let cr2Live: MdnsCheckRecord | undefined;
+    let cr2Live: MdnsControl | undefined;
     // Set only once step 7's log checks confirm TH_CE actually removed th_cr2's fabric — until then
     // `commissioned` keeps owning th_cr2, so an inconclusive check leaves the finalizer able to
     // decommission it. Step 8 needs this ref to reach the now-decommissioned node.
@@ -854,12 +861,13 @@ export function fabricRemovalCase(tc: string, method: CommissioningMethod): void
                 cr2OperationalInstanceName = await cx.controllers.th_cr2
                     .node(commissioned.require("th_cr2"))
                     .operationalMdnsInstanceName();
-                cr2Live = await expectMdns(
+                const live = await checkMdns(
                     th,
                     { operationalRecords: 1 },
                     { timeoutMs: 20_000, operationalInstanceName: cr2OperationalInstanceName },
                 );
-                record(cx, cr2Live, "TH_CR2's operational mDNS record answers before the removal");
+                cr2Live = live.control;
+                record(cx, live.check, "TH_CR2's operational mDNS record answers before the removal");
 
                 const from = await th.log.markSettled();
                 const response = await dut.node(dutRef).invoke("OperationalCredentials", "removeFabric", {
@@ -1019,7 +1027,7 @@ export function fabricRemovalCase(tc: string, method: CommissioningMethod): void
                     ),
                 ]);
                 await recordAll(cx, [
-                    { check: () => survivors, what: "Exactly 2 operational mDNS records (dut + th_cr3)" },
+                    { check: () => survivors, what: "Both survivors' operational mDNS records answer (dut + th_cr3)" },
                     { check: () => removedGone, what: "No operational mDNS record for the removed fabric (th_cr2)" },
                 ]);
             },
@@ -1225,7 +1233,7 @@ export function administratorBehaviorCase(tc: string, method: CommissioningMetho
                     { operationalRecords: 2 },
                     { timeoutMs: 20_000, operationalInstanceName: names },
                 ),
-                "Two operational mDNS records (th_cr1 + dut)",
+                "Both operational mDNS records answer (th_cr1 + dut)",
             );
         })
         .step(

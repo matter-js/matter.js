@@ -37,9 +37,10 @@ import {
 import { expect } from "chai";
 import { env } from "node:process";
 import { ChipToolCommandError } from "../../src/cert/ChipToolControllerAdapter.js";
+import { MdnsControl, type checkMdns } from "../../src/cert/mdns-check.js";
 import { OnboardingPayloadRefusedError } from "../../src/cert/onboarding-payload.js";
 import { MatterServerCommandError } from "../../src/matter-server/matter-server-client.js";
-import type { ManualPairingCodeParts, TransitionMark, WithdrawalWatch } from "../cert/tc-dd-support.js";
+import type { ManualPairingCodeParts, TransitionMark } from "../cert/tc-dd-support.js";
 import {
     checkGeneratedManualCode,
     chipToolDiscoveryGaveUp,
@@ -1550,24 +1551,36 @@ class UnpairFixture {
         this.#source.close();
     }
 
+    /** The control the fake presence check of {@link checkMdns} returns. */
+    readonly liveControl = new MdnsControl();
+
+    /** The `options.control` each fake {@link checkMdns} call got, in call order. */
+    readonly controls = new Array<MdnsControl | undefined>();
+
     /**
-     * A {@link WithdrawalWatch} that records when it was started, answers its presence check with `liveVerdict` and its
-     * withdrawal check with `verdict`.
+     * A fake {@link checkMdns} that records each call, answers a presence check with `liveVerdict` and
+     * {@link liveControl}, and an absence check with `verdict`.
      */
-    watchWithdrawal(
+    checkMdns(
         verdict: CheckRecord["verdict"] | "rejected" = "pass",
         liveVerdict: CheckRecord["verdict"] = "pass",
-    ): WithdrawalWatch {
-        return async (_th, instanceName) => {
-            this.calls.push(`watchWithdrawal ${instanceName}`);
+    ): typeof checkMdns {
+        return async (_device, { operationalRecords }, options) => {
+            const instanceName = String(options?.operationalInstanceName);
+            this.calls.push(`mdns ${operationalRecords} ${instanceName}`);
+            this.controls.push(options?.control);
+            if (operationalRecords !== 0) {
+                return {
+                    check: { type: "network", verdict: liveVerdict, detail: `${instanceName} answered` },
+                    control: this.liveControl,
+                };
+            }
+            if (verdict === "rejected") {
+                throw new InternalError("mDNS check broke");
+            }
             return {
-                live: { type: "network", verdict: liveVerdict, detail: `${instanceName} answered` },
-                withdrawn: async () => {
-                    if (verdict === "rejected") {
-                        throw new InternalError("mDNS check broke");
-                    }
-                    return { type: "network", verdict, detail: `${instanceName} withdrawn` };
-                },
+                check: { type: "network", verdict, detail: `${instanceName} withdrawn` },
+                control: new MdnsControl(),
             };
         };
     }
@@ -1621,7 +1634,7 @@ describe("recordUnpair", () => {
         });
 
         await expect(
-            recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal("pass", "fail")),
+            recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.checkMdns("pass", "fail")),
         ).rejectedWith(CertCheckFailedError, /answered for .* before the removal/);
 
         expect(fixture.calls).not.contains("decommission");
@@ -1634,7 +1647,7 @@ describe("recordUnpair", () => {
             onDecommission: () => fixture.push(CHIP_FABRIC_REMOVED, CHIP_SESSIONS_EXPIRED),
         });
 
-        await recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal());
+        await recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.checkMdns());
 
         expect(fixture.commissioned.get("dut")).equal(undefined);
         expect(fixture.checks.map(check => `${check.type}:${check.verdict}`)).deep.equal([
@@ -1653,13 +1666,19 @@ describe("recordUnpair", () => {
             onDecommission: () => fixture.push(CHIP_FABRIC_REMOVED, CHIP_SESSIONS_EXPIRED),
         });
 
-        await recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal());
+        await recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.checkMdns());
 
         expect(fixture.calls).deep.equal([
             "readFabricIndex",
-            `watchWithdrawal ${OPERATIONAL_INSTANCE}`,
+            `mdns 1 ${OPERATIONAL_INSTANCE}`,
             "decommission",
+            `mdns 0 ${OPERATIONAL_INSTANCE}`,
         ]);
+        expect(fixture.controls.length).equal(2);
+        expect(fixture.controls[0]).equal(undefined);
+        expect(fixture.controls[1], "the withdrawal check takes the presence check's control").equal(
+            fixture.liveControl,
+        );
     });
 
     it("acts on the device it is given where the plan names no th", async () => {
@@ -1668,7 +1687,7 @@ describe("recordUnpair", () => {
             onDecommission: () => fixture.push(CHIP_FABRIC_REMOVED, CHIP_SESSIONS_EXPIRED),
         });
 
-        await recordUnpair(fixture.cx, fixture.commissioned, fixture.device, fixture.watchWithdrawal());
+        await recordUnpair(fixture.cx, fixture.commissioned, fixture.device, fixture.checkMdns());
 
         expect(fixture.checks.map(check => `${check.type}:${check.verdict}`)).deep.equal([
             "network:pass",
@@ -1688,7 +1707,7 @@ describe("recordUnpair", () => {
             },
         });
 
-        await expect(recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal())).rejectedWith(
+        await expect(recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.checkMdns())).rejectedWith(
             CertCheckFailedError,
         );
 
@@ -1708,7 +1727,7 @@ describe("recordUnpair", () => {
                 ),
         });
 
-        await recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal());
+        await recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.checkMdns());
 
         expect(fixture.checks.map(check => check.verdict)).deep.equal(["pass", "pass", "pass", "pass", "pass"]);
     });
@@ -1720,7 +1739,7 @@ describe("recordUnpair", () => {
             onDecommission: () => fixture.push(CHIP_FABRIC_REMOVED, CHIP_SESSIONS_EXPIRED),
         });
 
-        const mark = await recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal());
+        const mark = await recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.checkMdns());
 
         // Both lines the TH printed because of the removal are at or after it
         const lines = fixture.cx.devices.th.log.lines;
@@ -1732,7 +1751,7 @@ describe("recordUnpair", () => {
         const fixture = new UnpairFixture("chip-local");
         fixture.close();
 
-        await expect(recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal())).rejectedWith(
+        await expect(recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.checkMdns())).rejectedWith(
             CertCheckFailedError,
         );
 
@@ -1748,7 +1767,7 @@ describe("recordUnpair", () => {
             },
         });
 
-        await expect(recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal())).rejectedWith(
+        await expect(recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.checkMdns())).rejectedWith(
             CertCheckFailedError,
         );
 
@@ -1765,7 +1784,7 @@ describe("recordUnpair", () => {
             },
         });
 
-        await expect(recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal())).rejectedWith(
+        await expect(recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.checkMdns())).rejectedWith(
             CertCheckFailedError,
         );
 
@@ -1777,9 +1796,10 @@ describe("recordUnpair", () => {
             onDecommission: () => fixture.push(CHIP_FABRIC_REMOVED, CHIP_SESSIONS_EXPIRED),
         });
 
-        await expect(
-            recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal("fail")),
-        ).rejectedWith(CertCheckFailedError, /stopped answering for/);
+        await expect(recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.checkMdns("fail"))).rejectedWith(
+            CertCheckFailedError,
+            /stopped answering for/,
+        );
 
         expect(fixture.checks.map(check => `${check.type}:${check.verdict}`)).deep.equal([
             "network:pass",
@@ -1796,7 +1816,7 @@ describe("recordUnpair", () => {
         });
 
         await expect(
-            recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.watchWithdrawal("rejected")),
+            recordUnpair(fixture.cx, fixture.commissioned, undefined, fixture.checkMdns("rejected")),
         ).rejectedWith(CertCheckFailedError, /mDNS check broke/);
 
         expect(fixture.checks.map(check => `${check.type}:${check.verdict}`)).deep.equal([

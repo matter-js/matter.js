@@ -10,10 +10,14 @@ import type { CertDevice, CheckRecord } from "@matter/testing";
 import {
     assertProbeOptions,
     commissionableTarget,
-    type MdnsProbeResult,
+    MdnsControl,
+    MIN_ABSENCE_WINDOW,
     operationalTarget,
     probeMdns,
+    type MdnsProbeResult,
 } from "./mdns-probe.js";
+
+export { MdnsControl } from "./mdns-probe.js";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -24,7 +28,7 @@ export interface MdnsExpectations {
      */
     operationalRecords?: number;
     /**
-     * Whether `device`'s own discriminator is advertised under `_matterc._udp`, by one of the instances
+     * Whether `device`'s own discriminator is advertised under `_matterc._udp`, for presence by one of the instances
      * `options.commissionableInstanceNames` names if it names any.
      */
     commissionable?: boolean;
@@ -35,59 +39,67 @@ export interface CommissionableIdentity {
     commissioning: { discriminator: number };
 }
 
-/** The result of {@link expectMdns}. */
-export interface MdnsCheckRecord extends CheckRecord {
-    /**
-     * The probe targets that answered during the check: operational instance qnames and `_L<d>` subtype qnames, lower
-     * case. A later absence check takes the record as `options.control`.
-     */
-    readonly answered: readonly string[];
+export interface MdnsCheckOptions {
+    timeoutMs?: number;
+    operationalInstanceName?: string | string[];
+    /** Presence only; an absence check takes its scope from `control`. */
+    commissionableInstanceNames?: string[];
+    /** Absence only: the control of a presence check of the same targets, run before the action under test. */
+    control?: MdnsControl;
+    abort?: Abort.Signal;
 }
 
 /**
- * Probes mDNS on the wire for `device`'s network-visible state and resolves once every expectation in `expectations`
- * matches or `options.timeoutMs` elapses. The rule that decides is the one of {@link probeMdns}: only answers received
- * after the call started count, never a cached record.
+ * {@link checkMdns} for a caller that needs only the {@link CheckRecord}.
  *
- * - Presence (`commissionable: true`, `operationalRecords: n > 0`) passes once every target answered.
- * - Absence (`commissionable: false`, `operationalRecords: 0`) needs `options.control`, the result of a presence check
- *   for the same names run before the action under test, and a window of at least 4 s. A name that did not answer the
- *   control fails the check.
+ * @throws see {@link checkMdns}
+ */
+export async function expectMdns(
+    device: CommissionableIdentity,
+    expectations: MdnsExpectations,
+    options?: MdnsCheckOptions,
+): Promise<CheckRecord> {
+    return (await checkMdns(device, expectations, options)).check;
+}
+
+/**
+ * Probes mDNS on the wire for `device`'s network-visible state with {@link probeMdns}, whose JSDoc states the rule
+ * that decides, and resolves once every expectation in `expectations` matches or `options.timeoutMs` elapses.
  *
- * `commissionable` probes the `_L<d>` subtype PTR of `device.commissioning.discriminator`. The discriminator alone also
- * matches another device that advertises it; `options.commissionableInstanceNames` narrows the check to the PTR
- * answers that name one of these DNS-SD instances.
+ * - Presence (`commissionable: true`, `operationalRecords: n > 0`) returns, as `control`, what it proved.
+ * - Absence (`commissionable: false`, `operationalRecords: 0`) needs that `control` from a presence check of the same
+ *   targets, run before the action under test, and a window of at least {@link MIN_ABSENCE_WINDOW}.
+ *
+ * `commissionable` probes the `_L<d>` subtype PTR of `device.commissioning.discriminator`. For presence,
+ * `options.commissionableInstanceNames` narrows the check to PTR answers naming one of these DNS-SD instances. An
+ * absence check counts a PTR answer naming any instance, so a device that advertises again under a new name fails it,
+ * and so does another device that advertises the same discriminator.
  *
  * `operationalRecords` needs `options.operationalInstanceName`: attributing an operational `_matter._tcp` SRV record
  * to a specific node needs its compressed fabric id and assigned node id, and {@link CertDevice} exposes neither. A
  * commissioned node's own {@link CertNodeApi.operationalMdnsInstanceName} (on `ControllerAdapter.node(ref)`) gives the
  * exact instance name. A device commissioned onto several fabrics advertises one instance per fabric, so
- * `operationalInstanceName` also accepts an array.
+ * `operationalInstanceName` also accepts an array; `operationalRecords` is then their number or 0.
  *
  * Never throws for a mismatch — returns a `"fail"` {@link CheckRecord} instead, so a step decides whether the mismatch
  * aborts the step or is itself the condition under test.
  *
  * @throws ImplementationError when no expectation is given, `operationalRecords` comes without instance names or is
- * neither 0 nor their number, or an absence check has no `options.control` or a window shorter than 4 s
+ * neither 0 nor their number, an absence check has no `options.control` or a window shorter than
+ * {@link MIN_ABSENCE_WINDOW}, or `commissionable: false` comes with `options.commissionableInstanceNames`
  * @throws the reason of `options.abort` when it aborts the check
  */
-export async function expectMdns(
+export async function checkMdns(
     device: CommissionableIdentity,
     expectations: MdnsExpectations,
-    options?: {
-        timeoutMs?: number;
-        operationalInstanceName?: string | string[];
-        commissionableInstanceNames?: string[];
-        control?: MdnsCheckRecord;
-        abort?: Abort.Signal;
-    },
-): Promise<MdnsCheckRecord> {
+    options?: MdnsCheckOptions,
+): Promise<{ check: CheckRecord; control: MdnsControl }> {
     if (expectations.commissionable === undefined && expectations.operationalRecords === undefined) {
-        throw new ImplementationError("expectMdns requires at least one of commissionable/operationalRecords");
+        throw new ImplementationError("An mDNS check requires at least one of commissionable/operationalRecords");
     }
 
     const window = Millis(options?.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-    const control = options?.control?.answered;
+    const control = options?.control;
     const abort = options?.abort;
     const { commissionable, operationalRecords } = expectations;
     let instanceNames: string[] | undefined;
@@ -95,26 +107,32 @@ export async function expectMdns(
         const { operationalInstanceName } = options ?? {};
         if (operationalInstanceName === undefined) {
             throw new ImplementationError(
-                "expectMdns requires options.operationalInstanceName to check operationalRecords — obtain it " +
+                "An mDNS check requires options.operationalInstanceName to check operationalRecords — obtain it " +
                     "from ControllerAdapter.node(ref).operationalMdnsInstanceName() once the node is commissioned",
             );
         }
         instanceNames = Array.isArray(operationalInstanceName) ? operationalInstanceName : [operationalInstanceName];
         if (instanceNames.length === 0) {
             throw new ImplementationError(
-                "expectMdns requires at least one operationalInstanceName to check operationalRecords",
+                "An mDNS check requires at least one operationalInstanceName to check operationalRecords",
             );
         }
         if (operationalRecords !== 0 && operationalRecords !== instanceNames.length) {
             throw new ImplementationError(
-                `expectMdns checks that all or none of the operational instances answer; operationalRecords ` +
+                `An mDNS check proves that all or none of the operational instances answer; operationalRecords ` +
                     `${operationalRecords} is neither 0 nor ${instanceNames.length}`,
             );
         }
         assertProbeOptions(operationalRecords > 0, window, control);
     }
+    const scope = options?.commissionableInstanceNames ?? [];
     if (commissionable !== undefined) {
         assertProbeOptions(commissionable, window, control);
+        if (!commissionable && scope.length) {
+            throw new ImplementationError(
+                "A commissionable absence check takes its scope from options.control, not commissionableInstanceNames",
+            );
+        }
     }
 
     const mdns = Environment.default.get(MdnsService);
@@ -124,13 +142,13 @@ export async function expectMdns(
     const checks = new Array<Promise<{ what: string; result: MdnsProbeResult }>>();
     if (commissionable !== undefined) {
         const { discriminator } = device.commissioning;
-        const scope = options?.commissionableInstanceNames ?? [];
         const target = commissionableTarget(discriminator, scope);
+        const what =
+            `commissionable (discriminator ${discriminator}` +
+            `${scope.length ? `, instance ${scope.join(" or ")}` : ""})`;
         checks.push(
             probeMdns(socket, [target], { expectsLive: commissionable, window, control, abort }).then(result => ({
-                what:
-                    `commissionable (discriminator ${discriminator}` +
-                    `${scope.length ? `, instance ${scope.join(" or ")}` : ""})`,
+                what,
                 result,
             })),
         );
@@ -156,10 +174,12 @@ export async function expectMdns(
         return outcome.value;
     });
     return {
-        type: "network",
-        verdict: results.every(({ result }) => result.matched) ? "pass" : "fail",
-        detail: results.map(({ what, result }) => `${what}: ${result.detail}`).join("; "),
-        answered: results.flatMap(({ result }) => result.answered),
+        check: {
+            type: "network",
+            verdict: results.every(({ result }) => result.matched) ? "pass" : "fail",
+            detail: results.map(({ what, result }) => `${what}: ${result.detail}`).join("; "),
+        },
+        control: results.reduce((merged, { result }) => merged.with(result.control), new MdnsControl()),
     };
 }
 

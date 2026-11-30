@@ -33,8 +33,9 @@ const logger = Logger.get("MdnsProbe");
 const PROBE_INTERVAL = Seconds(2);
 
 /**
- * How long a probe waits for its answer: RFC 6762 §6 lets a responder delay an answer by up to 500 ms, and the other
- * 500 ms cover transit and processing on a loaded host.
+ * How long a probe waits for its answer. RFC 6762 §6 has a responder delay an answer to a shared record by 20-120 ms
+ * (400-500 ms only for a query with the TC bit, which a probe never sets), and §6.4 lets it add up to 500 ms to
+ * aggregate responses; the rest covers transit and a loaded host.
  */
 const ANSWER_GRACE = Seconds(1);
 
@@ -49,7 +50,7 @@ export const MIN_ABSENCE_WINDOW = Millis((SILENT_PROBES - 1) * PROBE_INTERVAL + 
 
 /** What a probe asks for, and which received records answer it. */
 export interface MdnsProbeTarget {
-    /** Names the target in a check's detail and in {@link MdnsProbeResult.answered}; lower case. */
+    /** Names the target in a check's detail and in {@link MdnsControl}; lower case. */
     readonly key: string;
 
     readonly query: DnsQuery;
@@ -70,23 +71,43 @@ export function operationalTarget(instanceQname: string): MdnsProbeTarget {
 
 /**
  * A target for the `_L<discriminator>` subtype PTR of `_matterc._udp` (Matter Core § 4.3.1.3), answered by a PTR record
- * that names an instance whose first label is one of `instanceNames`, or any instance if `instanceNames` is empty. The
- * key carries the instance names, so a control matches only an absence check with the same scope.
+ * that names an instance whose first label is one of `instanceNames`, or any instance if `instanceNames` is empty.
  */
-export function commissionableTarget(discriminator: number, instanceNames: string[]): MdnsProbeTarget {
+export function commissionableTarget(discriminator: number, instanceNames: readonly string[]): MdnsProbeTarget {
     const qname = getLongDiscriminatorQname(discriminator);
-    const subtype = qname.toLowerCase();
+    const key = qname.toLowerCase();
     const accepted = new Set(instanceNames.map(name => name.toLowerCase()));
-    const scope = [...accepted].sort().join(" or ");
     return {
-        key: scope ? `${subtype} (instance ${scope})` : subtype,
+        key,
         query: { name: qname, recordType: DnsRecordType.PTR, recordClass: DnsRecordClass.IN },
         answers: ({ name, recordType, value }) =>
             recordType === DnsRecordType.PTR &&
-            name.toLowerCase() === subtype &&
+            name.toLowerCase() === key &&
             typeof value === "string" &&
             (accepted.size === 0 || accepted.has(value.split(".")[0].toLowerCase())),
     };
+}
+
+/**
+ * What a presence check proved, for a later absence check of the same targets: per target key, the interfaces on which
+ * an answer to one of the check's own probes arrived.
+ */
+export class MdnsControl {
+    readonly #proven: ReadonlyMap<string, ReadonlySet<string>>;
+
+    constructor(proven: ReadonlyMap<string, ReadonlySet<string>> = new Map()) {
+        this.#proven = proven;
+    }
+
+    /** The interfaces on which the target `key` answered a probe; empty when it never did. */
+    interfacesOf(key: string): ReadonlySet<string> {
+        return this.#proven.get(key) ?? new Set();
+    }
+
+    /** A control that proves what this one and `other` prove. */
+    with(other: MdnsControl) {
+        return new MdnsControl(new Map([...this.#proven, ...other.#proven]));
+    }
 }
 
 export interface MdnsProbeOptions {
@@ -97,10 +118,10 @@ export interface MdnsProbeOptions {
     window: Duration;
 
     /**
-     * Absence only: the {@link MdnsProbeTarget.key}s that answered a presence check run before the action under test.
-     * A target missing here fails the absence check, because silence proves nothing about a name that was never heard.
+     * Absence only: the result of a presence check of the same targets, run before the action under test. Only probes
+     * that left on an interface the control proved for a target count for that target's silence.
      */
-    control?: readonly string[];
+    control?: MdnsControl;
 
     /** Stops the probes; the check then rejects with the signal's reason. */
     abort?: Abort.Signal;
@@ -110,68 +131,102 @@ export interface MdnsProbeOptions {
 export interface MdnsProbeResult {
     matched: boolean;
     detail: string;
-    /** The keys of the targets that answered during the check, for use as a later absence check's control. */
-    answered: string[];
+    /** What the check proved; an absence check of the same targets takes it as its control. */
+    control: MdnsControl;
 }
 
-/** One probe that left the host. Times are on the monotonic clock. */
-interface Probe {
-    /** When sending started; an answer received from here on answers the probe. */
+/** One round of probes, on the monotonic clock. */
+interface Round {
+    /** When sending started; an answer received from here on may answer the round. */
     sentAt: Timestamp;
-    /** When a live responder has answered the probe at the latest. */
+    /** When a live responder has answered the round at the latest. */
     answerableAt: Timestamp;
+    /** The interfaces the round's query left on, on at least one address family. */
+    interfaces: ReadonlySet<string>;
+    /** The interfaces the round's query left on, on every address family. */
+    complete: ReadonlySet<string>;
 }
 
-/** What one target's responder sent since the check started, on the monotonic clock. */
+/** A record with TTL > 0 that answered a target. */
+interface Answer {
+    at: Timestamp;
+    intf: string;
+}
+
+/** What one target's responders sent since the check started. */
 class Observation {
-    lastAnswerAt?: Timestamp;
+    readonly answers = new Array<Answer>();
     goodbyeAt?: Timestamp;
 
-    constructor(readonly target: MdnsProbeTarget) {}
+    constructor(
+        readonly target: MdnsProbeTarget,
+        /** Absence only: the interfaces whose probes can show silence. */
+        readonly reach?: ReadonlySet<string>,
+    ) {}
 
     /**
-     * The verdict rule, the only place it is written:
+     * The verdict rule. Presence needs `live`, absence needs `silent`; nothing else decides.
      *
-     * | Field     | True when                                                                                       |
-     * |-----------|-------------------------------------------------------------------------------------------------|
-     * | `live`    | a record with TTL > 0 answering the target arrived after the check started                      |
-     * | `silent`  | {@link SILENT_PROBES} probes sent after the last such answer (or the start) were not answered    |
-     * |           | within {@link ANSWER_GRACE}                                                                     |
+     * | Field    | True when                                                                                       |
+     * |----------|-------------------------------------------------------------------------------------------------|
+     * | `live`   | an answer with TTL > 0 arrived on an interface a round left on, between the round's send and    |
+     * |          | the end of its {@link ANSWER_GRACE}                                                             |
+     * | `silent` | {@link SILENT_PROBES} rounds that left on a `reach` interface on every address family, sent      |
+     * |          | after the last answer with TTL > 0 on any interface, are past their grace with no answer         |
      *
-     * A goodbye (TTL 0, RFC 6762 §10.1) is named in the detail but decides nothing: the probes after it decide.
+     * `liveOn` lists the interfaces that made the target `live`. A goodbye (TTL 0, RFC 6762 §10.1) is named in the
+     * detail and decides nothing.
      */
-    stateAt(now: Timestamp, probes: readonly Probe[]) {
-        const since = this.lastAnswerAt;
-        const unanswered = probes.filter(
-            ({ sentAt, answerableAt }) => (since === undefined || sentAt > since) && answerableAt <= now,
+    stateAt(now: Timestamp, rounds: readonly Round[]) {
+        const liveOn = new Set<string>();
+        for (const { at, intf } of this.answers) {
+            if (rounds.some(round => round.interfaces.has(intf) && round.sentAt <= at && at <= round.answerableAt)) {
+                liveOn.add(intf);
+            }
+        }
+        const lastAnswerAt = this.answers.at(-1)?.at;
+        const unanswered = rounds.filter(
+            ({ sentAt, answerableAt, complete }) =>
+                (lastAnswerAt === undefined || sentAt > lastAnswerAt) &&
+                answerableAt <= now &&
+                [...complete].some(intf => this.reach === undefined || this.reach.has(intf)),
         ).length;
-        return { live: since !== undefined, silent: unanswered >= SILENT_PROBES, unanswered };
+        return { live: liveOn.size > 0, liveOn, silent: unanswered >= SILENT_PROBES, unanswered };
     }
 
-    describe(now: Timestamp, probes: readonly Probe[], startedAt: Timestamp) {
+    describe(now: Timestamp, rounds: readonly Round[], startedAt: Timestamp) {
         const after = (at: Timestamp) => `${Duration.format(Millis(at - startedAt))} after the start`;
-        const { unanswered } = this.stateAt(now, probes);
-        const answer = this.lastAnswerAt === undefined ? "no answer" : `last answer ${after(this.lastAnswerAt)}`;
-        const goodbye = this.goodbyeAt === undefined ? "" : `, goodbye ${after(this.goodbyeAt)}`;
-        return `${this.target.key}: ${answer}, then ${unanswered} unanswered probes${goodbye}`;
+        const { unanswered, liveOn } = this.stateAt(now, rounds);
+        const lastAnswerAt = this.answers.at(-1)?.at;
+        const parts = [
+            lastAnswerAt === undefined ? "no answer" : `last answer ${after(lastAnswerAt)}`,
+            `answered a probe on ${liveOn.size ? [...liveOn].join(", ") : "no interface"}`,
+            `then ${unanswered} unanswered probes`,
+        ];
+        if (this.reach !== undefined) {
+            parts.push(`counting probes on ${this.reach.size ? [...this.reach].join(", ") : "no interface"}`);
+        }
+        if (this.goodbyeAt !== undefined) {
+            parts.push(`goodbye ${after(this.goodbyeAt)}`);
+        }
+        return `${this.target.key}: ${parts.join(", ")}`;
     }
 }
 
 /**
  * Probes `targets` on the wire and decides whether all answer now (`expectsLive`) or all stopped answering.
  *
- * Every {@link PROBE_INTERVAL} the check sends one query for all targets, without known answers, so a live responder
- * answers even while some cache holds its records (RFC 6762 §7.1). Only mDNS responses received from `socket` after the
- * check started are evidence; no cache is read. {@link Observation.stateAt} holds the verdict rule. The check settles
- * when it evaluates after a probe's {@link ANSWER_GRACE}: it passes once every target is live (presence) or silent
- * (absence), and fails at the end of the window otherwise. A probe that left on no interface counts for nothing.
+ * Every {@link PROBE_INTERVAL} the check sends one query for all targets, without known answers (RFC 6762 §7.1), on
+ * every interface the socket uses, and reads the records of mDNS responses `socket` receives after the start. No
+ * cache is read. {@link Observation.stateAt} holds the verdict rule. The check evaluates after each round's
+ * {@link ANSWER_GRACE}, passes once the rule holds for every target, and fails at the end of the window otherwise.
  *
- * An absence check first needs every target in `options.control`, and fails at once without probing otherwise. That
- * makes a wrong name, or a query that leaves on an interface the device does not hear, fail the check instead of
- * passing it as withdrawn.
+ * An absence check counts, per target, only rounds that left on every address family of an interface on which the
+ * target answered a probe of `options.control`. A target the control did not prove therefore cannot pass as withdrawn: a wrong name, or a device
+ * our probes do not reach, fails the check.
  *
- * @throws ImplementationError for an absence check without `options.control` or with a window shorter than
- * {@link MIN_ABSENCE_WINDOW}
+ * @throws ImplementationError for no targets, or an absence check without `options.control` or with a window shorter
+ * than {@link MIN_ABSENCE_WINDOW}
  */
 export async function probeMdns(
     socket: MdnsSocket,
@@ -179,40 +234,45 @@ export async function probeMdns(
     options: MdnsProbeOptions,
 ): Promise<MdnsProbeResult> {
     const { expectsLive, window, control, abort } = options;
+    if (targets.length === 0) {
+        throw new ImplementationError("An mDNS probe needs at least one target");
+    }
     assertProbeOptions(expectsLive, window, control);
-    if (!expectsLive && control !== undefined) {
-        const unheard = targets.filter(({ key }) => !control.includes(key));
-        if (unheard.length) {
+    if (!expectsLive) {
+        const unproven = targets.filter(({ key }) => control?.interfacesOf(key).size === 0);
+        if (unproven.length) {
             return {
                 matched: false,
                 detail:
-                    `${unheard.map(({ key }) => key).join(", ")} did not answer the presence check before the ` +
-                    "action, so silence now would prove nothing",
-                answered: [],
+                    `${unproven.map(({ key }) => key).join(", ")} answered no probe of the presence check before ` +
+                    "the action, so silence now would prove nothing",
+                control: new MdnsControl(),
             };
         }
     }
 
     const startedAt = Time.nowUs;
     const deadline = Timestamp(startedAt + window);
-    const observations = targets.map(target => new Observation(target));
-    const probes = new Array<Probe>();
+    const observations = targets.map(
+        target => new Observation(target, expectsLive ? undefined : control?.interfacesOf(target.key)),
+    );
+    const rounds = new Array<Round>();
     const throwIfAborted = Abort.checkerFor(abort);
 
-    const onMessage = ({ messageType, answers, additionalRecords }: MdnsSocket.Message) => {
+    const onMessage = ({ messageType, answers, additionalRecords, sourceIntf }: MdnsSocket.Message) => {
         if (DnsMessageType.isQuery(messageType)) {
             return;
         }
-        const now = Time.nowUs;
+        const at = Time.nowUs;
         for (const record of [...answers, ...additionalRecords]) {
             for (const observation of observations) {
                 if (!observation.target.answers(record)) {
                     continue;
                 }
                 if (record.ttl > 0) {
-                    observation.lastAnswerAt = now;
+                    observation.answers.push({ at, intf: sourceIntf });
                 } else {
-                    observation.goodbyeAt = now;
+                    observation.goodbyeAt = at;
                 }
             }
         }
@@ -220,14 +280,22 @@ export async function probeMdns(
 
     const evaluate = (): MdnsProbeResult => {
         const now = Time.nowUs;
-        const states = observations.map(observation => observation.stateAt(now, probes));
-        const perTarget = observations.map(observation => observation.describe(now, probes, startedAt));
+        const proven = new Map<string, ReadonlySet<string>>();
+        let matched = true;
+        for (const observation of observations) {
+            const state = observation.stateAt(now, rounds);
+            matched &&= expectsLive ? state.live : state.silent;
+            if (state.live) {
+                proven.set(observation.target.key, state.liveOn);
+            }
+        }
+        const perTarget = observations.map(observation => observation.describe(now, rounds, startedAt));
         return {
-            matched: states.every(state => (expectsLive ? state.live : state.silent)),
+            matched,
             detail:
                 `expected ${expectsLive ? "answering" : "silent"}: ${perTarget.join("; ")}; ` +
-                `${probes.length} probes left the host`,
-            answered: observations.filter((_, index) => states[index].live).map(({ target }) => target.key),
+                `${rounds.length} probes left the host`,
+            control: new MdnsControl(proven),
         };
     };
 
@@ -240,7 +308,7 @@ export async function probeMdns(
     };
 
     const queries = targets.map(({ query }) => query);
-    const send = new ProbeSender(socket);
+    const sender = new ProbeSender(socket);
     const relevanceOwner = `mdns-probe-${++probeCount}`;
     try {
         throwIfAborted();
@@ -251,8 +319,9 @@ export async function probeMdns(
         socket.receipt.on(onMessage);
         for (;;) {
             const sentAt = Time.nowUs;
-            if (await send.query(queries)) {
-                probes.push({ sentAt, answerableAt: Timestamp(Time.nowUs + ANSWER_GRACE) });
+            const { interfaces, complete } = await sender.query(queries);
+            if (interfaces.size) {
+                rounds.push({ sentAt, answerableAt: Timestamp(Time.nowUs + ANSWER_GRACE), interfaces, complete });
             }
             await pauseUntil(Time.nowUs + ANSWER_GRACE);
             const result = evaluate();
@@ -276,7 +345,7 @@ let probeCount = 0;
  * @throws ImplementationError for an absence check without `control` or with a window shorter than
  * {@link MIN_ABSENCE_WINDOW}
  */
-export function assertProbeOptions(expectsLive: boolean, window: Duration, control?: readonly string[]) {
+export function assertProbeOptions(expectsLive: boolean, window: Duration, control?: MdnsControl) {
     if (expectsLive) {
         return;
     }
@@ -288,26 +357,26 @@ export function assertProbeOptions(expectsLive: boolean, window: Duration, contr
     }
     if (control === undefined) {
         throw new ImplementationError(
-            "An mDNS absence check needs the result of a presence check for the same names, run before the action",
+            "An mDNS absence check needs the control of a presence check for the same names, run before the action",
         );
     }
 }
 
+/** Sockets on which a probe left on no interface since a notice said so; cleared once a probe leaves again. */
+const unsentNoticed = new WeakSet<MdnsSocket>();
+
 /**
  * Sends queries without known answers on every interface the socket uses. A send failure on one interface logs at
- * debug level; a probe that left on no interface logs at warn level, once per process.
+ * debug level. A probe that left on no interface logs one notice per socket, again only after a probe left since.
  */
 class ProbeSender {
-    static #warnedNotSent = false;
-
     constructor(readonly socket: MdnsSocket) {}
 
-    /**
-     * Resolves to whether the query left on at least one interface. That interface need not be the one the device
-     * listens on; the presence check an absence check needs catches that case.
-     */
+    /** Resolves to the interfaces the query left on, on at least one address family and on every one. */
     async query(queries: DnsQuery[]) {
         const { socket } = this;
+        const left = new Set<string>();
+        const complete = new Set<string>();
         let interfaces: string[];
         try {
             interfaces =
@@ -316,27 +385,33 @@ class ProbeSender {
                     : [socket.netInterface];
         } catch (error) {
             this.#fail(error);
-            return false;
+            interfaces = [];
         }
-        const sends = await Promise.allSettled(
-            interfaces.map(intf => socket.send({ messageType: DnsMessageType.Query, queries }, intf)),
-        );
-        let left = false;
-        for (const send of sends) {
-            if (send.status === "rejected") {
-                this.#fail(send.reason);
-            } else if (send.value !== undefined && send.value.kind !== "none") {
-                left = true;
-                if (send.value.kind === "some") {
-                    this.#fail(send.value.failure);
+        await Promise.all(
+            interfaces.map(async intf => {
+                try {
+                    const reach = await socket.send({ messageType: DnsMessageType.Query, queries }, intf);
+                    if (reach === undefined || reach.kind === "none") {
+                        return;
+                    }
+                    left.add(intf);
+                    if (reach.kind === "some") {
+                        this.#fail(reach.failure);
+                    } else {
+                        complete.add(intf);
+                    }
+                } catch (error) {
+                    this.#fail(error);
                 }
-            }
+            }),
+        );
+        if (left.size) {
+            unsentNoticed.delete(socket);
+        } else if (!unsentNoticed.has(socket)) {
+            unsentNoticed.add(socket);
+            logger.notice("An mDNS probe left the host on no interface; checks see no device until one does");
         }
-        if (!left && !ProbeSender.#warnedNotSent) {
-            ProbeSender.#warnedNotSent = true;
-            logger.warn("An mDNS probe left the host on no interface; checks cannot see any device until one does");
-        }
-        return left;
+        return { interfaces: left, complete };
     }
 
     #fail(error: unknown) {
