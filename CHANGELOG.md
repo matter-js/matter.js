@@ -22,12 +22,22 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
     - Fix: Mode Select and the Mode Base derived servers replace a mode outside `supportedModes`, for example one stored before a firmware update, with a warning at startup instead of failing the node start
     - Fix: A group invoke leaves the request object passed in unchanged
+    - Fix: The OTA provider lets a requestor only download the image it offered, and no longer write into the update storage
+    - Fix: The OTA provider makes no offer to a node while a BDX transfer of the node is still open
+    - Fix: The OTA provider cancels a BDX transfer of a node that has no update attempt any more
     - Fix: Group keys, group endpoints, multicast policies and Groupcast auxiliary ACL entries follow committed state only
     - Fix: Removing a fabric no longer waits five seconds when a fabric-scoped attribute was already cleaned up by a reactor
     - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
+    - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to transfer directions and files
+    - Feature: `BdxSession.cancel()` ends a transfer and tells the peer with a StatusReport; a transfer whose last block is sent finishes
+    - Adjustment: `BdxProtocol.enablePeerForScope()` returns a registration whose `release()` removes it and cancels its transfer, and undefined instead of false when it refuses
+    - Adjustment: `BdxProtocol.sessionStarted` is an `AsyncObservable`; the transfer waits for its listeners, and a listener that fails cancels the transfer
+    - Adjustment: A peer enabled with `BdxProtocol.enablePeerForScope()` may only read files unless `allowedInitMessages` allows SendInit
+    - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN
+    - Fix: `BdxProtocol` runs one transfer per peer and scope and answers a second Init with RESPONDER_BUSY
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it
