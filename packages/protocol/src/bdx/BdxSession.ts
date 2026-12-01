@@ -173,6 +173,10 @@ export class BdxSession {
         this.#started = true;
         let transferError: unknown;
         try {
+            const { cancelReason } = this.#messenger;
+            if (cancelReason !== undefined) {
+                throw cancelReason;
+            }
             this.#transferFlow = this.#initializeFlow(await bdxSessionInitiator(this.#messenger, this.#config));
             this.#transferFlow.progressInfo.on((bytesTransferred, totalBytesLength) =>
                 this.#progressInfo.emit(bytesTransferred, totalBytesLength),
@@ -259,8 +263,8 @@ export class BdxSession {
      * | waiting for a message                 | the wait ends at once                                          |
      * | we sent the BlockEof                  | none, the transfer finishes as the peer has all data           |
      * | any other state                       | ends with a StatusReport carrying the code of `reason`         |
-     * | {@link processTransfer} not called    | the transfer ends when {@link processTransfer} starts it; an   |
-     * |                                       | initiator then sends the StatusReport without an Init before   |
+     * | {@link processTransfer} not called    | {@link processTransfer} ends with the StatusReport before it   |
+     * |                                       | opens the file; an initiator sends it without an Init          |
      *
      * @see {@link MatterSpecification.v161.Core} § 11.22.3.2
      */

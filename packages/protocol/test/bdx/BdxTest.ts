@@ -18,7 +18,7 @@ import { PersistedFileDesignator } from "#bdx/PersistedFileDesignator.js";
 import type { BdxInit } from "#bdx/schema/BdxInitMessagesSchema.js";
 import { ScopedStorage } from "#bdx/ScopedStorage.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
-import { Bytes, MemoryBlobStorageDriver, StandardCrypto } from "@matter/general";
+import { Bytes, InternalError, MemoryBlobStorageDriver, StandardCrypto } from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxMessageType, BdxStatusCode, GeneralStatusCode, SecureMessageType } from "@matter/types";
 import { bdxTransfer, captureLogs, MessageRecords, ResponderContext, SentMessageLog } from "./bdx-helpers.js";
 
@@ -368,7 +368,9 @@ describe("BdxTest", () => {
                 await bdxTransfer({
                     prepare: async (clientStorage, serverStorage, messenger) => {
                         fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
+                        if (data !== undefined) {
+                            writeBlob(serverStorage, "data", data);
+                        }
 
                         return {
                             bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
@@ -447,7 +449,9 @@ describe("BdxTest", () => {
                 await bdxTransfer({
                     prepare: async (clientStorage, serverStorage, messenger) => {
                         fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
+                        if (data !== undefined) {
+                            writeBlob(serverStorage, "data", data);
+                        }
 
                         return {
                             bdxClient: BdxClient.asReceiver(messenger, {
@@ -526,7 +530,9 @@ describe("BdxTest", () => {
                 await bdxTransfer({
                     prepare: async (clientStorage, serverStorage, messenger) => {
                         fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
+                        if (data !== undefined) {
+                            writeBlob(serverStorage, "data", data);
+                        }
 
                         return {
                             bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
@@ -718,7 +724,9 @@ describe("BdxTest", () => {
                 await bdxTransfer({
                     prepare: async (clientStorage, serverStorage, messenger) => {
                         fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
+                        if (data !== undefined) {
+                            writeBlob(serverStorage, "data", data);
+                        }
 
                         return {
                             bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
@@ -791,7 +799,9 @@ describe("BdxTest", () => {
                 await bdxTransfer({
                     prepare: async (clientStorage, serverStorage, messenger) => {
                         fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
+                        if (data !== undefined) {
+                            writeBlob(serverStorage, "data", data);
+                        }
 
                         return {
                             bdxClient: BdxClient.asReceiver(messenger, {
@@ -991,7 +1001,9 @@ describe("BdxTest", () => {
                 await bdxTransfer({
                     prepare: async (clientStorage, serverStorage, messenger) => {
                         fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
+                        if (data !== undefined) {
+                            writeBlob(serverStorage, "data", data);
+                        }
 
                         return {
                             bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
@@ -1050,7 +1062,9 @@ describe("BdxTest", () => {
                 await bdxTransfer({
                     prepare: async (clientStorage, serverStorage, messenger) => {
                         fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
+                        if (data !== undefined) {
+                            writeBlob(serverStorage, "data", data);
+                        }
 
                         return {
                             bdxClient: BdxClient.asReceiver(messenger, {
@@ -1607,7 +1621,9 @@ describe("BdxTest", () => {
                 await bdxTransfer({
                     prepare: async (clientStorage, serverStorage, messenger) => {
                         fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
+                        if (data !== undefined) {
+                            writeBlob(serverStorage, "data", data);
+                        }
 
                         return {
                             bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
@@ -1631,7 +1647,8 @@ describe("BdxTest", () => {
              * A transfer that downloads `data` from the responder as an OTA requestor does, with the client messenger
              * handed to `client`.
              */
-            function download(data: Bytes, client?: (messenger: BdxMessenger) => void) {
+            /** Without `data` the server has no file for the requested designator. */
+            function download(data: Bytes | undefined, client?: (messenger: BdxMessenger) => void) {
                 let fd: PersistedFileDesignator | undefined;
                 const serverLimits: BdxProtocol.Config = {
                     allowedInitMessages: [BdxMessageType.ReceiveInit],
@@ -1644,7 +1661,9 @@ describe("BdxTest", () => {
                         messenger: BdxMessenger,
                     ) => {
                         fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
+                        if (data !== undefined) {
+                            writeBlob(serverStorage, "data", data);
+                        }
                         client?.(messenger);
                         return {
                             bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),
@@ -1702,6 +1721,83 @@ describe("BdxTest", () => {
                         expectCancelStatus(clientError);
                         expect(sentTypes(serverSent)).deep.equals([SecureMessageType.StatusReport]);
                         expect(session?.transferParameters).equals(undefined);
+                    },
+                });
+            });
+
+            for (const { failure, fail } of [
+                {
+                    failure: "throws",
+                    fail: () => {
+                        throw new InternalError("Listener failed");
+                    },
+                },
+                {
+                    failure: "rejects",
+                    fail: async () => {
+                        throw new InternalError("Listener failed");
+                    },
+                },
+            ]) {
+                it(`cancels the transfer and accepts a new one when a sessionStarted listener ${failure}`, async () => {
+                    let responder: ResponderContext | undefined;
+                    await bdxTransfer({
+                        prepare: download(crypto.randomBytes(100)).prepare,
+                        observeResponder: (_session, context) => {
+                            if (responder === undefined) {
+                                responder = context;
+                                return fail();
+                            }
+                        },
+                        validate: async (_clientStorage, _serverStorage, { clientError, serverError, serverSent }) => {
+                            expectCancelStatus(clientError);
+                            expect(serverError).equals(undefined);
+                            expect(sentTypes(serverSent)).deep.equals([SecureMessageType.StatusReport]);
+                            const answer = await responder?.repeatInit();
+                            expect(answer?.type).equals(BdxMessageType.ReceiveAccept);
+                        },
+                    });
+                });
+            }
+
+            it("does not start a transfer that a sessionStarted listener closed", async () => {
+                let clientMessenger: BdxMessenger | undefined;
+                let serverSent: SentMessageLog[] | undefined;
+                const logs = await captureLogs(() =>
+                    bdxTransfer({
+                        prepare: download(crypto.randomBytes(100), messenger => {
+                            clientMessenger = messenger;
+                        }).prepare,
+                        observeResponder: (_session, { bdxProtocol, peer, storage }) =>
+                            bdxProtocol
+                                .disablePeerForScope(peer, storage, true)
+                                .then(() =>
+                                    clientMessenger?.cancel(
+                                        new BdxError("Client gave up", BdxStatusCode.TransferFailedUnknownError),
+                                    ),
+                                ),
+                        validate: async (_clientStorage, _serverStorage, meta) => {
+                            serverSent = meta.serverSent;
+                            expect(meta.serverError).equals(undefined);
+                        },
+                    }),
+                );
+                expect(serverSent).deep.equals([]);
+                expect(
+                    logs.map(({ text }) => text).filter(text => text.includes("Error processing BDX transfer")),
+                ).deep.equals([]);
+            });
+
+            it("sends the cancel status and not a file error when it cancels a transfer for a missing file", async () => {
+                await bdxTransfer({
+                    prepare: download(undefined).prepare,
+                    observeResponder: () => {
+                        throw new InternalError("Listener failed");
+                    },
+                    validate: async (_clientStorage, _serverStorage, { clientError, serverError, serverSent }) => {
+                        expectCancelStatus(clientError);
+                        expect(serverError).equals(undefined);
+                        expect(sentTypes(serverSent)).deep.equals([SecureMessageType.StatusReport]);
                     },
                 });
             });
@@ -1945,7 +2041,9 @@ describe("BdxTest", () => {
                 await bdxTransfer({
                     prepare: async (clientStorage, serverStorage, messenger) => {
                         fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(serverStorage, "data", data);
+                        if (data !== undefined) {
+                            writeBlob(serverStorage, "data", data);
+                        }
 
                         return {
                             bdxClient: BdxClient.asReceiver(messenger, { fileDesignator: fd }),

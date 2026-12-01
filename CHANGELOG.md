@@ -25,6 +25,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to transfer directions and files
     - Feature: `BdxSession.cancel()` ends a transfer and tells the peer with a StatusReport; a transfer whose last block is sent finishes
     - Adjustment: `BdxProtocol.enablePeerForScope()` returns a registration whose `release()` removes it and cancels its transfer, and undefined instead of false when it refuses
+    - Adjustment: `BdxProtocol.sessionStarted` is an `AsyncObservable`; the transfer waits for its listeners, and a listener that fails cancels the transfer
     - Adjustment: A peer enabled with `BdxProtocol.enablePeerForScope()` may only read files unless `allowedInitMessages` allows SendInit
     - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN
     - Fix: `BdxProtocol` runs one transfer per peer and scope and answers a second Init with RESPONDER_BUSY

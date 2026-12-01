@@ -13,7 +13,16 @@ import { ExchangeManager } from "#protocol/ExchangeManager.js";
 import { MessageExchange } from "#protocol/MessageExchange.js";
 import { ProtocolHandler } from "#protocol/ProtocolHandler.js";
 import { SecureSession } from "#session/SecureSession.js";
-import { Duration, Environment, Environmental, isDeepEqual, Logger, MatterError, Observable } from "@matter/general";
+import {
+    AsyncObservable,
+    Duration,
+    Environment,
+    Environmental,
+    isDeepEqual,
+    Logger,
+    MatterError,
+    Observable,
+} from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxMessageType, BdxStatusCode } from "@matter/types";
 import { Message } from "../codec/MessageCodec.js";
 import { BdxMessenger } from "./BdxMessenger.js";
@@ -41,7 +50,7 @@ export class BdxProtocol implements ProtocolHandler {
     readonly requiresSecureSession = true;
     readonly #activeBdxSessions = new Map<MessageExchange, { session: BdxSession; scope: string }>();
     #peerScopes = new Map<string, PeerScope>();
-    #sessionStarted = Observable<[session: BdxSession, scope: string]>();
+    #sessionStarted = AsyncObservable<[session: BdxSession, scope: string]>();
     #sessionClosed = Observable<[session: BdxSession, scope: string]>();
 
     static [Environmental.create](env: Environment) {
@@ -51,10 +60,17 @@ export class BdxProtocol implements ProtocolHandler {
         return instance;
     }
 
+    /**
+     * Emits when a responder session starts, before it negotiates the transfer. The transfer waits for all listeners.
+     *
+     * A listener that throws or rejects cancels the transfer; an open session sends TRANSFER_FAILED_UNKNOWN_ERROR.
+     * Listeners after the failing one do not see the session start, but {@link sessionClosed} still emits for it.
+     */
     get sessionStarted() {
         return this.#sessionStarted;
     }
 
+    /** Emits for every session that {@link sessionStarted} emitted for, after its exchange is closed. */
     get sessionClosed() {
         return this.#sessionClosed;
     }
@@ -220,7 +236,9 @@ export class BdxProtocol implements ProtocolHandler {
                         fileDesignator: new PersistedFileDesignator(fileDesignator, storage),
                         ...sessionConfig,
                     });
-                    await this.#registerSession(messenger, bdxSession, storageScope);
+                    if (!(await this.#registerSession(messenger, bdxSession, storageScope))) {
+                        return;
+                    }
 
                     try {
                         await bdxSession.processTransfer();
@@ -252,17 +270,17 @@ export class BdxProtocol implements ProtocolHandler {
      * Make sure only one BDX session can be active per exchange and that the exchange is closed with the BDX session.
      *
      * Stores the session before its first await, so {@link onNewExchange} can check for a running transfer first.
+     * Returns false when the session must not run: its exchange has a session already, or it closed while the
+     * {@link sessionStarted} listeners ran.
      */
     async #registerSession(messenger: BdxMessenger, bdxSession: BdxSession, scope: string) {
         const exchange = messenger.exchange;
         if (this.#activeBdxSessions.has(exchange)) {
             logger.warn(`BDX session for exchange ${exchange.id} already exists, sending error`);
             await messenger.sendError(BdxStatusCode.UnexpectedMessage);
-            return;
+            return false;
         }
         this.#activeBdxSessions.set(exchange, { session: bdxSession, scope });
-
-        this.#sessionStarted.emit(bdxSession, scope);
 
         bdxSession.closed.once(async () => {
             logger.debug(`BDX session for exchange ${exchange.id} closed`);
@@ -271,6 +289,24 @@ export class BdxProtocol implements ProtocolHandler {
 
             this.#sessionClosed.emit(bdxSession, scope);
         });
+
+        try {
+            await this.#sessionStarted.emit(bdxSession, scope);
+        } catch (error) {
+            logger.warn(
+                `BDX sessionStarted listener failed for exchange ${exchange.id}, cancelling the transfer:`,
+                error,
+            );
+            bdxSession.cancel(
+                new BdxError("BDX sessionStarted listener failed", BdxStatusCode.TransferFailedUnknownError),
+            );
+        }
+
+        if (this.#activeBdxSessions.get(exchange)?.session !== bdxSession) {
+            logger.debug(`BDX session for exchange ${exchange.id} closed before its transfer started`);
+            return false;
+        }
+        return true;
     }
 
     async close() {

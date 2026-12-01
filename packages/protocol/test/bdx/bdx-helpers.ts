@@ -114,7 +114,7 @@ export async function bdxTransfer(params: {
     /**
      * Called with the responder's session as it starts, which is before it negotiates the transfer.
      */
-    observeResponder?: (session: BdxSession, responder: ResponderContext) => void;
+    observeResponder?: (session: BdxSession, responder: ResponderContext) => MaybePromise<void>;
     /** Called after the peer is enabled for the server scope and before the Init message reaches the server. */
     beforeInit?: (responder: ResponderContext) => MaybePromise<void>;
 
