@@ -1629,7 +1629,7 @@ describe("skipOnControllerGap", () => {
             await underController("matterjs-server", outDir, async () => {
                 try {
                     await skipOnControllerGap(context, { tc, plan: "n/a", controllers: { dut: "dut" } }, [
-                        "webrtc-requestor",
+                        "noc-update",
                     ]);
                 } catch (e) {
                     thrown = e;
@@ -1643,7 +1643,7 @@ describe("skipOnControllerGap", () => {
             }
             const result = JSON.parse(await readFile(join(outDir, runDir, "result.json"), "utf-8"));
             expect(result.verdict).equal("controller-gap");
-            expect(result.controllerGap).contain('controller "matterjs-server" lacks webrtc-requestor');
+            expect(result.controllerGap).contain('controller "matterjs-server" lacks noc-update');
             expect(result.run.controller).equal("dut");
             expect(result.run.devices).deep.equal([]);
         } finally {
@@ -1657,7 +1657,7 @@ describe("skipOnControllerGap", () => {
         const restore = replaceControllerAdapterRegistrationForTesting("matterjs-server", {
             factory: id => fakeAdapter(id),
             helperImplementation: "matterjs",
-            gaps: { "webrtc-requestor": "no requestor" },
+            gaps: { "noc-update": "no NOC update" },
             outOfScope: { "icd-client": "not for controllers" },
         });
         try {
@@ -1698,11 +1698,11 @@ describe("skipOnControllerGap", () => {
     });
 
     it("records a gap where a required capability is a gap and another out of scope", async () => {
-        const { thrown, result } = await skippedUnderServer(["icd-client", "webrtc-requestor"]);
+        const { thrown, result } = await skippedUnderServer(["icd-client", "noc-update"]);
 
         expect(thrown).instanceOf(Skipped);
         expect(result.verdict).equal("controller-gap");
-        expect(result.controllerGap).contain('controller "matterjs-server" lacks webrtc-requestor');
+        expect(result.controllerGap).contain('controller "matterjs-server" lacks noc-update');
         expect(result.outOfScope).undefined;
     });
 

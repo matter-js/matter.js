@@ -59,6 +59,16 @@ describe("DeepEqual", () => {
         expect(!isDeepEqual(Object.assign(new Date(0), { zone: "UTC" }), new Date(0))).ok;
     });
 
+    it("Equality of ArrayBuffers", () => {
+        const buffer = (...bytes: number[]) => new Uint8Array(bytes).buffer;
+        expect(isDeepEqual(buffer(1, 2), buffer(1, 2))).ok;
+        expect(!isDeepEqual(buffer(1, 2), buffer(1, 3))).ok;
+        expect(!isDeepEqual(buffer(1, 2), buffer(1, 2, 3))).ok;
+        expect(!isDeepEqual({ key: buffer(1) }, { key: buffer(2) })).ok;
+        expect(!isDeepEqual(buffer(), {})).ok;
+        expect(!isDeepEqual({}, buffer())).ok;
+    });
+
     it("Equality of maps", () => {
         expect(isDeepEqual(new Map([[1, { a: 1 }]]), new Map([[1, { a: 1 }]]))).ok;
         expect(!isDeepEqual(new Map([[1, 2]]), new Map([[1, 3]]))).ok;

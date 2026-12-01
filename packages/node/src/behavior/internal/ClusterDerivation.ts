@@ -66,7 +66,7 @@ const SCHEMA_DEFAULTS = Symbol("schemaDefaults");
  * - {@link KNOWN_DEFAULTS}: explicit defaults we erased due to conformance.  We reuse them in derivatives if the
  *   property is once again enabled.
  * - {@link SCHEMA_DEFAULTS}: the defaults the schema selected in the derivation that created the class.  A value still
- *   equal to it did not come from the application, so a derivative selects the default for its own conformance again.
+ *   equal to it counts as selected by the schema, so a derivative replaces it with the default of its own schema.
  */
 interface HasTrackedDefaults {
     [KNOWN_DEFAULTS]?: Val.Struct;
@@ -77,11 +77,13 @@ interface HasTrackedDefaults {
  * Create a new state subclass that inherits relevant default values from a base Behavior.Type and adds new default
  * values from cluster attributes.
  *
- * A default the application set carries over to the derivative.  A default the schema selected carries over only
- * while the derivative still supports the attribute, as mandatory or enabled; otherwise the derivative selects the
- * default for its own conformance.  So an attribute that is mandatory in the base and optional in the derivative has
- * no default there.  A value the application set that is deep-equal to the schema default counts as selected by the
- * schema.
+ * A default the application set carries over to the derivative.  A default the schema selected does not: the
+ * derivative selects it again from its own schema and conformance.  So an attribute that is mandatory in the base and
+ * optional in the derivative has no default there, and a default that `alter()` changes takes effect.
+ *
+ * A value counts as set by the application when it differs from the schema default of the base, or when no derivation
+ * created the base or any class it extends.  A value equal to the schema default counts as selected by the schema, also
+ * where `set()` assigned it.  `set()` is meant for the final class, after all derivations.
  *
  * Note - we only use the schema for default values, not the cluster
  */
@@ -173,10 +175,7 @@ function createDerivedState({ scope, base, newProps }: DerivationContext) {
             defaults[name] = knownDefaults[name];
             continue;
         }
-        const schemaDefault =
-            oldDefaults[name] !== undefined && scope.hasOperationalSupport(propSchema)
-                ? oldDefaults[name]
-                : SelectDefaultValue(scope, propSchema);
+        const schemaDefault = SelectDefaultValue(scope, propSchema);
         defaults[name] = schemaDefault;
         schemaDefaults[name] = schemaDefault;
     }

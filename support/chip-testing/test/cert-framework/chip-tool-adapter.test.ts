@@ -169,7 +169,13 @@ describe("ChipToolControllerAdapter", function () {
     // for the first of them on a cold host
     this.timeout(15_000);
 
-    const ENV_KEYS = ["MATTER_CERT_APP_DIR", "MATTER_CHIP_BINS_SOURCE", "MATTER_CHIP_TOOL_PORT_DUT"] as const;
+    const ENV_KEYS = [
+        "MATTER_CERT_APP_DIR",
+        "MATTER_CHIP_BINS_SOURCE",
+        "MATTER_CHIP_TOOL_PORT_DUT",
+        "MATTER_CHIP_TOOL_PORT_TH_CR2",
+        "MATTER_CHIP_TOOL_PORT_TH_CR3",
+    ] as const;
     const originalEnv = new Map<string, string | undefined>();
 
     let fake: FakeChipTool;
@@ -2911,6 +2917,7 @@ describe("ChipToolControllerAdapter", function () {
             const started = new ChipToolControllerAdapter("dut");
             adapter = started;
             await rejectionOf(started.start());
+            expectNotRunning(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 })), true);
 
             const storageDirectory = started.storageDirectory;
             if (storageDirectory === undefined) {
@@ -2923,10 +2930,8 @@ describe("ChipToolControllerAdapter", function () {
 
             expect(existsSync(storageDirectory)).equal(false);
             expect(started.storageDirectory).equal(undefined);
-            // The spawn failure, not a generic Error: a closed adapter must still say why it is unusable
-            expect(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 }))).instanceOf(
-                ChipToolStartupError,
-            );
+            // A closed adapter must still say why it never ran
+            expectNotRunning(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 })), true);
         } finally {
             await rm(emptyDir, { recursive: true, force: true });
         }
@@ -2941,10 +2946,14 @@ describe("ChipToolControllerAdapter", function () {
             adapter = failed;
             await rejectionOf(failed.start());
 
+            expect(failed.commissionerName).equal(undefined);
+
             // A caller that abandons an adapter whose start() threw must not strand one of the three
             // names for the rest of the process
-            const next = new ChipToolControllerAdapter("th_cr2");
+            env.MATTER_CERT_APP_DIR = dir;
+            const next = new ChipToolControllerAdapter("dut");
             try {
+                await next.start();
                 expect(next.commissionerName).equal("alpha");
             } finally {
                 await next.close();
@@ -2969,45 +2978,121 @@ describe("ChipToolControllerAdapter", function () {
         const started = new ChipToolControllerAdapter("dut");
         adapter = started;
 
-        expect(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 }))).instanceOf(
-            ImplementationError,
-        );
+        expectNotRunning(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 })), false);
     });
 
-    it("hands each live adapter its own commissioner identity, and releases it on close", async () => {
-        const first = new ChipToolControllerAdapter("dut");
-        const second = new ChipToolControllerAdapter("th_cr2");
-        const third = new ChipToolControllerAdapter("th_cr3");
+    it("rejects use after close", async () => {
+        const closed = await start();
+        await closed.close();
+        adapter = undefined;
 
-        try {
-            expect([first.commissionerName, second.commissionerName, third.commissionerName]).deep.equal([
-                "alpha",
-                "beta",
-                "gamma",
-            ]);
-            expect(() => new ChipToolControllerAdapter("th_cr4")).to.throw(InternalError, /alpha, beta, gamma/);
-        } finally {
-            await third.close();
-            await second.close();
-            await first.close();
+        expectNotRunning(await rejectionOf(closed.commission({ passcode: 1, discriminator: 1 })), false);
+        expect(fake.commands).deep.equal([]);
+    });
+
+    function expectNotRunning(error: unknown, afterFailedStart: boolean) {
+        if (!(error instanceof ImplementationError)) {
+            throw new InternalError(`Expected the not-running ImplementationError, got ${error}`);
         }
+        expect(error.message).match(/used while not running/);
+        if (afterFailedStart) {
+            expect(error.cause).instanceOf(ChipToolStartupError);
+        } else {
+            expect(error.cause).equal(undefined);
+        }
+    }
 
-        const reused = new ChipToolControllerAdapter("dut");
-        try {
-            expect(reused.commissionerName).equal("alpha");
+    describe("commissioner identities", () => {
+        const helperFakes = new Array<FakeChipTool>();
 
-            // A second close() of the adapter that held "alpha" before must not release it under the
-            // one holding it now, which would hand two live adapters the same fabric id
-            await first.close();
-
-            const next = new ChipToolControllerAdapter("th_cr2");
-            try {
-                expect(next.commissionerName).equal("beta");
-            } finally {
-                await next.close();
+        beforeEach(async () => {
+            for (const id of ["TH_CR2", "TH_CR3"]) {
+                const helper = await FakeChipTool.start();
+                helperFakes.push(helper);
+                env[`MATTER_CHIP_TOOL_PORT_${id}`] = String(helper.port);
             }
-        } finally {
-            await reused.close();
+        });
+
+        afterEach(async () => {
+            const helpers = helperFakes.splice(0);
+            for (const helper of helpers) {
+                await helper.close();
+            }
+
+            for (const helper of helpers) {
+                expect(helper.violations).deep.equal([]);
+                expect(helper.failures).deep.equal([]);
+            }
+        });
+
+        async function started(id: string) {
+            const instance = new ChipToolControllerAdapter(id);
+            await instance.start();
+            return instance;
         }
+
+        it("hands each live adapter its own commissioner identity, and releases it on close", async () => {
+            const first = new ChipToolControllerAdapter("dut");
+            const second = new ChipToolControllerAdapter("th_cr2");
+            const third = new ChipToolControllerAdapter("th_cr3");
+            const fourth = new ChipToolControllerAdapter("th_cr4");
+
+            try {
+                await first.start();
+                await second.start();
+                await third.start();
+                expect([first.commissionerName, second.commissionerName, third.commissionerName]).deep.equal([
+                    "alpha",
+                    "beta",
+                    "gamma",
+                ]);
+                await expect(fourth.start()).rejectedWith(ImplementationError, /alpha, beta, gamma/);
+            } finally {
+                await fourth.close();
+                await third.close();
+                await second.close();
+                await first.close();
+            }
+
+            const reused = await started("dut");
+            try {
+                expect(reused.commissionerName).equal("alpha");
+
+                // A second close() of the adapter that held "alpha" before must not release it under the
+                // one holding it now, which would hand two live adapters the same fabric id
+                await first.close();
+
+                const next = await started("th_cr2");
+                try {
+                    expect(next.commissionerName).equal("beta");
+                } finally {
+                    await next.close();
+                }
+            } finally {
+                await reused.close();
+            }
+        });
+
+        it("holds no commissioner identity for an adapter that was built but never started", async () => {
+            const abandoned = ["th_cr2", "th_cr3", "th_cr4"].map(id => new ChipToolControllerAdapter(id));
+            expect(abandoned.map(instance => instance.commissionerName)).deep.equal([undefined, undefined, undefined]);
+
+            const live = await started("dut");
+            try {
+                expect(live.commissionerName).equal("alpha");
+            } finally {
+                await live.close();
+            }
+        });
+
+        it("refuses a second start() while the first one still runs", async () => {
+            const instance = new ChipToolControllerAdapter("dut");
+            adapter = instance;
+            const first = instance.start();
+
+            expect(await rejectionOf(instance.start())).instanceOf(ImplementationError);
+            await first;
+            expect(instance.commissionerName).equal("alpha");
+        });
     });
 });

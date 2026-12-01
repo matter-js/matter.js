@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { MaybePromise } from "@matter/general";
+import { ImplementationError, MaybePromise } from "@matter/general";
 import { DishwasherMode } from "@matter/types/clusters/dishwasher-mode";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { DishwasherModeBehavior } from "./DishwasherModeBehavior.js";
@@ -16,7 +16,11 @@ import { DishwasherModeBehavior } from "./DishwasherModeBehavior.js";
 export class DishwasherModeServer extends DishwasherModeBehavior {
     override initialize(): MaybePromise {
         this.#assertSupportedModes();
-        ModeUtils.assertMode(this.state.supportedModes, this.state.currentMode);
+        this.state.currentMode = ModeUtils.supportedModeOrFirst(
+            this.state.supportedModes,
+            this.state.currentMode,
+            `${this.endpoint}.${this.type.id}`,
+        );
         this.reactTo(this.events.currentMode$Changing, this.#assertMode);
     }
 
@@ -27,7 +31,7 @@ export class DishwasherModeServer extends DishwasherModeBehavior {
                 modeTags.some(({ value }) => value === DishwasherMode.ModeTag.Normal),
             )
         ) {
-            throw new Error("Provided supportedModes need to include at least Normal mode tag");
+            throw new ImplementationError("Provided supportedModes need to include at least Normal mode tag");
         }
     }
 
