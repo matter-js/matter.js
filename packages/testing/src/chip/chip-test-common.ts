@@ -37,7 +37,7 @@ export function skippedStepOf(line: string) {
  * its output carries at most one mobly result line (`[Test] <name> PASS|SKIP|…`).
  *
  * A test that skips itself, for example when `run_if_endpoint_matches` finds no endpoint with the feature it needs,
- * logs `[Test] <name> SKIP` and exits 0 without a pass line.
+ * logs `[Test] <name> SKIP` and exits 0 without a pass line.  The verdict is read only after a zero exit code.
  */
 export class PythonTestOutcome {
     #passed = false;
@@ -69,7 +69,51 @@ export class PythonTestOutcome {
  * Thrown when a CHIP test skipped itself rather than passing or failing, so the harness reports it as skipped.
  */
 export class ChipTestSkippedError extends Error {
-    constructor(test: string) {
+    override name = "ChipTestSkippedError";
+    constructor(readonly test: string) {
         super(`CHIP test ${test} skipped itself`);
+    }
+}
+
+/**
+ * Thrown when a CHIP test run ended without error but its output states neither a pass nor a skip, so the run proves
+ * nothing.  `detail` is appended to the message and starts with `; `.
+ *
+ * Extends `Error` because `@matter/testing` does not depend on `@matter/general`.
+ */
+export class ChipTestNoVerdictError extends Error {
+    override name = "ChipTestNoVerdictError";
+    constructor(
+        readonly runner: "Python" | "Yaml",
+        readonly test: string,
+        detail = "",
+    ) {
+        super(`${runner} test ${test} exited without error but did not indicate successful test${detail}`);
+    }
+}
+
+/**
+ * Thrown when a cert test that must run to a pass skipped itself, so it proves nothing about the DUT.
+ */
+export class ChipCertTestSkippedError extends Error {
+    override name = "ChipCertTestSkippedError";
+    constructor(
+        readonly test: string,
+        detail = "",
+    ) {
+        super(`Python test ${test} skipped itself, so it proves nothing about the DUT${detail}`);
+    }
+}
+
+/**
+ * Thrown when a cert test reported a pass although none of its prompt handlers ever fired.
+ */
+export class ChipCertTestUndrivenError extends Error {
+    override name = "ChipCertTestUndrivenError";
+    constructor(
+        readonly test: string,
+        detail = "",
+    ) {
+        super(`Python test ${test} reported success but nothing drove the DUT${detail}`);
     }
 }

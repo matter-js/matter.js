@@ -10,7 +10,7 @@ import {
     DeviceTestInstanceConfig,
     TestInstance,
     TestInstanceConfig,
-} from "../src/GenericTestApp.js";
+} from "../../src/GenericTestApp.js";
 
 class StubTestInstance extends TestInstance {
     static override id = `stub-test-instance-${Math.random().toString(36).slice(2)}`;

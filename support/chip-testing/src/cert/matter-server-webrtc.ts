@@ -55,8 +55,6 @@ export const WEBRTC_SESSION_REGISTERED_LINE =
  * commits, whether the case, the server or the peer's `End` ended the session or its fabric was removed. The requestor
  * refuses the peer's signaling for it from then on. The server runs matter.js at debug level; the line reaches a server
  * build only with a matter.js version that logs it.
- *
- * Provisional until verified against a live server log.
  */
 export const WEBRTC_SESSION_REMOVED_LINE =
     /WebRtcTransportRequestorServer session removed webRtcSessionId=(?<id>\d+) fabricIndex=\d+ peerNodeId=(?<peer>\d+) peerEndpointId=\d+ requestorEndpointId=(?<endpoint>\d+)/;

@@ -11,7 +11,7 @@ import { Container } from "../docker/container.js";
 import { Terminal } from "../docker/terminal.js";
 import { TestFileDescriptor } from "../test-descriptor.js";
 import { deansify } from "../util/text.js";
-import { parseStep } from "./chip-test-common.js";
+import { ChipTestNoVerdictError, parseStep } from "./chip-test-common.js";
 import { Constants, ContainerPaths } from "./config.js";
 import { PicsSource } from "./pics/source.js";
 
@@ -142,7 +142,7 @@ export class YamlTest extends BaseTest {
         }
 
         if (!passed) {
-            throw new Error("Yaml test exited without error but did not indicate successful test");
+            throw new ChipTestNoVerdictError("Yaml", this.descriptor.name);
         }
     }
 }
