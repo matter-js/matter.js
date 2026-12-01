@@ -2279,6 +2279,16 @@ describe("BdxTest", () => {
             await expect(messenger.readBlockQuery()).rejectedWith(reason);
             await exchange.destroy();
         });
+
+        it("ends a read that took a queued message before the cancel", async () => {
+            const exchange = new ProtocolMocks.Exchange({ protocolId: BDX_PROTOCOL_ID });
+            const messenger = new BdxMessenger(exchange);
+            await exchange.writeStatus();
+            const read = messenger.readBlockQuery();
+            messenger.cancel(reason);
+            await expect(read).rejectedWith(reason);
+            await exchange.destroy();
+        });
     });
 
     describe("BdxSession getters", () => {

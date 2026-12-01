@@ -136,6 +136,8 @@ export class BdxMessenger {
             expectedMessageInfo = expectedMessageTypes.map(t => `${BdxMessageType[t]}#${t}`).join(",");
         }
         this.throwIfErrorStatusReport(message, expectedMessageInfo);
+        // A queued message ends the wait before the abort is seen; a peer's error status still wins
+        this.#throwIfCancelled();
         if (!expectedMessageTypes.includes(messageType))
             throw new UnexpectedDataError(
                 `Received unexpected message type: ${BdxMessageType[messageType] ?? "unknown"}#${messageType}, expected: ${expectedMessageInfo}`,
