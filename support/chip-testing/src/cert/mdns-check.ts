@@ -4,28 +4,31 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {
-    DnsRecordType,
-    DnssdName,
-    DnssdNames,
-    Duration,
-    Environment,
-    ImplementationError,
-    Millis,
-    Time,
-    Timestamp,
-} from "@matter/main";
+import { Abort, Duration, Environment, ImplementationError, Millis } from "@matter/main";
 import { CommissionableMdnsScanner, MdnsService, type CommissionableDevice } from "@matter/main/protocol";
 import type { CertDevice, CheckRecord } from "@matter/testing";
+import {
+    assertProbeOptions,
+    commissionableTarget,
+    MdnsControl,
+    MIN_ABSENCE_WINDOW,
+    operationalTarget,
+    probeMdns,
+    type MdnsProbeResult,
+} from "./mdns-probe.js";
+
+export { MdnsControl } from "./mdns-probe.js";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
-const OPERATIONAL_POLL_INTERVAL = Millis(500);
 
 export interface MdnsExpectations {
-    /** Whether a live `_matter._tcp` SRV record exists for `options.operationalInstanceName`. */
+    /**
+     * How many of `options.operationalInstanceName` answer for their `_matter._tcp` SRV record: all of them, or 0 for
+     * none.
+     */
     operationalRecords?: number;
     /**
-     * Whether `device`'s own discriminator is currently advertised under `_matterc._udp`, by one of the instances
+     * Whether `device`'s own discriminator is advertised under `_matterc._udp`, for presence by one of the instances
      * `options.commissionableInstanceNames` names if it names any.
      */
     commissionable?: boolean;
@@ -36,131 +39,148 @@ export interface CommissionableIdentity {
     commissioning: { discriminator: number };
 }
 
-interface ExpectationResult {
-    matched: boolean;
-    detail: string;
+export interface MdnsCheckOptions {
+    timeoutMs?: number;
+    operationalInstanceName?: string | string[];
+    /** Presence only; an absence check takes its scope from `control`. */
+    commissionableInstanceNames?: string[];
+    /** Absence only: the control of a presence check of the same targets, run before the action under test. */
+    control?: MdnsControl;
+    abort?: Abort.Signal;
 }
 
 /**
- * Polls mDNS for `device`'s network-visible state, resolving once every requested expectation in
- * `expectations` matches or `options.timeoutMs` elapses.
+ * {@link checkMdns} for a caller that needs only the {@link CheckRecord}.
  *
- * `commissionable` is scoped to `device` via {@link CommissionableMdnsScanner} — the scanner
- * `ControllerBehavior`/`CommissioningController.discoverCommissionableDevices` construct the same way
- * (`new CommissionableMdnsScanner(environment.get(MdnsService).names)`) — keyed on `device.commissioning.discriminator`.
- * The discriminator alone also matches another device that advertises it, and a record an earlier device left in
- * the shared cache; `options.commissionableInstanceNames` narrows the check to the DNS-SD instances a device names.
- *
- * `operationalRecords` needs `options.operationalInstanceName`: attributing an operational `_matter._tcp`
- * SRV record to a specific node needs its compressed fabric id and assigned node id, and {@link CertDevice}
- * exposes neither (only pre-commissioning `commissioning.discriminator`/`passcode`) — a network-wide scan
- * for "any operational SRV record" is not a usable proxy for "this device's" once other Matter traffic is on
- * the network (verified: a real interface saw dozens of unrelated operational instances). A commissioned
- * node's own {@link CertNodeApi.operationalMdnsInstanceName} (on `ControllerAdapter.node(ref)`) gives the
- * exact instance name to check instead; a step must obtain and pass it explicitly. A device commissioned onto
- * several fabrics advertises one instance per fabric, so `operationalInstanceName` also accepts an array —
- * `operationalRecords: n` then means exactly `n` of the given instance names currently carry a live SRV
- * record, not "any single one of them does".
- *
- * `operationalRecords: 0` asserts withdrawal, which only the whole window can prove: a cache that
- * merely hasn't heard a name yet is indistinguishable from a withdrawn one, so the check holds the
- * full `timeoutMs` (soliciting names it holds no live record for) and settles on what is live at
- * its end.
- *
- * Never throws for a mismatch — returns a `"fail"` {@link CheckRecord} instead, so a step decides whether
- * the mismatch aborts the step (by asserting on the result) or is itself the condition under test.
+ * @throws see {@link checkMdns}
  */
 export async function expectMdns(
     device: CommissionableIdentity,
     expectations: MdnsExpectations,
-    options?: {
-        timeoutMs?: number;
-        operationalInstanceName?: string | string[];
-        commissionableInstanceNames?: string[];
-    },
+    options?: MdnsCheckOptions,
 ): Promise<CheckRecord> {
-    if (expectations.commissionable === undefined && expectations.operationalRecords === undefined) {
-        throw new ImplementationError("expectMdns requires at least one of commissionable/operationalRecords");
-    }
-
-    const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-    const mdns = Environment.default.get(MdnsService);
-    await mdns.construction;
-    const names = mdns.names;
-
-    const checks = new Array<Promise<ExpectationResult>>();
-    if (expectations.commissionable !== undefined) {
-        checks.push(
-            checkCommissionable(
-                names,
-                device,
-                expectations.commissionable,
-                timeoutMs,
-                options?.commissionableInstanceNames ?? [],
-            ),
-        );
-    }
-    if (expectations.operationalRecords !== undefined) {
-        const { operationalInstanceName } = options ?? {};
-        if (operationalInstanceName === undefined) {
-            throw new ImplementationError(
-                "expectMdns requires options.operationalInstanceName to check operationalRecords — obtain it " +
-                    "from ControllerAdapter.node(ref).operationalMdnsInstanceName() once the node is commissioned",
-            );
-        }
-        const instanceNames = Array.isArray(operationalInstanceName)
-            ? operationalInstanceName
-            : [operationalInstanceName];
-        if (instanceNames.length === 0) {
-            throw new ImplementationError(
-                "expectMdns requires at least one operationalInstanceName to check operationalRecords",
-            );
-        }
-        checks.push(checkOperationalRecords(names, expectations.operationalRecords, instanceNames, timeoutMs));
-    }
-
-    const results = await Promise.all(checks);
-    return {
-        type: "network",
-        verdict: results.every(result => result.matched) ? "pass" : "fail",
-        detail: results.map(result => result.detail).join("; "),
-    };
+    return (await checkMdns(device, expectations, options)).check;
 }
 
 /**
- * Waits (up to `timeoutMs`) for `device`'s commissionable advertisement to match `expected`.
+ * Probes mDNS on the wire for `device`'s network-visible state with {@link probeMdns}, whose JSDoc states the rule
+ * that decides, and resolves once every expectation in `expectations` matches or `options.timeoutMs` elapses.
  *
- * Delegates to the scanner's own discovery loop, which primes from names already known before this call
- * and then actively queries `_matterc._udp` on the standard backoff schedule. Resolves as soon as a
- * matching announcement arrives — that's the earliest point the outcome is determined, whether the
- * announcement confirms `expected` or contradicts it — otherwise waits out the full window before
- * concluding the device was never observed.
+ * - Presence (`commissionable: true`, `operationalRecords: n > 0`) returns, as `control`, what it proved.
+ * - Absence (`commissionable: false`, `operationalRecords: 0`) needs that `control` from a presence check of the same
+ *   targets, run before the action under test, and a window of at least {@link MIN_ABSENCE_WINDOW}.
+ *
+ * `commissionable` probes the `_L<d>` subtype PTR of `device.commissioning.discriminator`. For presence,
+ * `options.commissionableInstanceNames` narrows the check to PTR answers naming one of these DNS-SD instances. An
+ * absence check counts a PTR answer naming any instance, so a device that advertises again under a new name fails it,
+ * and so does another device that advertises the same discriminator.
+ *
+ * `operationalRecords` needs `options.operationalInstanceName`: attributing an operational `_matter._tcp` SRV record
+ * to a specific node needs its compressed fabric id and assigned node id, and {@link CertDevice} exposes neither. A
+ * commissioned node's own {@link CertNodeApi.operationalMdnsInstanceName} (on `ControllerAdapter.node(ref)`) gives the
+ * exact instance name. A device commissioned onto several fabrics advertises one instance per fabric, so
+ * `operationalInstanceName` also accepts an array; `operationalRecords` is then their number or 0.
+ *
+ * Never throws for a mismatch — returns a `"fail"` {@link CheckRecord} instead, so a step decides whether the
+ * mismatch aborts the step or is itself the condition under test.
+ *
+ * @throws ImplementationError when no expectation is given, `operationalRecords` comes without instance names or is
+ * neither 0 nor their number, an absence check has no `options.control` or a window shorter than
+ * {@link MIN_ABSENCE_WINDOW}, or `commissionable: false` comes with `options.commissionableInstanceNames`
+ * @throws the reason of `options.abort` when it aborts the check
  */
-async function checkCommissionable(
-    names: DnssdNames,
+export async function checkMdns(
     device: CommissionableIdentity,
-    expected: boolean,
-    timeoutMs: number,
-    instanceNames: string[],
-): Promise<ExpectationResult> {
-    const discriminator = device.commissioning.discriminator;
-    const seen =
-        (await scanCommissionable(
-            names,
-            discriminator,
-            Millis(timeoutMs),
-            instanceNames.length === 0 ? undefined : found => instanceNames.some(name => isInstance(found, name)),
-        )) !== undefined;
-    const scope = instanceNames.length === 0 ? "" : `, instance ${instanceNames.join(" or ")}`;
-    return {
-        matched: seen === expected,
-        detail: `commissionable (discriminator ${discriminator}${scope}): expected ${expected}, observed ${seen}`,
-    };
-}
+    expectations: MdnsExpectations,
+    options?: MdnsCheckOptions,
+): Promise<{ check: CheckRecord; control: MdnsControl }> {
+    if (expectations.commissionable === undefined && expectations.operationalRecords === undefined) {
+        throw new ImplementationError("An mDNS check requires at least one of commissionable/operationalRecords");
+    }
 
-/** Whether `device` is the DNS-SD instance `instanceName`; DNS names compare without case. */
-export function isInstance(device: CommissionableDevice, instanceName: string) {
-    return device.deviceIdentifier.toLowerCase() === instanceName.toLowerCase();
+    const window = Millis(options?.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const control = options?.control;
+    const abort = options?.abort;
+    const { commissionable, operationalRecords } = expectations;
+    let instanceNames: string[] | undefined;
+    if (operationalRecords !== undefined) {
+        const { operationalInstanceName } = options ?? {};
+        if (operationalInstanceName === undefined) {
+            throw new ImplementationError(
+                "An mDNS check requires options.operationalInstanceName to check operationalRecords — obtain it " +
+                    "from ControllerAdapter.node(ref).operationalMdnsInstanceName() once the node is commissioned",
+            );
+        }
+        instanceNames = Array.isArray(operationalInstanceName) ? operationalInstanceName : [operationalInstanceName];
+        if (instanceNames.length === 0) {
+            throw new ImplementationError(
+                "An mDNS check requires at least one operationalInstanceName to check operationalRecords",
+            );
+        }
+        if (operationalRecords !== 0 && operationalRecords !== instanceNames.length) {
+            throw new ImplementationError(
+                `An mDNS check proves that all or none of the operational instances answer; operationalRecords ` +
+                    `${operationalRecords} is neither 0 nor ${instanceNames.length}`,
+            );
+        }
+        assertProbeOptions(operationalRecords > 0, window, control);
+    }
+    const scope = options?.commissionableInstanceNames ?? [];
+    if (commissionable !== undefined) {
+        assertProbeOptions(commissionable, window, control);
+        if (!commissionable && scope.length) {
+            throw new ImplementationError(
+                "A commissionable absence check takes its scope from options.control, not commissionableInstanceNames",
+            );
+        }
+    }
+
+    const mdns = Environment.default.get(MdnsService);
+    await mdns.construction;
+    const { socket } = mdns.names;
+
+    const checks = new Array<Promise<{ what: string; result: MdnsProbeResult }>>();
+    if (commissionable !== undefined) {
+        const { discriminator } = device.commissioning;
+        const target = commissionableTarget(discriminator, scope);
+        const what =
+            `commissionable (discriminator ${discriminator}` +
+            `${scope.length ? `, instance ${scope.join(" or ")}` : ""})`;
+        checks.push(
+            probeMdns(socket, [target], { expectsLive: commissionable, window, control, abort }).then(result => ({
+                what,
+                result,
+            })),
+        );
+    }
+    if (operationalRecords !== undefined && instanceNames !== undefined) {
+        const what = `operationalRecords ${operationalRecords} (${instanceNames.join(", ")})`;
+        checks.push(
+            probeMdns(socket, instanceNames.map(operationalTarget), {
+                expectsLive: operationalRecords > 0,
+                window,
+                control,
+                abort,
+            }).then(result => ({ what, result })),
+        );
+    }
+
+    // Every check runs to its end before a failure of one is thrown, so none outlives the call
+    const settled = await Promise.allSettled(checks);
+    const results = settled.map(outcome => {
+        if (outcome.status === "rejected") {
+            throw outcome.reason;
+        }
+        return outcome.value;
+    });
+    return {
+        check: {
+            type: "network",
+            verdict: results.every(({ result }) => result.matched) ? "pass" : "fail",
+            detail: results.map(({ what, result }) => `${what}: ${result.detail}`).join("; "),
+        },
+        control: results.reduce((merged, { result }) => merged.with(result.control), new MdnsControl()),
+    };
 }
 
 /**
@@ -175,16 +195,7 @@ export async function discoverCommissionable(
 ): Promise<CommissionableDevice | undefined> {
     const mdns = Environment.default.get(MdnsService);
     await mdns.construction;
-    return scanCommissionable(mdns.names, discriminator, timeout, accept);
-}
-
-async function scanCommissionable(
-    names: DnssdNames,
-    discriminator: number,
-    timeout: Duration,
-    accept: (device: CommissionableDevice) => boolean = () => true,
-): Promise<CommissionableDevice | undefined> {
-    const scanner = new CommissionableMdnsScanner(names);
+    const scanner = new CommissionableMdnsScanner(mdns.names);
     try {
         let found: CommissionableDevice | undefined;
         let resolveEarly!: () => void;
@@ -205,59 +216,4 @@ async function scanCommissionable(
     } finally {
         await scanner.close();
     }
-}
-
-/**
- * Polls (up to `timeoutMs`) how many of `instanceNames` currently carry a live SRV record, until that
- * count equals `expected`, re-soliciting each tick every name we hold no live SRV for, in case its
- * periodic re-announcement hasn't reached us yet. A single-name call (`instanceNames.length === 1`)
- * degenerates to "is this one instance's presence, as 0 or 1, what `expected` says" — the original
- * single-fabric check.
- *
- * `expected` live records settle the check as soon as all are observed — a live record answers the
- * question directly. Absence never does: an `expected: 0` call holds the whole window (a withdrawal's
- * goodbye may still be in flight, and a device that only answers when asked needs the solicitations)
- * and settles on what is live at its end.
- */
-async function checkOperationalRecords(
-    names: DnssdNames,
-    expected: number,
-    instanceNames: string[],
-    timeoutMs: number,
-): Promise<ExpectationResult> {
-    const deadline = Timestamp(Time.nowUs + Millis(timeoutMs));
-
-    for (;;) {
-        // Re-resolved every tick: a name whose last record expired deletes itself from the cache,
-        // taking its socket relevance registration with it — a reference held across the window
-        // would go blind to a mid-window re-announcement.
-        const resolved = instanceNames.map(instanceName => names.get(instanceName));
-        const observed = resolved.filter(hasLiveSrv).length;
-        const detail = `operationalRecords (${instanceNames.join(", ")}): expected ${expected}, observed ${observed}`;
-        if (expected > 0 && observed === expected) {
-            return { matched: true, detail };
-        }
-        if (Time.nowUs >= deadline) {
-            return { matched: observed === expected, detail };
-        }
-        for (const name of resolved) {
-            // Never solicit a name whose SRV is already live: a query carries the name's records as
-            // known answers, which this very listener re-ingests as fresh — an absence check would
-            // keep the record it is waiting out alive itself.
-            if (hasLiveSrv(name)) {
-                continue;
-            }
-            names.solicitor.solicit({ name, recordTypes: [DnsRecordType.SRV, DnsRecordType.PTR] });
-        }
-        await Time.sleep("mdns-check operational-records poll", OPERATIONAL_POLL_INTERVAL);
-    }
-}
-
-function hasLiveSrv(name: DnssdName): boolean {
-    for (const record of name.records) {
-        if (record.recordType === DnsRecordType.SRV) {
-            return true;
-        }
-    }
-    return false;
 }

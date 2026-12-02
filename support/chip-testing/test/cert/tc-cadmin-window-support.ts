@@ -17,9 +17,9 @@ import type {
     LogLine,
 } from "@matter/testing";
 import { certTest } from "@matter/testing";
-import { expectMdns } from "../../src/cert/mdns-check.js";
 import {
     checkCommissioned,
+    checkWindowAdvertised,
     checkWindowNotOpen,
     CommissioningMethod,
     CW_CLOCK_ALLOWANCE,
@@ -42,7 +42,6 @@ import {
     ABSENT_DEVICE_WAIT,
     chipToolGaveUpOrPaseFailed,
     CommissioningRefusals,
-    thCommissionableInstanceNames,
 } from "./tc-dd-support.js";
 import {
     attempt,
@@ -82,9 +81,6 @@ const NO_ACTION_WINDOW = Seconds(5);
 
 /** Bounds the DUT's answer to step 8's revoke; the TH answers at once, so this only stops a hang. */
 const REVOKE_ANSWER_TIMEOUT = Seconds(30);
-
-/** How long an opened window's commissionable record has to show up in the open step. */
-const ADVERTISEMENT_TIMEOUT = Seconds(10);
 
 /**
  * The device refusing RevokeCommissioning because no window is open (Matter Core § 11.19.8.3.1). chip logs the
@@ -219,20 +215,7 @@ export function windowHandlingCase(tc: string, method: CommissioningMethod): voi
         const beforeOpen = th.log.lines.length;
         const window = await openWindowChecked(cx, cx.controllers.dut, commissioned.require("dut"), method, "DUT_CR1");
         pendingWindow.set(window);
-        const { discriminator } = window;
-        if (discriminator !== undefined) {
-            // A basic window advertises the device's own discriminator, which a record an earlier TH left matches too
-            const commissionableInstanceNames = await thCommissionableInstanceNames(th, beforeOpen);
-            record(
-                cx,
-                await expectMdns(
-                    { commissioning: { discriminator } },
-                    { commissionable: true },
-                    { timeoutMs: ADVERTISEMENT_TIMEOUT, commissionableInstanceNames },
-                ),
-                "Commissionable record for the window's discriminator, which the refused steps look for",
-            );
-        }
+        await checkWindowAdvertised(cx, window, beforeOpen);
     };
 
     const revoke = (cx: CertStepContext) =>
@@ -285,7 +268,7 @@ export function windowHandlingCase(tc: string, method: CommissioningMethod): voi
                 { what: `${who} could not commission`, check: () => refused },
                 {
                     what: "No commissionable record for the window's discriminator, or TH_CE refused PASE",
-                    check: () => noRecordOrNoPase(th, window.discriminator, from),
+                    check: () => noRecordOrNoPase(th, window, from),
                 },
             );
             if (chipTool) {

@@ -25,6 +25,7 @@ import {
     PeerAddress,
     ScopedStorage,
 } from "@matter/protocol";
+import { BdxMessageType } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 import { OtaSoftwareUpdateProvider } from "@matter/types/clusters/ota-software-update-provider";
 import { OtaSoftwareUpdateProviderBehavior } from "./OtaSoftwareUpdateProviderBehavior.js";
@@ -252,14 +253,17 @@ export class OtaSoftwareUpdateProviderServer extends OtaSoftwareUpdateProviderBe
         if (httpsImageUri === undefined) {
             // Enable BDX for this scope
             const bdxProtocol = this.env.get(BdxProtocol);
-            if (
-                !bdxProtocol.enablePeerForScope(peerAddress, this.updateStorage, {
-                    preferredDriverModes: [Flow.DriverMode.ReceiverDrive],
-                    // That's also the default but especially stated for OTA, but let's set it explicitly
-                    messageTimeout: Minutes(5),
-                    ...manager.bdxTransferOptionsFor(peerAddress),
-                })
-            ) {
+            const bdxConfig: BdxProtocol.Config = {
+                // The requestor only downloads the offered image; the update storage is shared by all requestors
+                allowedInitMessages: [BdxMessageType.ReceiveInit],
+                fileDesignators: [fileDesignator.text],
+                preferredDriverModes: [Flow.DriverMode.ReceiverDrive],
+                // That's also the default but especially stated for OTA, but let's set it explicitly
+                messageTimeout: Minutes(5),
+                ...manager.bdxTransferOptionsFor(peerAddress),
+            };
+            const bdxRegistration = bdxProtocol.enablePeerForScope(peerAddress, this.updateStorage, bdxConfig);
+            if (bdxRegistration === undefined) {
                 // We could not enable BDX for this scope because another process is registered with different details
                 logger.info("Could not enable Bdx");
                 return {
@@ -293,7 +297,10 @@ export class OtaSoftwareUpdateProviderServer extends OtaSoftwareUpdateProviderBe
                 });
             };
             bdxProtocol.sessionStarted.on(sessionListener);
-            attempt.onEnd(() => bdxProtocol.sessionStarted.off(sessionListener));
+            attempt.onEnd(() => {
+                bdxProtocol.sessionStarted.off(sessionListener);
+                bdxRegistration.release();
+            });
 
             // And keep it open until a minimum 5 minutes after the last block transfer to allow partial downloads
 

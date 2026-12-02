@@ -173,6 +173,10 @@ export class BdxSession {
         this.#started = true;
         let transferError: unknown;
         try {
+            const { cancelReason } = this.#messenger;
+            if (cancelReason !== undefined) {
+                throw cancelReason;
+            }
             this.#transferFlow = this.#initializeFlow(await bdxSessionInitiator(this.#messenger, this.#config));
             this.#transferFlow.progressInfo.on((bytesTransferred, totalBytesLength) =>
                 this.#progressInfo.emit(bytesTransferred, totalBytesLength),
@@ -186,9 +190,12 @@ export class BdxSession {
         } catch (error) {
             transferError = error;
             if (BdxError.is(error)) {
-                await this.#messenger.sendError(error.code).catch(sendError => {
-                    logger.info(`Failed to send BDX error status to peer:`, Diagnostic.errorMessage(sendError));
-                });
+                // A closed session has no peer left to tell
+                if (!this.#isClosed) {
+                    await this.#messenger.sendError(error.code).catch(sendError => {
+                        logger.info(`Failed to send BDX error status to peer:`, Diagnostic.errorMessage(sendError));
+                    });
+                }
 
                 error.bytesTransferred = this.#transferFlow?.transferredBytes ?? 0;
                 error.totalBytesLength = this.#transferFlow?.dataLength;
@@ -246,6 +253,29 @@ export class BdxSession {
         return this.#messenger.exchange.session;
     }
 
+    /**
+     * Ends the transfer that {@link processTransfer} runs.  Returns at once; {@link closed} emits when the session
+     * has ended.  Only the first call counts.
+     *
+     * | State when called                     | Effect                                                         |
+     * |---------------------------------------|----------------------------------------------------------------|
+     * | a message send is under way           | the send finishes, then the transfer ends as below             |
+     * | waiting for a message                 | the wait ends at once                                          |
+     * | we sent the BlockEof                  | none, the transfer finishes as the peer has all data           |
+     * | any other state                       | ends with a StatusReport carrying the code of `reason`         |
+     * | {@link processTransfer} not called    | {@link processTransfer} ends with the StatusReport before it   |
+     * |                                       | opens the file; an initiator sends it without an Init          |
+     *
+     * @see {@link MatterSpecification.v161.Core} § 11.22.3.2
+     */
+    cancel(reason: BdxError) {
+        this.#messenger.cancel(reason);
+    }
+
+    /**
+     * Ends the session without a message to the peer.  A read that waits for a message ends only when the owner of
+     * the exchange closes it on {@link closed}, as {@link BdxProtocol} does.
+     */
     async close(error?: unknown) {
         if (this.#isClosed) {
             return;

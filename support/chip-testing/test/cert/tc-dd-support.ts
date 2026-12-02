@@ -38,9 +38,10 @@ import {
     UnsupportedByControllerError,
 } from "@matter/testing";
 import { ControllerCommandError } from "../../src/cert/controller-command-error.js";
-import { expectMdns } from "../../src/cert/mdns-check.js";
+import { checkMdns, expectMdns } from "../../src/cert/mdns-check.js";
 import { OnboardingPayloadRefusedError } from "../../src/cert/onboarding-payload.js";
 import {
+    describeError,
     attempt,
     CertCheckFailedError,
     CertCleanupError,
@@ -66,13 +67,10 @@ import {
  * transition the step will check, once the follower has caught up with what the device already
  * wrote.
  *
- * **The network cannot supply the other half of this.** A commissionable mDNS record can be dated
- * (`DnssdName` stamps `installedAt`), but not attributed: `DnssdNames` installs records from a
- * *query's* known-answer list as readily as from a response, so any other commissioner on the LAN
- * refreshes the date with the device silent — and soliciting for one ourselves attaches the record
- * we hold as a known answer, which tells the responder to suppress the very reply we want
- * (`MdnsServer`'s known-answer suppression). A device's own log line is what witnesses a transition
- * here; see this directory's AGENTS.md.
+ * **The network cannot supply the other half of this.** An mDNS probe shows that a device answers
+ * now, not which transition made it answer: a device that kept advertising across the transition
+ * answers it too. A device's own log line is what witnesses a transition here; see this directory's
+ * AGENTS.md.
  */
 export type TransitionMark = number;
 
@@ -84,6 +82,9 @@ export async function markTransition(cx: CertStepContext, th = theTh(cx)): Promi
 /** Bounds a wait for a line a device prints as it comes up, with a whole commissioning flow ahead of it. */
 export const COMMISSIONING_LOG_TIMEOUT = Seconds(30);
 export const MDNS_TIMEOUT = Seconds(30);
+
+/** How long a withdrawn operational instance has to fall silent. */
+const WITHDRAWAL_TIMEOUT = Seconds(10);
 
 /**
  * Bounds a "the DUT must refuse this" commissioning attempt. Every controller adapter reads the payload
@@ -186,9 +187,9 @@ export function commissionThStep(commissioned: CommissionedRefs): (cx: CertStepC
  * the other device was commissioned" is stated: the device that must not have joined is the only
  * thing that can say so.
  *
- * A commissionable mDNS probe cannot. It is answered out of the process-global DNS-SD cache, so it
- * reports a record this run installed several steps earlier just as readily as a live one — see this
- * directory's AGENTS.md on freshness. The device's own log is not cached and not shared.
+ * A commissionable mDNS probe cannot. It shows that some instance answers now: the TH may still advertise
+ * after a commissioning, and another live TH on discriminator 3840 answers it too. The device's own log
+ * belongs to this device alone.
  */
 export async function recordNotCommissioned(
     cx: CertStepContext,
@@ -226,7 +227,7 @@ export async function recordNotCommissioned(
 /**
  * The device announcing that it is now advertising itself commissionable — the transition a plan's
  * "place the TH back into commissioning mode" step asks for, stated by the device rather than
- * inferred from a record a scanner holds.
+ * inferred from an mDNS answer, which a TH that kept advertising gives too.
  *
  * chip's line comes from `Discovery_ImplPlatform`/`Advertiser_ImplMinimalMdns`, which print the same
  * prefix, so it is the one form both a Linux CI build and a Darwin build emit. The platform build
@@ -1171,7 +1172,7 @@ const INSTANCE_NAME_DELAY = Seconds(2);
 /**
  * The instance names `th`'s log says it advertises as commissionable under, from log line `from` on. A TH draws each name at random, so
  * a record that another device or an earlier TH left for the same discriminator carries another one. A matter.js TH
- * draws a new name each time it advertises again, and peers may still cache the earlier ones, so every name counts.
+ * draws a new name each time it advertises again, so every name the log shows counts.
  *
  * Waits up to {@link COMMISSIONING_LOG_TIMEOUT} for the TH to decide what to advertise, which every platform logs, and
  * then up to {@link INSTANCE_NAME_DELAY} for a name. Empty when the log names none by then, as a chip platform build on
@@ -1321,9 +1322,9 @@ export async function recordDiscoveredTh(cx: CertStepContext, th = theTh(cx)): P
  * Records that `th` has not advertised in commissioning mode since it started, as a TH started with a
  * user-intent flow does until {@link recordUserIntentCommissioningStart}.
  *
- * The device's own log is the witness, not mDNS: the scanner's cache is shared by the whole run, and every
- * primary TH uses the same discriminator, so a record an earlier TH published can still be cached. The log is
- * read once the device has logged its decision at start. That the pattern matches this device's log at all is
+ * The device's own log is the witness, not mDNS: every primary TH uses the same discriminator, so an earlier TH
+ * that still advertises answers an mDNS probe for it. The log is read once the device has logged its decision at
+ * start. That the pattern matches this device's log at all is
  * shown where the case later opens the window.
  */
 export async function recordNotCommissionable(cx: CertStepContext, th = theTh(cx)): Promise<void> {
@@ -1604,13 +1605,11 @@ export async function recordVendorOutcome(
  * which the device states twice in its own log: the removal succeeded, and the removed fabric's
  * sessions are gone.
  *
- * The network does not settle this within a step's budget: against a chip TH, `operationalRecords: 0`
- * for the removed fabric's own instance name still observes a live SRV record after 30 s, although
- * the device's log shows it updating its advertisement as it removes the fabric. See this
- * directory's AGENTS.md for what is and is not established about that.
+ * The network says it a third time: the removed fabric's operational instance stops answering. Before the removal the
+ * instance has to answer, which fails the step there; an absence check on a name nobody answers would prove nothing.
  *
  * The fabric index is read while the fabric is still there; the in-process controller drops the peer
- * as the device announces the removal, so it cannot be read afterwards. Both checks search from the
+ * as the device announces the removal, so it cannot be read afterwards. Both log checks search from the
  * step's own mark, not from each other, because matter.js closes the removed fabric's sessions
  * before it answers the invoke and chip after.
  *
@@ -1623,11 +1622,17 @@ export async function recordUnpair(
     commissioned: CommissionedRefs,
     /** The device being unpaired, where the plan names more than one. */
     th = theTh(cx),
+    /** Overridden by the unit tests, which have no mDNS to answer. */
+    check: typeof checkMdns = checkMdns,
 ): Promise<TransitionMark> {
     const ref = commissioned.require("dut");
     const node = cx.controllers.dut.node(ref);
 
     const fabricIndex = await readOwnFabricIndex(node);
+    const operationalInstanceName = await node.operationalMdnsInstanceName();
+
+    const live = await check(th, { operationalRecords: 1 }, { timeoutMs: MDNS_TIMEOUT, operationalInstanceName });
+    record(cx, live.check, `${th.id} answered for ${operationalInstanceName} before the removal`);
 
     const since = await markTransition(cx, th);
     const from = since;
@@ -1640,6 +1645,16 @@ export async function recordUnpair(
     });
 
     await withChecks(cx, async checks => {
+        const gone = check(
+            th,
+            { operationalRecords: 0 },
+            { timeoutMs: WITHDRAWAL_TIMEOUT, operationalInstanceName, control: live.control },
+        ).then(
+            result => result.check,
+            (error): CheckRecord => ({ type: "network", verdict: "fail", detail: describeError(error) }),
+        );
+        checks.push({ check: () => gone, what: `${th.id} stopped answering for ${operationalInstanceName}` });
+
         const removed = await expectDeviceLog(th.log, th.flavor, removeFabricSucceeded(fabricIndex), from, LOG_TIMEOUT);
         checks.push({ check: () => removed.check, what: `${th.id} reported a successful fabric removal` });
 
@@ -1660,12 +1675,9 @@ export async function recordUnpair(
  * device returns on its own, and erasing it would restart a TH that needs nothing. A TH of neither
  * family has no known means, so this throws before resetting or probing it.
  *
- * **The device's line is what witnesses the transition; the mDNS probe corroborates it.** A probe on
- * its own is answered by any live record of an instance the TH's log names, including one it published
- * before it was commissioned, and where the log names none, by any live record for the TH's
- * discriminator, which every flavor pins across restarts. Measured, not
- * theorised: on a matterjs run the probe passed at 13:05:44.088 and the device published its
- * commissionable record at 13:05:44.123, 35 ms later.
+ * **The device's line is what witnesses the transition; the mDNS probe corroborates it.** The probe
+ * needs an answer received after it started, so it shows the TH answers now. It cannot show that the
+ * TH went through the transition: a TH that kept advertising throughout answers it too.
  *
  * `options.since` is where the announcement is searched from, and must precede whatever caused the
  * transition — for a matter.js TH that is the caller's own `decommission()`, which happens before
@@ -1726,9 +1738,6 @@ export async function recordBackInCommissioningMode(
         `${th.id} announced it is advertising commissionable again`,
     );
 
-    // Corroboration only. On its own this is answered by any live record of an instance the TH named,
-    // including one it published before it was commissioned; the announcement checked above
-    // is what witnesses the transition.
     await probeCommissionable(cx, what);
 }
 
