@@ -5,6 +5,7 @@
  */
 
 import { ColorTemperatureLightDevice } from "#devices/color-temperature-light";
+import { Time } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { ColorControl } from "@matter/types/clusters/color-control";
 import { LevelControl } from "@matter/types/clusters/level-control";
@@ -131,6 +132,30 @@ describe("LevelControl color temperature coupling", () => {
 
         expect(endpoint.state.levelControl.currentLevel).equals(1);
         expect(endpoint.state.colorControl.colorTemperatureMireds).equals(MIREDS_AT_MIN_LEVEL);
+
+        await node.close();
+    });
+
+    it("reports the coupled color temperature at most once per second during a level transition", async () => {
+        const { node, endpoint } = await coupledLight({ coupleColorTempToLevel: true }, true);
+
+        const reportTimes = new Array<number>();
+        endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(() => void reportTimes.push(Time.nowMs));
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveWithOnOff({
+                moveMode: LevelControl.MoveMode.Down,
+                rate: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.resolve(MockTime.advance(4000), { macrotasks: true });
+
+        expect(endpoint.state.colorControl.colorTemperatureMireds).equals(MIREDS_AT_MIN_LEVEL);
+        for (let i = 1; i < reportTimes.length; i++) {
+            expect(reportTimes[i] - reportTimes[i - 1]).greaterThanOrEqual(1000);
+        }
 
         await node.close();
     });

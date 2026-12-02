@@ -21,6 +21,7 @@ import {
     Timer,
     Timespan,
     Timestamp,
+    Transaction,
 } from "@matter/general";
 import { Behavior } from "./Behavior.js";
 import { ClusterEvents } from "./cluster/ClusterEvents.js";
@@ -77,7 +78,6 @@ export class Transitions<B extends Behavior> {
     #prevPublishedRemainingTime = 0;
     #propertyStates = {} as Record<string, Transitions.PropertyState<B>>;
     #stepContexts = new WeakSet<ActionContext>();
-    #pendingEnds = new Set<string>();
     #reachedTargets = new Array<Transitions.PropertyState<B>>();
     #observers?: ObserverGroup;
     #instrumentedProperties?: Set<string>;
@@ -120,15 +120,14 @@ export class Transitions<B extends Behavior> {
     /**
      * Initiate transition of an attribute.
      *
-     * A transition of the attribute in progress ends.  Where no gradual transition follows, the change of the
-     * remaining time is reported as a change a command causes, and a remaining time of zero once no transition steps.
-     * These reports follow the commit of the owner's transaction.  Where a transition ended and the committed value
-     * changes, they also follow the report of that value, so a client never sees the end of a transition before its
-     * new value.  Where {@link applyUpdates} leaves the state to hardware feedback, the end may come first.
+     * A transition of the attribute in progress ends.  Where no gradual transition follows, and a transition of the
+     * attribute ended or the last reported remaining time is above zero, the owner's transaction reports at its
+     * conclusion: first the values of properties that no longer move, then the remaining time, zero once no transition
+     * steps.  A client therefore never sees the end before the new values, unless {@link applyUpdates} leaves the state
+     * to hardware feedback.  A transaction that throws without having written reports nothing.
      */
     start(transition: Transitions.Transition<B>) {
         const { name, owner } = transition;
-        this.#pendingEnds.delete(name);
 
         const replaced = name in this.#propertyStates;
         this.stop(name);
@@ -136,46 +135,31 @@ export class Transitions<B extends Behavior> {
         const currentValue = (owner.state as Record<string, number>)[name];
         const result = currentValue === transition.targetValue ? undefined : this.#begin(transition, currentValue);
 
-        if (name in this.#propertyStates) {
-            return result;
+        const gradual = name in this.#propertyStates;
+        if (!gradual && (replaced || this.#prevPublishedRemainingTime > 0)) {
+            this.#reportEndOnConclusion(owner.context.transaction);
         }
-
-        if (!replaced) {
-            owner.context.transaction.onFinalize(() => {
-                if (!(name in this.#propertyStates)) {
-                    this.#reportCommandEnd();
-                }
-            });
-            return result;
-        }
-
-        // The $Changed observer reports the end once the new value is reported
-        const valueBefore = this.#committedValueOf(name);
-        this.#pendingEnds.add(name);
-        owner.context.transaction.onFinalize(() => {
-            if (!this.#pendingEnds.has(name)) {
-                return;
-            }
-            if (this.#committedValueOf(name) !== valueBefore && this.#changedEvent(name) !== undefined) {
-                return;
-            }
-            this.#endPending(name);
-        });
 
         return result;
     }
 
-    /**
-     * End a transition that a command replaced without starting another one, once its new value is reported.
-     */
-    #endPending(name: string) {
-        this.#pendingEnds.delete(name);
-        this.#emitQuieterNow(name);
-        this.#reportCommandEnd();
-    }
+    #reportEndOnConclusion(transaction: Transaction) {
+        if (transaction.getParticipant(this) !== undefined) {
+            return;
+        }
 
-    #committedValueOf(name: string) {
-        return this.#endpoint.stateOf(this.#config.type.id)[name];
+        transaction.addParticipants({
+            role: this,
+            toString: () => `${this.#endpoint}#${this.#config.type.name} command end`,
+            conclusion: () => {
+                for (const name in this.#config.properties) {
+                    if (!(name in this.#propertyStates)) {
+                        this.#emitQuieterNow(name);
+                    }
+                }
+                this.#reportCommandEnd();
+            },
+        });
     }
 
     /**
@@ -473,7 +457,6 @@ export class Transitions<B extends Behavior> {
             this.#observers = undefined;
         }
         this.#instrumentedProperties = undefined;
-        this.#pendingEnds.clear();
     }
 
     /**
@@ -830,10 +813,6 @@ export class Transitions<B extends Behavior> {
             // The timer writes rounded values, so a timer step ends its own transition only after its last step
             if (context !== undefined && this.#stepContexts.has(context)) {
                 return;
-            }
-
-            if (this.#pendingEnds.has(name)) {
-                return this.#endPending(name);
             }
 
             const state = this.#propertyStates[name];

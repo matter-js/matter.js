@@ -379,7 +379,7 @@ async function setup(options?: { managedTransitionTimeHandling?: boolean }) {
     const { node, endpoint } = await initializeDimmableHueLight(options);
 
     const events = Array<{
-        kind: "hue" | "time";
+        kind: "hue" | "saturation" | "time";
         value: number | null;
         ms: Duration;
     }>();
@@ -621,6 +621,208 @@ describe("ColorControl stop", () => {
         await MockTime.yield();
 
         expect(endpoint.state.colorControl.enhancedCurrentHue).not.equals(hueBefore);
+
+        await node.close();
+    });
+
+    it("reports the new hue before the end where MoveToHue replaces an enhanced hue transition", async () => {
+        const { node, endpoint, events, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.enhancedMoveToHue({
+                enhancedHue: 40000,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 200,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await MockTime.advance(Millis(1050));
+
+        const enhancedHueReports = new Array<number>();
+        endpoint.events.colorControl.enhancedCurrentHue$Changed!.online.on(
+            value => void enhancedHueReports.push(value),
+        );
+
+        await invoke(agent =>
+            agent.colorControl.moveToHue({
+                hue: 100,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await MockTime.yield();
+
+        expect(events.slice(-2).map(({ kind, value }) => `${kind}=${value}`)).deep.equals(["hue=100", "time=0"]);
+
+        // The enhanced hue transition ended with the command, so its last value is not reported after the end
+        const reportedBeforeEnd = enhancedHueReports.length;
+        await MockTime.advance(Millis(2000));
+        expect(enhancedHueReports.length).equals(reportedBeforeEnd);
+
+        await node.close();
+    });
+
+    it("reports both new values before the end where MoveToHueAndSaturation replaces their transitions", async () => {
+        const { node, endpoint, events, invoke } = await setup();
+
+        endpoint.events.colorControl.currentSaturation$Changed.online.on(value => {
+            events.push({ kind: "saturation", value, ms: Millis(0) });
+        });
+
+        await invoke(agent =>
+            agent.colorControl.moveToHueAndSaturation({
+                hue: 200,
+                saturation: 200,
+                transitionTime: 200,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await MockTime.advance(Millis(1050));
+
+        await invoke(agent =>
+            agent.colorControl.moveToHueAndSaturation({
+                hue: 100,
+                saturation: 100,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await MockTime.yield();
+
+        const end = events.map(({ kind, value }) => `${kind}=${value}`).slice(-3);
+        expect(end.slice(-1)).deep.equals(["time=0"]);
+        expect(end.slice(0, 2).sort()).deep.equals(["hue=100", "saturation=100"]);
+
+        await node.close();
+    });
+
+    it("leaves the rate limit of a moving hue alone where a command sets the saturation at once", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        const hueReportTimes = new Array<number>();
+        endpoint.events.colorControl.currentHue$Changed.online.on(() => void hueReportTimes.push(Time.nowMs));
+
+        const moveHue = () =>
+            invoke(agent =>
+                agent.colorControl.moveToHue({
+                    hue: 200,
+                    direction: ColorControl.Direction.Up,
+                    transitionTime: 300,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+
+        await moveHue();
+        await MockTime.advance(Millis(500));
+        await moveHue();
+        await MockTime.advance(Millis(1550));
+
+        await invoke(agent =>
+            agent.colorControl.moveToSaturation({
+                saturation: 100,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await MockTime.advance(Millis(900));
+
+        expect(endpoint.behaviors.internalsOf(ColorControlServer).transitions?.stateOf("currentHue")).not.undefined;
+        for (let i = 1; i < hueReportTimes.length; i++) {
+            expect(hueReportTimes[i] - hueReportTimes[i - 1]).greaterThanOrEqual(1000);
+        }
+
+        await node.close();
+    });
+
+    it("reports the converted saturation before the end where MoveToHue ends a color temperature transition", async () => {
+        const { node, endpoint, events, invoke } = await setup();
+
+        endpoint.events.colorControl.currentSaturation$Changed.online.on(value => {
+            events.push({ kind: "saturation", value, ms: Millis(0) });
+        });
+
+        await invoke(agent =>
+            agent.colorControl.moveToColorTemperature({
+                colorTemperatureMireds: 370,
+                transitionTime: 200,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await MockTime.advance(Millis(1050));
+
+        await invoke(agent =>
+            agent.colorControl.moveToHue({
+                hue: 100,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await MockTime.yield();
+
+        const kinds = events.map(({ kind }) => kind);
+        expect(kinds.at(-1)).equals("time");
+        expect(kinds.lastIndexOf("saturation")).greaterThan(kinds.lastIndexOf("time", -2));
+        expect(events.at(-1)?.value).equals(0);
+
+        await node.close();
+    });
+
+    it("reports the end of level and hue transitions that one transaction replaces", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const state = colorLightState(true);
+        const endpoint = await node.add(ColorLightDevice, {
+            ...state,
+            levelControl: { ...state.levelControl, managedTransitionTimeHandling: true },
+        });
+
+        const events = new Array<string>();
+        endpoint.events.levelControl.remainingTime$Changed.online.on(value => void events.push(`level time=${value}`));
+        endpoint.events.colorControl.remainingTime$Changed!.online.on(value => void events.push(`color time=${value}`));
+        endpoint.events.levelControl.currentLevel$Changed.online.on(value => void events.push(`level=${value}`));
+        endpoint.events.colorControl.currentHue$Changed.online.on(value => void events.push(`hue=${value}`));
+
+        await node.online({ command: true }, async agent => {
+            const { levelControl, colorControl } = endpoint.agentFor(agent.context);
+            await levelControl.moveToLevel({ level: 1, transitionTime: 200, optionsMask: {}, optionsOverride: {} });
+            await colorControl.moveToHue({
+                hue: 200,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 200,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.advance(Millis(1050));
+
+        await node.online({ command: true }, async agent => {
+            const { levelControl, colorControl } = endpoint.agentFor(agent.context);
+            await levelControl.moveToLevel({ level: 100, transitionTime: 0, optionsMask: {}, optionsOverride: {} });
+            await colorControl.moveToHue({
+                hue: 100,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.yield();
+
+        const end = events.slice(-4);
+        expect(end.indexOf("level=100")).lessThan(end.indexOf("level time=0"));
+        expect(end.indexOf("hue=100")).lessThan(end.indexOf("color time=0"));
+        expect(end.indexOf("level=100")).greaterThanOrEqual(0);
+        expect(end.indexOf("hue=100")).greaterThanOrEqual(0);
 
         await node.close();
     });
