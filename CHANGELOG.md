@@ -9,6 +9,14 @@ The main work (all changes without a GitHub username in brackets in the below li
 	## __WORK IN PROGRESS__
 -->
 
+## __WORK IN PROGRESS__
+
+- @matter/general
+    - Feature: `Transport.OpenChannelOptions.exclusive` opens a UDP channel on a socket of its own, on a new local port; closing the channel closes the socket
+
+- @matter/protocol
+    - Fix: Fresh Sigma1 messages for an unacknowledged Sigma1 go out from a new local UDP port each, so a border router or other device that drops the flow of the shared port no longer blocks the connection until restart
+
 ## 0.18.2 (2026-12-13)
 
 - @matter/general
