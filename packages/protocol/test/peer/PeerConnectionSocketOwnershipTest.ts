@@ -19,15 +19,17 @@ import {
  * Tests for the socket-ownership cleanup contract in `PeerConnection.attemptOnce`.
  *
  * The full function is a closure inside `PeerConnection()` requiring sessions/exchanges/peer wiring,
- * so these tests validate the composable invariant that protects against leaked TCP channels:
+ * so these tests validate the composable invariant that protects against leaked channels:
  *
- * - If `pair()` succeeds, the channel is adopted by the secure session and must NOT be closed here.
+ * - If `pair()` succeeds, a TCP channel is adopted by the secure session and must NOT be closed here.
  * - If `pair()` throws, the channel must be closed (no session bound).
  * - If `pair()` throws AbortedError, the channel must still be closed.
- * - The same logic applies regardless of channel type (UDP `close()` closes only an exclusive socket, TCP needs real close).
+ * - A UDP channel is closed in every case.  `close()` releases only the reference of the attempt; a session that
+ *   adopted the channel holds its own reference to an exclusive socket (`Channel.retain`).
  *
  * Regression target: a TCP channel opened by `openSocket` but never adopted by a `SecureSession` would
- * otherwise stay registered in `TcpTransport` forever (MessageChannel.close skips TCP teardown).
+ * otherwise stay registered in `TcpTransport` forever (MessageChannel.close skips TCP teardown), and an exclusive
+ * UDP socket would stay open after the session that used it closed.
  */
 
 function mockChannel(type: ChannelType.TCP | ChannelType.UDP): Channel<Bytes> & { closed: boolean } {
@@ -62,7 +64,7 @@ function mockChannel(type: ChannelType.TCP | ChannelType.UDP): Channel<Bytes> & 
  * Mirror of the ownership pattern in `PeerConnection.attemptOnce`:
  *  - socket obtained from openSocket
  *  - flag flipped to false ONLY on successful pair()
- *  - finally closes the channel iff still owned
+ *  - finally closes the channel if still owned or if it is a UDP channel
  */
 async function runAttemptPattern(channel: Channel<Bytes>, pairOutcome: "success" | "throw" | "abort"): Promise<void> {
     let socketOwned = true;
@@ -80,7 +82,7 @@ async function runAttemptPattern(channel: Channel<Bytes>, pairOutcome: "success"
         }
         throw e;
     } finally {
-        if (socketOwned) {
+        if (socketOwned || channel.type === ChannelType.UDP) {
             await channel.close();
         }
     }
@@ -127,13 +129,13 @@ describe("PeerConnection socket ownership", () => {
     });
 
     describe("UDP", () => {
-        it("does not close on success (session adopts the channel)", async () => {
+        it("closes on success too (a session that adopted the channel retains its socket itself)", async () => {
             const channel = mockChannel(ChannelType.UDP);
             await runAttemptPattern(channel, "success");
-            expect(channel.closed).false;
+            expect(channel.closed).true;
         });
 
-        it("invokes close on failure (UdpChannel.close closes only an exclusive socket)", async () => {
+        it("closes on failure", async () => {
             const channel = mockChannel(ChannelType.UDP);
             await expect(runAttemptPattern(channel, "throw")).eventually.rejectedWith("pair failed");
             expect(channel.closed).true;
