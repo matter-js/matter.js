@@ -37,6 +37,7 @@ import {
     ServerAddressUdp,
     Time,
     Timestamp,
+    Transport,
 } from "@matter/general";
 import { SECURE_CHANNEL_PROTOCOL_ID, SecureChannelStatusCode } from "@matter/types";
 import { InitialContactSchedule } from "./InitialContactSchedule.js";
@@ -83,6 +84,10 @@ export type KickOrigin = "discover" | "connect";
  *
  * - Each address sends Sigma1 by its {@link InitialContactSchedule}: MRP retransmits one Sigma1 with a configurable
  *   max delay between messages, and after a while continues with fresh Sigma1 messages on new exchanges
+ *
+ * - Each fresh Sigma1 goes out on a UDP socket of its own (see {@link Transport.OpenChannelOptions.exclusive}), because
+ *   a border router or other device on the path can drop one UDP flow while it forwards the same messages from
+ *   another source port.  A session that a fresh Sigma1 establishes keeps that socket until the session closes
  *
  * - Starting a new attempt does not cancel previously running attempts; we thus rely on the MRP backoff of each
  *   schedule to ensure we are sending a reasonable number of packets
@@ -565,14 +570,14 @@ export async function PeerConnection(
         let socket;
         {
             using _opening = attemptLifetime.join("opening socket");
-            socket = await context.openSocket(address, addressAbort);
+            socket = await context.openSocket(address, addressAbort, { exclusive: attempt.isRefresh });
             if (socket === undefined) {
                 return;
             }
         }
 
         // MessageChannel.close skips TCP — sessions own that lifecycle. If pair fails before a session
-        // takes over we must close the channel ourselves. UDP close is a no-op so this is safe for both.
+        // takes over we must close the channel ourselves. On UDP this closes only an exclusive socket.
         let socketOwned = true;
 
         try {
@@ -685,7 +690,11 @@ export async function PeerConnection(
                 // An unacknowledged Sigma1 is the schedule moving on, not a failure: retry at once, without handleError
                 switch (attempt.fail(e)) {
                     case "switched":
-                        info(via, address, `${asError(e).message}, continuing with fresh Sigma1 messages`);
+                        info(
+                            via,
+                            address,
+                            `${asError(e).message}, continuing with fresh Sigma1 messages from new local ports`,
+                        );
                         return;
 
                     case "refreshed":
@@ -828,9 +837,13 @@ export namespace PeerConnection {
         networks: NetworkProfiles;
 
         /**
-         * Open byte channel to a specific address.
+         * Open byte channel to a specific address.  Resolves to undefined if {@link abort} fires first.
          */
-        openSocket(address: ServerAddressIp, abort: AbortSignal): Promise<Channel<Bytes> | undefined>;
+        openSocket(
+            address: ServerAddressIp,
+            abort: AbortSignal,
+            options?: OpenSocketOptions,
+        ): Promise<Channel<Bytes> | undefined>;
 
         timing: PeerTimingParameters;
 
@@ -847,6 +860,8 @@ export namespace PeerConnection {
          */
         handleError?: (error: Error) => Duration | void;
     }
+
+    export type OpenSocketOptions = Pick<Transport.OpenChannelOptions, "exclusive">;
 
     export interface Options {
         abort?: AbortSignal;

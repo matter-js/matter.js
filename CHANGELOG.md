@@ -14,6 +14,7 @@ The main work (all changes without a GitHub username in brackets in the below li
 - @matter/general
     - Fix: `deepCopy` copies an `ArrayBuffer` with its bytes instead of turning it into an empty object
     - Fix: `isDeepEqual` compares the bytes of two `ArrayBuffer`s instead of treating every pair as equal
+    - Feature: `Transport.OpenChannelOptions.exclusive` opens a UDP channel on a socket of its own, on a new local port; closing the channel closes the socket
 
 - @matter/model
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
@@ -38,6 +39,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: A peer enabled with `BdxProtocol.enablePeerForScope()` may only read files unless `allowedInitMessages` allows SendInit
     - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN
     - Fix: `BdxProtocol` runs one transfer per peer and scope and answers a second Init with RESPONDER_BUSY
+    - Fix: Fresh Sigma1 messages for an unacknowledged Sigma1 go out from a new local UDP port each, so a border router or other device that drops the flow of the shared port no longer blocks the connection until restart
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it
