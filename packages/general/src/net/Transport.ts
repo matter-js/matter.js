@@ -33,6 +33,18 @@ export namespace Transport {
     export interface OpenChannelOptions {
         /** Aborts an in-flight channel open; the transport tears down any partial state on signal. */
         abort?: AbortSignal;
+
+        /**
+         * Use a local socket that no other channel uses, on a port the operating system selects.  The messages of the
+         * channel then have a source port of their own, so routers and other devices on the path that keep state per
+         * flow (source and destination address and port) treat them as a new flow.  On Linux with
+         * `net.ipv6.fib_multipath_hash_policy=1` the new port can also select a different next hop of a multipath
+         * route.
+         *
+         * Closing the channel closes the socket.  Messages that arrive on the socket reach the listeners of the
+         * transport.  Transports where each channel already has a flow of its own (TCP) ignore this option.
+         */
+        exclusive?: boolean;
     }
 
     export interface Provider<T extends Transport = Transport> {

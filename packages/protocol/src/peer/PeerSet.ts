@@ -87,7 +87,7 @@ export class PeerSet implements ImmutableSet<Peer>, ObservableSet<Peer> {
                 return self.#exchanges;
             },
 
-            openSocket: (address, abort) => this.#openSocket(address, abort),
+            openSocket: (address, abort, options) => this.#openSocket(address, abort, options),
             closed: peer => this.#peers.delete(peer),
             join: name => this.#lifetime.join(name),
         };
@@ -271,7 +271,7 @@ export class PeerSet implements ImmutableSet<Peer>, ObservableSet<Peer> {
         this.#observers.close();
     }
 
-    async #openSocket(address: ServerAddressIp, abort: AbortSignal) {
+    async #openSocket(address: ServerAddressIp, abort: AbortSignal, options?: PeerConnection.OpenSocketOptions) {
         const channelType = "type" in address && address.type === "tcp" ? ChannelType.TCP : ChannelType.UDP;
 
         let lookupAddress: string | undefined;
@@ -295,7 +295,10 @@ export class PeerSet implements ImmutableSet<Peer>, ObservableSet<Peer> {
         // race-returns-undefined-on-abort contract that PeerConnection relies on.
         if (abort.aborted) return undefined;
         try {
-            const result = await Abort.race(abort, operationalInterface.openChannel(address, { abort }));
+            const result = await Abort.race(
+                abort,
+                operationalInterface.openChannel(address, { abort, exclusive: options?.exclusive }),
+            );
             return result === undefined ? undefined : result;
         } catch (e) {
             if (abort.aborted) return undefined;

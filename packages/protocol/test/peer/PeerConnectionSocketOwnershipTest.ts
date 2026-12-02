@@ -24,7 +24,7 @@ import {
  * - If `pair()` succeeds, the channel is adopted by the secure session and must NOT be closed here.
  * - If `pair()` throws, the channel must be closed (no session bound).
  * - If `pair()` throws AbortedError, the channel must still be closed.
- * - The same logic applies regardless of channel type (UDP `close()` is a no-op, TCP needs real close).
+ * - The same logic applies regardless of channel type (UDP `close()` closes only an exclusive socket, TCP needs real close).
  *
  * Regression target: a TCP channel opened by `openSocket` but never adopted by a `SecureSession` would
  * otherwise stay registered in `TcpTransport` forever (MessageChannel.close skips TCP teardown).
@@ -133,7 +133,7 @@ describe("PeerConnection socket ownership", () => {
             expect(channel.closed).false;
         });
 
-        it("invokes close on failure (harmless because real UdpChannel.close is a no-op)", async () => {
+        it("invokes close on failure (UdpChannel.close closes only an exclusive socket)", async () => {
             const channel = mockChannel(ChannelType.UDP);
             await expect(runAttemptPattern(channel, "throw")).eventually.rejectedWith("pair failed");
             expect(channel.closed).true;
