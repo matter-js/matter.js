@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { AbortedError } from "#MatterError.js";
 import { Channel, ChannelType, UdpNetworkChannel } from "#net/Channel.js";
 import { Network, NetworkError } from "#net/Network.js";
 import { Transport } from "#net/Transport.js";
@@ -14,15 +15,23 @@ import { UdpSocket } from "./UdpSocket.js";
 
 export class UdpTransport implements Transport {
     readonly #server: UdpSocket;
+    readonly #openExclusiveSocket?: () => Promise<UdpSocket>;
+    readonly #listeners = new Set<(channel: Channel<Bytes>, messageBytes: Bytes) => void>();
+    readonly #exclusiveSockets = new Set<UdpSocket>();
 
     static async create(network: Network, type: "udp4" | "udp6", port?: number, host?: string, netInterface?: string) {
-        return new UdpTransport(
-            await network.createUdpSocket({ listeningPort: port, type, netInterface, listeningAddress: host }),
-        );
+        const open = (listeningPort?: number) =>
+            network.createUdpSocket({ listeningPort, type, netInterface, listeningAddress: host });
+        return new UdpTransport(await open(port), () => open());
     }
 
-    constructor(server: UdpSocket) {
+    /**
+     * @param openExclusiveSocket opens a socket bound like {@link server} on a port the operating system selects, for
+     *   {@link Transport.OpenChannelOptions.exclusive}.  Without it, exclusive channels use {@link server}.
+     */
+    constructor(server: UdpSocket, openExclusiveSocket?: () => Promise<UdpSocket>) {
         this.#server = server;
+        this.#openExclusiveSocket = openExclusiveSocket;
     }
 
     protected get server() {
@@ -33,26 +42,60 @@ export class UdpTransport implements Transport {
         return this.#server.supports(type, address);
     }
 
-    async openChannel(address: ServerAddress, _options?: Transport.OpenChannelOptions) {
+    async openChannel(address: ServerAddress, options?: Transport.OpenChannelOptions) {
         if (!ServerAddress.isIp(address)) {
             throw new NetworkError(`Unsupported address type for UDP interface`);
         }
         const { ip, port } = address;
-        return Promise.resolve(new UdpChannel(this.#server, ip, port));
+        if (!options?.exclusive || this.#openExclusiveSocket === undefined) {
+            return new UdpChannel(this.#server, ip, port);
+        }
+
+        const socket = await this.#openExclusiveSocket();
+        this.#exclusiveSockets.add(socket);
+        const close = async () => {
+            if (this.#exclusiveSockets.delete(socket)) {
+                await socket.close();
+            }
+        };
+        if (options.abort?.aborted) {
+            await close();
+            throw new AbortedError(`Opening a UDP channel to ${ip}:${port} was aborted`);
+        }
+
+        // The peer replies to the port we send from, so this socket feeds the same listeners as the shared one
+        socket.onData((_netInterface, peerHost, peerPort, data) => {
+            for (const listener of this.#listeners) {
+                listener(new UdpChannel(socket, peerHost, peerPort, close), data);
+            }
+        });
+
+        return new UdpChannel(socket, ip, port, close);
     }
 
     onData(listener: (channel: Channel<Bytes>, messageBytes: Bytes) => void): Transport.Listener {
-        return this.#server.onData((_netInterface, peerHost, peerPort, data) => {
+        this.#listeners.add(listener);
+        const serverListener = this.#server.onData((_netInterface, peerHost, peerPort, data) => {
             listener(new UdpChannel(this.#server, peerHost, peerPort), data);
         });
+        return {
+            close: async () => {
+                this.#listeners.delete(listener);
+                await serverListener.close();
+            },
+        };
     }
 
     get port() {
         return this.#server.port;
     }
 
-    close() {
-        return this.#server.close();
+    async close() {
+        for (const socket of this.#exclusiveSockets) {
+            await socket.close();
+        }
+        this.#exclusiveSockets.clear();
+        await this.#server.close();
     }
 
     addMembership(address: string) {
@@ -71,12 +114,18 @@ export class UdpChannel implements UdpNetworkChannel<Bytes> {
     readonly #server: UdpSocket;
     #peerAddress: string;
     #peerPort: number;
+    readonly #close?: () => Promise<void>;
     readonly networkAddressChanged = Observable<[ServerAddressUdp]>();
 
-    constructor(server: UdpSocket, peerAddress: string, peerPort: number) {
+    /**
+     * @param close releases the socket when the channel owns it; the channel then owns {@link server} together with
+     *   every other channel that has the same {@link close}
+     */
+    constructor(server: UdpSocket, peerAddress: string, peerPort: number, close?: () => Promise<void>) {
         this.#server = server;
         this.#peerAddress = peerAddress;
         this.#peerPort = peerPort;
+        this.#close = close;
     }
 
     get maxPayloadSize() {
@@ -107,7 +156,10 @@ export class UdpChannel implements UdpNetworkChannel<Bytes> {
         this.networkAddressChanged.emit(this.networkAddress);
     }
 
+    /**
+     * Closes the socket of an exclusive channel.  Does nothing for a channel on the shared socket of the transport.
+     */
     async close() {
-        // UDP is connectionless, so nothing to do here
+        await this.#close?.();
     }
 }

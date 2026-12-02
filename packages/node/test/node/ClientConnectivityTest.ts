@@ -10,6 +10,7 @@ import { NetworkClient, ServerNode } from "#index.js";
 import {
     Bytes,
     causedBy,
+    ChannelType,
     Crypto,
     Forever,
     LogDestination,
@@ -23,6 +24,8 @@ import {
     Seconds,
     ServerAddress,
     Time,
+    TransportSet,
+    UdpTransport,
 } from "@matter/general";
 import { MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
 import {
@@ -406,6 +409,55 @@ describe("ClientConnectivityTest", () => {
             expect(transmissions.length).equals(3);
             expect(transmissions[1] - transmissions[0]).greaterThan(Seconds(2));
         }
+    });
+
+    it("sends fresh Sigma1 messages from new local ports when the path drops the flow of the shared port", async () => {
+        // *** SETUP ***
+
+        await using site = new MockSite();
+        const { controller, device } = await site.addCommissionedPair();
+        const peer1 = controller.peers.get("peer1")!;
+        const ep1 = peer1.parts.get("ep1")!;
+        await MockTime.resolve(device.stop());
+
+        (ep1.env.get(Crypto) as MockCrypto).entropic = true;
+
+        await expectUnreachable(ep1.commandsOf(OnOffClient).toggle());
+
+        const sharedTransport = controller.env.get(TransportSet).interfaceFor(ChannelType.UDP, "::");
+        if (!(sharedTransport instanceof UdpTransport)) {
+            expect.fail("Controller has no IPv6 UDP transport");
+        }
+        const sharedPort = sharedTransport.port;
+
+        // A device on the path drops every packet of the flow from the shared port to the device, for good.  Packets
+        // from any other port pass.  The IPv4 address is unreachable, so all attempts go to the same IPv6 address.
+        let droppedFromSharedPort = 0;
+        const deliveredFromPorts = new Set<number>();
+        const deviceNetwork = device.env.get(Network) as MockNetwork;
+        deviceNetwork.simulator.router.intercept((packet, route) => {
+            if (packet.destAddress === "10.10.10.2") {
+                return;
+            }
+            if (packet.kind === "udp" && packet.destPort === 5540) {
+                if (packet.sourcePort === sharedPort) {
+                    droppedFromSharedPort++;
+                    return;
+                }
+                deliveredFromPorts.add(packet.sourcePort);
+            }
+            route(packet);
+        });
+
+        // *** INVOKE ***
+
+        await MockTime.resolve(device.start());
+        await MockTime.resolve(ep1.commandsOf(OnOffClient).toggle(undefined, { connectionTimeout: Minutes(30) }));
+
+        // *** VERIFY ***
+
+        expect(droppedFromSharedPort).greaterThan(0);
+        expect(deliveredFromPorts.size).greaterThan(0);
     });
 
     it("tracks peer online status with session lifecycle", async () => {
