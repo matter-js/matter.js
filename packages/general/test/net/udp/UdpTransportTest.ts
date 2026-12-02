@@ -12,6 +12,8 @@ import {
     MockNetwork,
     NetworkSimulator,
     Time,
+    TransportClosedError,
+    UdpSocket,
     UdpSocketOptions,
     UdpTransport,
 } from "#index.js";
@@ -185,5 +187,84 @@ describe("UdpTransport", () => {
         } finally {
             await transport.close();
         }
+    });
+
+    it("keeps the socket open while a retained reference exists", async () => {
+        await using env = await setup();
+        const { network, transport } = env;
+
+        const exclusive = await transport.openChannel(
+            { type: "udp", ip: PEER_IP, port: PEER_PORT },
+            { exclusive: true },
+        );
+        const release = exclusive.retain?.();
+        expect(release).not.undefined;
+
+        await exclusive.close();
+        expect(network.openSockets).equals(2);
+        expect(transport.exclusiveSocketCount).equals(1);
+
+        release?.();
+        release?.();
+        expect(network.openSockets).equals(1);
+        expect(transport.exclusiveSocketCount).equals(0);
+    });
+
+    it("uses the shared socket beyond the limit of exclusive sockets", async () => {
+        await using env = await setup();
+        const { network, sourcePorts } = env;
+
+        const transport = new UdpTransport(
+            await network.createUdpSocket({ type: "udp6" }),
+            () => network.createUdpSocket({ type: "udp6" }),
+            2,
+        );
+        try {
+            for (let i = 0; i < 3; i++) {
+                const channel = await transport.openChannel(
+                    { type: "udp", ip: PEER_IP, port: PEER_PORT },
+                    { exclusive: true },
+                );
+                await channel.send(Bytes.fromHex("01"));
+            }
+            await Time.macrotask;
+
+            expect(transport.exclusiveSocketCount).equals(2);
+            expect(sourcePorts[2]).equals(transport.port);
+        } finally {
+            await transport.close();
+        }
+        expect(network.openSockets).equals(1);
+    });
+
+    it("closes a socket that finishes opening after the transport closed", async () => {
+        await using env = await setup();
+        const { network } = env;
+
+        let finishOpening!: (socket: UdpSocket) => void;
+        const transport = new UdpTransport(
+            await network.createUdpSocket({ type: "udp6" }),
+            () => new Promise<UdpSocket>(resolve => (finishOpening = resolve)),
+        );
+
+        const opening = transport.openChannel({ type: "udp", ip: PEER_IP, port: PEER_PORT }, { exclusive: true });
+        const closing = transport.close();
+        finishOpening(await network.createUdpSocket({ type: "udp6" }));
+
+        await expect(opening).rejectedWith(TransportClosedError);
+        await closing;
+        expect(transport.exclusiveSocketCount).equals(0);
+        expect(network.openSockets).equals(1);
+    });
+
+    it("opens no exclusive socket after the transport closed", async () => {
+        await using env = await setup();
+        const { network, transport } = env;
+
+        await transport.close();
+        await expect(
+            transport.openChannel({ type: "udp", ip: PEER_IP, port: PEER_PORT }, { exclusive: true }),
+        ).rejectedWith(TransportClosedError);
+        expect(network.openSockets).equals(0);
     });
 });
