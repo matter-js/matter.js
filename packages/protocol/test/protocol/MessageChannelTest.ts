@@ -14,10 +14,14 @@ import {
     DEFAULT_MAX_TCP_MESSAGE_SIZE,
     isIpNetworkChannel,
     MAX_UDP_MESSAGE_SIZE,
+    MockNetwork,
     MockTcpConnection,
+    NetworkSimulator,
+    Time,
     type Channel,
     Bytes,
     type ServerAddressIp,
+    UdpTransport,
 } from "@matter/general";
 
 describe("MessageChannel socket swap", () => {
@@ -90,6 +94,113 @@ describe("MessageChannel release", () => {
 
         expect(channel.networkAddressChanged.isObserved).false;
         expect(wasClosed()).true;
+    });
+});
+
+describe("MessageChannel on an exclusive UDP socket", () => {
+    const PEER = { type: "udp", ip: "fd00::2", port: 5540 } as const;
+
+    /**
+     * A transport with one exclusive channel to a peer, and a channel for a message the peer sent to that socket, as
+     * the transport hands it to the exchange manager.
+     */
+    async function setup() {
+        const simulator = new NetworkSimulator();
+        const network = new MockNetwork(simulator, "00:11:22:33:44:01", ["fd00::1"]);
+        const peerNetwork = new MockNetwork(simulator, "00:11:22:33:44:02", [PEER.ip]);
+        const peer = await peerNetwork.createUdpSocket({ type: "udp6", listeningPort: PEER.port });
+        const exclusivePorts = new Array<number>();
+        peer.onData((_netInterface, _host, port) => exclusivePorts.push(port));
+
+        const transport = await UdpTransport.create(network, "udp6");
+        const inbound = new Array<Channel<Bytes>>();
+        const listener = transport.onData(channel => inbound.push(channel));
+
+        const opened = await transport.openChannel(PEER, { exclusive: true });
+        await opened.send(Bytes.fromHex("01"));
+        await Time.macrotask;
+        await peer.send("fd00::1", exclusivePorts[0], Bytes.fromHex("02"));
+        await Time.macrotask;
+        expect(inbound.length).equals(1);
+
+        return {
+            transport,
+            opened,
+            received: inbound[0],
+            shared: await transport.openChannel(PEER),
+
+            async [Symbol.asyncDispose]() {
+                await listener.close();
+                await transport.close();
+                await peer.close();
+                await peerNetwork.close();
+                await network.close();
+            },
+        };
+    }
+
+    it("keeps the socket open while a session uses it after the attempt released it", async () => {
+        await using env = await setup();
+        const { transport, opened } = env;
+
+        const session = new ProtocolMocks.MessageChannel({ channel: opened });
+        await opened.close();
+        expect(transport.exclusiveSocketCount).equals(1);
+
+        await session.close();
+        expect(transport.exclusiveSocketCount).equals(0);
+    });
+
+    it("keeps the socket open for a second session that adopted a received channel", async () => {
+        await using env = await setup();
+        const { transport, opened, received } = env;
+
+        const outgoing = new ProtocolMocks.MessageChannel({ channel: opened, index: 1 });
+        const incoming = new ProtocolMocks.MessageChannel({ channel: received, index: 2 });
+        await opened.close();
+
+        await outgoing.close();
+        expect(transport.exclusiveSocketCount).equals(1);
+
+        await incoming.release();
+        expect(transport.exclusiveSocketCount).equals(0);
+    });
+
+    it("keeps the socket open when a failed attempt closes while a received channel is in use", async () => {
+        await using env = await setup();
+        const { transport, opened, received } = env;
+
+        const incoming = new ProtocolMocks.MessageChannel({ channel: received });
+        await opened.close();
+        expect(transport.exclusiveSocketCount).equals(1);
+
+        await incoming.close();
+        expect(transport.exclusiveSocketCount).equals(0);
+    });
+
+    it("keeps the socket open when the session swaps to another channel on the same socket", async () => {
+        await using env = await setup();
+        const { transport, opened, received } = env;
+
+        const session = new ProtocolMocks.MessageChannel({ channel: opened });
+        await opened.close();
+        session.socket = received;
+        expect(transport.exclusiveSocketCount).equals(1);
+
+        await session.close();
+        expect(transport.exclusiveSocketCount).equals(0);
+    });
+
+    it("closes the socket when the session swaps to the shared socket", async () => {
+        await using env = await setup();
+        const { transport, opened, shared } = env;
+
+        const session = new ProtocolMocks.MessageChannel({ channel: opened });
+        await opened.close();
+        session.socket = shared;
+        expect(transport.exclusiveSocketCount).equals(0);
+
+        await session.close();
     });
 });
 

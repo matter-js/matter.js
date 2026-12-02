@@ -85,9 +85,10 @@ export type KickOrigin = "discover" | "connect";
  * - Each address sends Sigma1 by its {@link InitialContactSchedule}: MRP retransmits one Sigma1 with a configurable
  *   max delay between messages, and after a while continues with fresh Sigma1 messages on new exchanges
  *
- * - Each fresh Sigma1 goes out on a UDP socket of its own (see {@link Transport.OpenChannelOptions.exclusive}), because
- *   a border router or other device on the path can drop one UDP flow while it forwards the same messages from
- *   another source port.  A session that a fresh Sigma1 establishes keeps that socket until the session closes
+ * - With {@link PeerTimingParameters.maxFreshSigma1Sockets} above 0, each fresh Sigma1 goes out on a UDP socket of its
+ *   own (see {@link Transport.OpenChannelOptions.exclusive}), because a border router or other device on the path can
+ *   drop one UDP flow while it forwards the same messages from another source port.  The attempt closes the socket
+ *   when it fails.  A session that a fresh Sigma1 establishes keeps the socket until the session closes
  *
  * - Starting a new attempt does not cancel previously running attempts; we thus rely on the MRP backoff of each
  *   schedule to ensure we are sending a reasonable number of packets
@@ -179,6 +180,9 @@ export async function PeerConnection(
 
     // End of the minimum wait from the latest BUSY on any address, on the clock of Time.nowUs
     let peerBusyUntil: Timestamp | undefined;
+
+    // Exclusive sockets that attempts of this connection hold open or are opening
+    let exclusiveSocketsInUse = 0;
 
     // Exchange "kick" driver
     const kicker = options?.kicker;
@@ -550,6 +554,19 @@ export async function PeerConnection(
     }
 
     /**
+     * Count an exclusive socket of an attempt against {@link PeerTimingParameters.maxFreshSigma1Sockets} until
+     * disposal.
+     */
+    function useExclusiveSocket(): Disposable {
+        exclusiveSocketsInUse++;
+        return {
+            [Symbol.dispose]: () => {
+                exclusiveSocketsInUse--;
+            },
+        };
+    }
+
+    /**
      * Make a single attempt to connect to a specific address.
      */
     async function attemptOnce(
@@ -567,17 +584,21 @@ export async function PeerConnection(
 
         using attempt = schedule.begin(isDelayedFallback(address));
 
+        const exclusive = attempt.isRefresh && exclusiveSocketsInUse < timing.maxFreshSigma1Sockets;
+        using _exclusiveSocket = exclusive ? useExclusiveSocket() : undefined;
+
         let socket;
         {
             using _opening = attemptLifetime.join("opening socket");
-            socket = await context.openSocket(address, addressAbort, { exclusive: attempt.isRefresh });
+            socket = await context.openSocket(address, addressAbort, { exclusive });
             if (socket === undefined) {
                 return;
             }
         }
 
         // MessageChannel.close skips TCP — sessions own that lifecycle. If pair fails before a session
-        // takes over we must close the channel ourselves. On UDP this closes only an exclusive socket.
+        // takes over we must close the channel ourselves.  A UDP channel we close in any case: a session that adopted
+        // it retains its socket itself (see Channel.retain).
         let socketOwned = true;
 
         try {
@@ -693,7 +714,7 @@ export async function PeerConnection(
                         info(
                             via,
                             address,
-                            `${asError(e).message}, continuing with fresh Sigma1 messages from new local ports`,
+                            `${asError(e).message}, continuing with fresh Sigma1 messages${timing.maxFreshSigma1Sockets > 0 ? " from new local ports" : ""}`,
                         );
                         return;
 
@@ -717,7 +738,7 @@ export async function PeerConnection(
                 }
             }
         } finally {
-            if (socketOwned) {
+            if (socketOwned || socket.type === ChannelType.UDP) {
                 try {
                     await socket.close();
                 } catch (e) {

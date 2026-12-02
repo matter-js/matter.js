@@ -41,6 +41,13 @@ export interface Channel<T> {
 
     /** Method to close the channel */
     close(): Promise<void>;
+
+    /**
+     * Keeps the resource under the channel, such as a socket that this channel does not share, open until the returned
+     * function runs.  A holder that keeps the channel beyond its opener's {@link close}, such as a session, calls this.
+     * Channels whose resource does not depend on its users do not implement it.
+     */
+    retain?(): () => void;
 }
 
 export interface IpNetworkChannel<T> extends Channel<T> {
