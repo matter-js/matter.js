@@ -21,6 +21,12 @@ export interface FetchMockResponse {
 export interface FetchMockResponseOptions {
     status?: number;
     binary?: boolean;
+
+    /** Response headers, such as `content-length`. */
+    headers?: Record<string, string>;
+
+    /** Delivers a binary body in chunks of at most this many bytes instead of one chunk. */
+    chunkSize?: number;
 }
 
 /**
@@ -153,6 +159,7 @@ export class MockFetch extends Callable<any, any> {
                     ok,
                     status,
                     statusText: ok ? "OK" : "Error",
+                    headers: new Headers(mock.options?.headers),
                     ...(mock.options?.binary
                         ? {
                               // Create a NEW ReadableStream for each fetch
@@ -162,7 +169,10 @@ export class MockFetch extends Callable<any, any> {
                                           mock.responseData instanceof Uint8Array
                                               ? mock.responseData
                                               : new Uint8Array(mock.responseData);
-                                      controller.enqueue(data);
+                                      const chunkSize = mock.options?.chunkSize ?? Math.max(data.byteLength, 1);
+                                      for (let offset = 0; offset < data.byteLength; offset += chunkSize) {
+                                          controller.enqueue(data.subarray(offset, offset + chunkSize));
+                                      }
                                       controller.close();
                                   },
                               }),

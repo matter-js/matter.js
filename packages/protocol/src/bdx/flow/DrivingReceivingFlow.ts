@@ -17,7 +17,7 @@ export class DrivingReceivingFlow extends InboundFlow {
     async transferNextChunk() {
         const { writeController } = this.stream;
 
-        const blockCounter = this.nextMessageCounter;
+        const blockCounter = this.advanceBlockCounter();
 
         // Query next block (We never Ack block from before because we are usually never sleepy)
         // Think about cases to use BlockQueryWithSkip
@@ -29,7 +29,6 @@ export class DrivingReceivingFlow extends InboundFlow {
             message: { blockCounter: dataBlockCounter, data },
         } = await this.messenger.readBlock();
         this.validateCounter(dataBlockCounter, blockCounter);
-        this.transferredBytes += data.byteLength;
         this.#lastReceived = { blockCounter: dataBlockCounter, dataLength: data.byteLength };
 
         // Write the received data chunk into the writing stream

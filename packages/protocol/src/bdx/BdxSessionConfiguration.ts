@@ -41,8 +41,10 @@ export class BdxSessionConfiguration {
         if (maxBlockSize !== undefined && (!Number.isInteger(maxBlockSize) || maxBlockSize <= 0)) {
             throw new ImplementationError(`Max block size must be a positive integer, got ${maxBlockSize}`);
         }
-        if (maxTransferSize !== undefined && maxTransferSize <= 0) {
-            throw new ImplementationError("Max transfer size must be greater than 0");
+        if (maxTransferSize !== undefined && !(Number.isFinite(maxTransferSize) && maxTransferSize > 0)) {
+            throw new ImplementationError(
+                `Max transfer size must be a finite number greater than 0, got ${maxTransferSize}`,
+            );
         }
         if (asynchronousTransferAllowed) {
             throw new ImplementationError("Asynchronous transfer is not supported");
@@ -91,7 +93,11 @@ export namespace BdxSessionConfiguration {
         /** Maximum block size to use for the session. This value is ignored if the transport only supports smaller blocks. */
         maxBlockSize?: number;
 
-        /** Maximum transfer size to use for the session. Defaults to 100MB */
+        /**
+         * Most bytes one transfer may carry, for senders and receivers.  An initiating sender refuses to send a larger
+         * blob.  A receiver refuses a larger definite length with LENGTH_TOO_LARGE, and ends a transfer without a
+         * definite length with LENGTH_TOO_LARGE once it receives more.  Defaults to {@link DEFAULT_MAX_TRANSFER_SIZE}.
+         */
         maxTransferSize?: number;
 
         /** The start offset of the data to send. When using this, you need to know what you are doing. */
@@ -101,13 +107,16 @@ export namespace BdxSessionConfiguration {
         senderMaxLength?: number;
     }
 
+    /** Default of {@link Config.maxTransferSize} in bytes: 102,400,000. */
+    export const DEFAULT_MAX_TRANSFER_SIZE = 1_024 * 100_000;
+
     export const DefaultConfig: BdxSessionConfiguration.Config = {
         preferredDriverModes: [
             Flow.DriverMode.SenderDrive, // Default if multiple is supported, so lets use this
             Flow.DriverMode.ReceiverDrive,
         ],
         asynchronousTransferAllowed: false, // Provisional, not supported
-        maxTransferSize: 1_024 * 100_000, // 100 MB, lets use that as maximum transfer filesize for now just to protect
+        maxTransferSize: DEFAULT_MAX_TRANSFER_SIZE,
     };
 
     export interface InitiatorOptions extends BdxSessionConfiguration.Config {

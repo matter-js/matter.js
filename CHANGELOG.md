@@ -12,6 +12,7 @@ The main work (all changes without a GitHub username in brackets in the below li
 ## __WORK IN PROGRESS__
 
 - @matter/general
+    - Feature: `MockFetch` responses accept `headers` and `chunkSize`
     - Fix: `deepCopy` copies an `ArrayBuffer` with its bytes instead of turning it into an empty object
     - Fix: `isDeepEqual` compares the bytes of two `ArrayBuffer`s instead of treating every pair as equal
 
@@ -27,6 +28,9 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: The OTA provider cancels a BDX transfer of a node that has no update attempt any more
     - Fix: Group keys, group endpoints, multicast policies and Groupcast auxiliary ACL entries follow committed state only
     - Fix: Removing a fabric no longer waits five seconds when a fabric-scoped attribute was already cleaned up by a reactor
+    - Adjustment: The OTA requestor state `maxDownloadSize` (default 102,400,000 bytes) limits BDX and HTTPS downloads; a BDX download over it ends without a retry; vendors set it to what the device can store
+    - Fix: The OTA requestor reports the downloaded bytes and the BDX status code of a failed BDX download in `DownloadError`, and no platform code when it has none
+    - Fix: The OTA requestor closes the BDX exchange of a failed download attempt
     - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
 
 - @matter/protocol
@@ -38,6 +42,12 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: A peer enabled with `BdxProtocol.enablePeerForScope()` may only read files unless `allowedInitMessages` allows SendInit
     - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN
     - Fix: `BdxProtocol` runs one transfer per peer and scope and answers a second Init with RESPONDER_BUSY
+    - Adjustment: BDX receivers enforce `maxTransferSize` (default 102,400,000 bytes) and refuse or end a larger transfer with LENGTH_TOO_LARGE; a `maxTransferSize` that is not a finite number greater than 0 is refused
+    - Fix: A BDX receiver rejects a Block or BlockEof beyond the agreed block size or the agreed length before writing it, and sends the peer LENGTH_MISMATCH or BAD_MESSAGE_CONTENTS
+    - Fix: A BDX responder keeps the length that a SendInit announces and holds the upload to it
+    - Fix: A BDX initiator rejects an Accept that chooses more than one transfer mode, a mode it did not propose, or a larger block size than it proposed
+    - Fix: A BDX message with a 64-bit length of 0 counts as having no definite length
+    - Fix: BDX answers a truncated BDX message with BAD_MESSAGE_CONTENTS and a BDX message of an unexpected type with UNEXPECTED_MESSAGE instead of ending the transfer without a status
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it

@@ -5,8 +5,9 @@
  */
 
 import { Bytes, DataReader, DataWriter, Endian } from "@matter/general";
-import { BdxStatusCode, BitField, BitFlag, BitmapSchema, Schema, TypeFromPartialBitSchema } from "@matter/types";
+import { BdxStatusCode, BitField, BitFlag, BitmapSchema, TypeFromPartialBitSchema } from "@matter/types";
 import { BdxError } from "../BdxError.js";
+import { BdxSchema } from "./BdxSchema.js";
 
 export const BDX_VERSION = 0;
 
@@ -104,7 +105,7 @@ export type BdxInit = {
 };
 
 /** Schema for BDX SendInit and ReceiveInit messages. */
-export class BdxInitMessageSchema extends Schema<BdxInit> {
+export class BdxInitMessageSchema extends BdxSchema<BdxInit> {
     encodeInternal(message: BdxInit) {
         this.validate(message);
         const { transferProtocol, maxBlockSize, startOffset, maxLength, fileDesignator, metaData } = message;
@@ -161,7 +162,7 @@ export class BdxInitMessageSchema extends Schema<BdxInit> {
                 ? reader.readUInt64()
                 : reader.readUInt32()
             : undefined;
-        if (maxLength === 0) {
+        if (maxLength === 0 || maxLength === 0n) {
             maxLength = undefined; // 0 also means indefinite length
         }
 
