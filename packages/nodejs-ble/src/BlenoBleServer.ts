@@ -16,19 +16,31 @@ import {
     createPromise,
 } from "@matter/general";
 import { require } from "@matter/nodejs-ble/require";
-import { BleChannel, BleError, BtpFlowError, BtpSessionHandler, MatterBle, SessionClosedError } from "@matter/protocol";
+import {
+    BleChannel,
+    BleError,
+    BtpFlowError,
+    BtpProtocolError,
+    BtpSessionHandler,
+    MatterBle,
+    SessionClosedError,
+} from "@matter/protocol";
 import type { Bleno as BlenoType } from "@stoprocent/bleno";
 import { BleOptions } from "./NodeJsBle.js";
 
 const logger = Logger.get("BlenoBleServer");
 let Bleno: BlenoType;
 
-function initializeBleno(server: BlenoBleServer, hciId?: number) {
-    // load Bleno driver with the correct device selected
-    if (hciId !== undefined) {
-        process.env.BLENO_HCI_DEVICE_ID = hciId.toString();
+function initializeBleno(server: BlenoBleServer, hciId?: number, bleno?: BlenoType) {
+    if (bleno !== undefined) {
+        Bleno = bleno;
+    } else {
+        // load Bleno driver with the correct device selected
+        if (hciId !== undefined) {
+            process.env.BLENO_HCI_DEVICE_ID = hciId.toString();
+        }
+        Bleno = require("@stoprocent/bleno");
     }
-    Bleno = require("@stoprocent/bleno");
 
     class BtpWriteCharacteristicC1 extends Bleno.Characteristic {
         constructor() {
@@ -158,13 +170,14 @@ export class BlenoBleServer extends BleChannel<Bytes> {
 
     private readonly matterBleService;
 
-    constructor(options?: BleOptions) {
+    /** @param bleno The Bleno module to use instead of loading `@stoprocent/bleno` */
+    constructor(options?: BleOptions, bleno?: BlenoType) {
         super();
 
         const { environment } = options ?? {};
         environment?.runtime.add(this);
 
-        this.matterBleService = initializeBleno(this, options?.hciId);
+        this.matterBleService = initializeBleno(this, options?.hciId, bleno);
 
         // Write Bleno into this class
         Bleno.on("stateChange", state => {
@@ -296,31 +309,38 @@ export class BlenoBleServer extends BleChannel<Bytes> {
         }
         this.btpHandshakeTimeout.stop();
 
-        this.btpSession = await BtpSessionHandler.createFromHandshakeRequest(
-            Math.min(Bleno.mtu - 3, maxValueSize),
-            new Uint8Array(this.latestHandshakePayload),
+        try {
+            this.btpSession = await BtpSessionHandler.createFromHandshakeRequest(
+                Math.min(Bleno.mtu - 3, maxValueSize),
+                new Uint8Array(this.latestHandshakePayload),
 
-            // callback to write data to characteristic C2
-            async (data: Bytes) => {
-                updateValueCallback(Buffer.from(Bytes.of(data)));
-                const { promise, resolver } = createPromise<void>();
-                this.writeConformationResolver = resolver;
+                // callback to write data to characteristic C2
+                async (data: Bytes) => {
+                    updateValueCallback(Buffer.from(Bytes.of(data)));
+                    const { promise, resolver } = createPromise<void>();
+                    this.writeConformationResolver = resolver;
 
-                return promise;
-            },
+                    return promise;
+                },
 
-            // callback to disconnect the BLE connection
-            async () => this.close(),
+                // callback to disconnect the BLE connection
+                async () => this.close(),
 
-            // callback to forward decoded and de-assembled Matter messages
-            async (data: Bytes) => {
-                if (this.onMatterMessageListener === undefined) {
-                    throw new InternalError(`No listener registered for Matter messages`);
-                }
-                this.#pushMessage(data);
-                this.onMatterMessageListener(this, data);
-            },
-        );
+                // callback to forward decoded and de-assembled Matter messages
+                async (data: Bytes) => {
+                    if (this.onMatterMessageListener === undefined) {
+                        throw new InternalError(`No listener registered for Matter messages`);
+                    }
+                    this.#pushMessage(data);
+                    this.onMatterMessageListener(this, data);
+                },
+            );
+        } catch (error) {
+            if (error instanceof BtpProtocolError) {
+                await this.close();
+            }
+            throw error;
+        }
         this.latestHandshakePayload = undefined; // BTP Session initialized, handshake payload not needed anymore
         // Forward BTP-initiated close (e.g. ack-receive timeout) to our Observable.
         this.btpSession.closed.once(() => this.emitClosed());

@@ -272,7 +272,6 @@ def load_python():
 
     test_metadata = read_yaml_file(f"{PYTHON_DIR}/test_metadata.yaml")
     manual = { test["name"]: test["reason"] for test in test_metadata["not_automated"] }
-    slow = { test["name"]: test["duration"] for test in test_metadata["slow_tests"] }
 
     matter_test_config = MatterTestConfig()
     mobly_test_config = generate_mobly_test_config(matter_test_config)
@@ -437,8 +436,6 @@ def load_python():
                 sys.stderr.write(f"Error extracting steps for {path}: {e}\n")
 
             # Integrate external metadata
-            if basename in slow:
-                props["isSlow"] = slow[basename]
             if basename in manual:
                 props["isManual"] = manual[basename]
 
