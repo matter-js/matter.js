@@ -1432,7 +1432,7 @@ export class ColorControlBaseServer extends ColorControlBase {
             previousMode === ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation &&
             mode === ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation
         ) {
-            this.state.currentHue = this.state.enhancedCurrentHue >> 8;
+            this.state.currentHue = Math.min(this.state.enhancedCurrentHue >> 8, MAX_HUE_VALUE);
         }
 
         let colorModeSet;

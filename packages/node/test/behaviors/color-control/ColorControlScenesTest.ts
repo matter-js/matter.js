@@ -315,6 +315,32 @@ describe("ColorControl scene recall", () => {
         await node.close();
     });
 
+    it("limits the hue from the highest enhanced hues to the hue maximum", async () => {
+        const { node, storeScene, recallScene } = await sceneNode();
+        const light = await node.add(ColorLoopLight, {
+            onOff: { onOff: true },
+            colorControl: {
+                ...COLOR_STATE,
+                colorMode: ColorControl.ColorMode.CurrentHueAndCurrentSaturation,
+                enhancedColorMode: ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation,
+                currentHue: 10,
+                enhancedCurrentHue: 0xfffe,
+                currentSaturation: 10,
+            },
+        });
+
+        await storeScene(light, 0, [
+            { attributeId: Attribute.currentSaturation, valueUnsigned8: 150 },
+            { attributeId: Attribute.enhancedColorMode, valueUnsigned8: 0 },
+        ]);
+        await recallScene(light);
+
+        expect(light.state.colorControl.currentHue).equals(254);
+        expect(light.state.colorControl.currentSaturation).equals(150);
+
+        await node.close();
+    });
+
     it("ignores the color of a scene in a color mode the light does not support", async () => {
         const { node, storeScene, recallScene } = await sceneNode();
         const light = await node.add(ColorTemperatureLightDevice, {
