@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { Transport, UdpTransport } from "@matter/general";
 import {
     DeepPartial,
     Duration,
@@ -132,6 +133,19 @@ export interface PeerTimingParameters {
         /** Upper bound — cooldown stops growing beyond this. */
         maximum: Duration;
     };
+
+    /**
+     * The number of UDP sockets of their own that the fresh Sigma1 attempts of one peer connection may use at the same
+     * time (see {@link Transport.OpenChannelOptions.exclusive}).  0, the default, sends every Sigma1 from the shared
+     * socket.
+     *
+     * A device on the path, for example a Thread border router, can stop forwarding one UDP flow from the controller
+     * to a node while it forwards the same messages from other source ports.  A fresh Sigma1 from a new local port
+     * then reaches the node.  An attempt closes its socket when it fails.  After an attempt connects, the session
+     * keeps the socket until the session closes.  {@link UdpTransport} also limits the number of these sockets for
+     * all peers together.
+     */
+    maxFreshSigma1Sockets: number;
 }
 
 const complete = Symbol("complete-timing-parameters");
@@ -208,5 +222,6 @@ export namespace PeerTimingParameters {
             minimum: Minutes(10),
             maximum: Hours(24),
         },
+        maxFreshSigma1Sockets: 0,
     };
 }
