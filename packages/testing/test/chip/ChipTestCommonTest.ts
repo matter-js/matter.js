@@ -4,7 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { PythonTestOutcome, skippedStepOf } from "../../src/chip/chip-test-common.js";
+import {
+    ChipCertTestSkippedError,
+    ChipCertTestUndrivenError,
+    ChipTestNoVerdictError,
+    PythonTestOutcome,
+    skippedStepOf,
+} from "../../src/chip/chip-test-common.js";
 import { TestDescriptor } from "../../src/test-descriptor.js";
 
 describe("chip-test-common", () => {
@@ -54,11 +60,37 @@ describe("chip-test-common", () => {
             expect(outcome.passed).false;
         });
 
+        it("reports no verdict for output without a pass or a skip line", () => {
+            const outcome = outcomeOf("some output", "no verdict here");
+            expect(outcome.passed).false;
+            expect(outcome.skipped).false;
+        });
+
         it("reports a pass when a pass line comes with a skip line", () => {
             const outcome = outcomeOf("INFO [Test] test_a SKIP", "Final result: PASS !");
             expect(outcome.passed).true;
             expect(outcome.skipped).false;
         });
+    });
+});
+
+describe("chip test verdict errors", () => {
+    it("names the runner, the test and the detail", () => {
+        const error = new ChipTestNoVerdictError("Yaml", "4.1", "; detail");
+        expect(error.message).equals("Yaml test 4.1 exited without error but did not indicate successful test; detail");
+        expect(error.test).equals("4.1");
+    });
+
+    it("gives each cert verdict error its own class and name", () => {
+        const skipped = new ChipCertTestSkippedError("4.1");
+        const undriven = new ChipCertTestUndrivenError("4.1");
+        expect(skipped).instanceOf(ChipCertTestSkippedError);
+        expect(skipped).not.instanceOf(ChipCertTestUndrivenError);
+        expect(skipped.name).equals("ChipCertTestSkippedError");
+        expect(skipped.message).contains("skipped itself");
+        expect(undriven).instanceOf(ChipCertTestUndrivenError);
+        expect(undriven.name).equals("ChipCertTestUndrivenError");
+        expect(undriven.message).contains("nothing drove the DUT");
     });
 });
 
