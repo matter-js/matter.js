@@ -38,6 +38,11 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: The OTA provider cancels a BDX transfer of a node that has no update attempt any more
     - Fix: Group keys, group endpoints, multicast policies and Groupcast auxiliary ACL entries follow committed state only
     - Fix: Removing a fabric no longer waits five seconds when a fabric-scoped attribute was already cleaned up by a reactor
+    - Fix: `ColorControlServer` recalls the color of a scene on lights without the EnhancedHue feature and switches to the scene's color mode
+    - Fix: `ColorControlServer` moves to a recalled xy, color temperature or enhanced hue scene over its transition time instead of a 100 times longer time
+    - Fix: `ColorControlServer` stops a running color loop when a recalled scene stores the loop as inactive
+    - Fix: `ColorControlServer` converts xy to hue and saturation correctly when the color mode changes from xy
+    - Fix: `ColorControlServer` sets EnhancedCurrentHue and CurrentHue from the current color when the color mode changes
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
