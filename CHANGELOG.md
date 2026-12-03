@@ -38,6 +38,11 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: The OTA provider cancels a BDX transfer of a node that has no update attempt any more
     - Fix: Group keys, group endpoints, multicast policies and Groupcast auxiliary ACL entries follow committed state only
     - Fix: Removing a fabric no longer waits five seconds when a fabric-scoped attribute was already cleaned up by a reactor
+    - Fix: `LevelControlServer` answers `Step` and `StepWithOnOff` with a `StepSize` of 0 with INVALID_COMMAND instead of SUCCESS
+    - Fix: `LevelControlServer` limits `CurrentLevel` to `MinLevel` and `MaxLevel` on every startup, including a retained level and after an OTA update
+    - Fix: `LevelControlServer` answers `Move` and `MoveWithOnOff` with FAILURE while `CurrentLevel` is null instead of jumping to `MinLevel` or `MaxLevel`
+    - Fix: `LevelControlServer` sets the level at once on `MoveToLevel`, `MoveToLevelWithOnOff` and scene recall with a transition time while `CurrentLevel` is null instead of answering FAILURE
+    - Fix: Level Control commands of `LevelControlServer` wait for an asynchronous `Transitions.applyUpdates` override and fail when it rejects
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
@@ -46,9 +51,11 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: `BdxProtocol.enablePeerForScope()` returns a registration whose `release()` removes it and cancels its transfer, and undefined instead of false when it refuses
     - Adjustment: `BdxProtocol.sessionStarted` is an `AsyncObservable`; the transfer waits for its listeners, and a listener that fails cancels the transfer
     - Adjustment: A peer enabled with `BdxProtocol.enablePeerForScope()` may only read files unless `allowedInitMessages` allows SendInit
+    - Adjustment: `BtpSessionHandler.createFromHandshakeRequest()` no longer closes the BLE connection when it rejects a handshake request; the caller closes it
     - Fix: A SUCCESS status for an attribute in a read or subscription report is ignored instead of delivered as an `attr-status` result
     - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN
     - Fix: `BdxProtocol` runs one transfer per peer and scope and answers a second Init with RESPONDER_BUSY
+    - Fix: `BtpSessionHandler.createAsCentral()` rejects a handshake response with window size 0 or a segment size below 6 bytes
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it

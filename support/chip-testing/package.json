@@ -48,8 +48,8 @@
         "@matter/testing": "*",
         "@types/ws": "^8.18.2",
         "chai": "^6.3.0",
-        "node-datachannel": "^0.33.6",
-        "ws": "^8.23.0"
+        "node-datachannel": "^0.33.7",
+        "ws": "^8.23.1"
     },
     "engines": {
         "node": ">=22.13.0"

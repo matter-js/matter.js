@@ -98,7 +98,7 @@ export class LevelControlBaseServer extends LevelControlBase {
     /**
      * The current level value as number.
      *
-     * Throws a StatusResponse Error when null.
+     * Throws a {@link StatusResponseError} with FAILURE when CurrentLevel is null.
      */
     get currentLevel(): number {
         if (this.state.currentLevel === null) {
@@ -137,6 +137,8 @@ export class LevelControlBaseServer extends LevelControlBase {
             this.initializeLighting();
         }
 
+        this.#limitCurrentLevelToRange();
+
         // Configure on/off feature
         if (this.features.onOff && this.agent.has(OnOffServer)) {
             this.initializeOnOff();
@@ -153,7 +155,8 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * You may override this method to replace the {@link Transitions} implementation customized for your application.
      * The provided configuration object is the default one used for Level Control transitions, but can be adjusted
-     * if needed.
+     * if needed.  Commands wait for an asynchronous {@link Transitions#applyUpdates} and hold their transaction
+     * meanwhile.
      */
     protected createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
         return new Transitions(this.endpoint, config);
@@ -203,11 +206,6 @@ export class LevelControlBaseServer extends LevelControlBase {
      * This only applies if the Level Control cluster has the "LT" feature enabled.
      */
     protected initializeLighting() {
-        if (this.state.currentLevel === 0) {
-            logger.warn(
-                `The currentLevel value of ${this.state.currentLevel} is invalid according to Matter specification. The value must not be 0.`,
-            );
-        }
         if (this.minLevel !== 1) {
             logger.warn(
                 `The minLevel value of ${this.minLevel} is invalid according to Matter specification. The value should be 1.`,
@@ -242,6 +240,28 @@ export class LevelControlBaseServer extends LevelControlBase {
             if (targetLevelValue !== currentLevelValue) {
                 this.state.currentLevel = asIntOrNull(targetLevelValue);
             }
+        }
+    }
+
+    /**
+     * Limit CurrentLevel to MinLevel and MaxLevel, the constraint in the attribute table of §1.6.6, on every startup.
+     * This also applies to a retained CurrentLevel and after an OTA reboot, where StartUpCurrentLevel is not applied.
+     * A null CurrentLevel stays null.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.6.15
+     */
+    #limitCurrentLevelToRange() {
+        const { currentLevel } = this.state;
+        if (currentLevel === null) {
+            return;
+        }
+
+        const limited = cropValueRange(currentLevel, this.minLevel, this.maxLevel);
+        if (limited !== currentLevel) {
+            logger.debug(
+                `Limiting CurrentLevel ${currentLevel} to ${limited} (MinLevel ${this.minLevel}, MaxLevel ${this.maxLevel})`,
+            );
+            this.state.currentLevel = limited;
         }
     }
 
@@ -313,10 +333,42 @@ export class LevelControlBaseServer extends LevelControlBase {
     }
 
     /**
+     * A StepSize of 0 is answered with INVALID_COMMAND before any Options processing.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.3.4
+     */
+    #assertStepSize(stepSize: number) {
+        if (stepSize === 0) {
+            throw new StatusResponseError(`Illegal step size of 0`, Status.InvalidCommand);
+        }
+    }
+
+    /**
+     * Move and Step change the level relative to CurrentLevel.  The specification defines no behavior while
+     * CurrentLevel is null, so this server answers FAILURE before Options processing.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.2.3
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.3.4
+     */
+    #assertCurrentLevelKnown(command: string) {
+        if (this.state.currentLevel === null) {
+            throw new StatusResponseError(
+                `Cannot execute ${command}: CurrentLevel is null, so there is no level to move from`,
+                Status.Failure,
+            );
+        }
+    }
+
+    /**
      * Default "MoveToLevel" implementation.
      *
      * When a transition time is not null the implementation uses a step based logic to manage the move. It also checks
      * if the level is within min/max range and sets the level accordingly.
+     *
+     * If CurrentLevel is still null after the OnOff coupling, there is no level to start a transition from, so the
+     * level is set at once and the transition time is ignored.  The specification does not define this case.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.1.1
      *
      * @param level Level to set
      * @param transitionTime transition time
@@ -346,10 +398,12 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * After checking input we use {@link moveLogic} method to set the level.
      *
-     * To replace default behavior, override {@link moveLogic} which also implements {@link moveWithOnOff}.
+     * To replace default behavior, override {@link moveLogic} which also implements {@link moveWithOnOff}.  While
+     * CurrentLevel is null this handler answers FAILURE before Options processing and does not call {@link moveLogic}.
      */
     override move({ moveMode, rate, optionsMask, optionsOverride }: LevelControl.MoveRequest): MaybePromise {
         rate = this.#assertRateValue(rate);
+        this.#assertCurrentLevelKnown("Move");
 
         const effectiveOptions = this.#calculateEffectiveOptions(optionsMask, optionsOverride);
         if (!this.#optionsAllowExecution(effectiveOptions)) {
@@ -365,10 +419,12 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * We use {@link moveLogic} method to set the level.
      *
-     * To replace default behavior, override {@link moveLogic} which also implements {@link move}.
+     * To replace default behavior, override {@link moveLogic} which also implements {@link move}.  While CurrentLevel
+     * is null this handler answers FAILURE and does not call {@link moveLogic}.
      */
     override moveWithOnOff({ moveMode, rate, optionsMask, optionsOverride }: LevelControl.MoveRequest): MaybePromise {
         rate = this.#assertRateValue(rate);
+        this.#assertCurrentLevelKnown("MoveWithOnOff");
 
         this.#invalidateScenes();
         return this.moveLogic(moveMode, rate, true, this.#calculateEffectiveOptions(optionsMask, optionsOverride));
@@ -409,7 +465,9 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * After checking options we use {@link stepLogic} to set the level.
      *
-     * To replace default beahavior, override {@link stepLogic} which also implements {@link stepWithOnOff}.
+     * To replace default behavior, override {@link stepLogic} which also implements {@link stepWithOnOff}.  A StepSize
+     * of 0 is answered with INVALID_COMMAND, and while CurrentLevel is null this handler answers FAILURE.  Both checks
+     * run before Options processing and before {@link stepLogic} is called.
      */
     override step({
         stepMode,
@@ -418,6 +476,9 @@ export class LevelControlBaseServer extends LevelControlBase {
         optionsMask,
         optionsOverride,
     }: LevelControl.StepRequest): MaybePromise {
+        this.#assertStepSize(stepSize);
+        this.#assertCurrentLevelKnown("Step");
+
         const effectiveOptions = this.#calculateEffectiveOptions(optionsMask, optionsOverride);
         if (!this.#optionsAllowExecution(effectiveOptions)) {
             return;
@@ -430,7 +491,9 @@ export class LevelControlBaseServer extends LevelControlBase {
     /**
      * Default command implementation.
      *
-     * To replace default beahavior, override {@link stepLogic} which also implements {@link step}.
+     * To replace default behavior, override {@link stepLogic} which also implements {@link step}.  A StepSize of 0 is
+     * answered with INVALID_COMMAND, and while CurrentLevel is null this handler answers FAILURE.  In both cases
+     * {@link stepLogic} is not called.
      */
     override stepWithOnOff({
         stepMode,
@@ -439,6 +502,9 @@ export class LevelControlBaseServer extends LevelControlBase {
         optionsMask,
         optionsOverride,
     }: LevelControl.StepRequest): MaybePromise {
+        this.#assertStepSize(stepSize);
+        this.#assertCurrentLevelKnown("StepWithOnOff");
+
         this.#invalidateScenes();
         return this.stepLogic(
             stepMode,
@@ -452,8 +518,10 @@ export class LevelControlBaseServer extends LevelControlBase {
     /**
      * Default step implementation.
      *
-     * When transition time is null, we move immediately to the min or max level. Otherwise we increase or decrease the
-     * level by the step size for each step.
+     * When transition time is null, the level changes at once to CurrentLevel plus or minus the step size, limited to
+     * MinLevel and MaxLevel.  Otherwise we increase or decrease the level by the step size for each step.
+     *
+     * The default command handlers never call this while CurrentLevel is null.
      *
      * @param stepMode Mode (Up/Down) of the step action
      * @param stepSize Size of the step action
@@ -522,7 +590,9 @@ export class LevelControlBaseServer extends LevelControlBase {
      * Change to a designated level.
      *
      * @param targetLevel the new level once transition completes; if omitted transition will stop at min or max value
-     * @param changePerS the move rate; 0 or nullish means transition instantly; use function to calculate rate based on current level after coupling logics
+     * @param changePerS the move rate; 0 or nullish means transition instantly.  A function computes the rate from the
+     * current level after coupling.  A rate function is not called while CurrentLevel is null; the change is then
+     * instant.
      * @param withOnOff if true follows rules for On/Off command variants
      * @param options additional options supplied by the client
      */
@@ -534,10 +604,11 @@ export class LevelControlBaseServer extends LevelControlBase {
     ): MaybePromise {
         return MaybePromise.then(this.couple(withOnOff, options, targetLevel), () => {
             if (typeof changePerS === "function") {
-                changePerS = changePerS(this.currentLevel);
+                const { currentLevel } = this.state;
+                changePerS = currentLevel === null ? undefined : changePerS(currentLevel);
             }
             const { endpoint } = this;
-            this.internal.transitions?.start({
+            return this.internal.transitions?.start({
                 name: "currentLevel",
                 owner: this,
                 changePerS,
