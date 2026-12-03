@@ -5,7 +5,7 @@
  */
 
 import { AbortedError, asError, Bytes, createPromise, MatterError, ServerAddress } from "@matter/general";
-import { BleChannel, BleDisconnectedError, BtpCodec, MatterBle } from "@matter/protocol";
+import { BleChannel, BleDisconnectedError, BtpCodec, BtpProtocolError, MatterBle } from "@matter/protocol";
 import type { Peripheral, PeripheralState, Service } from "@stoprocent/noble";
 import { EventEmitter } from "node:events";
 import type { BleScanner } from "../src/BleScanner.js";
@@ -70,7 +70,10 @@ class FakePeripheral extends EventEmitter {
         await settled;
     }
 
+    disconnects = 0;
+
     async disconnectAsync() {
+        this.disconnects++;
         if (this.disconnectHangs) {
             this.state = "disconnecting";
             return new Promise<void>(() => {});
@@ -181,10 +184,10 @@ function unwritableMatterService() {
  *
  * `onSubscribe` runs once the transport is committed to the channel but before the handshake completes.
  */
-function respondingMatterService(onSubscribe?: () => void) {
+function respondingMatterService(onSubscribe?: () => void, windowSize = 4) {
     const c2 = new EventEmitter();
     const handshakeResponse = Buffer.from(
-        Bytes.of(BtpCodec.encodeBtpHandshakeResponse({ version: 4, attMtu: 23, windowSize: 4 })),
+        Bytes.of(BtpCodec.encodeBtpHandshakeResponse({ version: 4, attMtu: 23, windowSize })),
     );
 
     return matterService({
@@ -1053,6 +1056,24 @@ describe("NobleBleCentralInterface", () => {
             expect(Bytes.toHex(peer.dataWrites[2]).endsWith(Bytes.toHex(during))).equal(true);
 
             await channel.close();
+            await central.close();
+        });
+
+        it("disconnects once per attempt and reports the reason when the peripheral rejects the BTP handshake", async () => {
+            const peripheral = new FakePeripheral(p => p.completeConnect());
+            peripheral.services = [respondingMatterService(undefined, 0)];
+            const central = centralInterfaceFor(peripheral);
+
+            const error = await central.openChannel(ADDRESS).then(
+                () => undefined,
+                (error: unknown) => (error instanceof MatterError ? error : undefined),
+            );
+
+            expect(error?.message).equals(`Failed to connect to peripheral ${PERIPHERAL_ADDRESS}`);
+            expect(error?.cause).instanceOf(BtpProtocolError);
+            // Characterization: the scanner's catch already disconnected once per failed attempt before this change
+            expect(peripheral.connectAttempts).equals(3);
+            expect(peripheral.disconnects).equals(3);
             await central.close();
         });
 

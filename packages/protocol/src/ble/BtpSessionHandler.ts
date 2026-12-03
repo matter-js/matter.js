@@ -83,7 +83,15 @@ export class BtpSessionHandler {
         return this.#stalledAfterHandshake;
     }
 
-    /** Factory method to create a new BTPSessionHandler from a received handshake request */
+    /**
+     * Creates the peripheral session from a received handshake request and writes the handshake response.
+     *
+     * Throws {@link BtpProtocolError} when the request cannot be decoded or shares no BTP version with us. The
+     * factory does not close the BLE connection on a rejection; the caller closes it.
+     *
+     * @param disconnectBleCallback Used by the session after construction to close the BLE connection
+     * @see {@link MatterSpecification.v161.Core} § 4.19.4.3
+     */
     static async createFromHandshakeRequest(
         maxDataSize: number | undefined,
         handshakeRequestPayload: Bytes,
@@ -104,7 +112,6 @@ export class BtpSessionHandler {
         // Verify handshake request and choose the highest supported version for both parties
         const version = MatterBle.BTP_SUPPORTED_VERSIONS.find(version => versions.includes(version));
         if (version === undefined) {
-            await disconnectBleCallback();
             throw new BtpProtocolError(`No supported BTP version found in ${versions}`);
         }
 
@@ -157,6 +164,13 @@ export class BtpSessionHandler {
     }
 
     /**
+     * Creates the central session from a received handshake response.
+     *
+     * Throws {@link BtpProtocolError} when the response cannot be decoded or cannot start a session (window size 0,
+     * segment size below {@link MatterBle.MINIMUM_BTP_SEGMENT_SIZE}). The factory does not close the BLE connection on
+     * a rejection; the caller closes it.
+     *
+     * @param disconnectBleCallback Used by the session after construction to close the BLE connection
      * @param requestedSegmentSize The segment size offered in our handshake request. A peripheral must not select more
      *     than we offered, so it also bounds the session; without it a peripheral that echoes an oversized value would
      *     defeat a deliberate reduction of the segment size.
@@ -179,6 +193,15 @@ export class BtpSessionHandler {
 
         const { version, attMtu: handshakeMtu, windowSize } = handshakeResponse;
         const fragmentSize = Math.min(handshakeMtu, requestedSegmentSize, MatterBle.MAXIMUM_BTP_MTU);
+
+        if (windowSize === 0) {
+            throw new BtpProtocolError("BTP handshake response has a selected window size of 0");
+        }
+        if (fragmentSize < MatterBle.MINIMUM_BTP_SEGMENT_SIZE) {
+            throw new BtpProtocolError(
+                `BTP handshake response selects segment size ${fragmentSize}, below the minimum of ${MatterBle.MINIMUM_BTP_SEGMENT_SIZE}`,
+            );
+        }
 
         return new BtpSessionHandler(
             "central",
