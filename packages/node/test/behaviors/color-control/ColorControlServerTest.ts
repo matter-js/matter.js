@@ -907,3 +907,175 @@ async function transitioningColorTemperature() {
 
     return result;
 }
+
+describe("ColorControl step timing", () => {
+    before(MockTime.enable);
+
+    async function advance(ms: number) {
+        for (let elapsed = 0; elapsed < ms; elapsed += 10) {
+            await MockTime.resolve(MockTime.advance(10), { macrotasks: true });
+        }
+    }
+
+    it("steps the hue down over the transition time", async () => {
+        const { node, endpoint, invoke } = await setup();
+        await endpoint.set({ colorControl: { currentHue: 200 } });
+
+        await invoke(agent =>
+            agent.colorControl.stepHue({
+                stepMode: ColorControl.StepMode.Down,
+                stepSize: 100,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await advance(1000);
+        expect(endpoint.state.colorControl.currentHue).within(145, 155);
+        await advance(1100);
+        expect(endpoint.state.colorControl.currentHue).equals(100);
+
+        await node.close();
+    });
+
+    it("steps the enhanced hue down over the transition time", async () => {
+        const { node, endpoint, invoke } = await setup();
+        await endpoint.set({
+            colorControl: {
+                enhancedColorMode: ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation,
+                enhancedCurrentHue: 40000,
+            },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.enhancedStepHue({
+                stepMode: ColorControl.StepMode.Down,
+                stepSize: 10000,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await advance(1000);
+        expect(endpoint.state.colorControl.enhancedCurrentHue).within(34500, 35500);
+        await advance(1100);
+        expect(endpoint.state.colorControl.enhancedCurrentHue).equals(30000);
+
+        await node.close();
+    });
+
+    it("steps the saturation down over the transition time", async () => {
+        const { node, endpoint, invoke } = await setup();
+        await endpoint.set({ colorControl: { currentSaturation: 200 } });
+
+        await invoke(agent =>
+            agent.colorControl.stepSaturation({
+                stepMode: ColorControl.StepMode.Down,
+                stepSize: 100,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await advance(1000);
+        expect(endpoint.state.colorControl.currentSaturation).within(145, 155);
+        await advance(1100);
+        expect(endpoint.state.colorControl.currentSaturation).equals(100);
+
+        await node.close();
+    });
+
+    it("steps x down and y up over the transition time", async () => {
+        const { node, endpoint, invoke } = await setup();
+        await endpoint.set({
+            colorControl: {
+                colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+                enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+                currentX: 30000,
+                currentY: 30000,
+            },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.stepColor({
+                stepX: -10000,
+                stepY: 10000,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await advance(1000);
+        expect(endpoint.state.colorControl.currentX).within(24500, 25500);
+        expect(endpoint.state.colorControl.currentY).within(34500, 35500);
+        await advance(1100);
+        expect(endpoint.state.colorControl.currentX).equals(20000);
+        expect(endpoint.state.colorControl.currentY).equals(40000);
+
+        await node.close();
+    });
+
+    it("steps the color temperature down over the transition time", async () => {
+        const { node, endpoint, invoke } = await setup();
+        await endpoint.set({
+            colorControl: {
+                colorMode: ColorControl.ColorMode.ColorTemperatureMireds,
+                enhancedColorMode: ColorControl.EnhancedColorMode.ColorTemperatureMireds,
+                colorTemperatureMireds: 300,
+            },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.stepColorTemperature({
+                stepMode: ColorControl.StepMode.Down,
+                stepSize: 100,
+                transitionTime: 20,
+                colorTemperatureMinimumMireds: 0,
+                colorTemperatureMaximumMireds: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await advance(1000);
+        expect(endpoint.state.colorControl.colorTemperatureMireds).within(245, 255);
+        await advance(1100);
+        expect(endpoint.state.colorControl.colorTemperatureMireds).equals(200);
+
+        await node.close();
+    });
+
+    it("moves the enhanced hue and saturation over the transition time", async () => {
+        const { node, endpoint, invoke } = await setup();
+        await endpoint.set({
+            colorControl: {
+                enhancedColorMode: ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation,
+                enhancedCurrentHue: 10000,
+                currentSaturation: 50,
+            },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.enhancedMoveToHueAndSaturation({
+                enhancedHue: 30000,
+                saturation: 150,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await advance(1000);
+        expect(endpoint.state.colorControl.enhancedCurrentHue).within(19500, 20500);
+        expect(endpoint.state.colorControl.currentSaturation).within(95, 105);
+        await advance(1100);
+        expect(endpoint.state.colorControl.enhancedCurrentHue).equals(30000);
+        expect(endpoint.state.colorControl.currentSaturation).equals(150);
+
+        await node.close();
+    });
+});

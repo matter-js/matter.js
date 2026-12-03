@@ -17,10 +17,12 @@ import { ServerNode } from "#node/ServerNode.js";
 import {
     AsyncObservable,
     cropValueRange,
+    type Duration,
     Identity,
     Logger,
     MaybePromise,
     Millis,
+    Seconds,
     type Transaction,
     type Timestamp,
 } from "@matter/general";
@@ -274,7 +276,7 @@ export class LevelControlBaseServer extends LevelControlBase {
         level = cropValueRange(level, this.minLevel, this.maxLevel);
 
         this.#invalidateScenes();
-        return this.moveToLevelLogic(level, transitionTime, false, effectiveOptions);
+        return this.moveToLevelLogic(level, transitionTimeOf(transitionTime), false, effectiveOptions);
     }
 
     /**
@@ -293,7 +295,7 @@ export class LevelControlBaseServer extends LevelControlBase {
         this.#invalidateScenes();
         return this.moveToLevelLogic(
             level,
-            transitionTime,
+            transitionTimeOf(transitionTime),
             true,
             this.#calculateEffectiveOptions(optionsMask, optionsOverride),
         );
@@ -315,26 +317,27 @@ export class LevelControlBaseServer extends LevelControlBase {
     /**
      * Default "MoveToLevel" implementation.
      *
-     * When a transition time is not null the implementation uses a step based logic to manage the move. It also checks
-     * if the level is within min/max range and sets the level accordingly.
+     * A null transition time takes the OnOffTransitionTime. Where that is also missing or 0 the level is set at once;
+     * otherwise the implementation uses a step based logic to manage the move. It also checks if the level is within
+     * min/max range and sets the level accordingly.
      *
      * @param level Level to set
-     * @param transitionTime transition time
+     * @param transitionTime Time of the move, or null to use OnOffTransitionTime
      * @param withOnOff true if the method is called by a "WithOnOff" command variant
      * @param options Options for the command
      */
     protected moveToLevelLogic(
         level: number,
-        transitionTime: number | null,
+        transitionTime: Duration | null,
         withOnOff: boolean,
         options: LevelControl.Options = {},
     ): MaybePromise {
-        const effectiveTransitionTime = transitionTime ?? this.state.onOffTransitionTime ?? null;
+        const effectiveTransitionTime = transitionTime ?? transitionTimeOf(this.state.onOffTransitionTime ?? null);
 
         let effectiveRate;
         if (effectiveTransitionTime) {
             // Delay the calculation of the effective rate because the coupling to OnOff might change the currentLevel
-            effectiveRate = (currentLevel: number) => ((level - currentLevel) / effectiveTransitionTime) * 10;
+            effectiveRate = (currentLevel: number) => changePerS(level - currentLevel, effectiveTransitionTime);
         }
 
         this.#invalidateScenes();
@@ -424,7 +427,7 @@ export class LevelControlBaseServer extends LevelControlBase {
         }
 
         this.#invalidateScenes();
-        return this.stepLogic(stepMode, stepSize, transitionTime, false, effectiveOptions);
+        return this.stepLogic(stepMode, stepSize, transitionTimeOf(transitionTime), false, effectiveOptions);
     }
 
     /**
@@ -443,7 +446,7 @@ export class LevelControlBaseServer extends LevelControlBase {
         return this.stepLogic(
             stepMode,
             stepSize,
-            transitionTime,
+            transitionTimeOf(transitionTime),
             true,
             this.#calculateEffectiveOptions(optionsMask, optionsOverride),
         );
@@ -457,14 +460,14 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * @param stepMode Mode (Up/Down) of the step action
      * @param stepSize Size of the step action
-     * @param transitionTime Time of the step action in 10th of a second
+     * @param transitionTime Time of the step action, or null to step as fast as possible
      * @param withOnOff true if the method is called by a *WithOnOff command
      * @param options Options for the command
      */
     protected stepLogic(
         stepMode: LevelControl.StepMode,
         stepSize: number,
-        transitionTime: number | null,
+        transitionTime: Duration | null,
         withOnOff: boolean,
         options: LevelControl.Options = {},
     ): MaybePromise {
@@ -472,7 +475,7 @@ export class LevelControlBaseServer extends LevelControlBase {
 
         let effectiveRate;
         if (transitionTime !== null) {
-            effectiveRate = (stepSize / transitionTime) * 10 * direction;
+            effectiveRate = changePerS(stepSize * direction, transitionTime);
         }
 
         return this.transition(this.currentLevel + stepSize * direction, effectiveRate, withOnOff, options);
@@ -754,7 +757,7 @@ export class LevelControlBaseServer extends LevelControlBase {
     }
 
     /** Apply Scene values when requested from ScenesManagement cluster */
-    #applySceneValues(values: Val.Struct, transitionTime: number): MaybePromise {
+    #applySceneValues(values: Val.Struct, transitionTimeMs: number): MaybePromise {
         const level = values.currentLevel;
         // If no number (including null), or already current level or outside our range, ignore
         // This is the only supported sceneable attribute in Level Control, so ignore all others for now
@@ -765,7 +768,7 @@ export class LevelControlBaseServer extends LevelControlBase {
         ) {
             return;
         }
-        return this.moveToLevelLogic(level, transitionTime / 100, false, { executeIfOff: true });
+        return this.moveToLevelLogic(level, Millis(transitionTimeMs), false, { executeIfOff: true });
     }
 
     /** Invalidate all stored scenes manually for this endpoint in the Scenesmanagement cluster because SDK behavior. */
@@ -848,7 +851,7 @@ export namespace LevelControlBaseServer {
         ): MaybePromise;
         moveToLevelLogic(
             level: number,
-            transitionTime: number | null,
+            transitionTime: Duration | null,
             withOnOff: boolean,
             options?: LevelControl.Options,
         ): MaybePromise;
@@ -861,7 +864,7 @@ export namespace LevelControlBaseServer {
         stepLogic(
             stepMode: LevelControl.StepMode,
             stepSize: number,
-            transitionTime: number | null,
+            transitionTime: Duration | null,
             withOnOff: boolean,
             options?: LevelControl.Options,
         ): MaybePromise;
@@ -874,6 +877,15 @@ export namespace LevelControlBaseServer {
 
 // Drop the features the base implementation enables internally so consumers select their own
 export class LevelControlServer extends LevelControlBaseServer.with() {}
+
+/** The duration of a transition time that a command gives in 1/10 s, or null where it gives none. */
+function transitionTimeOf(tenthsOfSecond: number | null) {
+    return tenthsOfSecond === null ? null : Millis(tenthsOfSecond * 100);
+}
+
+function changePerS(distance: number, transitionTime: Duration) {
+    return distance / Seconds.fractionalOf(transitionTime);
+}
 
 function asIntOrNull(value: number | null) {
     if (value === null) {

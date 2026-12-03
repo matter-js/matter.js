@@ -17,10 +17,13 @@ import {
     addValueWithOverflow,
     AsyncObservable,
     cropValueRange,
+    type Duration,
     ImplementationError,
+    Instant,
     Logger,
     MaybePromise,
     Millis,
+    Seconds,
     type Timestamp,
 } from "@matter/general";
 import { Val } from "@matter/protocol";
@@ -64,6 +67,15 @@ const MAX_SATURATION_VALUE = 0xfe;
 
 const MIN_CURRENT_LEVEL = 0x01;
 const MAX_CURRENT_LEVEL = 0xfe;
+
+/** The duration of a transition time that a command gives in 1/10 s. */
+function transitionTimeOf(tenthsOfSecond: number) {
+    return Millis(tenthsOfSecond * 100);
+}
+
+function changePerS(distance: number, transitionTime: Duration) {
+    return distance / Seconds.fractionalOf(transitionTime);
+}
 
 /**
  * This is the default server implementation of {@link ColorControlBehavior}.
@@ -412,7 +424,7 @@ export class ColorControlBaseServer extends ColorControlBase {
             return;
         }
         return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentHueAndCurrentSaturation), () =>
-            this.moveToHueLogic(hue, direction, transitionTime),
+            this.moveToHueLogic(hue, direction, transitionTimeOf(transitionTime)),
         );
     }
 
@@ -422,21 +434,23 @@ export class ColorControlBaseServer extends ColorControlBase {
      *
      * @param targetHue The target hue value to move to (in range of the matter hue or enhanced hue ranges)
      * @param direction The direction to move to the target hue
-     * @param transitionTime The time in 1/10 s to move to the target hue. 0 means "as fast as possible"
+     * @param transitionTime The time to move to the target hue. 0 means "as fast as possible"
      * @param isEnhancedHue If true the enhanced hue is handled, otherwise the normal hue
      * @protected
      */
     protected moveToHueLogic(
         targetHue: number,
         direction: ColorControl.Direction,
-        transitionTime: number,
+        transitionTime: Duration,
         isEnhancedHue = false,
     ): MaybePromise {
         const currentHue = isEnhancedHue ? this.state.enhancedCurrentHue : this.state.currentHue;
         const maxHue = isEnhancedHue ? MAX_ENHANCED_HUE_VALUE : MAX_HUE_VALUE;
 
-        const effectiveRate =
-            (this.#getHueDistanceByDirection(currentHue, targetHue, direction, maxHue) / transitionTime) * 10;
+        const effectiveRate = changePerS(
+            this.#getHueDistanceByDirection(currentHue, targetHue, direction, maxHue),
+            transitionTime,
+        );
         return this.#startTransition({
             name: isEnhancedHue ? "enhancedCurrentHue" : "currentHue",
             owner: this,
@@ -529,7 +543,7 @@ export class ColorControlBaseServer extends ColorControlBase {
             return;
         }
         return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentHueAndCurrentSaturation), () =>
-            this.stepHueLogic(stepMode, stepSize, transitionTime),
+            this.stepHueLogic(stepMode, stepSize, transitionTimeOf(transitionTime)),
         );
     }
 
@@ -541,21 +555,21 @@ export class ColorControlBaseServer extends ColorControlBase {
      * or decreased by the step size every transition time interval.
      * @param stepMode The step mode to move the hue up or down
      * @param stepSize The step size to move the hue up or down
-     * @param transitionTime The time in 1/10 s to move the hue. 0 means "as fast as possible"
+     * @param transitionTime The time to move the hue. 0 means "as fast as possible"
      * @param isEnhancedHue If true the enhanced hue is handled, otherwise the normal hue
      * @protected
      */
     protected stepHueLogic(
         stepMode: ColorControl.StepMode,
         stepSize: number,
-        transitionTime: number,
+        transitionTime: Duration,
         isEnhancedHue = false,
     ): MaybePromise {
         const currentHue = isEnhancedHue ? this.state.enhancedCurrentHue : this.state.currentHue;
         const maxHue = isEnhancedHue ? MAX_ENHANCED_HUE_VALUE : MAX_HUE_VALUE;
 
         const direction = stepMode === ColorControl.StepMode.Up ? 1 : -1;
-        const effectiveRate = (stepSize / transitionTime) * 10 * direction;
+        const effectiveRate = changePerS(stepSize * direction, transitionTime);
 
         const targetValue = addValueWithOverflow(currentHue, stepSize * direction, MIN_HUE_VALUE, maxHue);
 
@@ -588,7 +602,7 @@ export class ColorControlBaseServer extends ColorControlBase {
         }
         this.#invalidateScenes();
         return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentHueAndCurrentSaturation), () =>
-            this.moveToSaturationLogic(saturation, transitionTime),
+            this.moveToSaturationLogic(saturation, transitionTimeOf(transitionTime)),
         );
     }
 
@@ -598,11 +612,11 @@ export class ColorControlBaseServer extends ColorControlBase {
      * Otherwise, the method initiates a transition with the given rate.
      *
      * @param targetSaturation The target saturation value to move to
-     * @param transitionTime The time in 1/10 s to move to the target saturation. 0 means "as fast as possible"
+     * @param transitionTime The time to move to the target saturation. 0 means "as fast as possible"
      * @protected
      */
-    protected moveToSaturationLogic(targetSaturation: number, transitionTime: number): MaybePromise {
-        const effectiveRate = ((targetSaturation - this.state.currentSaturation) / transitionTime) * 10;
+    protected moveToSaturationLogic(targetSaturation: number, transitionTime: Duration): MaybePromise {
+        const effectiveRate = changePerS(targetSaturation - this.state.currentSaturation, transitionTime);
         return this.#startTransition({
             name: "currentSaturation",
             owner: this,
@@ -671,7 +685,7 @@ export class ColorControlBaseServer extends ColorControlBase {
             return;
         }
         return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentHueAndCurrentSaturation), () =>
-            this.stepSaturationLogic(stepMode, stepSize, transitionTime),
+            this.stepSaturationLogic(stepMode, stepSize, transitionTimeOf(transitionTime)),
         );
     }
 
@@ -682,17 +696,17 @@ export class ColorControlBaseServer extends ColorControlBase {
      *
      * @param stepMode The step mode to move the saturation up or down
      * @param stepSize The step size to move the saturation up or down
-     * @param transitionTime The time in 1/10 s to move the saturation. 0 means "as fast as possible"
+     * @param transitionTime The time to move the saturation. 0 means "as fast as possible"
      * @protected
      */
     protected stepSaturationLogic(
         stepMode: ColorControl.StepMode,
         stepSize: number,
-        transitionTime: number,
+        transitionTime: Duration,
     ): MaybePromise {
         const direction = stepMode === ColorControl.StepMode.Up ? 1 : -1;
 
-        const effectiveRate = (stepSize / transitionTime) * 10 * direction;
+        const effectiveRate = changePerS(stepSize * direction, transitionTime);
 
         return this.#startTransition({
             name: "currentSaturation",
@@ -723,7 +737,7 @@ export class ColorControlBaseServer extends ColorControlBase {
         }
         this.#invalidateScenes();
         return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentHueAndCurrentSaturation), () =>
-            this.moveToHueAndSaturationLogic(hue, saturation, transitionTime),
+            this.moveToHueAndSaturationLogic(hue, saturation, transitionTimeOf(transitionTime)),
         );
     }
 
@@ -736,13 +750,13 @@ export class ColorControlBaseServer extends ColorControlBase {
      *
      * @param targetHue The target hue value to move to
      * @param targetSaturation The target saturation value to move to
-     * @param transitionTime The time in 1/10 s to move to the target hue and saturation. 0 means "as fast as possible"
+     * @param transitionTime The time to move to the target hue and saturation. 0 means "as fast as possible"
      * @protected
      */
     protected moveToHueAndSaturationLogic(
         targetHue: number,
         targetSaturation: number,
-        transitionTime: number,
+        transitionTime: Duration,
     ): MaybePromise {
         return MaybePromise.then(
             this.moveToHueLogic(targetHue, ColorControl.Direction.Shortest, transitionTime, false),
@@ -770,7 +784,7 @@ export class ColorControlBaseServer extends ColorControlBase {
         }
         this.#invalidateScenes();
         return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentXAndCurrentY), () =>
-            this.moveToColorLogic(colorX, colorY, transitionTime),
+            this.moveToColorLogic(colorX, colorY, transitionTimeOf(transitionTime)),
         );
     }
 
@@ -783,22 +797,22 @@ export class ColorControlBaseServer extends ColorControlBase {
      *
      * @param targetX The target x value to move to
      * @param targetY The target y value to move to
-     * @param transitionTime The time in 1/10 s to move to the target x and y. 0 means "as fast as possible"
+     * @param transitionTime The time to move to the target x and y. 0 means "as fast as possible"
      * @protected
      */
-    protected moveToColorLogic(targetX: number, targetY: number, transitionTime: number): MaybePromise {
+    protected moveToColorLogic(targetX: number, targetY: number, transitionTime: Duration): MaybePromise {
         return MaybePromise.then(
             this.#startTransition({
                 name: "currentX",
                 owner: this,
-                changePerS: ((targetX - this.state.currentX) / transitionTime) * 10,
+                changePerS: changePerS(targetX - this.state.currentX, transitionTime),
                 targetValue: targetX,
             }),
             () =>
                 this.#startTransition({
                     name: "currentY",
                     owner: this,
-                    changePerS: ((targetY - this.state.currentY) / transitionTime) * 10,
+                    changePerS: changePerS(targetY - this.state.currentY, transitionTime),
                     targetValue: targetY,
                 }),
         );
@@ -893,7 +907,7 @@ export class ColorControlBaseServer extends ColorControlBase {
             return;
         }
         return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentXAndCurrentY), () =>
-            this.stepColorLogic(stepX, stepY, transitionTime),
+            this.stepColorLogic(stepX, stepY, transitionTimeOf(transitionTime)),
         );
     }
 
@@ -904,17 +918,17 @@ export class ColorControlBaseServer extends ColorControlBase {
      *
      * @param stepX The step size to move the x value up or down
      * @param stepY The step size to move the y value up or down
-     * @param transitionTime The time in 1/10 s to move the x and y. 0 means "as fast as possible"
+     * @param transitionTime The time to move the x and y. 0 means "as fast as possible"
      * @protected
      */
-    protected stepColorLogic(stepX: number, stepY: number, transitionTime: number): MaybePromise {
+    protected stepColorLogic(stepX: number, stepY: number, transitionTime: Duration): MaybePromise {
         return MaybePromise.then(
             () => {
                 if (stepX !== 0) {
                     return this.#startTransition({
                         name: "currentX",
                         owner: this,
-                        changePerS: (stepX / transitionTime) * 10,
+                        changePerS: changePerS(stepX, transitionTime),
                         targetValue: this.state.currentX + stepX,
                     });
                 }
@@ -924,7 +938,7 @@ export class ColorControlBaseServer extends ColorControlBase {
                     return this.#startTransition({
                         name: "currentY",
                         owner: this,
-                        changePerS: (stepY / transitionTime) * 10,
+                        changePerS: changePerS(stepY, transitionTime),
                         targetValue: this.state.currentY + stepY,
                     });
                 }
@@ -950,7 +964,7 @@ export class ColorControlBaseServer extends ColorControlBase {
             return;
         }
         return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.ColorTemperatureMireds), () =>
-            this.moveToColorTemperatureLogic(colorTemperatureMireds, transitionTime),
+            this.moveToColorTemperatureLogic(colorTemperatureMireds, transitionTimeOf(transitionTime)),
         );
     }
 
@@ -960,14 +974,14 @@ export class ColorControlBaseServer extends ColorControlBase {
      * Otherwise the method initiates a transition with the given rate.
      *
      * @param targetMireds The target color temperature value to move to
-     * @param transitionTime The time in 1/10 s to move to the target color temperature. 0 means "as fast as possible"
+     * @param transitionTime The time to move to the target color temperature. 0 means "as fast as possible"
      * @protected
      */
-    protected moveToColorTemperatureLogic(targetMireds: number, transitionTime: number): MaybePromise {
+    protected moveToColorTemperatureLogic(targetMireds: number, transitionTime: Duration): MaybePromise {
         return this.#startTransition({
             name: "colorTemperatureMireds",
             owner: this,
-            changePerS: ((targetMireds - this.state.colorTemperatureMireds) / transitionTime) * 10,
+            changePerS: changePerS(targetMireds - this.state.colorTemperatureMireds, transitionTime),
             targetValue: targetMireds,
         });
     }
@@ -993,7 +1007,7 @@ export class ColorControlBaseServer extends ColorControlBase {
         }
         return MaybePromise.then(
             this.setEnhancedColorMode(ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation),
-            () => this.moveToHueLogic(enhancedHue, direction, transitionTime, true),
+            () => this.moveToHueLogic(enhancedHue, direction, transitionTimeOf(transitionTime), true),
         );
     }
 
@@ -1045,7 +1059,7 @@ export class ColorControlBaseServer extends ColorControlBase {
         }
         return MaybePromise.then(
             this.setEnhancedColorMode(ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation),
-            () => this.stepHueLogic(stepMode, stepSize, transitionTime, true),
+            () => this.stepHueLogic(stepMode, stepSize, transitionTimeOf(transitionTime), true),
         );
     }
 
@@ -1071,7 +1085,7 @@ export class ColorControlBaseServer extends ColorControlBase {
         this.#invalidateScenes();
         return MaybePromise.then(
             this.setEnhancedColorMode(ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation),
-            () => this.moveToEnhancedHueAndSaturationLogic(enhancedHue, saturation, transitionTime),
+            () => this.moveToEnhancedHueAndSaturationLogic(enhancedHue, saturation, transitionTimeOf(transitionTime)),
         );
     }
 
@@ -1087,7 +1101,7 @@ export class ColorControlBaseServer extends ColorControlBase {
     protected moveToEnhancedHueAndSaturationLogic(
         targetEnhancedHue: number,
         targetSaturation: number,
-        transitionTime: number,
+        transitionTime: Duration,
     ): MaybePromise {
         return MaybePromise.then(
             this.moveToHueLogic(targetEnhancedHue, ColorControl.Direction.Shortest, transitionTime, true),
@@ -1352,7 +1366,7 @@ export class ColorControlBaseServer extends ColorControlBase {
             return this.stepColorTemperatureLogic(
                 stepMode,
                 stepSize,
-                transitionTime,
+                transitionTimeOf(transitionTime),
                 colorTemperatureMinimumMireds,
                 colorTemperatureMaximumMireds,
             );
@@ -1366,7 +1380,7 @@ export class ColorControlBaseServer extends ColorControlBase {
      *
      * @param stepMode Step Mode to move the color temperature up or down
      * @param stepSize Step size to move the color temperature up or down
-     * @param transitionTime Time in 1/10 s to move the color temperature. 0 means "as fast as possible"
+     * @param transitionTime Time to move the color temperature. 0 means "as fast as possible"
      * @param colorTemperatureMinimumMireds Minimum allowed color temperature value
      * @param colorTemperatureMaximumMireds Maximum allowed color temperature value
      * @protected
@@ -1374,7 +1388,7 @@ export class ColorControlBaseServer extends ColorControlBase {
     protected stepColorTemperatureLogic(
         stepMode: ColorControl.StepMode,
         stepSize: number,
-        transitionTime: number,
+        transitionTime: Duration,
         colorTemperatureMinimumMireds: number,
         colorTemperatureMaximumMireds: number,
     ): MaybePromise {
@@ -1390,7 +1404,7 @@ export class ColorControlBaseServer extends ColorControlBase {
         return this.#startTransition({
             name: "colorTemperatureMireds",
             owner: this,
-            changePerS: (stepSize / transitionTime) * 10 * direction,
+            changePerS: changePerS(stepSize * direction, transitionTime),
             targetValue,
         });
     }
@@ -1607,7 +1621,7 @@ export class ColorControlBaseServer extends ColorControlBase {
 
         logger.debug(`Synced color temperature with level: ${level}, new color temperature: ${newColorTemp}`);
 
-        return this.moveToColorTemperatureLogic(newColorTemp, 0);
+        return this.moveToColorTemperatureLogic(newColorTemp, Instant);
     }
 
     #assertRate(mode: ColorControl.MoveMode, rate: number) {
@@ -1865,7 +1879,7 @@ export class ColorControlBaseServer extends ColorControlBase {
             });
         }
 
-        const moveToSceneColor = this.#sceneColorMove(mode, values, transitionTimeMs / 100);
+        const moveToSceneColor = this.#sceneColorMove(mode, values, Millis(transitionTimeMs));
         if (moveToSceneColor === undefined) {
             logger.info(`Ignoring the color of a scene that lacks the values of color mode ${mode}`);
             return;
@@ -1882,13 +1896,11 @@ export class ColorControlBaseServer extends ColorControlBase {
 
     /**
      * The move to the color a scene stores for a color mode, or undefined where the scene lacks a value of that mode.
-     *
-     * @param transitionTime The transition time in 1/10 s
      */
     #sceneColorMove(
         mode: ColorControl.EnhancedColorMode,
         values: Val.Struct,
-        transitionTime: number,
+        transitionTime: Duration,
     ): (() => MaybePromise) | undefined {
         const { currentX, currentY, enhancedCurrentHue, currentSaturation, colorTemperatureMireds } = values;
         switch (mode) {
@@ -2019,7 +2031,7 @@ export namespace ColorControlBaseServer {
         moveToHueLogic(
             targetHue: number,
             direction: ColorControl.Direction,
-            transitionTime: number,
+            transitionTime: Duration,
             isEnhancedHue: boolean,
         ): MaybePromise;
         moveHueLogic(moveMode: ColorControl.MoveMode, rate: number, isEnhancedHue: boolean): MaybePromise;
@@ -2027,22 +2039,26 @@ export namespace ColorControlBaseServer {
         stepHueLogic(
             stepMode: ColorControl.StepMode,
             stepSize: number,
-            transitionTime: number,
+            transitionTime: Duration,
             isEnhancedHue: boolean,
         ): MaybePromise;
-        moveToSaturationLogic(targetSaturation: number, transitionTime: number): MaybePromise;
+        moveToSaturationLogic(targetSaturation: number, transitionTime: Duration): MaybePromise;
         moveSaturationLogic(moveMode: ColorControl.MoveMode, rate: number): MaybePromise;
-        stepSaturationLogic(stepMode: ColorControl.StepMode, stepSize: number, transitionTime: number): MaybePromise;
-        moveToHueAndSaturationLogic(targetHue: number, targetSaturation: number, transitionTime: number): MaybePromise;
-        moveToColorLogic(targetX: number, targetY: number, transitionTime: number): MaybePromise;
+        stepSaturationLogic(stepMode: ColorControl.StepMode, stepSize: number, transitionTime: Duration): MaybePromise;
+        moveToHueAndSaturationLogic(
+            targetHue: number,
+            targetSaturation: number,
+            transitionTime: Duration,
+        ): MaybePromise;
+        moveToColorLogic(targetX: number, targetY: number, transitionTime: Duration): MaybePromise;
         stopAllColorMovement(): MaybePromise;
         moveColorLogic(rateX: number, rateY: number): MaybePromise;
-        stepColorLogic(stepX: number, stepY: number, transitionTime: number): MaybePromise;
-        moveToColorTemperatureLogic(targetMireds: number, transitionTime: number): MaybePromise;
+        stepColorLogic(stepX: number, stepY: number, transitionTime: Duration): MaybePromise;
+        moveToColorTemperatureLogic(targetMireds: number, transitionTime: Duration): MaybePromise;
         moveToEnhancedHueAndSaturationLogic(
             targetEnhancedHue: number,
             targetSaturation: number,
-            transitionTime: number,
+            transitionTime: Duration,
         ): MaybePromise;
         stopColorLoopLogic(): MaybePromise;
         startColorLoopLogic(startHue: number): MaybePromise;
@@ -2056,7 +2072,7 @@ export namespace ColorControlBaseServer {
         stepColorTemperatureLogic(
             stepMode: ColorControl.StepMode,
             stepSize: number,
-            transitionTime: number,
+            transitionTime: Duration,
             colorTemperatureMinimumMireds: number,
             colorTemperatureMaximumMireds: number,
         ): MaybePromise;
