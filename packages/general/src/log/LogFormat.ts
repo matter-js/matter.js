@@ -93,7 +93,8 @@ export namespace LogFormat {
      * One key can have a different type in each message.  A key that occurs more than once with different values in
      * one message is left out of `attributes`.  `message` still shows each value.
      *
-     * A value that is not a log message is formatted as {@link PLAIN} text.
+     * A value without the message presentation of {@link Diagnostic.message} is formatted as {@link PLAIN} text, also
+     * when it proxies to a message through {@link Diagnostic.value}.
      */
     export const JSON_LINES = "json";
 
@@ -259,8 +260,11 @@ function attributeValue(value: unknown, text: string) {
 const CONFLICT = Symbol("conflicting attribute");
 
 LogFormat.formats.json = function json(diagnostic: unknown, indents = 0) {
+    if (!isObject(diagnostic) || Diagnostic.presentationOf(diagnostic) !== Diagnostic.Presentation.Message) {
+        return LogFormat.formats.plain(diagnostic, indents);
+    }
     const messageValue = valueFor(diagnostic);
-    if (presentationFor(diagnostic) !== "message" || typeof messageValue !== "object" || messageValue === null) {
+    if (!isObject(messageValue)) {
         return LogFormat.formats.plain(diagnostic, indents);
     }
     const { now, level, facility, values, origin } = Diagnostic.message(messageValue);

@@ -838,6 +838,36 @@ describe("Logger", () => {
             expect(LogFormat.format(["pre", nested], LogFormat.JSON_LINES)).equal(`pre ${LogFormat.format(nested)}`);
         });
 
+        it("evaluates a value that is not a message as often as the plain format", () => {
+            let count = 0;
+            const value = {
+                get [Diagnostic.value]() {
+                    return ++count;
+                },
+            };
+            const plain = LogFormat.format(value);
+            const plainCount = count;
+            count = 0;
+            expect(LogFormat.format(value, LogFormat.JSON_LINES)).equals(plain);
+            expect(count).equals(plainCount);
+        });
+
+        it("writes a record for a message wrapped in a message presentation", () => {
+            const wrapped = Diagnostic(Diagnostic.Presentation.Message, {
+                now: new Date("2026-12-03T10:00:00.000Z"),
+                level: LogLevel.WARN,
+                facility: "Wrapped",
+                values: ["hello", Diagnostic.dict({ a: 1 })],
+            });
+            expect(JSON.parse(LogFormat.formats.json(wrapped))).deep.equals({
+                time: "2026-12-03T10:00:00.000Z",
+                level: "warn",
+                facility: "Wrapped",
+                message: "hello a: 1",
+                attributes: { a: 1 },
+            });
+        });
+
         it("is reported by Logger.format after it is set by name", () => {
             const { format: originalDefault } = LogDestination.defaults;
             const originals = Object.entries(Logger.destinations).map(([name, { format }]) => [name, format] as const);
