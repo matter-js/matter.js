@@ -136,6 +136,75 @@ describe("LevelControlServer", () => {
         expect(events.reduce((total, { ms }) => total + ms, 0)).equals(4000);
     });
 
+    it("takes the OnOffTransitionTime where the command gives no transition time", async () => {
+        const { node, endpoint, events, complete } = await setup();
+
+        await endpoint.set({ levelControl: { currentLevel: 1, onOffTransitionTime: 20 }, onOff: { onOff: true } });
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                level: 128,
+                transitionTime: null,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+
+        await MockTime.resolve(complete, { stepMs: 10 });
+
+        expect(endpoint.state.levelControl.currentLevel).equals(128);
+
+        await node.close();
+
+        expect(events.reduce((total, { ms }) => total + ms, 0)).equals(2000);
+    });
+
+    it("steps down over the transition time", async () => {
+        const { node, endpoint } = await setup();
+
+        await endpoint.set({ levelControl: { currentLevel: 200 }, onOff: { onOff: true } });
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.step({
+                stepMode: LevelControl.StepMode.Down,
+                stepSize: 100,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+
+        await advance(1000);
+        expect(endpoint.state.levelControl.currentLevel).within(145, 155);
+        await advance(1100);
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+
+        await node.close();
+    });
+
+    it("steps up with OnOff over the transition time", async () => {
+        const { node, endpoint } = await setup();
+
+        await endpoint.set({ levelControl: { currentLevel: 100 }, onOff: { onOff: true } });
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.stepWithOnOff({
+                stepMode: LevelControl.StepMode.Up,
+                stepSize: 50,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+
+        await advance(1000);
+        expect(endpoint.state.levelControl.currentLevel).within(120, 130);
+        await advance(1100);
+        expect(endpoint.state.levelControl.currentLevel).equals(150);
+
+        await node.close();
+    });
+
     it("ends a move at its exact time where the time is no multiple of the step interval", async () => {
         const { node, endpoint } = await setup();
 
@@ -516,6 +585,12 @@ async function transitioningWhileOff(onLevel: number | null = null) {
     expect(endpoint.state.levelControl.remainingTime).greaterThan(0);
 
     return { node, endpoint };
+}
+
+async function advance(ms: number) {
+    for (let elapsed = 0; elapsed < ms; elapsed += 10) {
+        await MockTime.resolve(MockTime.advance(Millis(10)), { macrotasks: true });
+    }
 }
 
 async function setup() {
