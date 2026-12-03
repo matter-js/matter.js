@@ -69,34 +69,64 @@ export abstract class InboundFlow extends Flow {
         await this.messenger.sendBlockAckEof({ blockCounter }, this.#lastDataLength);
     }
 
+    /**
+     * Validates a received Block or BlockEof and writes its data into the stream.  Returns true for the BlockEof.
+     *
+     * Every check runs before the data reaches the stream, so none of the data of an invalid block is written.
+     *
+     * @see {@link MatterSpecification.v161.Core} § 11.22.6.4
+     * @see {@link MatterSpecification.v161.Core} § 11.22.6.5
+     */
     protected writeDataChunk(
         writeController: ReadableStreamDefaultController<Bytes>,
         data: Bytes,
         messageType: BdxMessageType,
     ) {
-        // Enqueue the received data chunk into the writing stream
-        writeController.enqueue(data);
-        this.#lastDataLength = data.byteLength;
-        if (this.bytesLeft !== undefined) {
-            this.bytesLeft -= data.byteLength;
+        const { blockSize, maxTransferSize } = this.transferParameters;
+        const { byteLength } = data;
+        if (byteLength === 0 && messageType === BdxMessageType.Block) {
+            throw new BdxError("Received Block without data", BdxStatusCode.BadMessageContent);
+        }
+        if (byteLength > blockSize) {
+            throw new BdxError(
+                `Received ${BdxMessageType[messageType]} with ${byteLength}bytes, more than the negotiated max block size of ${blockSize}bytes`,
+                BdxStatusCode.BadMessageContent,
+            );
         }
 
-        let done = false;
-
-        // Last block received
-        if (messageType === BdxMessageType.BlockEof) {
-            if (this.bytesLeft !== undefined && this.bytesLeft !== 0) {
+        const { bytesLeft } = this;
+        if (bytesLeft !== undefined) {
+            if (byteLength > bytesLeft) {
                 throw new BdxError(
-                    `Received BlockEof with ${this.bytesLeft}bytes left, but no more data available`,
-                    this.bytesLeft > 0 ? BdxStatusCode.LengthTooShort : BdxStatusCode.LengthTooLarge,
+                    `Received ${BdxMessageType[messageType]} with ${byteLength}bytes, but only ${bytesLeft}bytes of the definite length are left`,
+                    BdxStatusCode.LengthMismatch,
                 );
             }
-
-            done = true;
-            writeController.close();
+            if (messageType === BdxMessageType.BlockEof && byteLength !== bytesLeft) {
+                throw new BdxError(
+                    `Received BlockEof with ${byteLength}bytes, but ${bytesLeft}bytes of the definite length are left`,
+                    BdxStatusCode.LengthMismatch,
+                );
+            }
+        } else if (maxTransferSize !== undefined && this.transferredBytes + byteLength > maxTransferSize) {
+            throw new BdxError(
+                `Received data exceeds the maximum transfer size of ${maxTransferSize}bytes`,
+                BdxStatusCode.LengthTooLarge,
+            );
         }
 
-        return done;
+        writeController.enqueue(data);
+        if (bytesLeft !== undefined) {
+            this.bytesLeft = bytesLeft - byteLength;
+        }
+        this.transferredBytes += byteLength;
+        this.#lastDataLength = byteLength;
+
+        if (messageType === BdxMessageType.BlockEof) {
+            writeController.close();
+            return true;
+        }
+        return false;
     }
 
     override async close(error?: unknown) {

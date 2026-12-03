@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { ImplementationError } from "../MatterError.js";
 import { Callable } from "./Function.js";
 
 /**
@@ -21,6 +22,12 @@ export interface FetchMockResponse {
 export interface FetchMockResponseOptions {
     status?: number;
     binary?: boolean;
+
+    /** Response headers, such as `content-length`. */
+    headers?: Record<string, string>;
+
+    /** Delivers a binary body in chunks of at most this many bytes instead of one chunk; a positive integer. */
+    chunkSize?: number;
 }
 
 /**
@@ -68,6 +75,10 @@ export class MockFetch extends Callable<any, any> {
      * @param options - Optional configuration for status code and binary responses
      */
     addResponse(urlPattern: string | RegExp, responseData: any, options?: FetchMockResponseOptions) {
+        const chunkSize = options?.chunkSize;
+        if (chunkSize !== undefined && !(Number.isInteger(chunkSize) && chunkSize > 0)) {
+            throw new ImplementationError(`MockFetch chunkSize must be a positive integer, got ${chunkSize}`);
+        }
         this.responses.push({
             url: urlPattern,
             responseData,
@@ -153,6 +164,7 @@ export class MockFetch extends Callable<any, any> {
                     ok,
                     status,
                     statusText: ok ? "OK" : "Error",
+                    headers: new Headers(mock.options?.headers),
                     ...(mock.options?.binary
                         ? {
                               // Create a NEW ReadableStream for each fetch
@@ -162,7 +174,10 @@ export class MockFetch extends Callable<any, any> {
                                           mock.responseData instanceof Uint8Array
                                               ? mock.responseData
                                               : new Uint8Array(mock.responseData);
-                                      controller.enqueue(data);
+                                      const chunkSize = mock.options?.chunkSize ?? Math.max(data.byteLength, 1);
+                                      for (let offset = 0; offset < data.byteLength; offset += chunkSize) {
+                                          controller.enqueue(data.subarray(offset, offset + chunkSize));
+                                      }
                                       controller.close();
                                   },
                               }),

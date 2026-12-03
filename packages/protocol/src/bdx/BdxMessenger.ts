@@ -17,7 +17,6 @@ import {
     InternalError,
     Logger,
     Minutes,
-    UnexpectedDataError,
 } from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxMessageType, BdxStatusCode, GeneralStatusCode, SecureMessageType } from "@matter/types";
 import { BdxError, BdxStatusResponseError } from "./BdxError.js";
@@ -110,7 +109,7 @@ export class BdxMessenger {
     /**
      * Waits for the next message and returns it.
      * A List of allowed expected message types can be provided.
-     * If the message type is not in the list, an error will be thrown.
+     * If the message type is not in the list, a {@link BdxError} with UNEXPECTED_MESSAGE is thrown.
      */
     async nextMessage(
         expectedMessageTypes: BdxMessageType[],
@@ -138,10 +137,12 @@ export class BdxMessenger {
         this.throwIfErrorStatusReport(message, expectedMessageInfo);
         // A queued message ends the wait before the abort is seen; a peer's error status still wins
         this.#throwIfCancelled();
-        if (!expectedMessageTypes.includes(messageType))
-            throw new UnexpectedDataError(
+        if (!expectedMessageTypes.includes(messageType)) {
+            throw new BdxError(
                 `Received unexpected message type: ${BdxMessageType[messageType] ?? "unknown"}#${messageType}, expected: ${expectedMessageInfo}`,
+                BdxStatusCode.UnexpectedMessage,
             );
+        }
 
         return BdxMessage.decode(messageType, message.payload);
     }
@@ -246,12 +247,7 @@ export class BdxMessenger {
 
     /** Read the next Block message, accepts Block and BlockEof messages. Returns the decoded message and it's type. */
     async readBlock(): Promise<BdxMessage<BdxMessageType.Block | BdxMessageType.BlockEof>> {
-        const block = await this.nextMessage([BdxMessageType.Block, BdxMessageType.BlockEof]);
-        if (BdxMessage.is(block, BdxMessageType.Block) && block.message.data.byteLength === 0) {
-            // a Block message must not have empty data
-            throw new BdxError("Received empty data in Block message", BdxStatusCode.BadMessageContent);
-        }
-        return block;
+        return this.nextMessage([BdxMessageType.Block, BdxMessageType.BlockEof]);
     }
 
     /**
