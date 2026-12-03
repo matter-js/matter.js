@@ -84,6 +84,7 @@ function isCommandEnd(participant: Transaction.Participant): participant is Comm
 export class Transitions<B extends Behavior> {
     #endpoint: Endpoint;
     #timer?: Timer;
+    #nextStepAt = 0;
     #config: Transitions.Configuration<B>;
     #outstandingTick?: MaybePromise<void>;
     #staticRemainingTime = 0;
@@ -372,15 +373,44 @@ export class Transitions<B extends Behavior> {
      * The default implementation starts a timer to drive transitions over time.
      */
     protected transitionGradually(_attr: Transitions.PropertyState<B>) {
-        if (this.#timer === undefined) {
-            this.#timer = Time.getPeriodicTimer(
-                `transition-${this.#endpoint}-${this.#config.type.name}`,
-                this.#config.stepInterval ?? Transitions.DEFAULT_STEP_INTERVAL,
-                this.#step.bind(this),
-            );
-
-            this.#timer.start();
+        // Restarting a timer that is due sooner would delay the steps of the transitions already running
+        const delay = this.#nextStepDelay();
+        if (this.#timer === undefined || this.#nextStepAt > Time.nowMs + delay) {
+            this.#scheduleStep(delay);
         }
+    }
+
+    /**
+     * Start the timer for the next step.
+     *
+     * The next step comes one step interval later, or earlier where a transition reaches its target before then, so the
+     * last step of a transition lands at the end of its transition time instead of on the next interval.
+     */
+    #scheduleStep(delay = this.#nextStepDelay()) {
+        this.#stopTimer();
+        this.#nextStepAt = Time.nowMs + delay;
+        this.#timer = Time.getTimer(
+            `transition-${this.#endpoint}-${this.#config.type.name}`,
+            delay,
+            this.#step.bind(this),
+        );
+        this.#timer.start();
+    }
+
+    #nextStepDelay() {
+        const now = Time.nowMs;
+        let delay = Millis(this.#config.stepInterval ?? Transitions.DEFAULT_STEP_INTERVAL);
+        for (const state of this) {
+            const distanceLeft = this.#determineDistanceLeft(state);
+            if (distanceLeft === undefined) {
+                continue;
+            }
+            const untilTarget = Math.ceil(Math.abs(distanceLeft / state.changePerMs) - (now - state.prevStepAt));
+            if (untilTarget > 0) {
+                delay = Millis(Math.min(delay, untilTarget));
+            }
+        }
+        return delay;
     }
 
     /**
@@ -730,7 +760,9 @@ export class Transitions<B extends Behavior> {
     }
 
     #step() {
-        // Skip steps when callbacks overrun the tick interval
+        this.#scheduleStep();
+
+        // Skip steps when callbacks overrun the step interval
         if (this.#outstandingTick) {
             return;
         }
@@ -919,9 +951,9 @@ export namespace Transitions {
         readonly externalTimeUnit?: Duration;
 
         /**
-         * The internal tick rate for transitions.
+         * The longest time between two steps of a transition.
          *
-         * This is the smallest time increment between value adjustments.
+         * A step also comes at the end time of each transition, so two steps can be closer together than this.
          *
          * Defaults to {@link DEFAULT_STEP_INTERVAL}.
          */

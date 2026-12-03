@@ -130,6 +130,33 @@ describe("LevelControlServer", () => {
         expect(events.reduce((total, { ms }) => total + ms, 0)).equals(4000);
     });
 
+    it("ends a move at its exact time where the time is no multiple of the step interval", async () => {
+        const { node, endpoint } = await setup();
+
+        await endpoint.set({ levelControl: { currentLevel: 1 }, onOff: { onOff: true } });
+
+        // 253 levels at 100 levels per second take 2530 ms
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.move({
+                moveMode: LevelControl.MoveMode.Up,
+                rate: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+
+        for (let elapsed = 0; elapsed < 2520; elapsed += 10) {
+            await MockTime.resolve(MockTime.advance(Millis(10)), { macrotasks: true });
+        }
+        await MockTime.resolve(MockTime.advance(Millis(9)), { macrotasks: true });
+        expect(endpoint.state.levelControl.currentLevel).lessThan(254);
+
+        await MockTime.resolve(MockTime.advance(Millis(1)), { macrotasks: true });
+        expect(endpoint.state.levelControl.currentLevel).equals(254);
+
+        await node.close();
+    });
+
     it("ends a running transition on a command to the level the state holds", async () => {
         const { node, endpoint, events } = await setup();
 

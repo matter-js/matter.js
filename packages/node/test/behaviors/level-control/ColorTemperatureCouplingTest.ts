@@ -35,6 +35,13 @@ async function coupledLight(options: LevelControl.Options, managedTransitionTime
     return { node, endpoint };
 }
 
+/** Advance in small increments, so each transition step completes before the next one is due, as it does in real time. */
+async function advance(ms: number) {
+    for (let elapsed = 0; elapsed < ms; elapsed += 10) {
+        await MockTime.resolve(MockTime.advance(Math.min(10, ms - elapsed)), { macrotasks: true });
+    }
+}
+
 const REQUEST = { level: 1, transitionTime: null, optionsMask: {}, optionsOverride: {} };
 
 /** What the coupling produces at the minimum level, which is the physical maximum in mireds. */
@@ -124,13 +131,13 @@ describe("LevelControl color temperature coupling", () => {
             });
         });
 
-        await MockTime.resolve(MockTime.advance(1000), { macrotasks: true });
+        await advance(1000);
 
         const midTransition = endpoint.state.colorControl.colorTemperatureMireds!;
         expect(midTransition).greaterThan(MIREDS_AT_MAX_LEVEL);
         expect(midTransition).lessThan(MIREDS_AT_MIN_LEVEL);
 
-        await MockTime.resolve(MockTime.advance(3000), { macrotasks: true });
+        await advance(3000);
 
         expect(endpoint.state.levelControl.currentLevel).equals(1);
         expect(endpoint.state.colorControl.colorTemperatureMireds).equals(MIREDS_AT_MIN_LEVEL);
@@ -152,7 +159,7 @@ describe("LevelControl color temperature coupling", () => {
                 optionsOverride: {},
             });
         });
-        await MockTime.resolve(MockTime.advance(4000), { macrotasks: true });
+        await advance(4000);
 
         expect(endpoint.state.colorControl.colorTemperatureMireds).equals(MIREDS_AT_MIN_LEVEL);
 
@@ -184,7 +191,7 @@ describe("LevelControl color temperature coupling", () => {
                 optionsOverride: {},
             });
         });
-        await MockTime.resolve(MockTime.advance(4000), { macrotasks: true });
+        await advance(4000);
 
         const levelEnd = levelReports[levelReports.length - 1];
         expect(levelEnd.value).equals(1);
@@ -204,7 +211,7 @@ describe("LevelControl color temperature coupling", () => {
                 optionsOverride: {},
             });
         });
-        await MockTime.resolve(MockTime.advance(1550), { macrotasks: true });
+        await advance(1550);
 
         const miredsReports = new Array<number | null>();
         endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(value => void miredsReports.push(value));
@@ -227,7 +234,7 @@ describe("LevelControl color temperature coupling", () => {
                 .agentFor(agent.context)
                 .levelControl.moveToLevel({ ...REQUEST, level: 1, transitionTime: 50 });
         });
-        await MockTime.resolve(MockTime.advance(1050), { macrotasks: true });
+        await advance(1050);
 
         const reportTimes = new Array<number>();
         endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(() => void reportTimes.push(Time.nowMs));
@@ -248,7 +255,7 @@ describe("LevelControl color temperature coupling", () => {
                 optionsOverride: { coupleColorTempToLevel: false },
             });
         });
-        await MockTime.resolve(MockTime.advance(4000), { macrotasks: true });
+        await advance(4000);
 
         expect(endpoint.state.levelControl.currentLevel).equals(128);
         expect(endpoint.state.colorControl.colorTemperatureMireds).equals(MIREDS_AT_MIN_LEVEL);
@@ -268,7 +275,7 @@ describe("LevelControl color temperature coupling", () => {
                 .agentFor(agent.context)
                 .levelControl.moveToLevel({ ...REQUEST, level: 1, transitionTime: 50 });
         });
-        await MockTime.resolve(MockTime.advance(1050), { macrotasks: true });
+        await advance(1050);
 
         const miredsReports = new Array<number | null>();
         endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(value => void miredsReports.push(value));
@@ -324,7 +331,7 @@ describe("LevelControl color temperature coupling", () => {
                 optionsOverride: {},
             });
         });
-        await MockTime.resolve(MockTime.advance(4000), { macrotasks: true });
+        await advance(4000);
 
         const levelEnd = levelReports[levelReports.length - 1];
         expect(levelEnd.value).equals(1);
@@ -346,9 +353,9 @@ describe("LevelControl color temperature coupling", () => {
                     .agentFor(agent.context)
                     .levelControl.moveToLevel({ ...REQUEST, level, transitionTime: 10 });
             });
-            await MockTime.resolve(MockTime.advance(200), { macrotasks: true });
+            await advance(200);
         }
-        await MockTime.resolve(MockTime.advance(2000), { macrotasks: true });
+        await advance(2000);
 
         expect(reportTimes.length).greaterThan(2);
         for (let i = 1; i < reportTimes.length - 1; i++) {
@@ -373,10 +380,10 @@ describe("LevelControl color temperature coupling", () => {
                 optionsOverride: {},
             });
         });
-        await MockTime.resolve(MockTime.advance(1950), { macrotasks: true });
+        await advance(1950);
 
         endpoint.behaviors.internalsOf(ColorControlServer).transitions?.reportNow("colorTemperatureMireds");
-        await MockTime.resolve(MockTime.advance(3000), { macrotasks: true });
+        await advance(3000);
 
         expect(endpoint.state.colorControl.colorTemperatureMireds).equals(MIREDS_AT_MAX_LEVEL);
         expect(reportTimes.length).greaterThan(2);

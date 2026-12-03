@@ -334,6 +334,39 @@ describe("ColorControl hue move", () => {
     it("moves hue upwards past the maximum", async () => {
         expect(await hueAfterMove(254, ColorControl.MoveMode.Up)).lessThan(50);
     });
+
+    it("keeps moving hue while saturation commands arrive faster than the step interval", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        await endpoint.set({ colorControl: { currentHue: 0 } });
+        await invoke(agent =>
+            agent.colorControl.moveHue({
+                moveMode: ColorControl.MoveMode.Up,
+                rate: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        for (let saturation = 10; saturation <= 100; saturation += 10) {
+            await invoke(agent =>
+                agent.colorControl.moveToSaturation({
+                    saturation,
+                    transitionTime: 10,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+            for (let elapsed = 0; elapsed < 50; elapsed += 10) {
+                await MockTime.resolve(MockTime.advance(Millis(10)), { macrotasks: true });
+            }
+        }
+
+        // 500 ms at 100 per second
+        expect(endpoint.state.colorControl.currentHue).greaterThanOrEqual(40);
+
+        await node.close();
+    });
 });
 
 describe("ColorControl primaries", () => {
