@@ -52,7 +52,8 @@ export abstract class Flow {
     }
 
     /**
-     * What this flow settled on, which for a responder is what its own *Accept message granted.
+     * What this flow settled on.  For a responder these are what its own *Accept message granted, except that a
+     * receiving responder takes the data length from the SendInit, because a SendAccept carries none.
      *
      * A snapshot rather than the options themselves: the flow rereads those while it runs, so handing them out
      * would let an observer retarget a transfer in flight.
@@ -93,14 +94,14 @@ export abstract class Flow {
         return this.#finalBlockCounter;
     }
 
-    /** Determines the next message counter to use for the next message, also handles wrapping around at 2^32. */
-    protected get nextMessageCounter() {
-        this.#blockCounter = (this.#blockCounter + 1) % 0x100000000; // wrap around at 2^32
+    /** Advances the block counter to the one of the next block, wrapping at 2^32, and returns it. */
+    protected advanceBlockCounter() {
+        this.#blockCounter = (this.#blockCounter + 1) % 0x100000000;
         return this.#blockCounter;
     }
 
-    /** Utility function to check if a block counter is valid */
-    protected validateCounter(messageBlockCounter: number, expectedCounter = this.nextMessageCounter) {
+    /** Throws BAD_BLOCK_COUNTER when the block counter of a received message is not the expected one. */
+    protected validateCounter(messageBlockCounter: number, expectedCounter: number) {
         if (messageBlockCounter !== expectedCounter) {
             throw new BdxError(
                 `Received Block with unexpected block counter: ${messageBlockCounter}, expected: ${expectedCounter}`,
@@ -159,13 +160,19 @@ export namespace Flow {
         asynchronousTransfer: false; // Not supported currently, so always false
         dataLength?: number;
         startOffset: number;
+
+        /** Max Block Size of the *Accept message, which also bounds every received Block and BlockEof. */
         blockSize: number;
+
         isDriver: boolean;
         fileDesignator: PersistedFileDesignator;
+
+        /** Most bytes a receiver accepts when the transfer has no definite length. */
+        maxTransferSize?: number;
     }
 
     /** {@link TransferOptions} as an observer may read them: no operational objects, and no writes. */
-    export type NegotiatedParameters = Readonly<Omit<TransferOptions, "fileDesignator">>;
+    export type NegotiatedParameters = Readonly<Omit<TransferOptions, "fileDesignator" | "maxTransferSize">>;
 
     export enum DriverMode {
         SenderDrive = "senderDrive",

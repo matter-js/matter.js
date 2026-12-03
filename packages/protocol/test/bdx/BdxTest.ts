@@ -10,6 +10,7 @@ import {
     BdxProtocol,
     BdxReceiveInitMessage,
     BdxSession,
+    BdxSessionConfiguration,
     BdxStatusResponseError,
     FileDesignator,
     Flow,
@@ -17,8 +18,9 @@ import {
 import { PersistedFileDesignator } from "#bdx/PersistedFileDesignator.js";
 import type { BdxInit } from "#bdx/schema/BdxInitMessagesSchema.js";
 import { ScopedStorage } from "#bdx/ScopedStorage.js";
+import { Message } from "#codec/MessageCodec.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
-import { Bytes, InternalError, MemoryBlobStorageDriver, StandardCrypto } from "@matter/general";
+import { Bytes, ImplementationError, InternalError, MemoryBlobStorageDriver, StandardCrypto } from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxMessageType, BdxStatusCode, GeneralStatusCode, SecureMessageType } from "@matter/types";
 import { bdxTransfer, captureLogs, MessageRecords, ResponderContext, SentMessageLog } from "./bdx-helpers.js";
 
@@ -402,42 +404,6 @@ describe("BdxTest", () => {
                         expect(clientExchangeData[clientExchangeData.length - 1].type).equals(
                             BdxMessageType.BlockAckEof,
                         );
-                    },
-                });
-            });
-
-            it("Caps a peer-accepted maxBlockSize larger than the transport payload size", async () => {
-                const data = crypto.randomBytes(2048);
-
-                let fd: PersistedFileDesignator;
-                await bdxTransfer({
-                    prepare: async (clientStorage, _serverStorage, messenger) => {
-                        fd = new PersistedFileDesignator("data", clientStorage);
-                        writeBlob(clientStorage, "data", data);
-
-                        return {
-                            bdxClient: BdxClient.asSender(messenger, { fileDesignator: fd }),
-                            expectedInitialMessageType: BdxMessageType.SendInit,
-                        };
-                    },
-                    // Simulate a non-compliant peer whose SendAccept echoes a 4096 byte block on a transport whose
-                    // negotiated block size caps at 966 bytes. The sender-initiator must not send blocks that large.
-                    serverExchangeManipulator: message => {
-                        if (message.payloadHeader.messageType === BdxMessageType.SendAccept) {
-                            const { message: accept } = BdxMessage.decode(BdxMessageType.SendAccept, message.payload);
-                            message.payload = BdxMessage.encode({
-                                kind: BdxMessageType.SendAccept,
-                                message: { ...accept, maxBlockSize: 4096 },
-                            });
-                        }
-                        return message;
-                    },
-                    validate: async (_clientStorage, serverStorage, { clientExchangeData }) => {
-                        expect(clientExchangeData[1].type).equals(BdxMessageType.Block);
-                        expect(clientExchangeData[1].data.data.length).equals(966);
-
-                        const receivedData = readBlob(serverStorage, fd.blobName);
-                        expect(receivedData).to.deep.equal(data);
                     },
                 });
             });
@@ -2257,6 +2223,576 @@ describe("BdxTest", () => {
                 },
             });
         });
+    });
+
+    describe("Peer input validation", () => {
+        /** Receives 2048 bytes as Receiver-Driver, like an OTA requestor, from a responder whose messages are changed. */
+        async function receiveFromManipulatedPeer(params: {
+            serverExchangeManipulator: (message: Message) => Message;
+            validate: (meta: {
+                clientExchangeData: MessageRecords[];
+                clientError?: any;
+                received?: Uint8Array;
+            }) => void;
+            maxBlockSize?: number;
+            maxTransferSize?: number;
+        }) {
+            const data = crypto.randomBytes(2048);
+            let fd: PersistedFileDesignator;
+            await bdxTransfer({
+                prepare: async (clientStorage, serverStorage, messenger) => {
+                    fd = new PersistedFileDesignator("data", clientStorage);
+                    writeBlob(serverStorage, "data", data);
+                    return {
+                        bdxClient: BdxClient.asReceiver(messenger, {
+                            fileDesignator: fd,
+                            preferredDriverModes: [Flow.DriverMode.ReceiverDrive],
+                            maxBlockSize: params.maxBlockSize,
+                            maxTransferSize: params.maxTransferSize,
+                        }),
+                        expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                    };
+                },
+                serverExchangeManipulator: params.serverExchangeManipulator,
+                validate: (clientStorage, _serverStorage, { clientExchangeData, clientError }) =>
+                    params.validate({
+                        clientExchangeData,
+                        clientError,
+                        received: readBlob(clientStorage, fd.blobName),
+                    }),
+            });
+        }
+
+        function withReceiveAcceptLength(length: number) {
+            return (message: Message) => {
+                if (message.payloadHeader.messageType === BdxMessageType.ReceiveAccept) {
+                    const { message: accept } = BdxMessage.decode(BdxMessageType.ReceiveAccept, message.payload);
+                    message.payload = BdxMessage.encode({
+                        kind: BdxMessageType.ReceiveAccept,
+                        message: { ...accept, length },
+                    });
+                }
+                return message;
+            };
+        }
+
+        function expectStatusSent(records: MessageRecords[], code: BdxStatusCode) {
+            const last = records[records.length - 1];
+            expect(last.type).equals(SecureMessageType.StatusReport);
+            expect(last.data.generalStatus).equals(GeneralStatusCode.Failure);
+            expect(last.data.protocolStatus).equals(code);
+        }
+
+        describe("transfer length", () => {
+            it("rejects a Block that overruns the definite length before writing it", async () => {
+                await receiveFromManipulatedPeer({
+                    serverExchangeManipulator: withReceiveAcceptLength(1000),
+                    validate: ({ clientExchangeData, clientError, received }) => {
+                        expect(clientError).instanceOf(BdxError);
+                        expect(clientError.code).equals(BdxStatusCode.LengthMismatch);
+                        // Only the first block of 966 bytes fits into the 1000 bytes and reaches the stream
+                        expect(clientError.bytesTransferred).equals(966);
+                        expect(clientExchangeData.map(({ type }) => type)).deep.equals([
+                            BdxMessageType.ReceiveInit,
+                            BdxMessageType.BlockQuery,
+                            BdxMessageType.BlockQuery,
+                            SecureMessageType.StatusReport,
+                        ]);
+                        expectStatusSent(clientExchangeData, BdxStatusCode.LengthMismatch);
+                        expect(received).undefined;
+                    },
+                });
+            });
+
+            it("rejects a BlockEof that ends before the definite length", async () => {
+                await receiveFromManipulatedPeer({
+                    serverExchangeManipulator: withReceiveAcceptLength(3000),
+                    validate: ({ clientExchangeData, clientError, received }) => {
+                        expect(clientError).instanceOf(BdxError);
+                        expect(clientError.code).equals(BdxStatusCode.LengthMismatch);
+                        expectStatusSent(clientExchangeData, BdxStatusCode.LengthMismatch);
+                        expect(received).undefined;
+                    },
+                });
+            });
+
+            it("treats a wide-range ReceiveAccept length of 0 as no definite length", async () => {
+                await receiveFromManipulatedPeer({
+                    serverExchangeManipulator: message => {
+                        if (message.payloadHeader.messageType === BdxMessageType.ReceiveAccept) {
+                            const { message: accept } = BdxMessage.decode(
+                                BdxMessageType.ReceiveAccept,
+                                message.payload,
+                            );
+                            message.payload = BdxMessage.encode({
+                                kind: BdxMessageType.ReceiveAccept,
+                                message: { ...accept, length: 0n },
+                            });
+                        }
+                        return message;
+                    },
+                    validate: ({ clientError, received }) => {
+                        expect(clientError).undefined;
+                        expect(received?.byteLength).equals(2048);
+                    },
+                });
+            });
+
+            it("treats a wide-range SendInit length of 0 as no definite length", async () => {
+                let initMaxLength: number | bigint | undefined = -1;
+                await bdxTransfer({
+                    prepare: async (clientStorage, _serverStorage, messenger) => {
+                        const fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(clientStorage, "data", crypto.randomBytes(256));
+                        return {
+                            bdxClient: BdxClient.asSender(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.SendInit,
+                        };
+                    },
+                    clientExchangeManipulator: message => {
+                        if (message.payloadHeader.messageType === BdxMessageType.SendInit) {
+                            const init = BdxReceiveInitMessage.decode(message.payload);
+                            message.payload = BdxReceiveInitMessage.encode({ ...init, maxLength: 0n });
+                        }
+                        return message;
+                    },
+                    observeResponder: session => {
+                        initMaxLength = session.initMessage?.maxLength;
+                    },
+                    validate: (_clientStorage, _serverStorage, { clientError }) => {
+                        expect(clientError).undefined;
+                    },
+                });
+                expect(initMaxLength).undefined;
+            });
+
+            it("rejects a ReceiveAccept whose definite length exceeds the maximum transfer size", async () => {
+                await receiveFromManipulatedPeer({
+                    maxTransferSize: 1000,
+                    serverExchangeManipulator: withReceiveAcceptLength(2048),
+                    validate: ({ clientExchangeData, clientError }) => {
+                        expect(clientError).instanceOf(BdxError);
+                        expect(clientError.code).equals(BdxStatusCode.LengthTooLarge);
+                        expect(clientExchangeData.map(({ type }) => type)).deep.equals([
+                            BdxMessageType.ReceiveInit,
+                            SecureMessageType.StatusReport,
+                        ]);
+                        expectStatusSent(clientExchangeData, BdxStatusCode.LengthTooLarge);
+                    },
+                });
+            });
+
+            it("ends a transfer without definite length that exceeds the maximum transfer size", async () => {
+                await receiveFromManipulatedPeer({
+                    maxTransferSize: 1000,
+                    serverExchangeManipulator: message => message,
+                    validate: ({ clientExchangeData, clientError, received }) => {
+                        expect(clientError).instanceOf(BdxError);
+                        expect(clientError.code).equals(BdxStatusCode.LengthTooLarge);
+                        expect(clientError.bytesTransferred).equals(966);
+                        expectStatusSent(clientExchangeData, BdxStatusCode.LengthTooLarge);
+                        expect(received).undefined;
+                    },
+                });
+            });
+
+            it("completes a transfer without definite length of exactly the maximum transfer size", async () => {
+                await receiveFromManipulatedPeer({
+                    maxTransferSize: 2048,
+                    serverExchangeManipulator: message => message,
+                    validate: ({ clientError, received }) => {
+                        expect(clientError).undefined;
+                        expect(received?.byteLength).equals(2048);
+                    },
+                });
+            });
+
+            it("logs at debug when the peer ends a transfer with a status", async () => {
+                const logs = await captureLogs(() =>
+                    receiveFromManipulatedPeer({
+                        serverExchangeManipulator: withReceiveAcceptLength(1000),
+                        validate: ({ clientError }) => {
+                            expect(clientError).instanceOf(BdxError);
+                            expect(clientError.code).equals(BdxStatusCode.LengthMismatch);
+                        },
+                    }),
+                );
+                const failures = logs.filter(
+                    ({ facility, text }) => facility === "BdxProtocol" && text.includes("BDX transfer"),
+                );
+                expect(failures.map(({ text }) => text.includes("DEBUG"))).deep.equals([true]);
+                expect(failures.map(({ values }) => values[1] instanceof BdxStatusResponseError)).deep.equals([true]);
+            });
+
+            /** Sends 2048 bytes with a SendInit to a responder, changing the DEFLEN of the SendInit on the wire. */
+            async function sendWithInitLength(
+                maxLength: number,
+                serverLimits: BdxProtocol.Config,
+                validate: (meta: { serverExchangeData: MessageRecords[]; clientError?: any }) => void,
+            ) {
+                const data = crypto.randomBytes(2048);
+                await bdxTransfer({
+                    prepare: async (clientStorage, _serverStorage, messenger) => {
+                        const fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(clientStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asSender(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.SendInit,
+                            serverLimits,
+                        };
+                    },
+                    clientExchangeManipulator: message => {
+                        if (message.payloadHeader.messageType === BdxMessageType.SendInit) {
+                            const init = BdxReceiveInitMessage.decode(message.payload);
+                            message.payload = BdxReceiveInitMessage.encode({ ...init, maxLength });
+                        }
+                        return message;
+                    },
+                    validate: (_clientStorage, _serverStorage, { serverExchangeData, clientError }) =>
+                        validate({ serverExchangeData, clientError }),
+                });
+            }
+
+            it("holds an upload to the definite length of the SendInit and logs the failure at debug", async () => {
+                const logs = await captureLogs(() =>
+                    sendWithInitLength(1000, {}, ({ serverExchangeData, clientError }) => {
+                        expect(clientError).instanceOf(BdxStatusResponseError);
+                        expect(clientError.protocolStatusCode).equals(BdxStatusCode.LengthMismatch);
+                        expectStatusSent(serverExchangeData, BdxStatusCode.LengthMismatch);
+                    }),
+                );
+                const failures = logs.filter(
+                    ({ facility, text }) => facility === "BdxProtocol" && text.includes("BDX transfer"),
+                );
+                expect(failures.map(({ text }) => text.includes("DEBUG"))).deep.equals([true]);
+            });
+
+            it("refuses a SendInit whose definite length exceeds the maximum transfer size", async () => {
+                await sendWithInitLength(2048, { maxTransferSize: 1000 }, ({ serverExchangeData, clientError }) => {
+                    expect(clientError).instanceOf(BdxStatusResponseError);
+                    expect(clientError.protocolStatusCode).equals(BdxStatusCode.LengthTooLarge);
+                    expect(serverExchangeData.map(({ type }) => type)).deep.equals([SecureMessageType.StatusReport]);
+                });
+            });
+        });
+
+        describe("block size", () => {
+            for (const kind of [BdxMessageType.Block, BdxMessageType.BlockEof]) {
+                it(`rejects a ${BdxMessageType[kind]} longer than the negotiated max block size`, async () => {
+                    await receiveFromManipulatedPeer({
+                        maxBlockSize: 500,
+                        serverExchangeManipulator: message => {
+                            if (message.payloadHeader.messageType === kind) {
+                                const block = BdxBlockEofMessage.decode(message.payload);
+                                message.payload = BdxBlockEofMessage.encode({
+                                    ...block,
+                                    data: Bytes.concat(block.data, new Uint8Array(501 - block.data.byteLength)),
+                                });
+                            }
+                            return message;
+                        },
+                        validate: ({ clientExchangeData, clientError, received }) => {
+                            expect(clientError).instanceOf(BdxError);
+                            expect(clientError.code).equals(BdxStatusCode.BadMessageContent);
+                            // Only the four Blocks of 500 bytes before the BlockEof reach the stream
+                            expect(clientError.bytesTransferred).equals(kind === BdxMessageType.Block ? 0 : 2000);
+                            expectStatusSent(clientExchangeData, BdxStatusCode.BadMessageContent);
+                            expect(received).undefined;
+                        },
+                    });
+                });
+            }
+
+            it("rejects a Block without data", async () => {
+                await receiveFromManipulatedPeer({
+                    serverExchangeManipulator: message => {
+                        if (message.payloadHeader.messageType === BdxMessageType.Block) {
+                            const block = BdxBlockEofMessage.decode(message.payload);
+                            message.payload = BdxBlockEofMessage.encode({ ...block, data: new Uint8Array() });
+                        }
+                        return message;
+                    },
+                    validate: ({ clientExchangeData, clientError }) => {
+                        expect(clientError).instanceOf(BdxError);
+                        expect(clientError.code).equals(BdxStatusCode.BadMessageContent);
+                        expect(clientError.bytesTransferred).equals(0);
+                        expectStatusSent(clientExchangeData, BdxStatusCode.BadMessageContent);
+                    },
+                });
+            });
+
+            it("accepts a Block of the negotiated max block size", async () => {
+                await receiveFromManipulatedPeer({
+                    maxBlockSize: 500,
+                    serverExchangeManipulator: message => message,
+                    validate: ({ clientError, received }) => {
+                        expect(clientError).undefined;
+                        expect(received?.byteLength).equals(2048);
+                    },
+                });
+            });
+        });
+
+        describe("*Accept", () => {
+            /** Rewrites the Transfer Control octet, the first of an *Accept, as a peer sends it. */
+            function withAcceptTransferControl(kind: BdxMessageType, transferControl: number) {
+                return (message: Message) => {
+                    if (message.payloadHeader.messageType === kind) {
+                        const payload = Bytes.of(message.payload).slice();
+                        payload[0] = transferControl;
+                        message.payload = payload;
+                    }
+                    return message;
+                };
+            }
+
+            it("rejects a SendAccept that sets two transfer modes", async () => {
+                const data = crypto.randomBytes(2048);
+                await bdxTransfer({
+                    prepare: async (clientStorage, _serverStorage, messenger) => {
+                        const fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(clientStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asSender(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.SendInit,
+                        };
+                    },
+                    serverExchangeManipulator: withAcceptTransferControl(BdxMessageType.SendAccept, 0x30),
+                    validate: (_clientStorage, _serverStorage, { clientExchangeData, clientError }) => {
+                        expect(clientError).instanceOf(BdxError);
+                        expect(clientError.code).equals(BdxStatusCode.BadMessageContent);
+                        expectStatusSent(clientExchangeData, BdxStatusCode.BadMessageContent);
+                    },
+                });
+            });
+
+            /** Sends 2048 bytes as Sender-Driver, proposing only that mode, and changes the SendAccept on the wire. */
+            async function sendWithAcceptTransferControl(
+                transferControl: number,
+                validate: (meta: { clientExchangeData: MessageRecords[]; clientError?: any }) => void,
+            ) {
+                const data = crypto.randomBytes(2048);
+                await bdxTransfer({
+                    prepare: async (clientStorage, _serverStorage, messenger) => {
+                        const fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(clientStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asSender(messenger, {
+                                fileDesignator: fd,
+                                preferredDriverModes: [Flow.DriverMode.SenderDrive],
+                            }),
+                            expectedInitialMessageType: BdxMessageType.SendInit,
+                        };
+                    },
+                    serverExchangeManipulator: withAcceptTransferControl(BdxMessageType.SendAccept, transferControl),
+                    validate: (_clientStorage, _serverStorage, { clientExchangeData, clientError }) =>
+                        validate({ clientExchangeData, clientError }),
+                });
+            }
+
+            it("rejects a SendAccept that sets no transfer mode", async () => {
+                await sendWithAcceptTransferControl(0x00, ({ clientExchangeData, clientError }) => {
+                    expect(clientError).instanceOf(BdxError);
+                    expect(clientError.code).equals(BdxStatusCode.BadMessageContent);
+                    expectStatusSent(clientExchangeData, BdxStatusCode.BadMessageContent);
+                });
+            });
+
+            it("rejects a SendAccept with Receiver-Drive when only Sender-Drive was proposed", async () => {
+                await sendWithAcceptTransferControl(0x20, ({ clientExchangeData, clientError }) => {
+                    expect(clientError).instanceOf(BdxError);
+                    expect(clientError.code).equals(BdxStatusCode.TransferMethodNotSupported);
+                    expectStatusSent(clientExchangeData, BdxStatusCode.TransferMethodNotSupported);
+                });
+            });
+
+            it("rejects a ReceiveAccept with asynchronous transfer, which was not proposed", async () => {
+                await receiveFromManipulatedPeer({
+                    serverExchangeManipulator: withAcceptTransferControl(BdxMessageType.ReceiveAccept, 0x40),
+                    validate: ({ clientExchangeData, clientError }) => {
+                        expect(clientError).instanceOf(BdxError);
+                        expect(clientError.code).equals(BdxStatusCode.TransferMethodNotSupported);
+                        expectStatusSent(clientExchangeData, BdxStatusCode.TransferMethodNotSupported);
+                    },
+                });
+            });
+
+            it("rejects a ReceiveAccept with a transfer mode that was not proposed", async () => {
+                await receiveFromManipulatedPeer({
+                    serverExchangeManipulator: withAcceptTransferControl(BdxMessageType.ReceiveAccept, 0x10),
+                    validate: ({ clientExchangeData, clientError }) => {
+                        expect(clientError).instanceOf(BdxError);
+                        expect(clientError.code).equals(BdxStatusCode.TransferMethodNotSupported);
+                        expect(clientExchangeData.map(({ type }) => type)).deep.equals([
+                            BdxMessageType.ReceiveInit,
+                            SecureMessageType.StatusReport,
+                        ]);
+                        expectStatusSent(clientExchangeData, BdxStatusCode.TransferMethodNotSupported);
+                    },
+                });
+            });
+
+            it("rejects a SendAccept whose max block size exceeds the proposed one", async () => {
+                const data = crypto.randomBytes(2048);
+                await bdxTransfer({
+                    prepare: async (clientStorage, _serverStorage, messenger) => {
+                        const fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(clientStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asSender(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.SendInit,
+                        };
+                    },
+                    serverExchangeManipulator: message => {
+                        if (message.payloadHeader.messageType === BdxMessageType.SendAccept) {
+                            const { message: accept } = BdxMessage.decode(BdxMessageType.SendAccept, message.payload);
+                            message.payload = BdxMessage.encode({
+                                kind: BdxMessageType.SendAccept,
+                                message: { ...accept, maxBlockSize: 967 },
+                            });
+                        }
+                        return message;
+                    },
+                    validate: (_clientStorage, _serverStorage, { clientExchangeData, clientError }) => {
+                        expect(clientError).instanceOf(BdxError);
+                        expect(clientError.code).equals(BdxStatusCode.BadMessageContent);
+                        expect(clientExchangeData.map(({ type }) => type)).deep.equals([
+                            BdxMessageType.SendInit,
+                            SecureMessageType.StatusReport,
+                        ]);
+                    },
+                });
+            });
+        });
+
+        describe("malformed and unexpected messages", () => {
+            /** Sends 2048 bytes as Sender-Driver while `serverExchangeManipulator` changes what the responder answers. */
+            async function sendToManipulatedPeer(
+                serverExchangeManipulator: (message: Message) => Message,
+                validate: (meta: { clientExchangeData: MessageRecords[]; clientError?: any }) => void,
+            ) {
+                const data = crypto.randomBytes(2048);
+                await bdxTransfer({
+                    prepare: async (clientStorage, _serverStorage, messenger) => {
+                        const fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(clientStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asSender(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.SendInit,
+                        };
+                    },
+                    serverExchangeManipulator,
+                    validate: (_clientStorage, _serverStorage, { clientExchangeData, clientError }) =>
+                        validate({ clientExchangeData, clientError }),
+                });
+            }
+
+            it("answers a truncated BlockAck with BAD_MESSAGE_CONTENTS", async () => {
+                await sendToManipulatedPeer(
+                    message => {
+                        if (message.payloadHeader.messageType === BdxMessageType.BlockAck) {
+                            message.payload = Bytes.of(message.payload).slice(0, 2);
+                        }
+                        return message;
+                    },
+                    ({ clientExchangeData, clientError }) => {
+                        expect(clientError).instanceOf(BdxError);
+                        expect(clientError.code).equals(BdxStatusCode.BadMessageContent);
+                        expectStatusSent(clientExchangeData, BdxStatusCode.BadMessageContent);
+                    },
+                );
+            });
+
+            it("answers a BlockQuery with an unexpected block counter with BAD_BLOCK_COUNTER", async () => {
+                const data = crypto.randomBytes(2048);
+                await bdxTransfer({
+                    prepare: async (clientStorage, serverStorage, messenger) => {
+                        writeBlob(serverStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asReceiver(messenger, {
+                                fileDesignator: new PersistedFileDesignator("data", clientStorage),
+                                preferredDriverModes: [Flow.DriverMode.ReceiverDrive],
+                            }),
+                            expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                        };
+                    },
+                    clientExchangeManipulator: message => {
+                        if (message.payloadHeader.messageType === BdxMessageType.BlockQuery) {
+                            message.payload = BdxMessage.encode({
+                                kind: BdxMessageType.BlockQuery,
+                                message: { blockCounter: 1 },
+                            });
+                        }
+                        return message;
+                    },
+                    validate: (_clientStorage, _serverStorage, { serverExchangeData, clientError }) => {
+                        expect(clientError).instanceOf(BdxStatusResponseError);
+                        expect(clientError.protocolStatusCode).equals(BdxStatusCode.BadBlockCounter);
+                        expectStatusSent(serverExchangeData, BdxStatusCode.BadBlockCounter);
+                    },
+                });
+            });
+
+            it("answers a message of an unexpected type with UNEXPECTED_MESSAGE", async () => {
+                await sendToManipulatedPeer(
+                    message => {
+                        if (message.payloadHeader.messageType === BdxMessageType.BlockAck) {
+                            message.payloadHeader.messageType = BdxMessageType.BlockQuery;
+                        }
+                        return message;
+                    },
+                    ({ clientExchangeData, clientError }) => {
+                        expect(clientError).instanceOf(BdxError);
+                        expect(clientError.code).equals(BdxStatusCode.UnexpectedMessage);
+                        expectStatusSent(clientExchangeData, BdxStatusCode.UnexpectedMessage);
+                    },
+                );
+            });
+
+            it("answers a SendInit whose file designator is longer than the message with BAD_MESSAGE_CONTENTS", async () => {
+                const data = crypto.randomBytes(256);
+                await bdxTransfer({
+                    prepare: async (clientStorage, _serverStorage, messenger) => {
+                        const fd = new PersistedFileDesignator("data", clientStorage);
+                        writeBlob(clientStorage, "data", data);
+                        return {
+                            bdxClient: BdxClient.asSender(messenger, { fileDesignator: fd }),
+                            expectedInitialMessageType: BdxMessageType.SendInit,
+                        };
+                    },
+                    clientExchangeManipulator: message => {
+                        if (message.payloadHeader.messageType === BdxMessageType.SendInit) {
+                            const payload = Bytes.of(message.payload);
+                            message.payload = payload.slice(0, payload.byteLength - 2);
+                        }
+                        return message;
+                    },
+                    validate: (_clientStorage, _serverStorage, { serverExchangeData, clientError }) => {
+                        expect(clientError).instanceOf(BdxStatusResponseError);
+                        expect(clientError.protocolStatusCode).equals(BdxStatusCode.BadMessageContent);
+                        expect(serverExchangeData.map(({ type }) => type)).deep.equals([
+                            SecureMessageType.StatusReport,
+                        ]);
+                    },
+                });
+            });
+        });
+    });
+
+    describe("BdxSessionConfiguration", () => {
+        for (const maxTransferSize of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+            it(`refuses a maxTransferSize of ${maxTransferSize}`, () => {
+                const storage = new ScopedStorage(new MemoryBlobStorageDriver(), ["Client"], "ota");
+                expect(
+                    () =>
+                        new BdxSessionConfiguration({
+                            isSender: false,
+                            fileDesignator: new PersistedFileDesignator("data", storage),
+                            maxTransferSize,
+                        }),
+                ).throws(ImplementationError, "Max transfer size must be a finite number greater than 0");
+            });
+        }
     });
 
     describe("BdxMessenger cancel", () => {
