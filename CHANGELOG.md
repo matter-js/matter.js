@@ -28,6 +28,8 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A transition that matter.js runs with its own timer takes the requested transition time and reports its end after the final value, instead of ending one step early or as soon as the rounded value equals the target
     - Fix: A transition whose `applyUpdates` override leaves the state to hardware feedback sends the final value once instead of on every step, and reports a remaining time of 0 when the transition time is over
     - Fix: A command that replaces a transition without starting a gradual one, such as one with transition time 0 or a target equal to the current value, reports the end of the transition after the new values, and so does a command shorter than a second once it is done
+    - Fix: The color temperature coupled to the level is reported when the level transition ends, not up to a second later
+    - Feature: `Transitions.Transition.onEnd` is called when a transition ends, and `Transitions.reportNow()` reports the held value of a property at once
     - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
     - Fix: The OTA provider lets a requestor only download the image it offered, and no longer write into the update storage
     - Fix: The OTA provider makes no offer to a node while a BDX transfer of the node is still open

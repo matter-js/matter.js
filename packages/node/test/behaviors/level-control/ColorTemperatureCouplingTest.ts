@@ -4,7 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { ColorControlServer } from "#behaviors/color-control";
 import { ColorTemperatureLightDevice } from "#devices/color-temperature-light";
+import { ExtendedColorLightDevice } from "#devices/extended-color-light";
 import { Time } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { ColorControl } from "@matter/types/clusters/color-control";
@@ -136,7 +138,7 @@ describe("LevelControl color temperature coupling", () => {
         await node.close();
     });
 
-    it("reports the coupled color temperature at most once per second during a level transition", async () => {
+    it("reports the coupled color temperature at most once per second until the level transition ends", async () => {
         const { node, endpoint } = await coupledLight({ coupleColorTempToLevel: true }, true);
 
         const reportTimes = new Array<number>();
@@ -153,7 +155,232 @@ describe("LevelControl color temperature coupling", () => {
         await MockTime.resolve(MockTime.advance(4000), { macrotasks: true });
 
         expect(endpoint.state.colorControl.colorTemperatureMireds).equals(MIREDS_AT_MIN_LEVEL);
-        for (let i = 1; i < reportTimes.length; i++) {
+
+        // The last report is the end of the movement, which the rate limit does not cover
+        for (let i = 1; i < reportTimes.length - 1; i++) {
+            expect(reportTimes[i] - reportTimes[i - 1]).greaterThanOrEqual(1000);
+        }
+
+        await node.close();
+    });
+
+    it("reports the coupled color temperature when the level transition ends", async () => {
+        const { node, endpoint } = await coupledLight({ coupleColorTempToLevel: true }, true);
+
+        const levelReports = new Array<{ value: number | null; at: number }>();
+        const miredsReports = new Array<{ value: number | null; at: number }>();
+        endpoint.events.levelControl.currentLevel$Changed.online.on(
+            value => void levelReports.push({ value, at: Time.nowMs }),
+        );
+        endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(
+            value => void miredsReports.push({ value, at: Time.nowMs }),
+        );
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveWithOnOff({
+                moveMode: LevelControl.MoveMode.Down,
+                rate: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.resolve(MockTime.advance(4000), { macrotasks: true });
+
+        const levelEnd = levelReports[levelReports.length - 1];
+        expect(levelEnd.value).equals(1);
+        expect(miredsReports[miredsReports.length - 1]).deep.equals({ value: MIREDS_AT_MIN_LEVEL, at: levelEnd.at });
+
+        await node.close();
+    });
+
+    it("reports the coupled color temperature when a stop ends the level transition", async () => {
+        const { node, endpoint } = await coupledLight({ coupleColorTempToLevel: true }, true);
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveWithOnOff({
+                moveMode: LevelControl.MoveMode.Down,
+                rate: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.resolve(MockTime.advance(1550), { macrotasks: true });
+
+        const miredsReports = new Array<number | null>();
+        endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(value => void miredsReports.push(value));
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.stopWithOnOff({ optionsMask: {}, optionsOverride: {} });
+        });
+
+        expect(miredsReports).deep.equals([endpoint.state.colorControl.colorTemperatureMireds]);
+
+        await node.close();
+    });
+
+    it("reports a color temperature transition at most once per second where an uncoupled level transition ends", async () => {
+        const { node, endpoint } = await coupledLight({ coupleColorTempToLevel: true }, true);
+        await endpoint.set({ colorControl: { managedTransitionTimeHandling: true } });
+
+        await node.online({ command: true }, async agent => {
+            await endpoint
+                .agentFor(agent.context)
+                .levelControl.moveToLevel({ ...REQUEST, level: 1, transitionTime: 50 });
+        });
+        await MockTime.resolve(MockTime.advance(1050), { macrotasks: true });
+
+        const reportTimes = new Array<number>();
+        endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(() => void reportTimes.push(Time.nowMs));
+
+        await node.online({ command: true }, async agent => {
+            const target = endpoint.agentFor(agent.context);
+            await target.colorControl.moveToColorTemperature({
+                colorTemperatureMireds: MIREDS_AT_MIN_LEVEL,
+                transitionTime: 30,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+            await target.levelControl.moveToLevel({
+                ...REQUEST,
+                level: 128,
+                transitionTime: 15,
+                optionsMask: { coupleColorTempToLevel: true },
+                optionsOverride: { coupleColorTempToLevel: false },
+            });
+        });
+        await MockTime.resolve(MockTime.advance(4000), { macrotasks: true });
+
+        expect(endpoint.state.levelControl.currentLevel).equals(128);
+        expect(endpoint.state.colorControl.colorTemperatureMireds).equals(MIREDS_AT_MIN_LEVEL);
+        expect(reportTimes.length).greaterThan(2);
+        for (let i = 1; i < reportTimes.length - 1; i++) {
+            expect(reportTimes[i] - reportTimes[i - 1]).greaterThanOrEqual(1000);
+        }
+
+        await node.close();
+    });
+
+    it("reports the coupled color temperature where a command without transition replaces the level transition", async () => {
+        const { node, endpoint } = await coupledLight({ coupleColorTempToLevel: true }, true);
+
+        await node.online({ command: true }, async agent => {
+            await endpoint
+                .agentFor(agent.context)
+                .levelControl.moveToLevel({ ...REQUEST, level: 1, transitionTime: 50 });
+        });
+        await MockTime.resolve(MockTime.advance(1050), { macrotasks: true });
+
+        const miredsReports = new Array<number | null>();
+        endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(value => void miredsReports.push(value));
+
+        await node.online({ command: true }, async agent => {
+            await endpoint
+                .agentFor(agent.context)
+                .levelControl.moveToLevel({ ...REQUEST, level: 254, transitionTime: 0 });
+        });
+
+        expect(miredsReports).deep.equals([MIREDS_AT_MAX_LEVEL]);
+
+        await node.close();
+    });
+
+    it("reports the coupled color temperature at the level transition end with more color control features", async () => {
+        MockTime.reset();
+
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(ExtendedColorLightDevice, {
+            onOff: { onOff: true },
+            levelControl: {
+                currentLevel: 254,
+                options: { coupleColorTempToLevel: true },
+                managedTransitionTimeHandling: true,
+            },
+            colorControl: {
+                colorTempPhysicalMinMireds: 153,
+                colorTempPhysicalMaxMireds: 370,
+                colorMode: ColorControl.ColorMode.ColorTemperatureMireds,
+                enhancedColorMode: ColorControl.EnhancedColorMode.ColorTemperatureMireds,
+                colorTemperatureMireds: 300,
+                coupleColorTempToLevelMinMireds: 200,
+                startUpColorTemperatureMireds: null,
+                numberOfPrimaries: 0,
+            },
+        });
+
+        const levelReports = new Array<{ value: number | null; at: number }>();
+        const miredsReports = new Array<{ value: number | null; at: number }>();
+        endpoint.events.levelControl.currentLevel$Changed.online.on(
+            value => void levelReports.push({ value, at: Time.nowMs }),
+        );
+        endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(
+            value => void miredsReports.push({ value, at: Time.nowMs }),
+        );
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveWithOnOff({
+                moveMode: LevelControl.MoveMode.Down,
+                rate: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.resolve(MockTime.advance(4000), { macrotasks: true });
+
+        const levelEnd = levelReports[levelReports.length - 1];
+        expect(levelEnd.value).equals(1);
+        expect(miredsReports[miredsReports.length - 1]).deep.equals({ value: MIREDS_AT_MIN_LEVEL, at: levelEnd.at });
+
+        await node.close();
+    });
+
+    it("reports the coupled color temperature at most once per second while coupled level transitions replace each other", async () => {
+        const { node, endpoint } = await coupledLight({ coupleColorTempToLevel: true }, true);
+
+        const reportTimes = new Array<number>();
+        endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(() => void reportTimes.push(Time.nowMs));
+
+        // A slider sends a new target every 200 ms
+        for (let level = 240; level > 100; level -= 20) {
+            await node.online({ command: true }, async agent => {
+                await endpoint
+                    .agentFor(agent.context)
+                    .levelControl.moveToLevel({ ...REQUEST, level, transitionTime: 10 });
+            });
+            await MockTime.resolve(MockTime.advance(200), { macrotasks: true });
+        }
+        await MockTime.resolve(MockTime.advance(2000), { macrotasks: true });
+
+        expect(reportTimes.length).greaterThan(2);
+        for (let i = 1; i < reportTimes.length - 1; i++) {
+            expect(reportTimes[i] - reportTimes[i - 1]).greaterThanOrEqual(1000);
+        }
+
+        await node.close();
+    });
+
+    it("leaves the report of a running color temperature transition to its end where the level asks to report it now", async () => {
+        const { node, endpoint } = await coupledLight({}, true);
+        await endpoint.set({ colorControl: { managedTransitionTimeHandling: true } });
+
+        const reportTimes = new Array<number>();
+        endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(() => void reportTimes.push(Time.nowMs));
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).colorControl.moveToColorTemperature({
+                colorTemperatureMireds: MIREDS_AT_MAX_LEVEL,
+                transitionTime: 30,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.resolve(MockTime.advance(1950), { macrotasks: true });
+
+        endpoint.behaviors.internalsOf(ColorControlServer).transitions?.reportNow("colorTemperatureMireds");
+        await MockTime.resolve(MockTime.advance(3000), { macrotasks: true });
+
+        expect(endpoint.state.colorControl.colorTemperatureMireds).equals(MIREDS_AT_MAX_LEVEL);
+        expect(reportTimes.length).greaterThan(2);
+        for (let i = 1; i < reportTimes.length - 1; i++) {
             expect(reportTimes[i] - reportTimes[i - 1]).greaterThanOrEqual(1000);
         }
 

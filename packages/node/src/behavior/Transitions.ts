@@ -31,6 +31,18 @@ import { BehaviorBacking } from "./internal/BehaviorBacking.js";
 
 const logger = Logger.get("Transition");
 
+interface CommandEndParticipant extends Transaction.Participant {
+    /** Whether the transaction reports the values of properties that no longer move and the remaining time. */
+    reportsEnd: boolean;
+
+    /** The end hooks of transitions that commands in the transaction replaced. */
+    replacedEnds: Array<() => void>;
+}
+
+function isCommandEnd(participant: Transaction.Participant): participant is CommandEndParticipant {
+    return "reportsEnd" in participant && "replacedEnds" in participant;
+}
+
 /**
  * Attribute transition management.
  *
@@ -125,41 +137,68 @@ export class Transitions<B extends Behavior> {
      * conclusion: first the values of properties that no longer move, then the remaining time, zero once no transition
      * steps.  A client therefore never sees the end before the new values, unless {@link applyUpdates} leaves the state
      * to hardware feedback.  A transaction that throws without having written reports nothing.
+     *
+     * The {@link Transitions.Transition.onEnd} hook of the transition that ends runs at the conclusion of the owner's
+     * transaction, after the values and before the remaining time where those are reported.  A gradual transition with
+     * its own hook takes over the end instead.
      */
     start(transition: Transitions.Transition<B>) {
         const { name, owner } = transition;
 
-        const replaced = name in this.#propertyStates;
+        const replaced = this.#propertyStates[name];
         this.stop(name);
 
         const currentValue = (owner.state as Record<string, number>)[name];
         const result = currentValue === transition.targetValue ? undefined : this.#begin(transition, currentValue);
 
         const gradual = name in this.#propertyStates;
-        if (!gradual && (replaced || this.#prevPublishedRemainingTime > 0)) {
-            this.#reportEndOnConclusion(owner.context.transaction);
+        const reportsEnd = !gradual && (replaced !== undefined || this.#prevPublishedRemainingTime > 0);
+        // A gradual transition with its own end hook continues the movement, so the movement ends with it
+        const replacedEnd = gradual && transition.onEnd !== undefined ? undefined : replaced?.configuration.onEnd;
+        if (reportsEnd || replacedEnd !== undefined) {
+            const commandEnd = this.#commandEndOf(owner.context.transaction);
+            commandEnd.reportsEnd ||= reportsEnd;
+            if (replacedEnd !== undefined) {
+                commandEnd.replacedEnds.push(replacedEnd);
+            }
         }
 
         return result;
     }
 
-    #reportEndOnConclusion(transaction: Transaction) {
-        if (transaction.getParticipant(this) !== undefined) {
-            return;
+    /**
+     * The participant that reports, at the conclusion of a transaction, the ends that commands in it caused.
+     */
+    #commandEndOf(transaction: Transaction): CommandEndParticipant {
+        const existing = transaction.getParticipant(this);
+        if (existing !== undefined && isCommandEnd(existing)) {
+            return existing;
         }
 
-        transaction.addParticipants({
+        const commandEnd: CommandEndParticipant = {
             role: this,
+            reportsEnd: false,
+            replacedEnds: new Array<() => void>(),
             toString: () => `${this.#endpoint}#${this.#config.type.name} command end`,
             conclusion: () => {
-                for (const name in this.#config.properties) {
-                    if (!(name in this.#propertyStates)) {
-                        this.#emitQuieterNow(name);
+                if (commandEnd.reportsEnd) {
+                    for (const name in this.#config.properties) {
+                        if (!(name in this.#propertyStates)) {
+                            this.#emitQuieterNow(name);
+                        }
                     }
                 }
-                this.#reportCommandEnd();
+                for (const end of commandEnd.replacedEnds) {
+                    end();
+                }
+                if (commandEnd.reportsEnd) {
+                    this.#reportCommandEnd();
+                }
             },
-        });
+        };
+        transaction.addParticipants(commandEnd);
+
+        return commandEnd;
     }
 
     /**
@@ -170,6 +209,21 @@ export class Transitions<B extends Behavior> {
             this.#updateRemainingTime(undefined, true);
         } else {
             this.#reportEndIfNoStepsLeft();
+        }
+    }
+
+    /**
+     * Report the held value of a property now instead of at the end of its rate-limit interval.
+     *
+     * The specification makes a rate-limited attribute reportable at the end of a movement.  Use this where the
+     * property moves with a transition of another behavior, whose end is that movement's end.  A property with a
+     * transition of its own reports at the end of that transition instead, so this does nothing for it.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §3.2.7.9
+     */
+    reportNow(name: Transitions.PropertyOf<B>) {
+        if (!(name in this.#propertyStates)) {
+            this.#emitQuieterNow(name);
         }
     }
 
@@ -389,6 +443,7 @@ export class Transitions<B extends Behavior> {
 
             this.stop(state.name);
             this.#emitQuieterNow(name);
+            state.configuration.onEnd?.();
         };
 
         if (typeof name === "string") {
@@ -416,12 +471,16 @@ export class Transitions<B extends Behavior> {
         // The value read before the transition ends is what the change is measured against
         const previousRemainingTime = this.remainingTime;
 
-        const names = typeof name === "string" ? [name] : [...this].map(({ name }) => name);
+        const ended = [...this].filter(state => name === undefined || state.name === name);
+        const names = name !== undefined ? [name] : ended.map(({ name }) => name);
 
         this.stop(name);
 
         for (const stopped of names) {
             this.#emitQuieterNow(stopped);
+        }
+        for (const { configuration } of ended) {
+            configuration.onEnd?.();
         }
 
         if (Object.keys(this.#propertyStates).length) {
@@ -966,6 +1025,25 @@ export namespace Transitions {
          * The value may be fractional.  For a cyclic property it lies in the range `min` up to, but excluding, `max + 1`.
          */
         onStep?: (this: B, value: number) => MaybePromise<void>;
+
+        /**
+         * Invoked once the transition ends:
+         *
+         * | End                                   | When                                           |
+         * |---------------------------------------|------------------------------------------------|
+         * | the state reaches the target value    | after the value is reported                    |
+         * | {@link Transitions.cancel}            | during the cancel                              |
+         * | {@link Transitions.start} replaces it | at the conclusion of the replacing transaction |
+         *
+         * A replacement that is gradual and has its own hook continues the movement, so only the replacement's hook runs.
+         *
+         * {@link Transitions.stop} and {@link Transitions.close} end a transition without invoking it.
+         *
+         * Use it to report state that moves with the transition, such as an attribute of another cluster that is
+         * coupled to the property.  It may run without an action context, so it must not write state, and it must not
+         * throw.
+         */
+        onEnd?: () => void;
     }
 
     /**
