@@ -47,7 +47,7 @@ const SERVER_ONLY_DEFAULTS: Record<string, unknown[]> = {
     "AdministratorCommissioningServer.windowStatus": [0],
     "BasicInformationServer.maxPathsPerInvoke": [0],
     "ColorControlServer.colorLoopActive": [0],
-    "ColorControlServer.colorLoopDirection": [1],
+    "ColorControlServer.colorLoopDirection": [0],
     "ColorControlServer.enhancedColorMode": [1],
 };
 
