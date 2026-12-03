@@ -5406,11 +5406,13 @@ describe("Ota", () => {
             it(`resets an update that followed an ended attempt when the stall check finds no new attempt, failed ${failed}`, async () => {
                 const { ota, events, entryState } = await followEndedAttemptOffline();
                 await using _localSite = ota.site;
+                // Stays in flight; a real announcement to the restarted node aborts after a second
+                const announced = await ota.interceptAnnouncements(() => new Promise<void>(() => {}));
 
                 await MockTime.advance(Minutes(25));
 
                 // The same queue run that resets the update announces it again, as the node did not come back by itself
-                expect({ entry: entryState(), events }).deep.equals({
+                expect({ entry: entryState(), announcements: announced.length, events }).deep.equals({
                     entry: [
                         {
                             targetSoftwareVersion: 1,
@@ -5418,6 +5420,7 @@ describe("Ota", () => {
                             followsEndedAttempt: false,
                         },
                     ],
+                    announcements: failed ? 0 : 1,
                     events: [],
                 });
             }).timeout(10_000);
