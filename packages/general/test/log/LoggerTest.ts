@@ -560,6 +560,299 @@ describe("Logger", () => {
         });
     });
 
+    describe("flag entries", () => {
+        function logFlagEntries(format: string) {
+            return capture(
+                () =>
+                    logger.info(
+                        "Flags",
+                        Diagnostic.dict({
+                            a: 1,
+                            flags: Diagnostic.asFlags({ secure: true, test: false }),
+                            none: Diagnostic.asFlags({ test: false }),
+                            lazy: () => Diagnostic.asFlags({ secure: true }),
+                        }),
+                    ),
+                { format },
+            ).message;
+        }
+
+        it("renders a flag entry without its key and a lazy one with its key in plain format", () => {
+            expect(logFlagEntries(LogFormat.PLAIN)).equals(
+                "xxxx-xx-xx xx:xx:xx.xxx INFO UnitTest Flags a: 1 secure lazy: secure",
+            );
+        });
+
+        it("renders a flag entry without its key and a lazy one with its key in ansi format", () => {
+            expect(plainly(logFlagEntries(LogFormat.ANSI))).match(/UnitTest\s+Flags a: 1 secure lazy: secure$/);
+        });
+
+        it("renders a flag entry without its key and a lazy one with its key in html format", () => {
+            expect(logFlagEntries(LogFormat.HTML)).contains(
+                'Flags <span class="matter-log-key">a:</span> <span class="matter-log-value">1</span> <span class="matter-log-value"><span class="matter-log-key">secure</span></span> <span class="matter-log-value"></span> <span class="matter-log-key">lazy:</span> <span class="matter-log-value"><span class="matter-log-key">secure</span></span></span>',
+            );
+        });
+    });
+
+    describe("jsonFormat", () => {
+        function record(...values: unknown[]) {
+            const { message } = capture(() => logger.info(...values), { format: LogFormat.JSON_LINES });
+            expect(message).not.contains("\n");
+            return JSON.parse(message);
+        }
+
+        function attributes(...values: unknown[]) {
+            return record(...values).attributes;
+        }
+
+        it("writes the record keys", () => {
+            const line = LogFormat.formats.json(
+                Diagnostic.message({
+                    now: new Date("2026-12-03T10:00:00.000Z"),
+                    level: LogLevel.NOTICE,
+                    facility: "UnitTest",
+                    prefix: "⎸ ",
+                    values: ["a", "test"],
+                }),
+            );
+            expect(JSON.parse(line)).deep.equals({
+                time: "2026-12-03T10:00:00.000Z",
+                level: "notice",
+                facility: "UnitTest",
+                message: "a test",
+            });
+        });
+
+        it("names an origin with a parent", () => {
+            const child = capture(
+                () => Logger.get("OriginTest", { name: "node-1", parent: { name: "root" } }).info("hello"),
+                { format: LogFormat.JSON_LINES },
+            );
+            expect(JSON.parse(child.message)).deep.include({ origin: "node-1" });
+
+            const root = capture(() => Logger.get("OriginTest", { name: "root" }).info("hello"), {
+                format: LogFormat.JSON_LINES,
+            });
+            expect(JSON.parse(root.message)).not.have.any.keys("origin");
+        });
+
+        it("keeps a multi-line message in one line", () => {
+            expect(record("Failed:", new Error("boom")).message).match(/^Failed: boom\n/);
+        });
+
+        it("renders the message like the plain format", () => {
+            const cases: unknown[][] = [
+                ["Read", Diagnostic.dict({ node: 5, flags: Diagnostic.asFlags({ secure: true }) })],
+                ["Invoke", () => Diagnostic.list(["on", "off"])],
+                ["Read", () => " padded "],
+                ["Read", { [Diagnostic.value]: () => Diagnostic.list(["a", "b"]) }],
+                [() => ["Read", Diagnostic.list(["a", "b"]), Diagnostic.dict({ node: 5 })]],
+                ["Nested", Diagnostic.dict({ outer: Diagnostic.dict({ inner: [1, 2] }) })],
+                ["Multi", "a\nb"],
+            ];
+            for (const values of cases) {
+                const message = Diagnostic.message({ facility: "Test", values });
+                const plain = LogFormat.formats.plain(message);
+                const line = JSON.parse(LogFormat.formats.json(message));
+                expect(line.message).equals(plain.slice(plain.indexOf(" INFO Test ") + " INFO Test ".length));
+            }
+        });
+
+        it("leaves out attributes when there are none", () => {
+            expect(record("hello")).not.have.any.keys("attributes");
+        });
+
+        it("adds dictionary entries as attributes", () => {
+            expect(
+                attributes(
+                    "Read",
+                    Diagnostic.dict(
+                        {
+                            node: 5,
+                            ok: true,
+                            peer: " @1:5 ",
+                            id: 1n,
+                            data: Bytes.fromHex("0a0b"),
+                            none: null,
+                            missing: undefined,
+                            nan: NaN,
+                            at: new Date("2026-12-03T10:00:00.000Z"),
+                            strong: Diagnostic.strong(3),
+                        },
+                        false,
+                    ),
+                ),
+            ).deep.equals({
+                node: 5,
+                ok: true,
+                peer: " @1:5 ",
+                id: "1",
+                data: "0a0b",
+                none: null,
+                missing: null,
+                nan: "NaN",
+                at: "2026-12-03T10:00:00.000Z",
+                strong: "3",
+            });
+        });
+
+        it("adds the entries of a map dictionary", () => {
+            expect(
+                attributes(
+                    "Read",
+                    Diagnostic(Diagnostic.Presentation.Dictionary, new Map<unknown, unknown>([[1, "a"]])),
+                ),
+            ).deep.equals({ 1: "a" });
+        });
+
+        it("keeps an entry named __proto__", () => {
+            const values = attributes("Read", Diagnostic.dict(JSON.parse('{"__proto__": 1}')));
+            expect(Object.hasOwn(values, "__proto__")).true;
+            expect(values["__proto__"]).equals(1);
+        });
+
+        it("adds each set flag", () => {
+            expect(
+                attributes(
+                    "Started",
+                    Diagnostic.asFlags({ offline: true }),
+                    Diagnostic.dict({ flags: Diagnostic.asFlags({ secure: true, test: false }) }),
+                ),
+            ).deep.equals({ offline: true, secure: true });
+        });
+
+        it("splits a flag value into one attribute per name", () => {
+            expect(attributes("Started", Diagnostic.flag(" offline  secure "))).deep.equals({
+                offline: true,
+                secure: true,
+            });
+        });
+
+        it("keeps a multi-line string entry as it is", () => {
+            const message = Diagnostic.message({ values: ["Read", Diagnostic.dict({ s: "a\nb" })] });
+            expect(JSON.parse(LogFormat.formats.json(message, 1)).attributes).deep.equals({ s: "a\nb" });
+        });
+
+        it("adds a lazily produced flag entry as text", () => {
+            expect(
+                attributes("Read", Diagnostic.dict({ lazy: () => Diagnostic.asFlags({ secure: true }) })),
+            ).deep.equals({ lazy: "secure" });
+        });
+
+        it("adds an invalid date as text", () => {
+            expect(attributes("Read", Diagnostic.dict({ at: new Date(NaN) }))).deep.equals({
+                at: "NaN-NaN-NaN NaN:NaN:NaN.NaN",
+            });
+        });
+
+        it("adds a dictionary inside a presentation or produced lazily", () => {
+            let calls = 0;
+            const lazy = () => {
+                calls++;
+                return Diagnostic.dict({ b: 2 });
+            };
+            const state = {
+                get [Diagnostic.value]() {
+                    return Diagnostic.dict({ c: 3 });
+                },
+            };
+            const request = { [Diagnostic.value]: () => Diagnostic.dict({ d: 4 }) };
+
+            expect(attributes(Diagnostic.weak(Diagnostic.dict({ a: 1 })), lazy, state, request)).deep.equals({
+                a: 1,
+                b: 2,
+                c: 3,
+                d: 4,
+            });
+            expect(calls).equals(1);
+        });
+
+        it("evaluates a lazy entry once", () => {
+            let calls = 0;
+            const line = record(
+                "Read",
+                Diagnostic.dict({
+                    count: () => {
+                        calls++;
+                        return 7;
+                    },
+                }),
+            );
+            expect(line).deep.include({ message: "Read count: 7", attributes: { count: 7 } });
+            expect(calls).equals(1);
+        });
+
+        it("keeps the values of an iterator entry", () => {
+            function* items() {
+                yield "a";
+                yield "b";
+            }
+            expect(record("Read", Diagnostic.dict({ items: items() }))).deep.include({
+                message: "Read items: a b",
+                attributes: { items: "a b" },
+            });
+        });
+
+        it("renders a nested dictionary as text", () => {
+            expect(
+                attributes(
+                    "Read",
+                    Diagnostic.dict({ outer: Diagnostic.dict({ inner: 1, f: Diagnostic.asFlags({ secure: true }) }) }),
+                ),
+            ).deep.equals({ outer: "inner: 1 secure" });
+        });
+
+        it("does not add a dictionary inside a list", () => {
+            const line = record(
+                "Invoke",
+                Diagnostic.dict({ commands: 2 }),
+                Diagnostic.list([Diagnostic.dict({ level: 1 }), Diagnostic.asFlags({ secure: true })]),
+            );
+            expect(line.attributes).deep.equals({ commands: 2 });
+            expect(line.message).contains("level: 1");
+        });
+
+        it("leaves out a key with conflicting values", () => {
+            const line = record("ACL", [
+                Diagnostic.dict({ privilege: 5, fabric: 1 }),
+                Diagnostic.dict({ privilege: 3, fabric: 1 }),
+                Diagnostic.dict({ privilege: 5, fabric: 1 }),
+            ]);
+            expect(line.attributes).deep.equals({ fabric: 1 });
+            expect(line.message).equals("ACL privilege: 5 fabric: 1 privilege: 3 fabric: 1 privilege: 5 fabric: 1");
+        });
+
+        it("renders a nested message as plain text", () => {
+            const nested = Diagnostic.message({ facility: "Inner", values: ["x", Diagnostic.dict({ a: 1 })] });
+            const line = record("Outer", nested);
+            expect(line.message).match(/^Outer \S+ \S+ INFO Inner x a: 1$/);
+            expect(line).not.have.any.keys("attributes");
+        });
+
+        it("formats a value that is not a message as plain text", () => {
+            expect(LogFormat.format(Diagnostic.dict({ foo: "bar", biz: 1 }), LogFormat.JSON_LINES)).equal(
+                "foo: bar biz: 1",
+            );
+
+            const nested = Diagnostic.message({ now: new Date(0), facility: "Inner", values: ["x"] });
+            expect(LogFormat.format(["pre", nested], LogFormat.JSON_LINES)).equal(`pre ${LogFormat.format(nested)}`);
+        });
+
+        it("is reported by Logger.format after it is set by name", () => {
+            const { format: originalDefault } = LogDestination.defaults;
+            const originals = Object.entries(Logger.destinations).map(([name, { format }]) => [name, format] as const);
+            try {
+                Logger.format = "json";
+                expect(Logger.format).equals(LogFormat.JSON_LINES);
+            } finally {
+                LogDestination.defaults.format = originalDefault;
+                for (const [name, format] of originals) {
+                    Logger.destinations[name].format = format;
+                }
+            }
+        });
+    });
+
     describe("LogFormat.format", () => {
         it("renders plain string with default format", () => {
             expect(LogFormat.format("hello")).equal("hello");

@@ -68,8 +68,8 @@ const logger = Logger.get("DeviceNodeFull");
 // To configure Logging use
 // * "--log-level" or environment variable "MATTER_LOG_LEVEL" or "environment.vars.set('log.level', Level.DEBUG)"
 //   Allowed values are: Level.FATAL, Level.ERROR, Level.WARN, Level.NOTICE, Level.INFO, Level.DEBUG
-// * "--log-format" or environment variable "MATTER_LOG_FORMAT" or "environment.vars.set('log.format', Format.PLAIN)"
-//   Allowed values are: Format.PLAIN, Format.HTML, Format.ANSI,
+// * "--log-format" or environment variable "MATTER_LOG_FORMAT" or "environment.vars.set('log.format', LogFormat.PLAIN)"
+//   Allowed values are: LogFormat.PLAIN, LogFormat.HTML, LogFormat.ANSI, LogFormat.JSON_LINES
 
 const environment = Environment.default;
 

@@ -12,6 +12,7 @@ The main work (all changes without a GitHub username in brackets in the below li
 ## __WORK IN PROGRESS__
 
 - @matter/general
+    - Feature: (@nagisa) The `json` log format (`MATTER_LOG_FORMAT=json`) writes each log message as one line of JSON with its dictionary entries and flags as `attributes`
     - Fix: `deepCopy` copies an `ArrayBuffer` with its bytes instead of turning it into an empty object
     - Fix: `isDeepEqual` compares the bytes of two `ArrayBuffer`s instead of treating every pair as equal
     - Fix: `addValueWithOverflow` includes both `min` and `max` in the range, so one above `max` is `min`

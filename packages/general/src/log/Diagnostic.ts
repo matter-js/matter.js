@@ -177,7 +177,10 @@ export namespace Diagnostic {
     }
 
     /**
-     * Create a value presented as key
+     * Create a value presented as key.
+     *
+     * The value is a list of flag names separated by spaces, so a name must not contain a space.  Log formats
+     * that record flags as structured values split the list at the spaces.
      */
     export function flag(value: string) {
         return Diagnostic("flag", value);
@@ -423,7 +426,7 @@ export namespace Diagnostic {
     }
 
     /**
-     * Convert an object with keys to a space-separated list of truthy keys.
+     * Convert an object with keys to a space-separated list of truthy keys.  A key must not contain a space.
      */
     export function toFlagString(flags: Record<string, unknown>) {
         return Object.entries(flags)
