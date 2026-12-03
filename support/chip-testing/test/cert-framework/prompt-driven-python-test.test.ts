@@ -13,7 +13,14 @@ import type {
     Terminal,
     TestFileDescriptor,
 } from "@matter/testing";
-import { PicsFile, PromptDrivenPythonTest, UnresolvedAppPlaceholderError } from "@matter/testing";
+import {
+    ChipCertTestSkippedError,
+    ChipCertTestUndrivenError,
+    ChipTestNoVerdictError,
+    PicsFile,
+    PromptDrivenPythonTest,
+    UnresolvedAppPlaceholderError,
+} from "@matter/testing";
 
 // `docker.ts` pulls in dockerode, which isn't browser-bundleable; importing it only as a type keeps
 // this suite's web run out of that dependency graph (mirrors cert-test.test.ts's stubDocker).
@@ -299,6 +306,7 @@ describe("PromptDrivenPythonTest", () => {
         const test = new PromptDrivenPythonTest(stubDescriptor(), container, [], stubCx());
 
         await expect(test.invoke(stubSubject(), () => {}, NO_PICS_LOOKUP_ARGS, false)).rejectedWith(
+            ChipTestNoVerdictError,
             "did not indicate successful test",
         );
     });
@@ -347,7 +355,20 @@ describe("PromptDrivenPythonTest", () => {
         const test = new PromptDrivenPythonTest(stubDescriptor(), container, handlers, stubCx());
 
         await expect(test.invoke(stubSubject(), () => {}, NO_PICS_LOOKUP_ARGS, false)).rejectedWith(
+            ChipCertTestUndrivenError,
             "none of its prompt handlers ever fired",
+        );
+    });
+
+    it("fails a test that skips itself, since a cert case must run to a pass", async () => {
+        const terminal = new FakeTerminal(["[Test] test_TC_SC_3_5 SKIP"]);
+        const { container } = fakeContainer(terminal);
+
+        const test = new PromptDrivenPythonTest(stubDescriptor(), container, [], stubCx());
+
+        await expect(test.invoke(stubSubject(), () => {}, NO_PICS_LOOKUP_ARGS, false)).rejectedWith(
+            ChipCertTestSkippedError,
+            "skipped itself",
         );
     });
 
@@ -367,6 +388,7 @@ describe("PromptDrivenPythonTest", () => {
         const test = new PromptDrivenPythonTest(stubDescriptor(), container, handlers, stubCx());
 
         await expect(test.invoke(stubSubject(), () => {}, NO_PICS_LOOKUP_ARGS, false)).rejectedWith(
+            ChipTestNoVerdictError,
             /did not indicate successful test; none of its prompt handlers ever fired/,
         );
     });

@@ -12,7 +12,13 @@ import type { Container } from "../docker/container.js";
 import { Terminal } from "../docker/terminal.js";
 import { TestFileDescriptor } from "../test-descriptor.js";
 import { expandAppPlaceholders } from "./app-reference.js";
-import { ChipTestSkippedError, parseStep, PythonTestOutcome, skippedStepOf } from "./chip-test-common.js";
+import {
+    ChipTestNoVerdictError,
+    ChipTestSkippedError,
+    parseStep,
+    PythonTestOutcome,
+    skippedStepOf,
+} from "./chip-test-common.js";
 import { Constants, ContainerPaths } from "./config.js";
 import { PicsSource } from "./pics/source.js";
 import { RestartFlagMonitor } from "./restart-flag-monitor.js";
@@ -198,7 +204,7 @@ export class PythonTest extends BaseTest {
         }
 
         if (!outcome.passed) {
-            throw new Error("Python test exited without error but did not indicate successful test");
+            throw new ChipTestNoVerdictError("Python", this.descriptor.name);
         }
     }
 }

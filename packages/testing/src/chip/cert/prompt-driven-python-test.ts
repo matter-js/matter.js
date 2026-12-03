@@ -8,7 +8,13 @@ import type { Subject } from "../../device/subject.js";
 import type { Container } from "../../docker/container.js";
 import { Terminal } from "../../docker/terminal.js";
 import type { TestFileDescriptor } from "../../test-descriptor.js";
-import { parseStep, PythonTestOutcome } from "../chip-test-common.js";
+import {
+    ChipCertTestSkippedError,
+    ChipCertTestUndrivenError,
+    ChipTestNoVerdictError,
+    parseStep,
+    PythonTestOutcome,
+} from "../chip-test-common.js";
 import { FIFO_PATH } from "../container-command-pipe.js";
 import { createCommand, PythonTest, spiffy } from "../python-test.js";
 import type { CertStepWiring } from "./cert-context.js";
@@ -106,19 +112,15 @@ export class PromptDrivenPythonTest extends PythonTest {
             const unprompted = this.#handlers.length && handled === 0 ? this.#unpromptedDiagnosis() : "";
 
             if (outcome.skipped) {
-                throw new Error(
-                    `Python test ${this.descriptor.name} skipped itself, so it proves nothing about the DUT${unprompted}`,
-                );
+                throw new ChipCertTestSkippedError(this.descriptor.name, unprompted);
             }
 
             if (!outcome.passed) {
-                throw new Error(`Python test exited without error but did not indicate successful test${unprompted}`);
+                throw new ChipTestNoVerdictError("Python", this.descriptor.name, unprompted);
             }
 
             if (unprompted) {
-                throw new Error(
-                    `Python test ${this.descriptor.name} reported success but nothing drove the DUT${unprompted}`,
-                );
+                throw new ChipCertTestUndrivenError(this.descriptor.name, unprompted);
             }
         } catch (e) {
             // A handler that threw leaves the script still blocked on its own `input()` read; closing forces that read
