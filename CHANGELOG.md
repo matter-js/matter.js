@@ -23,6 +23,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Feature: `Transitions.Transition.onEnd` is called when a transition ends, and `Transitions.reportNow()` reports the held value of a property at once
     - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
     - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
+    - Adjustment: The `transitionTime` of the `LevelControlServer` and `ColorControlServer` `*Logic` methods is a `Duration` instead of a number in 1/10 s; an override that types it as `number` still compiles but receives milliseconds
     - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
     - Fix: Mode Select and the Mode Base derived servers replace a mode outside `supportedModes`, for example one stored before a firmware update, with a warning at startup instead of failing the node start
     - Fix: A group invoke leaves the request object passed in unchanged
@@ -38,6 +39,11 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: The OTA provider cancels a BDX transfer of a node that has no update attempt any more
     - Fix: Group keys, group endpoints, multicast policies and Groupcast auxiliary ACL entries follow committed state only
     - Fix: Removing a fabric no longer waits five seconds when a fabric-scoped attribute was already cleaned up by a reactor
+    - Fix: `ColorControlServer` recalls the color of a scene on lights without the EnhancedHue feature and switches to the scene's color mode
+    - Fix: `ColorControlServer` moves to a recalled xy, color temperature or enhanced hue scene over its transition time instead of a 100 times longer time
+    - Fix: `ColorControlServer` stops a running color loop when a recalled scene stores the loop as inactive
+    - Fix: `ColorControlServer` converts xy to hue and saturation correctly when the color mode changes from xy
+    - Fix: `ColorControlServer` sets EnhancedCurrentHue and CurrentHue from the current color when the color mode changes
     - Fix: `LevelControlServer` answers `Step` and `StepWithOnOff` with a `StepSize` of 0 with INVALID_COMMAND instead of SUCCESS
     - Fix: `LevelControlServer` limits `CurrentLevel` to `MinLevel` and `MaxLevel` on every startup, including a retained level and after an OTA update
     - Fix: `LevelControlServer` answers `Move` and `MoveWithOnOff` with FAILURE while `CurrentLevel` is null instead of jumping to `MinLevel` or `MaxLevel`
