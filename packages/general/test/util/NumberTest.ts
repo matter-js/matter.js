@@ -52,11 +52,27 @@ describe("Number utilities", () => {
 
     describe("addValueWithOverflow", () => {
         it("wraps past the maximum", () => {
-            expect(addValueWithOverflow(8, 5, 0, 10)).equal(3);
+            expect(addValueWithOverflow(8, 5, 0, 10)).equal(2);
         });
 
         it("wraps below the minimum", () => {
-            expect(addValueWithOverflow(2, -5, 0, 10)).equal(7);
+            expect(addValueWithOverflow(2, -5, 0, 10)).equal(8);
+        });
+
+        it("continues from the minimum one above the maximum", () => {
+            expect(addValueWithOverflow(254, 1, 0, 254)).equal(0);
+        });
+
+        it("continues from the maximum one below the minimum", () => {
+            expect(addValueWithOverflow(0, -1, 0, 254)).equal(254);
+        });
+
+        it("wraps a range that does not start at zero", () => {
+            expect(addValueWithOverflow(9, 3, 5, 10)).equal(6);
+        });
+
+        it("wraps more than one full range", () => {
+            expect(addValueWithOverflow(3, -24, 0, 10)).equal(1);
         });
 
         it("stays in range without wrapping", () => {
