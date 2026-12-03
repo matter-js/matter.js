@@ -14,6 +14,7 @@ The main work (all changes without a GitHub username in brackets in the below li
 - @matter/general
     - Fix: `deepCopy` copies an `ArrayBuffer` with its bytes instead of turning it into an empty object
     - Fix: `isDeepEqual` compares the bytes of two `ArrayBuffer`s instead of treating every pair as equal
+    - Fix: `addValueWithOverflow` includes both `min` and `max` in the range, so one above `max` is `min`
 
 - @matter/model
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
@@ -57,7 +58,6 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: The controller examples log only the discovery options when commissioning, not the passcode or network credentials
 
 - @matter/general
-    - Fix: `addValueWithOverflow` includes both `min` and `max` in the range, so one above `max` is `min`
     - Feature: `Logger.logPayloads`, also set by the `log.payloads` variable, leaves decrypted message payloads out of message logs when set to false
     - Feature: `Logger.redactSecrets`, also set by the `log.redactSecrets` variable, turns off the replacement of secret values in log output when set to false
     - Feature: `Network.interfacesChanged` reports interface and address changes, checked every 60 seconds while observed
