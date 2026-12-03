@@ -222,6 +222,114 @@ describe("InputChunk", () => {
             expect(chunks[1].kind === "attr-status" && chunks[1].received).equal(true);
         });
 
+        it("drops a SUCCESS status and keeps data and error statuses", async () => {
+            const clusterId = ClusterId(BasicInformation.id);
+            const report = buildReport({
+                attributeReports: [
+                    {
+                        attributeStatus: {
+                            path: {
+                                endpointId: EndpointNumber(0),
+                                clusterId,
+                                attributeId: AttributeId(BasicInformation.attributes.vendorId.id),
+                            },
+                            status: { status: Status.Success },
+                        },
+                    },
+                    {
+                        attributeData: {
+                            path: {
+                                endpointId: EndpointNumber(0),
+                                clusterId,
+                                attributeId: AttributeId(BasicInformation.attributes.dataModelRevision.id),
+                            },
+                            dataVersion: 1,
+                            data: TlvUInt32.encodeTlv(7),
+                        },
+                    },
+                    {
+                        attributeStatus: {
+                            path: {
+                                endpointId: EndpointNumber(0),
+                                clusterId,
+                                attributeId: AttributeId(BasicInformation.attributes.productId.id),
+                            },
+                            status: { status: Status.UnsupportedAttribute },
+                        },
+                    },
+                ],
+            });
+
+            const chunks = await collect(report);
+            expect(chunks.map(c => c.kind)).deep.equal(["attr-value", "attr-status"]);
+            expect(chunks[1].kind === "attr-status" && chunks[1].status).equal(Status.UnsupportedAttribute);
+        });
+
+        it("resolves a tag-compressed entry against the path of a dropped SUCCESS status", async () => {
+            const clusterId = ClusterId(BasicInformation.id);
+            const report = buildReport({
+                attributeReports: [
+                    {
+                        attributeStatus: {
+                            path: {
+                                endpointId: EndpointNumber(0),
+                                clusterId,
+                                attributeId: AttributeId(BasicInformation.attributes.vendorId.id),
+                            },
+                            status: { status: Status.Success },
+                        },
+                    },
+                    {
+                        attributeData: {
+                            path: {
+                                enableTagCompression: true,
+                                attributeId: AttributeId(BasicInformation.attributes.dataModelRevision.id),
+                            },
+                            dataVersion: 5,
+                            data: TlvUInt32.encodeTlv(9),
+                        },
+                    },
+                ],
+            });
+
+            const chunks = await collect(report);
+            expect(chunks).has.length(1);
+            const [chunk] = chunks;
+            expect(chunk.kind).equal("attr-value");
+            if (chunk.kind !== "attr-value") return;
+            expect(chunk.path.endpointId).equal(EndpointNumber(0));
+            expect(chunk.path.clusterId).equal(clusterId);
+            expect(chunk.value).equal(9);
+        });
+
+        it("does not split a chunked list at a dropped SUCCESS status", async () => {
+            const clusterId = ClusterId(BasicInformation.id);
+            const basePath = {
+                endpointId: EndpointNumber(0),
+                clusterId,
+                attributeId: AttributeId(BasicInformation.attributes.capabilityMinima.id),
+            };
+            const report = buildReport({
+                moreChunkedMessages: true,
+                attributeReports: [
+                    { attributeData: { path: { ...basePath }, dataVersion: 5, data: TlvUInt32.encodeTlv(1) } },
+                    {
+                        attributeStatus: {
+                            path: { ...basePath, attributeId: AttributeId(BasicInformation.attributes.vendorId.id) },
+                            status: { status: Status.Success },
+                        },
+                    },
+                    { attributeData: { path: { ...basePath, listIndex: null }, data: TlvUInt32.encodeTlv(2) } },
+                ],
+            });
+
+            const leftover = new Array<TypeFromSchema<typeof TlvAttributeReport>>();
+            const chunks = await collect(report, leftover);
+
+            expect(chunks).has.length(0);
+            expect(leftover).has.length(2);
+        });
+
         it("keeps adjacent same-cluster different-attribute entries from being lumped", async () => {
             // Three attrs of the same cluster, interleaved data and status. Each entry has its own attribute path
             // → each flushes on path change, emitted in wire order. A status entry must not cause the next-path
