@@ -9,6 +9,8 @@ import { ExchangeProvider } from "#protocol/index.js";
 import { MessageExchange } from "#protocol/MessageExchange.js";
 import type { ExchangeLogContext } from "#protocol/MessageExchange.js";
 import {
+    Abort,
+    AbortedError,
     Diagnostic,
     Duration,
     ImplementationError,
@@ -40,6 +42,9 @@ export const BDX_TRANSFER_IDLE_TIMEOUT = Minutes(5); // Minimum time according t
 export class BdxMessenger {
     #exchange: MessageExchange;
     #messageTimeout: Duration;
+    readonly #cancel = new Abort();
+    #cancelReason?: BdxError;
+    #isLastBlockSent = false;
 
     /** Creates a new BdxMessenger instance by initiating a new MessageExchange from the given ExchangeProvider. */
     static async create(
@@ -77,6 +82,32 @@ export class BdxMessenger {
     }
 
     /**
+     * Ends the transfer on this exchange.  A read that waits for a message ends at once, and every later read or send
+     * of a transfer message throws `reason`.  A send already under way is not interrupted.  {@link sendError} still
+     * works, so the owner of the transfer can tell the peer why it ended.
+     *
+     * Does nothing once a BlockEof is sent: the peer then has all data, and only its BlockAckEof is outstanding.
+     */
+    cancel(reason: BdxError) {
+        if (this.#cancelReason !== undefined || this.#isLastBlockSent) {
+            return;
+        }
+        this.#cancelReason = reason;
+        this.#cancel.abort(reason);
+    }
+
+    /** The reason given to {@link cancel}, undefined while the transfer is not cancelled. */
+    get cancelReason() {
+        return this.#cancelReason;
+    }
+
+    #throwIfCancelled() {
+        if (this.#cancelReason !== undefined) {
+            throw this.#cancelReason;
+        }
+    }
+
+    /**
      * Waits for the next message and returns it.
      * A List of allowed expected message types can be provided.
      * If the message type is not in the list, an error will be thrown.
@@ -90,12 +121,23 @@ export class BdxMessenger {
             `Waiting for Bdx ${expectedMessageTypes.map(t => BdxMessageType[t]).join("/")} message with timeout ${Duration.format(timeout)}`,
         );
 
-        const message = await this.exchange.nextMessage({ timeout });
+        this.#throwIfCancelled();
+        let message: Message;
+        try {
+            message = await this.exchange.nextMessage({ timeout, abort: this.#cancel.signal });
+        } catch (error) {
+            if (this.#cancelReason !== undefined && (error === this.#cancelReason || AbortedError.is(error))) {
+                throw this.#cancelReason;
+            }
+            throw error;
+        }
         const messageType = message.payloadHeader.messageType as BdxMessageType;
         if (expectedMessageInfo === undefined) {
             expectedMessageInfo = expectedMessageTypes.map(t => `${BdxMessageType[t]}#${t}`).join(",");
         }
         this.throwIfErrorStatusReport(message, expectedMessageInfo);
+        // A queued message ends the wait before the abort is seen; a peer's error status still wins
+        this.#throwIfCancelled();
         if (!expectedMessageTypes.includes(messageType))
             throw new UnexpectedDataError(
                 `Received unexpected message type: ${BdxMessageType[messageType] ?? "unknown"}#${messageType}, expected: ${expectedMessageInfo}`,
@@ -105,6 +147,10 @@ export class BdxMessenger {
     }
 
     async send(bdxMessage: BdxMessage<any>, logContext?: ExchangeLogContext) {
+        this.#throwIfCancelled();
+        if (bdxMessage.kind === BdxMessageType.BlockEof) {
+            this.#isLastBlockSent = true;
+        }
         await this.exchange.send(bdxMessage.kind, BdxMessage.encode(bdxMessage), {
             expectedProcessingTime: this.#messageTimeout,
             logContext,

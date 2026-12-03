@@ -1801,79 +1801,95 @@ export class SoftwareUpdateManager extends Behavior {
 
     /**
      * Decides whether a QueryImage that arrived on `session` may get an offer while the peer has an attempt with an
-     * offer, and ends that attempt when the node left it:
+     * offer or a BDX transfer, and ends what the node left.  A node never gets an offer while one of its transfers
+     * stays open:
      *
-     * | Running attempt of the peer                       | Result                                                 |
+     * | State of the peer                                 | Result                                                 |
      * |---------------------------------------------------|--------------------------------------------------------|
-     * | stale, see {@link OtaUpdateAttempt.isStale}       | ends; the query is admitted                            |
-     * | `Applying`, linked to the queued update, no       | the update failed to apply; the attempt ends; the      |
-     * | transfer, the query reports a version below the   | query is admitted                                      |
-     * | target of the queued update                       |                                                        |
-     * | any other without a BDX transfer                  | ends; the query is admitted                            |
-     * | transfer last active before `session`, as after a | the transfer is cancelled, the attempt ends, and the   |
-     * | restart of the node                               | startUp of that restart is suppressed; admitted        |
-     * | transfer running, or it could not be cancelled    | not admitted; the provider answers Busy                |
+     * | attempt stale, see                                | the attempt ends; the rows below decide                |
+     * | {@link OtaUpdateAttempt.isStale}                  |                                                        |
+     * | no attempt, no transfer                           | admitted                                               |
+     * | no attempt, a transfer still open                 | the transfer is cancelled; when it was last active     |
+     * |                                                   | before `session`, the startUp of that restart is       |
+     * |                                                   | suppressed; admitted                                   |
+     * | attempt `Applying`, linked to the queued update,  | the update failed to apply; the attempt ends; the      |
+     * | no transfer, the query reports a version below    | query is admitted                                      |
+     * | the target of the queued update                   |                                                        |
+     * | attempt without a transfer otherwise              | the attempt ends; admitted                             |
+     * | attempt, transfer last active before `session`,   | the transfer is cancelled, the attempt ends, and the   |
+     * | as after a restart of the node                    | startUp of that restart is suppressed; admitted        |
+     * | attempt, transfer running on `session` or later   | not admitted; the provider answers Busy                |
+     * | a transfer that could not be cancelled            | not admitted; the provider answers Busy                |
      *
      * @internal
      */
     async admitQuery(peerAddress: PeerAddress, session: NodeSession, reportedSoftwareVersion: number) {
         peerAddress = PeerAddress(peerAddress);
-        const admission = this.#mutate((): { admitted: boolean } | { restarted: OtaUpdateAttempt } => {
-            const now = Time.nowMs;
-            for (const attempt of this.internal.attempts.offered(peerAddress)) {
-                if (attempt.isStale(now)) {
-                    logger.info(
-                        `Removing stale ${attempt.toString()} (age: ${Duration.format(Timestamp.delta(attempt.lastActivity, now))})`,
-                    );
-                    this.#endAttempt(attempt);
+        const admission = this.#mutate(
+            (): { admitted: boolean } | { restarted: OtaUpdateAttempt } | { orphaned: { nodeRestarted: boolean } } => {
+                const now = Time.nowMs;
+                for (const attempt of this.internal.attempts.offered(peerAddress)) {
+                    if (attempt.isStale(now)) {
+                        logger.info(
+                            `Removing stale ${attempt.toString()} (age: ${Duration.format(Timestamp.delta(attempt.lastActivity, now))})`,
+                        );
+                        this.#endAttempt(attempt);
+                    }
                 }
-            }
-            const [running] = this.internal.attempts.offered(peerAddress);
-            if (running === undefined) {
-                return { admitted: true };
-            }
+                const [running] = this.internal.attempts.offered(peerAddress);
+                const transferSession = this.#bdxSessionFor(peerAddress)?.session;
+                if (running === undefined) {
+                    if (transferSession === undefined) {
+                        return { admitted: true };
+                    }
+                    return { orphaned: { nodeRestarted: transferSession.activeTimestamp < session.activeTimestamp } };
+                }
 
-            const transferSession = this.#bdxSessionFor(peerAddress)?.session;
-            if (transferSession === undefined) {
-                const entry = this.#linkedEntry(running);
-                if (
-                    entry !== undefined &&
-                    running.status === OtaUpdateStatus.Applying &&
-                    reportedSoftwareVersion < entry.targetSoftwareVersion
-                ) {
-                    logger.warn(
-                        `Node ${peerAddress.toString()} queried again with softwareVersion ${reportedSoftwareVersion} after applying version ${entry.targetSoftwareVersion}, update failed to apply`,
-                    );
-                    this.#failUpdate(entry);
+                if (transferSession === undefined) {
+                    const entry = this.#linkedEntry(running);
+                    if (
+                        entry !== undefined &&
+                        running.status === OtaUpdateStatus.Applying &&
+                        reportedSoftwareVersion < entry.targetSoftwareVersion
+                    ) {
+                        logger.warn(
+                            `Node ${peerAddress.toString()} queried again with softwareVersion ${reportedSoftwareVersion} after applying version ${entry.targetSoftwareVersion}, update failed to apply`,
+                        );
+                        this.#failUpdate(entry);
+                    }
+                    this.#endAttempt(running);
+                    return { admitted: true };
                 }
-                this.#endAttempt(running);
-                return { admitted: true };
-            }
-            if (transferSession.id === session.id || transferSession.activeTimestamp >= session.activeTimestamp) {
-                logger.info(`${running.toString()} already in progress (${OtaUpdateStatus[running.status]})`);
-                return { admitted: false };
-            }
-            return { restarted: running };
-        });
+                if (transferSession.id === session.id || transferSession.activeTimestamp >= session.activeTimestamp) {
+                    logger.info(`${running.toString()} already in progress (${OtaUpdateStatus[running.status]})`);
+                    return { admitted: false };
+                }
+                return { restarted: running };
+            },
+        );
         if ("admitted" in admission) {
             return admission.admitted;
         }
 
-        const { restarted } = admission;
+        const reason =
+            "restarted" in admission
+                ? `of ${admission.restarted.toString()} after the node restarted`
+                : `of node ${peerAddress.toString()} that has no attempt any more`;
         try {
             await this.env.get(BdxProtocol).disablePeerForScope(peerAddress, this.storage, true);
         } catch (error) {
             MatterError.accept(error);
-            logger.warn(
-                `Could not cancel the BDX transfer of ${restarted.toString()} after the node restarted:`,
-                error,
-            );
+            logger.warn(`Could not cancel the BDX transfer ${reason}:`, error);
             return false;
         }
+        logger.info(`Cancelled the BDX transfer ${reason}`);
+        const nodeRestarted = "restarted" in admission || admission.orphaned.nodeRestarted;
         this.#mutate(() => {
-            this.#endAttempt(restarted);
+            if ("restarted" in admission) {
+                this.#endAttempt(admission.restarted);
+            }
             // The peer may have lost its queued update while the transfer was cancelled
-            if (this.#entryFor(peerAddress) !== undefined) {
+            if (nodeRestarted && this.#entryFor(peerAddress) !== undefined) {
                 this.#suppressNextStartUp(peerAddress, session.id);
             }
         });

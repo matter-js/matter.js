@@ -1,4 +1,3 @@
-import { BdxSessionConfiguration } from "#bdx/BdxSessionConfiguration.js";
 import {
     BdxClient,
     BdxMessage,
@@ -9,14 +8,17 @@ import {
     ScopedStorage,
 } from "#bdx/index.js";
 import { Message } from "#codec/MessageCodec.js";
+import { PeerAddress } from "#peer/PeerAddress.js";
 import type { ExchangeLogContext, ExchangeSendOptions } from "#protocol/MessageExchange.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
 import { SecureSession } from "#session/index.js";
 import {
     Bytes,
+    ClosedError,
     createPromise,
     Diagnostic,
     ImplementationError,
+    InternalError,
     Logger,
     LogFormat,
     LogLevel,
@@ -25,7 +27,9 @@ import {
 } from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxMessageType, SecureMessageType } from "@matter/types";
 
-type MessageRecords = { type: BdxMessageType | SecureMessageType.StatusReport; data: any };
+const logger = Logger.get("bdx-helpers");
+
+export type MessageRecords = { type: BdxMessageType | SecureMessageType.StatusReport; data: any };
 
 /**
  * One log call captured by {@link captureLogs}: the facility name, the exact arguments passed to it, and `text` — the
@@ -90,7 +94,7 @@ export async function bdxTransfer(params: {
     ) => MaybePromise<{
         bdxClient: BdxClient;
         expectedInitialMessageType: BdxMessageType;
-        serverLimits?: BdxSessionConfiguration.Config;
+        serverLimits?: BdxProtocol.Config;
     }>;
     validate: (
         clientStorage: ScopedStorage,
@@ -107,8 +111,12 @@ export async function bdxTransfer(params: {
     clientExchangeManipulator?: (message: Message) => Message;
     serverExchangeManipulator?: (message: Message) => Message;
 
-    /** Called with the responder's session as it starts, which is before it negotiates the transfer. */
-    observeResponder?: (session: BdxSession) => void;
+    /**
+     * Called with the responder's session as it starts, which is before it negotiates the transfer.
+     */
+    observeResponder?: (session: BdxSession, responder: ResponderContext) => MaybePromise<void>;
+    /** Called after the peer is enabled for the server scope and before the Init message reaches the server. */
+    beforeInit?: (responder: ResponderContext) => MaybePromise<void>;
 
     /** Payload size of both channels, 1024 bytes by default. */
     maxPayloadSize?: number;
@@ -140,7 +148,7 @@ export async function bdxTransfer(params: {
         if (params.clientExchangeManipulator) {
             message = params.clientExchangeManipulator(message);
         }
-        await receivingExchange.write(message);
+        await deliver(receivingExchange, message);
         if (clientExchangeData.length === 1) {
             // We catch the first message because this is used to initialize the Server Bdx Protocol
             resolver(message);
@@ -153,23 +161,51 @@ export async function bdxTransfer(params: {
         if (params.serverExchangeManipulator) {
             message = params.serverExchangeManipulator(message);
         }
-        await sendingExchange.write(message);
+        await deliver(sendingExchange, message);
     });
 
-    const bdxFinished = bdxClient.processTransfer();
+    // The client can fail while the server still handles the Init, so its failure is taken at once
+    let clientError: unknown;
+    const bdxFinished = bdxClient.processTransfer().catch(error => {
+        clientError = error;
+    });
 
     const message = await promise;
     expect(clientExchangeData[0].type).equals(expectedInitialMessageType);
 
     const bdxProtocol = new BdxProtocol();
-    if (params.observeResponder !== undefined) {
-        bdxProtocol.sessionStarted.on(params.observeResponder);
+    const repeatedExchanges = new Array<RecordingExchange>();
+    const peer = (receivingExchange.session as SecureSession).peerAddress;
+    // Most transfers here start with a SendInit; a test that sets allowedInitMessages, even to undefined, decides
+    const serverConfig: BdxProtocol.Config =
+        serverLimits !== undefined && "allowedInitMessages" in serverLimits
+            ? serverLimits
+            : { allowedInitMessages: [BdxMessageType.SendInit, BdxMessageType.ReceiveInit], ...serverLimits };
+    const registration = bdxProtocol.enablePeerForScope(peer, serverStorage, serverConfig);
+    if (registration === undefined) {
+        throw new InternalError("The first registration of the peer was refused");
     }
-    bdxProtocol.enablePeerForScope(
-        (receivingExchange.session as SecureSession).peerAddress,
-        serverStorage,
-        serverLimits,
-    );
+    const responder: ResponderContext = {
+        bdxProtocol,
+        peer,
+        storage: serverStorage,
+        config: serverConfig,
+        registration,
+        repeatInit: async () => {
+            const exchange = createExchange(1, params.maxPayloadSize);
+            repeatedExchanges.push(exchange);
+            await exchange.write(message);
+            const responded = exchange.read();
+            // A repeated Init that is accepted runs until the test ends, so only its first answer is awaited
+            bdxProtocol.onNewExchange(exchange, message).catch(error => logger.warn("Repeated BDX Init failed", error));
+            return parseMessage(await responded);
+        },
+    };
+    const { observeResponder } = params;
+    if (observeResponder !== undefined) {
+        bdxProtocol.sessionStarted.on(session => observeResponder(session, responder));
+    }
+    await params.beforeInit?.(responder);
 
     let serverError: unknown;
     try {
@@ -179,13 +215,8 @@ export async function bdxTransfer(params: {
         serverError = err;
     }
 
-    let clientError: unknown;
-    try {
-        // Wait until the transfer has finished
-        await bdxFinished;
-    } catch (err) {
-        clientError = err;
-    }
+    // Wait until the transfer has finished
+    await bdxFinished;
     await MockTime.resolve(
         Promise.resolve(
             params.validate(clientStorage, serverStorage, {
@@ -204,6 +235,35 @@ export async function bdxTransfer(params: {
     await receivingExchange.destroy();
     await sendingExchange.session[Symbol.asyncDispose]();
     await receivingExchange.session[Symbol.asyncDispose]();
+    for (const exchange of repeatedExchanges) {
+        await exchange.destroy();
+        await exchange.session[Symbol.asyncDispose]();
+    }
+}
+
+/** The side of the test that a {@link bdxTransfer} hook acts as: the BDX responder and its registration. */
+export interface ResponderContext {
+    bdxProtocol: BdxProtocol;
+    peer: PeerAddress;
+    storage: ScopedStorage;
+    config: BdxProtocol.Config;
+    registration: BdxProtocol.Registration;
+
+    /**
+     * Delivers the Init message once more, on a new exchange of the same peer, and resolves with the first message the
+     * responder sends on that exchange.
+     */
+    repeatInit: () => Promise<MessageRecords>;
+}
+
+/** Drops a message for an exchange that its side already closed, as a real channel would. */
+async function deliver(exchange: RecordingExchange, message: Message) {
+    try {
+        await exchange.write(message);
+    } catch (error) {
+        ClosedError.accept(error);
+        logger.debug("Dropped a message for a closed exchange", error);
+    }
 }
 
 function parseMessage(message: Message): MessageRecords {
