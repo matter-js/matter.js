@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Diagnostic, Logger } from "@matter/main";
+import { Diagnostic, type Duration, Logger } from "@matter/main";
 import { LevelControlServer } from "@matter/main/behaviors/level-control";
 import { LevelControl } from "@matter/main/clusters/level-control";
 
@@ -23,7 +23,7 @@ export class TestLevelControlServer extends LevelControlServer {
 
     override moveToLevelLogic(
         level: number,
-        transitionTime: number | null,
+        transitionTime: Duration | null,
         withOnOff: boolean,
         options: LevelControl.Options,
     ) {
