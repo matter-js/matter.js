@@ -8,12 +8,11 @@ import { SemanticNamespaceElement } from "../../elements/index.js";
 import { SemanticNamespaceModel, SemanticTagModel } from "../../models/index.js";
 import { ModelValidator } from "./ModelValidator.js";
 
-ModelValidator.validators[SemanticNamespaceElement.Tag] = class SemanticNamespaceValidator extends (
-    (ModelValidator<SemanticNamespaceModel>)
-) {
-    override validate() {
-        this.validateStructure(true, SemanticTagModel);
+ModelValidator.validators[SemanticNamespaceElement.Tag] =
+    class SemanticNamespaceValidator extends (ModelValidator<SemanticNamespaceModel>) {
+        override validate() {
+            this.validateStructure(true, SemanticTagModel);
 
-        super.validate();
-    }
-};
+            super.validate();
+        }
+    };
