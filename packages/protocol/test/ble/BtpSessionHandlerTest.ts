@@ -95,33 +95,84 @@ describe("BtpSessionHandler", () => {
             await btpSession.close();
         });
 
-        it("Client does not share the same supported BTP version", async () => {
-            const handshakeRequest = Bytes.fromHex("656c05000000000006");
-            const { promise: disconnectBlePromise, resolver: disconnectBleResolver } = createPromise<void>();
+        /** Disconnect callback for a rejected handshake; the caller owns closing, so the factory must not call it. */
+        function countingDisconnect() {
+            const disconnect = {
+                calls: 0,
+                callback: async () => {
+                    disconnect.calls++;
+                },
+            };
+            return disconnect;
+        }
 
-            // change to expect().rejects.throw() when no longer using jasmine expect
-            let error;
-            try {
-                const btpSession = await BtpSessionHandler.createFromHandshakeRequest(
-                    100,
-                    handshakeRequest,
-                    () => {
-                        throw new Error("Should not be called");
-                    },
-                    async () => {
-                        disconnectBleResolver();
-                    },
-                    _matterMessageToHandle => {
-                        throw new Error("Should not be called");
-                    },
-                );
-                await disconnectBlePromise;
+        function peripheralFromRequest(hex: string, disconnect: () => Promise<void>) {
+            return BtpSessionHandler.createFromHandshakeRequest(
+                100,
+                Bytes.fromHex(hex),
+                async () => {
+                    throw new Error("Should not be called");
+                },
+                disconnect,
+                async () => {
+                    throw new Error("Should not be called");
+                },
+            );
+        }
 
-                await btpSession.close();
-            } catch (e) {
-                error = e;
+        function centralFromResponse(hex: string, disconnect: () => Promise<void>) {
+            return BtpSessionHandler.createAsCentral(
+                Bytes.fromHex(hex),
+                async () => {},
+                disconnect,
+                async () => {},
+                MatterBle.MAXIMUM_BTP_MTU,
+            );
+        }
+
+        it("rejects a handshake request without a shared BTP version and leaves closing to the caller", async () => {
+            const disconnect = countingDisconnect();
+            await expect(peripheralFromRequest("656c05000000000006", disconnect.callback)).rejectedWith(
+                BtpProtocolError,
+                "No supported BTP version found in 5",
+            );
+            expect(disconnect.calls).equal(0);
+        });
+
+        it("characterization: rejects a handshake request that cannot be decoded without writing a response", async () => {
+            const malformed = [
+                "006c04000000b90006", // wrong header
+                "65ff04000000b90006", // wrong opcode
+                "656c00000000b90006", // empty version list
+            ];
+            for (const hex of malformed) {
+                const disconnect = countingDisconnect();
+                await expect(peripheralFromRequest(hex, disconnect.callback)).rejectedWith(BtpProtocolError);
+                expect(disconnect.calls).equal(0);
             }
-            expect(error).deep.equal(new BtpProtocolError("No supported BTP version found in 5"));
+        });
+
+        it("rejects a handshake response with selected window size 0 and leaves closing to the caller", async () => {
+            const disconnect = countingDisconnect();
+            await expect(centralFromResponse("656c04f40000", disconnect.callback)).rejectedWith(
+                BtpProtocolError,
+                "window size of 0",
+            );
+            expect(disconnect.calls).equal(0);
+        });
+
+        it("rejects a handshake response with a segment size below the minimum and leaves closing to the caller", async () => {
+            const disconnect = countingDisconnect();
+            await expect(centralFromResponse("656c04050004", disconnect.callback)).rejectedWith(
+                BtpProtocolError,
+                "below the minimum",
+            );
+            expect(disconnect.calls).equal(0);
+        });
+
+        it("accepts a central handshake response with the minimum segment size", async () => {
+            const central = await centralFromResponse("656c04060004", async () => {});
+            await central.close();
         });
     });
 

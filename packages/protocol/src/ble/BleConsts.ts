@@ -33,6 +33,9 @@ export namespace MatterBle {
     export const MAXIMUM_BTP_MTU = 244; // Maximum size of BTP segment
     export const MAXIMUM_ATT_MTU = MAXIMUM_BTP_MTU + 3; // 247: BTP segment plus the 3-byte GATT header (§4.19.3.1.4)
 
+    /** Largest BTP header (flags, ack, sequence number, message length) plus one payload byte. */
+    export const MINIMUM_BTP_SEGMENT_SIZE = 6;
+
     /** §4.19.3.1.4: BTP segment size is the ATT_MTU minus the 3-byte GATT header, clamped to the supported range. */
     export function btpSegmentSizeFromAttMtu(attMtu: number): number {
         const segmentSize = attMtu - 3;
