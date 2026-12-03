@@ -44,6 +44,11 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `ColorControlServer` stops a running color loop when a recalled scene stores the loop as inactive
     - Fix: `ColorControlServer` converts xy to hue and saturation correctly when the color mode changes from xy
     - Fix: `ColorControlServer` sets EnhancedCurrentHue and CurrentHue from the current color when the color mode changes
+    - Fix: `LevelControlServer` answers `Step` and `StepWithOnOff` with a `StepSize` of 0 with INVALID_COMMAND instead of SUCCESS
+    - Fix: `LevelControlServer` limits `CurrentLevel` to `MinLevel` and `MaxLevel` on every startup, including a retained level and after an OTA update
+    - Fix: `LevelControlServer` answers `Move` and `MoveWithOnOff` with FAILURE while `CurrentLevel` is null instead of jumping to `MinLevel` or `MaxLevel`
+    - Fix: `LevelControlServer` sets the level at once on `MoveToLevel`, `MoveToLevelWithOnOff` and scene recall with a transition time while `CurrentLevel` is null instead of answering FAILURE
+    - Fix: Level Control commands of `LevelControlServer` wait for an asynchronous `Transitions.applyUpdates` override and fail when it rejects
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later

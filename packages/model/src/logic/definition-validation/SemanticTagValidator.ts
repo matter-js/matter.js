@@ -8,12 +8,11 @@ import { SemanticTagElement } from "../../elements/index.js";
 import { SemanticTagModel } from "../../models/index.js";
 import { ModelValidator } from "./ModelValidator.js";
 
-ModelValidator.validators[SemanticTagElement.Tag] = class SemanticTagValidator extends (
-    (ModelValidator<SemanticTagModel>)
-) {
-    override validate() {
-        this.validateStructure(true);
+ModelValidator.validators[SemanticTagElement.Tag] =
+    class SemanticTagValidator extends (ModelValidator<SemanticTagModel>) {
+        override validate() {
+            this.validateStructure(true);
 
-        super.validate();
-    }
-};
+            super.validate();
+        }
+    };

@@ -7,10 +7,16 @@
 import { Behavior } from "#behavior/Behavior.js";
 import { Transitions } from "#behavior/Transitions.js";
 import { LevelControlBaseServer, LevelControlServer } from "#behaviors/level-control";
+import { ScenesManagementClient } from "#behaviors/scenes-management";
 import { DimmableLightDevice } from "#devices/dimmable-light";
+import { SpeakerDevice } from "#devices/speaker";
+import { Agent } from "#endpoint/Agent.js";
 import { Endpoint } from "#endpoint/Endpoint.js";
-import { Millis, Time } from "@matter/general";
-import { MockServerNode } from "@matter/node/testing";
+import { ServerNode } from "#node/ServerNode.js";
+import { MatterError, MaybePromise, Millis, Time } from "@matter/general";
+import { MockServerNode, MockSite } from "@matter/node/testing";
+import { AttributeId, ClusterId, GroupId, Status, StatusResponseError } from "@matter/types";
+import { GeneralDiagnostics } from "@matter/types/clusters/general-diagnostics";
 import { LevelControl } from "@matter/types/clusters/level-control";
 
 describe("LevelControlServer", () => {
@@ -674,3 +680,397 @@ async function changeLevel(endpoint: Endpoint<DimmableLightDevice>, steps = 200)
         await MockTime.advance(99);
     }
 }
+
+describe("LevelControl step, move and startup", () => {
+    before(MockTime.enable);
+
+    async function dimmableLight(
+        levelControl: {
+            currentLevel: number | null;
+            startUpCurrentLevel?: number | null;
+            onOffTransitionTime?: number;
+            onLevel?: number | null;
+            managedTransitionTimeHandling?: boolean;
+        },
+        onOff = true,
+    ) {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff: { onOff },
+            levelControl: { options: {}, ...levelControl },
+        });
+        return { node, endpoint };
+    }
+
+    function invoke(
+        node: MockServerNode,
+        endpoint: Endpoint<DimmableLightDevice>,
+        command: (levelControl: Agent.Instance<DimmableLightDevice>["levelControl"]) => MaybePromise<void>,
+    ) {
+        return node.online({ command: true }, async agent => {
+            await command(endpoint.agentFor(agent.context).levelControl);
+        });
+    }
+
+    const stepRequest = {
+        stepMode: LevelControl.StepMode.Up,
+        transitionTime: 10,
+        optionsMask: {},
+        optionsOverride: {},
+    };
+    const moveRequest = { moveMode: LevelControl.MoveMode.Up, rate: 10, optionsMask: {}, optionsOverride: {} };
+
+    for (const command of ["step", "stepWithOnOff"] as const) {
+        it(`rejects StepSize 0 on ${command} with INVALID_COMMAND while the device is off`, async () => {
+            // Off without ExecuteIfOff, so the StepSize check must run before the options check
+            const { node, endpoint } = await dimmableLight({ currentLevel: 100 }, false);
+
+            const error = await expect(
+                invoke(node, endpoint, levelControl => levelControl[command]({ ...stepRequest, stepSize: 0 })),
+            ).rejectedWith(StatusResponseError, "Illegal step size of 0");
+            expect(error.code).equals(Status.InvalidCommand);
+
+            expect(endpoint.state.levelControl.currentLevel).equals(100);
+            expect(endpoint.state.levelControl.remainingTime).equals(0);
+            expect(endpoint.state.onOff.onOff).equals(false);
+
+            await node.close();
+        });
+
+        it(`answers ${command} with FAILURE naming the null CurrentLevel`, async () => {
+            const { node, endpoint } = await dimmableLight({ currentLevel: null });
+
+            const error = await expect(
+                invoke(node, endpoint, levelControl => levelControl[command]({ ...stepRequest, stepSize: 10 })),
+            ).rejectedWith(StatusResponseError, `Cannot execute ${command === "step" ? "Step" : "StepWithOnOff"}`);
+            expect(error.code).equals(Status.Failure);
+
+            expect(endpoint.state.levelControl.currentLevel).equals(null);
+
+            await node.close();
+        });
+    }
+
+    for (const command of ["move", "moveWithOnOff"] as const) {
+        for (const rate of [10, null]) {
+            it(`answers ${command} with rate ${rate} with FAILURE while CurrentLevel is null`, async () => {
+                const { node, endpoint } = await dimmableLight({ currentLevel: null });
+
+                const error = await expect(
+                    invoke(node, endpoint, levelControl => levelControl[command]({ ...moveRequest, rate })),
+                ).rejectedWith(StatusResponseError, "CurrentLevel is null");
+                expect(error.code).equals(Status.Failure);
+
+                expect(endpoint.state.levelControl.currentLevel).equals(null);
+
+                await node.close();
+            });
+        }
+    }
+
+    for (const command of ["step", "move"] as const) {
+        it(`answers ${command} with FAILURE while CurrentLevel is null even if the options check would skip it`, async () => {
+            const { node, endpoint } = await dimmableLight({ currentLevel: null }, false);
+
+            const error = await expect(
+                invoke(node, endpoint, levelControl =>
+                    command === "step"
+                        ? levelControl.step({ ...stepRequest, stepSize: 10 })
+                        : levelControl.move(moveRequest),
+                ),
+            ).rejectedWith(StatusResponseError, "CurrentLevel is null");
+            expect(error.code).equals(Status.Failure);
+
+            expect(endpoint.state.levelControl.currentLevel).equals(null);
+            expect(endpoint.state.onOff.onOff).equals(false);
+
+            await node.close();
+        });
+    }
+
+    for (const managedTransitionTimeHandling of [false, true]) {
+        it(`sets the level at once on MoveToLevel with a transition time while CurrentLevel is null (managed ${managedTransitionTimeHandling})`, async () => {
+            const { node, endpoint } = await dimmableLight({ currentLevel: null, managedTransitionTimeHandling });
+
+            await invoke(node, endpoint, levelControl =>
+                levelControl.moveToLevel({ level: 100, transitionTime: 50, optionsMask: {}, optionsOverride: {} }),
+            );
+
+            expect(endpoint.state.levelControl.currentLevel).equals(100);
+            expect(endpoint.state.levelControl.remainingTime).equals(0);
+
+            await node.close();
+        });
+    }
+
+    it("sets the level at once on MoveToLevel with OnOffTransitionTime while CurrentLevel is null", async () => {
+        const { node, endpoint } = await dimmableLight({
+            currentLevel: null,
+            onOffTransitionTime: 50,
+            managedTransitionTimeHandling: true,
+        });
+
+        await invoke(node, endpoint, levelControl =>
+            levelControl.moveToLevel({ level: 100, transitionTime: null, optionsMask: {}, optionsOverride: {} }),
+        );
+
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+        expect(endpoint.state.levelControl.remainingTime).equals(0);
+
+        await node.close();
+    });
+
+    it("transitions from OnLevel on MoveToLevelWithOnOff when turning on sets a null CurrentLevel", async () => {
+        const { node, endpoint } = await dimmableLight(
+            { currentLevel: null, onLevel: 50, managedTransitionTimeHandling: true },
+            false,
+        );
+
+        await invoke(node, endpoint, levelControl =>
+            levelControl.moveToLevelWithOnOff({ level: 200, transitionTime: 50, optionsMask: {}, optionsOverride: {} }),
+        );
+
+        expect(endpoint.state.onOff.onOff).equals(true);
+        expect(endpoint.state.levelControl.currentLevel).lessThan(200);
+        expect(endpoint.state.levelControl.remainingTime).greaterThan(0);
+
+        await MockTime.advance(6000);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(200);
+
+        await node.close();
+    });
+
+    it("sets the level at once on scene recall with a transition time while CurrentLevel is null", async () => {
+        await using site = new MockSite();
+        const light = new Endpoint(DimmableLightDevice, {
+            id: "light",
+            onOff: { onOff: true },
+            levelControl: { currentLevel: null, managedTransitionTimeHandling: true },
+        });
+        const { controller } = await site.addCommissionedPair({
+            device: { type: ServerNode.RootEndpoint, device: light },
+        });
+
+        const scenes = controller.peers.get("peer1")!.endpoints.for(light.number).commandsOf(ScenesManagementClient);
+        expect(
+            await MockTime.resolve(
+                scenes.addScene({
+                    groupId: GroupId(0),
+                    sceneId: 1,
+                    transitionTime: 5000,
+                    sceneName: "Level",
+                    extensionFieldSetStructs: [
+                        {
+                            clusterId: ClusterId(LevelControl.id),
+                            attributeValueList: [{ attributeId: AttributeId(0), valueUnsigned8: 100 }],
+                        },
+                    ],
+                }),
+            ),
+        ).deep.equals({ status: Status.Success, groupId: GroupId(0), sceneId: 1 });
+
+        await MockTime.resolve(scenes.recallScene({ groupId: GroupId(0), sceneId: 1 }));
+
+        expect(light.state.levelControl.currentLevel).equals(100);
+        expect(light.state.levelControl.remainingTime).equals(0);
+    });
+
+    describe("with an asynchronous applyUpdates", () => {
+        class ApplyUpdatesFailed extends MatterError {}
+
+        /**
+         * A light whose {@link Transitions.applyUpdates} waits until the test calls `release`.  The returned
+         * `settled` reports whether the command finished while the update was still pending.
+         */
+        async function moveToLevelWhileApplyPending() {
+            let enter!: () => void;
+            const entered = new Promise<void>(resolve => (enter = resolve));
+            let release!: (error?: Error) => void;
+            const released = new Promise<void>((resolve, reject) => {
+                release = error => (error ? reject(error) : resolve());
+            });
+
+            class DeferredTransitions<B extends Behavior> extends Transitions<B> {
+                protected override async applyUpdates(behavior: B, changes: Partial<Transitions.StateOf<B>>) {
+                    enter();
+                    await released;
+                    return super.applyUpdates(behavior, changes);
+                }
+            }
+
+            class DeferredLevelControlServer extends LevelControlServer.with(
+                LevelControl.Feature.OnOff,
+                LevelControl.Feature.Lighting,
+            ) {
+                override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                    return new DeferredTransitions(this.endpoint, config);
+                }
+            }
+
+            MockTime.reset();
+            const node = await MockServerNode.createOnline(undefined, { device: undefined });
+            const endpoint = await node.add(DimmableLightDevice.with(DeferredLevelControlServer), {
+                onOff: { onOff: true },
+                levelControl: { currentLevel: 50 },
+            });
+
+            let settled = false;
+            const command = Promise.resolve(
+                node.online({ command: true }, agent =>
+                    endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                        level: 100,
+                        transitionTime: null,
+                        optionsMask: {},
+                        optionsOverride: {},
+                    }),
+                ),
+            ).finally(() => {
+                settled = true;
+            });
+
+            await entered;
+            for (let turn = 0; turn < 5; turn++) {
+                await MockTime.macrotask;
+            }
+
+            return { node, endpoint, command, release, settled };
+        }
+
+        it("completes a command only after applyUpdates resolves", async () => {
+            const { node, endpoint, command, release, settled } = await moveToLevelWhileApplyPending();
+            try {
+                expect(settled).equals(false);
+
+                release();
+                await command;
+
+                expect(endpoint.state.levelControl.currentLevel).equals(100);
+            } finally {
+                await node.close();
+            }
+        });
+
+        it("fails a command with the error of a rejecting applyUpdates", async () => {
+            const { node, endpoint, command, release, settled } = await moveToLevelWhileApplyPending();
+            try {
+                expect(settled).equals(false);
+
+                release(new ApplyUpdatesFailed("hardware refused the level"));
+                await expect(command).rejectedWith(ApplyUpdatesFailed, "hardware refused the level");
+
+                expect(endpoint.state.levelControl.currentLevel).equals(50);
+            } finally {
+                await node.close();
+            }
+        });
+    });
+
+    it("turns on and sets the level at once on MoveToLevelWithOnOff while CurrentLevel is null", async () => {
+        const { node, endpoint } = await dimmableLight({ currentLevel: null }, false);
+
+        await invoke(node, endpoint, levelControl =>
+            levelControl.moveToLevelWithOnOff({ level: 100, transitionTime: 50, optionsMask: {}, optionsOverride: {} }),
+        );
+
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+        expect(endpoint.state.onOff.onOff).equals(true);
+
+        await node.close();
+    });
+
+    it("turns off on MoveToLevelWithOnOff to MinLevel while CurrentLevel is null", async () => {
+        const { node, endpoint } = await dimmableLight({ currentLevel: null });
+
+        await invoke(node, endpoint, levelControl =>
+            levelControl.moveToLevelWithOnOff({ level: 1, transitionTime: 50, optionsMask: {}, optionsOverride: {} }),
+        );
+
+        expect(endpoint.state.levelControl.currentLevel).equals(1);
+        expect(endpoint.state.onOff.onOff).equals(false);
+
+        await node.close();
+    });
+
+    it("limits a retained CurrentLevel of 0 to MinLevel at startup", async () => {
+        const { node, endpoint } = await dimmableLight({ currentLevel: 0, startUpCurrentLevel: null });
+
+        expect(endpoint.state.levelControl.currentLevel).equals(1);
+
+        await node.close();
+    });
+
+    it("limits CurrentLevel to MinLevel after an OTA reboot, without applying StartUpCurrentLevel", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        await node.set({ generalDiagnostics: { bootReason: GeneralDiagnostics.BootReason.SoftwareUpdateCompleted } });
+
+        const endpoint = await node.add(DimmableLightDevice, {
+            levelControl: { currentLevel: 0, startUpCurrentLevel: 50 },
+        });
+
+        expect(endpoint.state.levelControl.currentLevel).equals(1);
+
+        await node.close();
+    });
+
+    it("limits a retained CurrentLevel to MaxLevel without the Lighting feature", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(SpeakerDevice, {
+            levelControl: { currentLevel: 250, maxLevel: 200 },
+        });
+
+        expect(endpoint.state.levelControl.currentLevel).equals(200);
+
+        await node.close();
+    });
+
+    describe("characterization", () => {
+        for (const command of ["move", "moveWithOnOff"] as const) {
+            it(`rejects rate 0 on ${command} with INVALID_COMMAND before the null CurrentLevel check`, async () => {
+                const { node, endpoint } = await dimmableLight({ currentLevel: null });
+
+                const error = await expect(
+                    invoke(node, endpoint, levelControl => levelControl[command]({ ...moveRequest, rate: 0 })),
+                ).rejectedWith(StatusResponseError, "Illegal move rate of 0");
+                expect(error.code).equals(Status.InvalidCommand);
+
+                await node.close();
+            });
+        }
+
+        it("keeps a null CurrentLevel at startup", async () => {
+            const { node, endpoint } = await dimmableLight({ currentLevel: null, startUpCurrentLevel: null });
+
+            expect(endpoint.state.levelControl.currentLevel).equals(null);
+
+            await node.close();
+        });
+
+        it("applies StartUpCurrentLevel 0 as MinLevel", async () => {
+            const { node, endpoint } = await dimmableLight({ currentLevel: 100, startUpCurrentLevel: 0 });
+
+            expect(endpoint.state.levelControl.currentLevel).equals(1);
+
+            await node.close();
+        });
+
+        it("applies an in-range StartUpCurrentLevel unchanged", async () => {
+            const { node, endpoint } = await dimmableLight({ currentLevel: 100, startUpCurrentLevel: 50 });
+
+            expect(endpoint.state.levelControl.currentLevel).equals(50);
+
+            await node.close();
+        });
+
+        it("keeps CurrentLevel when StartUpCurrentLevel is null", async () => {
+            const { node, endpoint } = await dimmableLight({ currentLevel: 100, startUpCurrentLevel: null });
+
+            expect(endpoint.state.levelControl.currentLevel).equals(100);
+
+            await node.close();
+        });
+    });
+});
