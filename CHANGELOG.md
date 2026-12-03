@@ -14,14 +14,25 @@ The main work (all changes without a GitHub username in brackets in the below li
 - @matter/general
     - Fix: `deepCopy` copies an `ArrayBuffer` with its bytes instead of turning it into an empty object
     - Fix: `isDeepEqual` compares the bytes of two `ArrayBuffer`s instead of treating every pair as equal
+    - Fix: `addValueWithOverflow` includes both `min` and `max` in the range, so one above `max` is `min`
 
 - @matter/model
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
 
 - @matter/node
+    - Feature: `Transitions.Transition.onEnd` is called when a transition ends, and `Transitions.reportNow()` reports the held value of a property at once
+    - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
+    - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
     - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
     - Fix: Mode Select and the Mode Base derived servers replace a mode outside `supportedModes`, for example one stored before a firmware update, with a warning at startup instead of failing the node start
     - Fix: A group invoke leaves the request object passed in unchanged
+    - Fix: `ColorControlServer` defaults `colorLoopDirection` to Decrement instead of Increment
+    - Fix: `ColorControlServer` starts MoveHue, EnhancedMoveHue and the color loop when the hue is at its minimum moving down or at its maximum moving up
+    - Fix: `ColorControlServer` continues a hue transition from the highest hue to the lowest and back without skipping a value
+    - Fix: A transition that matter.js runs with its own timer takes the requested transition time and reports its end after the final value, instead of ending one step early or as soon as the rounded value equals the target
+    - Fix: A transition whose `applyUpdates` override leaves the state to hardware feedback sends the final value once instead of on every step, and reports a remaining time of 0 when the transition time is over
+    - Fix: A command that replaces a transition without starting a gradual one, such as one with transition time 0 or a target equal to the current value, reports the end of the transition after the new values, and so does a command shorter than a second once it is done
+    - Fix: The color temperature coupled to the level is reported when the level transition ends, not up to a second later
     - Fix: The OTA provider lets a requestor only download the image it offered, and no longer write into the update storage
     - Fix: The OTA provider makes no offer to a node while a BDX transfer of the node is still open
     - Fix: The OTA provider cancels a BDX transfer of a node that has no update attempt any more
@@ -32,7 +43,6 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `LevelControlServer` answers `Move` and `MoveWithOnOff` with FAILURE while `CurrentLevel` is null instead of jumping to `MinLevel` or `MaxLevel`
     - Fix: `LevelControlServer` sets the level at once on `MoveToLevel`, `MoveToLevelWithOnOff` and scene recall with a transition time while `CurrentLevel` is null instead of answering FAILURE
     - Fix: Level Control commands of `LevelControlServer` wait for an asynchronous `Transitions.applyUpdates` override and fail when it rejects
-    - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later

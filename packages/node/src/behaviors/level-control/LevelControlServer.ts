@@ -607,6 +607,7 @@ export class LevelControlBaseServer extends LevelControlBase {
                 const { currentLevel } = this.state;
                 changePerS = currentLevel === null ? undefined : changePerS(currentLevel);
             }
+            const { endpoint } = this;
             return this.internal.transitions?.start({
                 name: "currentLevel",
                 owner: this,
@@ -616,6 +617,13 @@ export class LevelControlBaseServer extends LevelControlBase {
                 onStep() {
                     return this.couple(withOnOff, options, targetLevel);
                 },
+
+                onEnd: this.#couplesColorTemperature(options)
+                    ? () =>
+                          endpoint.behaviors
+                              .internalsOf(ColorControlServer)
+                              .transitions?.reportNow("colorTemperatureMireds")
+                    : undefined,
             });
         });
     }
@@ -627,8 +635,7 @@ export class LevelControlBaseServer extends LevelControlBase {
      */
     couple(withOnOff: boolean, options: LevelControl.Options = {}, targetLevel?: number): MaybePromise {
         const coupleOnOff = this.features.onOff && withOnOff && this.agent.has(OnOffServer);
-        const coupleColorTemperature =
-            this.features.lighting && !!options.coupleColorTempToLevel && this.agent.has(ColorControlServer);
+        const coupleColorTemperature = this.#couplesColorTemperature(options);
 
         const { transaction } = this.context;
 
@@ -775,6 +782,10 @@ export class LevelControlBaseServer extends LevelControlBase {
         transaction.addParticipants(coupling);
 
         return coupling;
+    }
+
+    #couplesColorTemperature(options: LevelControl.Options) {
+        return this.features.lighting && !!options.coupleColorTempToLevel && this.agent.has(ColorControlServer);
     }
 
     #coupling(transaction: Transaction) {
