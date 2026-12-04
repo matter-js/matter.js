@@ -4284,7 +4284,10 @@ describe("Ota", () => {
             { from = 1, to = 2 } = {},
         ) {
             const { otaProvider, peerAddress, interceptAnnouncements, forceUpdate } = ota;
-            const announced = await interceptAnnouncements(() => Promise.resolve());
+            // Later announcements stay open, so the queue shows "announcing" until the case moves the update on
+            const announced = await interceptAnnouncements(attempt =>
+                attempt === 1 ? Promise.resolve() : new Promise<void>(() => {}),
+            );
             await forceUpdate(from);
             await MockTime.advance(Seconds(1));
             if (status === undefined) {
