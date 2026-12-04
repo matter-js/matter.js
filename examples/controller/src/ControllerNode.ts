@@ -9,6 +9,10 @@
  * This example shows how to create a Matter controller to pair with a device and interfact with it.
  * It can be used as CLI script, but is more thought as a starting point for your own controller implementation
  * because you need to adjust the code in any way depending on your use case.
+ *
+ * This example uses the legacy controller API (`CommissioningController` of `@project-chip/matter.js`), which is
+ * deprecated and will be removed in matter.js 0.19.  New controllers should use the controller API of `@matter/node`,
+ * as shown in examples/control-onoff; docs/MIGRATION_CONTROLLER_018.md explains how to migrate.
  */
 
 import { Diagnostic, Environment, Logger, serialize, StorageService, Time, nextEmitOf } from "@matter/main";
