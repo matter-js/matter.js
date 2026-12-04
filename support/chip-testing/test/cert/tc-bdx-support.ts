@@ -211,8 +211,9 @@ export async function serveOtaTransfer(
                     type: "response",
                     verdict: "unverified",
                     accepted:
-                        `the ${receiverName} had not asked to apply the image when the ${senderName} ` +
-                        "stopped waiting; the transfer this case reads was complete before that",
+                        `the ${senderName} did not allow an apply: the ${receiverName} had not asked before the ` +
+                        `${senderName} stopped waiting, or the ${senderName} deferred or refused it; the transfer ` +
+                        "this case reads was complete before that",
                 };
             },
         },
