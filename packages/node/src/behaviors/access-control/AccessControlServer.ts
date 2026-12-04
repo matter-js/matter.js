@@ -293,8 +293,7 @@ export class AccessControlServer extends AccessControlBase {
 
         const session = hasRemoteActor(this.context) ? this.context.session : undefined;
 
-        // TODO: This might be not really correct for local ACL changes because there the session fabric could be
-        //  different which would lead to missing events
+        // Only a change by an Administrator generates events (§ 9.10.9), so a local change has none
         const relevantFabricIndex = session?.associatedFabric.fabricIndex;
 
         if (relevantFabricIndex === undefined || this.events.accessControlEntryChanged === undefined) {
@@ -371,8 +370,7 @@ export class AccessControlServer extends AccessControlBase {
 
         const session = hasRemoteActor(this.context) ? this.context.session : undefined;
 
-        // TODO: This might be not really correct for local ACL changes because there the session fabric could be
-        //  different which would lead to missing events of the relevant entries
+        // Only a change by an Administrator generates events (§ 9.10.9), so a local change has none
         const relevantFabricIndex = session?.associatedFabric.fabricIndex;
 
         if (relevantFabricIndex === undefined || this.events.accessControlExtensionChanged === undefined) {
