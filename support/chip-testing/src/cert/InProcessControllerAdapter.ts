@@ -2087,7 +2087,8 @@ class InProcessCertNodeApi implements CertNodeApi {
         // A BDX transfer is not the end of the exchange: the peer answers a completed download with
         // ApplyUpdateRequest, and a provider that goes away before answering leaves the peer waiting
         // out its own unreachable-peer budget. The caller tears this controller down when the case
-        // ends, so the exchange has to be over before this resolves.
+        // ends, so this waits for the provider's answer to that request, at most the apply timeout, unless the
+        // caller expects no apply.
         const applyAcknowledged =
             options?.expectApply === false
                 ? false
