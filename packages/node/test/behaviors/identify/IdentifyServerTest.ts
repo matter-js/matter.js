@@ -284,7 +284,40 @@ describe("IdentifyServer countdown", () => {
         await triggerEffect(Identify.EffectIdentifier.Blink);
 
         expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
-        expect(log).deep.equals(["report 10", "start", "stop", "effect Blink", "report 0"]);
+        expect(log).deep.equals(["report 10", "start", "report 0", "stop", "effect Blink"]);
+    });
+
+    it("keeps counting down when the transaction of an effect rolls back", async () => {
+        await identify(10);
+        await expect(
+            endpoint.act(async agent => {
+                await agent.get(IdentifyServer).triggerEffect({
+                    effectIdentifier: Identify.EffectIdentifier.Blink,
+                    effectVariant: Identify.EffectVariant.Default,
+                });
+                throw new Error("rolled back");
+            }),
+        ).rejectedWith("rolled back");
+        await seconds(1);
+
+        expect(stateOf()).deep.equals({ identifyTime: 9, isIdentifying: true });
+        expect(log).deep.equals(["report 10", "start"]);
+    });
+
+    it("reports a new time after a countdown step was refused", async () => {
+        await identify(10);
+        let refuse = true;
+        endpoint.eventsOf(IdentifyServer).identifyTime$Changing.on(() => {
+            if (refuse) {
+                refuse = false;
+                throw new Error("refused");
+            }
+        });
+        await MockTime.advance(1000);
+        await MockTime.resolve(endpoint.setStateOf(IdentifyServer, { identifyTime: 20 }));
+
+        expect(stateOf()).deep.equals({ identifyTime: 20, isIdentifying: true });
+        expect(log).deep.equals(["report 10", "start", "report 20"]);
     });
 
     it("triggers FinishEffect and StopEffect when not identifying", async () => {

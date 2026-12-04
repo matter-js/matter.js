@@ -5,8 +5,9 @@
  */
 
 import { Behavior } from "#behavior/Behavior.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { Supervision } from "#behavior/supervision/Supervision.js";
-import { MaybePromise, Observable, Seconds, Time, Timer } from "@matter/general";
+import { MaybePromise, Observable, Seconds, Time, Timer, Transaction } from "@matter/general";
 import { Identify } from "@matter/types/clusters/identify";
 import { IdentifyBehavior } from "./IdentifyBehavior.js";
 
@@ -41,11 +42,13 @@ export class IdentifyServer extends IdentifyBehavior {
         // Only the countdown's own steps are quiet, except when they reach 0 (§1.2.5.1)
         const internal = this.internal;
         this.events.identifyTime$Changed.quiet.config = {
-            shouldEmit: (newValue, oldValue) => {
-                const countdownStep = internal.countdownStep;
-                internal.countdownStep = false;
-                return !countdownStep || newValue === 0 || oldValue === 0 ? "now" : false;
-            },
+            shouldEmit: (newValue, oldValue, context) =>
+                context === undefined ||
+                !internal.countdownSteps.delete(context.transaction) ||
+                newValue === 0 ||
+                oldValue === 0
+                    ? "now"
+                    : false,
             suppressionEnabled: false,
         };
 
@@ -106,11 +109,20 @@ export class IdentifyServer extends IdentifyBehavior {
         }
     }
 
-    #identifyTimeChangedHandler() {
+    #identifyTimeChangedHandler(_value: number, _oldValue: number, context: ActionContext | undefined) {
         if (this.state.identifyTime === 0) {
             this.#stopIdentifying();
         } else {
             this.#startIdentifying();
+        }
+
+        if (context === undefined) {
+            return;
+        }
+        const effect = this.internal.effectsAfterStop.get(context.transaction);
+        if (effect !== undefined) {
+            this.internal.effectsAfterStop.delete(context.transaction);
+            this.events.effectTriggered.emit(effect);
         }
     }
 
@@ -120,7 +132,7 @@ export class IdentifyServer extends IdentifyBehavior {
     }
 
     #identifyTick() {
-        this.internal.countdownStep = true;
+        this.internal.countdownSteps.add(this.context.transaction);
         this.state.identifyTime = Math.max(this.state.identifyTime - 1, 0);
     }
 
@@ -131,7 +143,8 @@ export class IdentifyServer extends IdentifyBehavior {
     /**
      * Emits {@link IdentifyServer.Events.effectTriggered}.  While the endpoint identifies, the effect acts on the
      * countdown as the CHIP SDK does: `FinishEffect` ends it at the next countdown step, `StopEffect` ends it at once, and
-     * every other effect ends it before it is triggered.  Neither `FinishEffect` nor `StopEffect` is triggered then.
+     * every other effect ends it and is triggered once the transaction has committed.  Neither `FinishEffect` nor
+     * `StopEffect` is triggered then.
      *
      * @see {@link MatterSpecification.v161.Cluster} § 1.2.6.2
      */
@@ -151,8 +164,9 @@ export class IdentifyServer extends IdentifyBehavior {
                     return;
 
                 default:
+                    this.internal.effectsAfterStop.set(this.context.transaction, effect);
                     this.state.identifyTime = 0;
-                    this.#stopIdentifying();
+                    return;
             }
         }
 
@@ -164,8 +178,11 @@ export namespace IdentifyServer {
     export class Internal {
         identifyTimer?: Timer;
 
-        /** Tells the report filter of IdentifyTime that the next change is a countdown step. */
-        countdownStep = false;
+        /** Transactions of countdown steps, which the report filter of IdentifyTime treats as quiet. */
+        countdownSteps = new WeakSet<Transaction>();
+
+        /** Effects to trigger once the transaction that ended the countdown for them has committed. */
+        effectsAfterStop = new WeakMap<Transaction, Identify.TriggerEffectRequest>();
     }
 
     export class State extends IdentifyBehavior.State {
