@@ -494,7 +494,9 @@ describe("serveOtaTransfer", () => {
 
         expect(error).equal(undefined);
         expect(checks[2].verdict).equal("unverified");
-        expect(checks[2].accepted).contain("the DUT had not asked to apply the image when the TH stopped waiting");
+        expect(checks[2].accepted).contain(
+            "the TH did not allow an apply: the DUT had not asked before the TH stopped waiting",
+        );
     });
 
     it("hands the sender its budget, the shorter default or the case's own", async () => {
