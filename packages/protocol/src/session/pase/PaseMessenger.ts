@@ -56,9 +56,9 @@ export class PaseServerMessenger extends SecureChannelMessenger {
         return this.nextMessageDecoded(TlvPasePake3, { type: SecureMessageType.PasePake3 });
     }
 
-    override close() {
+    override close(cause?: Error) {
         this.#closed = true;
-        return super.close();
+        return super.close(cause);
     }
 
     override send<T>(message: T, type: number, schema: TlvSchema<T>, options?: ExchangeSendOptions) {
