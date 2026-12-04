@@ -462,6 +462,7 @@ export class ClientInteraction<
             ({
                 path: { nodeId, endpointId, clusterId, attributeId, listIndex },
                 status: { status, clusterStatus },
+                received,
             }) => {
                 if (status === Status.Success) {
                     successCount++;
@@ -479,7 +480,7 @@ export class ClientInteraction<
                     },
                     status,
                     clusterStatus,
-                    received: true,
+                    received,
                 } satisfies WriteResult.AttributeStatus;
             },
         ) as Awaited<WriteResult<T>>;
