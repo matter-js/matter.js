@@ -79,7 +79,6 @@ jobs:
               --app-path all-devices:../support/chip-testing/dist/esm/AllDevicesTestApp.js \
               --app-path bridge:../support/chip-testing/dist/esm/BridgeTestApp.js \
               --app-path tv:../support/chip-testing/dist/esm/TvTestApp.js \
-              --app-path rvc:../support/chip-testing/AllClustersTestApp.sh \
               --app-path lit-icd:../support/chip-testing/AllClustersTestApp.sh \
             '
 

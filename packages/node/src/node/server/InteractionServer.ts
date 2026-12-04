@@ -557,6 +557,11 @@ export class InteractionServer implements ProtocolHandler, InteractionRecipient 
                 break;
             }
 
+            // §8.7.2.1 requires one or more AttributeDataIBs; the CHIP SDK answers a request without any with FAILURE
+            if (!writeRequests.length) {
+                throw new StatusResponseError("Write request without AttributeDataIBs", Status.Failure);
+            }
+
             if (moreChunkedMessages) {
                 releaseHeldPaths(
                     previousProcessedAttributePath === undefined

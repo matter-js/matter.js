@@ -6,6 +6,7 @@
 
 import { UserLabelServer } from "#behaviors/user-label";
 import { OnOffLightDevice } from "#devices/on-off-light";
+import { ClientNode } from "#node/ClientNode.js";
 import { ServerNode } from "#node/ServerNode.js";
 import { MAX_UDP_MESSAGE_SIZE, MockNetwork, Network } from "@matter/general";
 import { Specification } from "@matter/model";
@@ -61,34 +62,39 @@ async function writeLabels(value: Labels, options: Write.Options = {}, version?:
     return withPair(async ({ controller, device }) => {
         const peer1 = controller.peers.get("peer1")!;
 
-        let dataVersion: number | undefined;
-        if (version !== undefined) {
-            const reports = new Array<ReadResult.Report>();
-            await MockTime.resolve(
-                (async () => {
-                    for await (const chunk of peer1.interaction.read(Read(Read.Attribute(labelList)))) {
-                        for await (const report of chunk) {
-                            reports.push(report);
-                        }
-                    }
-                })(),
-            );
-            const report = reports.find(report => report.kind === "attr-value");
-            expect(report?.kind).equals("attr-value");
-            if (report?.kind === "attr-value") {
-                dataVersion = version(report.version);
-            }
-        }
-
-        const result = await MockTime.resolve(
-            peer1.interaction.write(Write(options, Write.Attribute({ ...labelList, value, version: dataVersion }))),
-        );
+        const dataVersion = version === undefined ? undefined : version(await labelListVersion(peer1));
+        const statuses = await writeLabelList(peer1, value, options, dataVersion);
 
         return {
-            statuses: result.map(({ status }) => status),
+            statuses,
             labelList: device.parts.get(1)!.stateOf(UserLabelServer).labelList,
         };
     });
+}
+
+async function labelListVersion(peer: ClientNode) {
+    const reports = new Array<ReadResult.Report>();
+    await MockTime.resolve(
+        (async () => {
+            for await (const chunk of peer.interaction.read(Read(Read.Attribute(labelList)))) {
+                for await (const report of chunk) {
+                    reports.push(report);
+                }
+            }
+        })(),
+    );
+    const report = reports.find(report => report.kind === "attr-value");
+    if (report?.kind !== "attr-value") {
+        expect.fail("no labelList value reported");
+    }
+    return report.version;
+}
+
+async function writeLabelList(peer: ClientNode, value: Labels, options: Write.Options = {}, version?: number) {
+    const result = await MockTime.resolve(
+        peer.interaction.write(Write(options, Write.Attribute({ ...labelList, value, version }))),
+    );
+    return result.map(({ status }) => status);
 }
 
 function expectWritten({ statuses, labelList }: Awaited<ReturnType<typeof writeLabels>>, value: Labels) {
@@ -123,6 +129,22 @@ describe("ClientChunkedWrite", () => {
 
         expect(statuses).deep.equals(new Array(4).fill(Status.DataVersionMismatch));
         expect(labelList).deep.equals([]);
+    });
+
+    it("ends a chunked list write whose REPLACE failed, so the next write of the list is not busy", async () => {
+        await withPair(async ({ controller, device }) => {
+            const peer1 = controller.peers.get("peer1")!;
+            const stale = (await labelListVersion(peer1)) - 1;
+
+            const failed = await MockTime.resolve(
+                peer1.interaction.write(Write(Write.Attribute({ ...labelList, value: labels(50), version: stale }))),
+            );
+            expect(failed.map(({ status }) => status)).deep.equals(new Array(51).fill(Status.DataVersionMismatch));
+            // Only the REPLACE reached the device; the client made up the status of each ADD
+            expect(failed.map(({ received }) => received)).deep.equals([true, ...new Array(50).fill(undefined)]);
+            expect(await writeLabelList(peer1, labels(2))).deep.equals(new Array(3).fill(Status.Success));
+            expect(device.parts.get(1)!.stateOf(UserLabelServer).labelList).deep.equals(labels(2));
+        });
     });
 
     it("writes small values whose statuses do not fit one WriteResponse although the request does", async () => {

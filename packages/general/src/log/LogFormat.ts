@@ -63,6 +63,42 @@ export namespace LogFormat {
     export const HTML = "html";
 
     /**
+     * Built in formatter that writes each log message as one line of JSON, for log collectors.
+     *
+     * A record has these keys:
+     *
+     *   - `time`: the time in ISO 8601 UTC
+     *   - `level`: the log level name
+     *   - `facility`: the facility
+     *   - `origin`: the origin name, only when the text formats show the origin
+     *   - `message`: the message values as the {@link PLAIN} format renders them
+     *   - `attributes`: the structured values of the message, left out when there are none
+     *
+     * The nesting prefix of `Logger.nest` is not written.
+     *
+     * `attributes` holds the entries of the dictionaries ({@link Diagnostic.dict}) and the flags
+     * ({@link Diagnostic.asFlags}) in the message, including flags that are an entry of such a dictionary.
+     * Dictionaries and flags inside a {@link Diagnostic.list} or nested in the value of a keyed entry do not count.  If
+     * an entry value is a function, its result is the entry value.  The attribute value of an entry is:
+     *
+     *   - a boolean, string, finite number or null: the value itself
+     *   - undefined: null
+     *   - a date: the date in ISO 8601 UTC
+     *   - any other value: the text the {@link PLAIN} format renders for it; multi-line text keeps the indentation of
+     *     the PLAIN layout
+     *
+     * Each set flag becomes an attribute with the value `true`.  A flag that is not set is absent.  A flag entry whose
+     * value is produced by a function keeps its key in the text formats, so it becomes a text attribute too.
+     *
+     * One key can have a different type in each message.  A key that occurs more than once with different values in
+     * one message is left out of `attributes`.  `message` still shows each value.
+     *
+     * A value without the message presentation of {@link Diagnostic.message} is formatted as {@link PLAIN} text, also
+     * when it proxies to a message through {@link Diagnostic.value}.
+     */
+    export const JSON_LINES = "json";
+
+    /**
      * Format a value to string using the specified format.
      */
     export function format(value: unknown, format: string | Formatter = PLAIN): string {
@@ -77,9 +113,19 @@ interface Formatter {
     text(text: string): string;
     indent(producer: DiagnosticProducer): string;
     break(): string;
-    key(text: string): string;
-    keylike(text: string): string;
-    value(producer: DiagnosticProducer): string;
+
+    /**
+     * Render one dictionary entry.
+     *
+     * The key is undefined for a flag entry, which renders without its key.  If the entry value is a function, the
+     * value is the result of that function.  {@link render} renders the value and must be called exactly once.
+     */
+    entry(key: string | undefined, value: unknown, render: DiagnosticProducer): string;
+
+    /**
+     * Render the names of a flag value ({@link Diagnostic.flag}).  {@link names} is not empty.
+     */
+    keylike(names: readonly string[]): string;
     strong(producer: DiagnosticProducer): string;
     weak(producer: DiagnosticProducer): string;
     error(producer: DiagnosticProducer): string;
@@ -133,34 +179,38 @@ function statusIcon(status: Lifecycle.Status) {
 }
 
 /**
- * A message's origin, bracketed for display, or nothing for an origin that identifies no particular node.
+ * The name of a message's origin, or undefined for an origin that identifies no particular node.
  *
  * The outermost environment is the one every process has, so naming it would label every message of a single-node
  * process without distinguishing anything.
  */
-function originLabel(origin: Diagnostic.Origin | undefined) {
-    if (origin?.parent === undefined) {
-        return "";
-    }
-    return `[${origin.name}]`;
+function displayedOrigin(origin: Diagnostic.Origin | undefined) {
+    return origin?.parent === undefined ? undefined : origin.name;
 }
 
-LogFormat.formats.plain = function plain(diagnostic: unknown, indents = 0) {
+/**
+ * A message's origin, bracketed for display, or nothing for an origin that identifies no particular node.
+ */
+function originLabel(origin: Diagnostic.Origin | undefined) {
+    const name = displayedOrigin(origin);
+    return name === undefined ? "" : `[${name}]`;
+}
+
+function plainVisitor(indents: number) {
     const creator = plaintextCreator(indents);
 
-    const formatter = {
+    const visitor = {
         ...creator,
         message: message => {
-            const formattedValues = ensureIndented(renderDiagnostic(message.values, formatter));
+            const formattedValues = ensureIndented(renderDiagnostic(message.values, visitor));
             const origin = originLabel(message.origin);
 
             return `${formatTime(message.now)} ${LogLevel[message.level].toUpperCase()} ${message.facility} ${
                 message.prefix
             }${origin === "" ? "" : `${origin} `}${formattedValues}`;
         },
-        key: text => creator.text(`${text}: `),
-        keylike: text => creator.text(`${text}`),
-        value: producer => creator.text(producer()),
+        entry: (key, _value, render) => `${key === undefined ? "" : creator.text(`${key}: `)}${creator.text(render())}`,
+        keylike: names => creator.text(names.join(" ")),
         strong: producer => creator.text(producer()),
         weak: producer => creator.text(producer()),
         error: producer => creator.text(producer()),
@@ -170,7 +220,110 @@ LogFormat.formats.plain = function plain(diagnostic: unknown, indents = 0) {
         deleted: producer => `${creator.text("-")}${producer()}`,
     } satisfies Formatter;
 
-    return renderDiagnostic(diagnostic, formatter);
+    return visitor;
+}
+
+LogFormat.formats.plain = function plain(diagnostic: unknown, indents = 0) {
+    return renderDiagnostic(diagnostic, plainVisitor(indents));
+};
+
+/**
+ * The value an attribute of {@link LogFormat.JSON_LINES} carries for a dictionary entry.
+ */
+function attributeValue(value: unknown, text: string) {
+    switch (typeof value) {
+        case "boolean":
+        case "string":
+            return value;
+
+        case "number":
+            return Number.isFinite(value) ? value : text;
+
+        case "undefined":
+            return null;
+    }
+
+    if (value === null) {
+        return null;
+    }
+
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        return value.toISOString();
+    }
+
+    return text;
+}
+
+/**
+ * Marks an attribute key that occurred with different values.
+ */
+const CONFLICT = Symbol("conflicting attribute");
+
+LogFormat.formats.json = function json(diagnostic: unknown, indents = 0) {
+    if (!isObject(diagnostic) || Diagnostic.presentationOf(diagnostic) !== Diagnostic.Presentation.Message) {
+        return LogFormat.formats.plain(diagnostic, indents);
+    }
+    const messageValue = valueFor(diagnostic);
+    if (!isObject(messageValue)) {
+        return LogFormat.formats.plain(diagnostic, indents);
+    }
+    const { now, level, facility, values, origin } = Diagnostic.message(messageValue);
+
+    const plain = plainVisitor(indents);
+    const attributes = new Map<string, unknown>();
+    let depth = 0;
+
+    function belowAttributeLevel(producer: DiagnosticProducer) {
+        depth++;
+        const result = producer();
+        depth--;
+        return result;
+    }
+
+    function addAttribute(key: string, value: unknown) {
+        if (depth > 0) {
+            return;
+        }
+        if (attributes.has(key) && attributes.get(key) !== value) {
+            value = CONFLICT;
+        }
+        attributes.set(key, value);
+    }
+
+    const visitor = {
+        ...plain,
+
+        indent: producer => plain.indent(() => belowAttributeLevel(producer)),
+
+        entry: (key, value, render) => {
+            if (key === undefined) {
+                return plain.entry(key, value, render);
+            }
+            let text = "";
+            const result = plain.entry(key, value, () => (text = belowAttributeLevel(render)));
+            addAttribute(key, attributeValue(value, text));
+            return result;
+        },
+
+        keylike: names => {
+            for (const name of names) {
+                addAttribute(name, true);
+            }
+            return plain.keylike(names);
+        },
+    } satisfies Formatter;
+
+    const message = ensureIndented(renderDiagnostic(values, visitor));
+    const recorded = [...attributes].filter(([, value]) => value !== CONFLICT);
+
+    return JSON.stringify({
+        time: now.toISOString(),
+        level: LogLevel[level],
+        facility,
+        origin: displayedOrigin(origin),
+        message,
+        attributes: recorded.length ? Object.fromEntries(recorded) : undefined,
+    });
 };
 
 const ANSI_CODES = {
@@ -299,16 +452,15 @@ LogFormat.formats.ansi = function ansi(diagnostic: unknown, indents = 0) {
             return creator.break();
         },
 
-        key: text => creator.text(style("key", `${text}: `)),
-
-        keylike: text => creator.text(style("key", `${text}`)),
-
-        value: producer => {
+        entry: (key, _value, render) => {
+            const keyText = key === undefined ? "" : creator.text(style("key", `${key}: `));
             styles.push("value");
-            const result = producer();
+            const result = render();
             styles.pop();
-            return result;
+            return `${keyText}${result}`;
         },
+
+        keylike: names => creator.text(style("key", names.join(" "))),
 
         strong: producer => {
             styles.push("strong");
@@ -467,9 +619,9 @@ LogFormat.formats.html = function html(diagnostic: unknown) {
         text: escape,
         break: () => "<br/>",
         indent: producer => htmlSpan("indent", producer()),
-        key: text => htmlSpan("key", `${escape(text)}:`) + " ",
-        keylike: text => htmlSpan("key", `${escape(text)}`),
-        value: producer => htmlSpan("value", producer()),
+        entry: (key, _value, render) =>
+            `${key === undefined ? "" : `${htmlSpan("key", `${escape(key)}:`)} `}${htmlSpan("value", render())}`,
+        keylike: names => htmlSpan("key", escape(names.join(" "))),
         strong: producer => `<em>${producer()}</em>`,
         weak: producer => htmlSpan("weak", producer()),
         error: producer => htmlSpan("error", producer()),
@@ -561,19 +713,29 @@ function renderDictionary(value: object, formatter: Formatter) {
     const parts = [];
     for (const [k, v] of entries) {
         const suppressKey = isObject(v) && Diagnostic.presentationOf(v) === "flag";
-        if (suppressKey && valueFor(v) === "") {
+        if (suppressKey && !flagNamesOf(valueFor(v)).length) {
             continue;
         }
         if (parts.length) {
             parts.push(" ");
         }
-        if (!suppressKey) {
-            parts.push(formatter.key(k));
-        }
-        parts.push(formatter.value(() => renderDiagnostic(v, formatter)));
+        const produced = typeof v === "function" ? v() : v;
+        parts.push(
+            formatter.entry(suppressKey ? undefined : String(k), produced, () => renderDiagnostic(produced, formatter)),
+        );
     }
 
     return parts.join("").trimEnd();
+}
+
+/**
+ * The names of a flag value ({@link Diagnostic.flag}).  An empty string has no name.
+ */
+function flagNamesOf(value: unknown): readonly string[] {
+    if (Array.isArray(value)) {
+        return value.map(String);
+    }
+    return value === "" ? [] : [String(value)];
 }
 
 function valueFor(value: unknown) {
@@ -654,8 +816,10 @@ function renderDiagnostic(value: unknown, formatter: Formatter, ignorePresentati
         case "deleted":
             return formatter.deleted(() => renderDiagnostic(value, formatter, ignorePresentation));
 
-        case "flag":
-            return (value as string).length ? formatter.keylike(value as string) : "";
+        case "flag": {
+            const names = flagNamesOf(value);
+            return names.length ? formatter.keylike(names) : "";
+        }
 
         case "error":
             return formatter.error(() => renderDiagnostic(value, formatter, ignorePresentation));

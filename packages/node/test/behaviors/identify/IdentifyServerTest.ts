@@ -162,6 +162,196 @@ describe("IdentifyServer", () => {
     });
 });
 
+describe("IdentifyServer countdown", () => {
+    let node: MockServerNode;
+    let endpoint: Endpoint;
+    let log: string[];
+
+    beforeEach(async () => {
+        node = await MockServerNode.createOnline(undefined, { device: undefined });
+        endpoint = await node.add(OnOffLightDevice);
+        log = [];
+        const events = endpoint.eventsOf(IdentifyServer);
+        events.startIdentifying.on(() => {
+            log.push("start");
+        });
+        events.stopIdentifying.on(() => {
+            log.push("stop");
+        });
+        events.effectTriggered.on(({ effectIdentifier }) => {
+            log.push(`effect ${Identify.EffectIdentifier[effectIdentifier]}`);
+        });
+        events.identifyTime$Changed.quiet.on(identifyTime => {
+            log.push(`report ${identifyTime}`);
+        });
+    });
+
+    afterEach(async () => {
+        await node.close();
+    });
+
+    function identify(identifyTime: number) {
+        return endpoint.act(agent => agent.get(IdentifyServer).identify({ identifyTime }));
+    }
+
+    function triggerEffect(effectIdentifier: Identify.EffectIdentifier) {
+        return endpoint.act(agent =>
+            agent
+                .get(IdentifyServer)
+                .triggerEffect({ effectIdentifier, effectVariant: Identify.EffectVariant.Default }),
+        );
+    }
+
+    /** Lets `count` countdown steps happen; each one commits in its own transaction. */
+    async function seconds(count: number) {
+        for (let i = 0; i < count; i++) {
+            const changed = new Promise(resolve =>
+                endpoint.eventsOf(IdentifyServer).identifyTime$Changed.once(resolve),
+            );
+            await MockTime.advance(1000);
+            await MockTime.resolve(changed);
+        }
+    }
+
+    function stateOf() {
+        const { identifyTime, isIdentifying } = endpoint.stateOf(IdentifyServer);
+        return { identifyTime, isIdentifying };
+    }
+
+    it("counts down once a second and stops at 0", async () => {
+        await identify(3);
+        expect(stateOf()).deep.equals({ identifyTime: 3, isIdentifying: true });
+
+        await seconds(2);
+        expect(stateOf()).deep.equals({ identifyTime: 1, isIdentifying: true });
+
+        await seconds(1);
+        expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
+
+        await MockTime.advance(2000);
+        await MockTime.macrotasks;
+        expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
+        expect(log).deep.equals(["report 3", "start", "report 0", "stop"]);
+    });
+
+    it("continues the countdown from a new time without starting again", async () => {
+        await identify(5);
+        await seconds(1);
+        await identify(10);
+        await seconds(1);
+
+        expect(stateOf()).deep.equals({ identifyTime: 9, isIdentifying: true });
+        expect(log).deep.equals(["report 5", "start", "report 10"]);
+    });
+
+    it("stops at once on Identify with 0", async () => {
+        await identify(5);
+        await identify(0);
+
+        expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
+        expect(log).deep.equals(["report 5", "start", "report 0", "stop"]);
+    });
+
+    it("reports a new time written during the countdown at once", async () => {
+        await identify(5);
+        await seconds(1);
+        await endpoint.setStateOf(IdentifyServer, { identifyTime: 30 });
+
+        expect(stateOf()).deep.equals({ identifyTime: 30, isIdentifying: true });
+        expect(log).deep.equals(["report 5", "start", "report 30"]);
+    });
+
+    it("finishes at the next countdown step on FinishEffect while identifying", async () => {
+        await identify(10);
+        await triggerEffect(Identify.EffectIdentifier.FinishEffect);
+        expect(stateOf()).deep.equals({ identifyTime: 1, isIdentifying: true });
+
+        await seconds(1);
+        expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
+        expect(log).deep.equals(["report 10", "start", "report 1", "report 0", "stop"]);
+    });
+
+    it("stops on StopEffect while identifying", async () => {
+        await identify(10);
+        await triggerEffect(Identify.EffectIdentifier.StopEffect);
+
+        expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
+        expect(log).deep.equals(["report 10", "start", "report 0", "stop"]);
+    });
+
+    it("stops identifying before it triggers another effect", async () => {
+        await identify(10);
+        await triggerEffect(Identify.EffectIdentifier.Blink);
+
+        expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
+        expect(log).deep.equals(["report 10", "start", "stop", "effect Blink", "report 0"]);
+    });
+
+    it("triggers effects in order when one ends the countdown in the same transaction", async () => {
+        await identify(10);
+        await endpoint.act(agent => {
+            const identify = agent.get(IdentifyServer);
+            identify.triggerEffect({ effectIdentifier: Identify.EffectIdentifier.Blink, effectVariant: 0 });
+            identify.triggerEffect({ effectIdentifier: Identify.EffectIdentifier.Breathe, effectVariant: 0 });
+        });
+
+        expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
+        expect(log).deep.equals(["report 10", "start", "stop", "effect Blink", "effect Breathe", "report 0"]);
+    });
+
+    it("triggers an effect that ends a countdown started in the same transaction", async () => {
+        await endpoint.act(agent => {
+            const identify = agent.get(IdentifyServer);
+            identify.identify({ identifyTime: 10 });
+            identify.triggerEffect({ effectIdentifier: Identify.EffectIdentifier.Blink, effectVariant: 0 });
+        });
+
+        expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
+        expect(log).deep.equals(["effect Blink"]);
+    });
+
+    it("keeps counting down when the transaction of an effect rolls back", async () => {
+        await identify(10);
+        await expect(
+            endpoint.act(async agent => {
+                await agent.get(IdentifyServer).triggerEffect({
+                    effectIdentifier: Identify.EffectIdentifier.Blink,
+                    effectVariant: Identify.EffectVariant.Default,
+                });
+                throw new Error("rolled back");
+            }),
+        ).rejectedWith("rolled back");
+        await seconds(1);
+
+        expect(stateOf()).deep.equals({ identifyTime: 9, isIdentifying: true });
+        expect(log).deep.equals(["report 10", "start", "stop", "effect Blink"]);
+    });
+
+    it("reports a new time after a countdown step was refused", async () => {
+        await identify(10);
+        let refuse = true;
+        endpoint.eventsOf(IdentifyServer).identifyTime$Changing.on(() => {
+            if (refuse) {
+                refuse = false;
+                throw new Error("refused");
+            }
+        });
+        await MockTime.advance(1000);
+        await MockTime.resolve(endpoint.setStateOf(IdentifyServer, { identifyTime: 20 }));
+
+        expect(stateOf()).deep.equals({ identifyTime: 20, isIdentifying: true });
+        expect(log).deep.equals(["report 10", "start", "report 20"]);
+    });
+
+    it("triggers FinishEffect and StopEffect when not identifying", async () => {
+        await triggerEffect(Identify.EffectIdentifier.FinishEffect);
+        await triggerEffect(Identify.EffectIdentifier.StopEffect);
+
+        expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
+        expect(log).deep.equals(["effect FinishEffect", "effect StopEffect"]);
+    });
+});
+
 function acceptedCommands(endpoint: Endpoint) {
     return endpoint.globalsOf(IdentifyServer).acceptedCommandList;
 }
