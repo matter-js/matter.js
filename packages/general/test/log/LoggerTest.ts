@@ -745,6 +745,12 @@ describe("Logger", () => {
             });
         });
 
+        it("adds a bigint as text", () => {
+            expect(attributes("Read", Diagnostic.dict({ large: 18446744073709551615n }))).deep.equals({
+                large: "18446744073709551615",
+            });
+        });
+
         it("adds a dictionary inside a presentation or produced lazily", () => {
             let calls = 0;
             const lazy = () => {
