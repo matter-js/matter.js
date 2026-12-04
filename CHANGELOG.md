@@ -78,8 +78,6 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A BDX initiator rejects an Accept that chooses more than one transfer mode, a mode it did not propose, or a larger block size than it proposed
     - Fix: A BDX message with a 64-bit length of 0 counts as having no definite length
     - Fix: BDX answers a truncated BDX message with BAD_MESSAGE_CONTENTS and a BDX message of an unexpected type with UNEXPECTED_MESSAGE instead of ending the transfer without a status
-    - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN
-    - Fix: `BdxProtocol` runs one transfer per peer and scope and answers a second Init with RESPONDER_BUSY
     - Fix: `BtpSessionHandler.createAsCentral()` rejects a handshake response with window size 0 or a segment size below 6 bytes
     - Fix: A list write with a data version sends no ADD of the list when its REPLACE fails
 
