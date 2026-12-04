@@ -2568,6 +2568,7 @@ const CHUNKED_TRANSFER_DIALECTS: { chip: ChunkedTransferDialect; matterjs: Chunk
             line: MATTERJS_REPORT_CHUNK,
             exchangeOf: (_log, line) => MATTERJS_REPORT_CHUNK.exec(line.text)?.[1],
             attribution: String(MATTERJS_REPORT_CHUNK),
+            // Never reached: `line` selects only report lines that carry an exchange id
             unattributed: "No exchange id on the report line",
         },
         finality: (_log, chunk) =>

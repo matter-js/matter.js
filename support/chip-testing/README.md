@@ -221,8 +221,9 @@ Every run also exercises the cheap `matterjs` flavor (no Docker app binaries nee
 whichever `chip-local` binary source(s) were selected. Evidence bundles
 (`support/chip-testing/build/cert-evidence/**`, including attached device/controller logs) are
 uploaded as job artifacts on every run, pass or fail, one per controller, device and shard. Each
-controller × device combination runs as several shard jobs in parallel; a spec file's shard comes from a
-checksum of its path (`.github/scripts/cert-shard-files.sh`).
+controller × device combination runs as several shard jobs in parallel. The shards are balanced by the
+measured time of the slow spec files of that combination (`.github/scripts/cert-shard-weights.tsv`, read by
+`.github/scripts/cert-shard-files.sh`); add a row there when a new case takes a minute or more.
 
 ### Evidence
 
