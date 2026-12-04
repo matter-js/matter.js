@@ -264,10 +264,9 @@ COPY support/generate-test-descriptor /bin/generate-test-descriptor
 RUN generate-test-descriptor > /lib/test-descriptor.json
 
 # Install extra PICS files
-RUN mkdir -p examples/rvc-app/rvc-common/pics
 COPY --from=source \
-    /connectedhomeip/examples/rvc-app/rvc-common/pics/rvc-app-pics-values \
-    /examples/rvc-app/rvc-common/pics/rvc-app-pics-values
+    /connectedhomeip/examples/all-devices-app/all-devices-common/device/types/robotic-vacuum-cleaner/pics/robotic-vacuum-cleaner-pics-values \
+    /examples/all-devices-app/all-devices-common/device/types/robotic-vacuum-cleaner/pics/robotic-vacuum-cleaner-pics-values
 
 # Install MDNS scripts
 COPY support/mdns-* /bin

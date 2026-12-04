@@ -115,7 +115,6 @@ jobs:
               --app-path tv:../bin/chip-tv-app \
               --app-path lit-icd:../bin/lit-icd-app \
               --app-path microwave-oven:../bin/chip-microwave-oven-app \
-              --app-path rvc:../bin/chip-rvc-app \
               --app-path network-manager:../bin/matter-network-manager-app \
               --app-path energy-gateway:../bin/chip-energy-gateway-app \
               --app-path evse:../bin/chip-evse-app \
