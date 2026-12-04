@@ -32,7 +32,7 @@ export class FollowingReceivingFlow extends OutboundFlow {
             : 0;
 
         const { blockCounter } = blockQuery.message;
-        this.validateCounter(blockCounter);
+        this.validateCounter(blockCounter, this.advanceBlockCounter());
 
         if (bytesToSkip > 0) {
             const skipped = await streamReader.skip(bytesToSkip);

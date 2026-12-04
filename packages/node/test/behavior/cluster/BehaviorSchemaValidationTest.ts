@@ -32,6 +32,7 @@ const INTERNAL_ELEMENTS: Record<string, string[]> = {
         "announcedUpdateQueryDelay",
         "canConsent",
         "downloadLocation",
+        "maxDownloadSize",
         "minimumApplyDelay",
         "minimumQueryInterval",
         "transferProtocolsSupported",

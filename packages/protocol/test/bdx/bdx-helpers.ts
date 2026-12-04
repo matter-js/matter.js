@@ -210,13 +210,13 @@ export async function bdxTransfer(params: {
     let serverError: unknown;
     try {
         // Simulate that the initial message receives on the server side
-        await bdxProtocol.onNewExchange(receivingExchange, message);
+        await MockTime.resolve(bdxProtocol.onNewExchange(receivingExchange, message));
     } catch (err) {
         serverError = err;
     }
 
     // Wait until the transfer has finished
-    await bdxFinished;
+    await MockTime.resolve(bdxFinished);
     await MockTime.resolve(
         Promise.resolve(
             params.validate(clientStorage, serverStorage, {

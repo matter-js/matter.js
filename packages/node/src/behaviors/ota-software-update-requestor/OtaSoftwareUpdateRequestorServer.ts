@@ -36,6 +36,8 @@ import { FieldElement } from "@matter/model";
 import {
     BdxClient,
     BdxError,
+    BdxSessionConfiguration,
+    BdxStatusResponseError,
     FileDesignator,
     Flow,
     OtaImageError,
@@ -44,7 +46,7 @@ import {
     PeerAddress,
     PersistedFileDesignator,
 } from "@matter/protocol";
-import { FabricIndex, NodeId, StatusResponse } from "@matter/types";
+import { BdxStatusCode, FabricIndex, NodeId, StatusResponse } from "@matter/types";
 import { OtaSoftwareUpdateProvider } from "@matter/types/clusters/ota-software-update-provider";
 import { OtaSoftwareUpdateRequestor } from "@matter/types/clusters/ota-software-update-requestor";
 import { OtaSoftwareUpdateRequestorBehavior } from "./OtaSoftwareUpdateRequestorBehavior.js";
@@ -99,10 +101,10 @@ class OtaDownloadError extends MatterError {
     totalBytesLength?: number;
 
     constructor(
-        public readonly code: number,
+        public readonly code: number | undefined,
         message: string,
     ) {
-        super(`OTA Download Error ${code}: ${message}`);
+        super(code === undefined ? `OTA Download Error: ${message}` : `OTA Download Error ${code}: ${message}`);
     }
 }
 
@@ -171,6 +173,13 @@ export class OtaSoftwareUpdateRequestorServer extends OtaSoftwareUpdateRequestor
     static override readonly schema = schema;
 
     override async initialize() {
+        const { maxDownloadSize } = this.state;
+        if (!(Number.isFinite(maxDownloadSize) && maxDownloadSize > 0)) {
+            throw new ImplementationError(
+                `maxDownloadSize must be a finite number of bytes greater than 0, got ${maxDownloadSize}`,
+            );
+        }
+
         // When starting up, and we have an unknown state (which is default), we set it to idle
         if (this.state.updateState === OtaSoftwareUpdateRequestor.UpdateState.Unknown) {
             this.state.updateState = OtaSoftwareUpdateRequestor.UpdateState.Idle;
@@ -963,42 +972,57 @@ export class OtaSoftwareUpdateRequestorServer extends OtaSoftwareUpdateRequestor
             this.state.updateStateProgress = 0;
 
             // We try up to 3 times to download the file
+            let bdx: BdxClient | undefined;
             try {
                 const { context, slot } = await (node.interaction as ClientNodeInteraction).initBdx();
-                const { messenger } = context;
+                try {
+                    const { messenger } = context;
 
-                // Set up the OTA client, timeouts are already BDX defaults
-                const bdx = BdxClient.asReceiver(messenger, {
-                    transferFileDesignator: fileDesignator, // We need to use the original designator here for transfer
-                    fileDesignator: await this.getDownloadLocation(), // But we store in a different location
-                    preferredDriverModes: [Flow.DriverMode.ReceiverDrive],
-                    maxBlockSize:
-                        messenger.channel.type === "tcp" ? OTA_BDX_MAX_BLOCK_SIZE_TCP : OTA_BDX_MAX_BLOCK_SIZE_NON_TCP,
-                });
+                    // Set up the OTA client, timeouts are already BDX defaults
+                    bdx = BdxClient.asReceiver(messenger, {
+                        transferFileDesignator: fileDesignator, // We need to use the original designator here for transfer
+                        fileDesignator: await this.getDownloadLocation(), // But we store in a different location
+                        preferredDriverModes: [Flow.DriverMode.ReceiverDrive],
+                        maxBlockSize:
+                            messenger.channel.type === "tcp"
+                                ? OTA_BDX_MAX_BLOCK_SIZE_TCP
+                                : OTA_BDX_MAX_BLOCK_SIZE_NON_TCP,
+                        maxTransferSize: this.state.maxDownloadSize,
+                    });
 
-                // We report progress 0..99%, 100% we only report when finished
-                bdx.progressInfo.on(this.internal.updateProgress);
-                bdx.progressFinished.on(bytesTransferred =>
-                    logger.info(`OTA download finished after ${bytesTransferred} bytes`),
-                );
+                    // We report progress 0..99%, 100% we only report when finished
+                    bdx.progressInfo.on(this.internal.updateProgress);
+                    bdx.progressFinished.on(bytesTransferred =>
+                        logger.info(`OTA download finished after ${bytesTransferred} bytes`),
+                    );
 
-                // Wait for BDX transfer to complete
-                await bdx.processTransfer();
-
-                slot?.close();
-                await context[Symbol.asyncDispose]();
+                    // Wait for BDX transfer to complete
+                    await bdx.processTransfer();
+                } finally {
+                    slot?.close();
+                    await context[Symbol.asyncDispose]();
+                }
                 break;
             } catch (error) {
                 logger.info(`OTA BDX download attempt ${downloadTryCount + 1} failed:`, error);
-                if (++downloadTryCount >= 3) {
-                    const code = error instanceof BdxError ? error.code : undefined;
+                // An image larger than maxDownloadSize fails the same way on every attempt
+                const exceedsMaxDownloadSize = error instanceof BdxError && error.code === BdxStatusCode.LengthTooLarge;
+                if (++downloadTryCount >= 3 || exceedsMaxDownloadSize) {
                     const bdxError = new OtaDownloadError(
-                        code ?? OtaSoftwareUpdateRequestor.UpdateState.Unknown,
+                        error instanceof BdxError
+                            ? error.code
+                            : error instanceof BdxStatusResponseError
+                              ? error.protocolStatusCode
+                              : undefined,
                         `OTA BDX download failed after ${downloadTryCount} attempts: ${
                             error instanceof Error ? error.message : "Unknown error"
                         }`,
                     );
                     bdxError.cause = error;
+                    if (bdx !== undefined) {
+                        bdxError.bytesTransferred = bdx.session.transferredBytes;
+                        bdxError.totalBytesLength = bdx.session.dataLength;
+                    }
                     throw bdxError;
                 }
             }
@@ -1016,10 +1040,19 @@ export class OtaSoftwareUpdateRequestorServer extends OtaSoftwareUpdateRequestor
         if (totalBytes === undefined || !Number.isFinite(totalBytes) || totalBytes <= 0) {
             totalBytes = undefined;
         }
+        const { maxDownloadSize } = this.state;
+        if (totalBytes !== undefined && totalBytes > maxDownloadSize) {
+            await fetchStream.cancel();
+            throw new OtaDownloadError(
+                undefined,
+                `HTTP download of ${totalBytes}bytes exceeds maxDownloadSize of ${maxDownloadSize}bytes`,
+            );
+        }
 
         this.state.updateStateProgress = 0;
 
         let bytesReceived = 0;
+        let sizeLimitError: OtaDownloadError | undefined;
         try {
             const progressStream = new ReadableStream<Bytes>({
                 start: controller => {
@@ -1032,6 +1065,14 @@ export class OtaSoftwareUpdateRequestorServer extends OtaSoftwareUpdateRequestor
                                 if (done) {
                                     controller.close();
                                     return;
+                                }
+                                if (bytesReceived + (value?.length ?? 0) > maxDownloadSize) {
+                                    sizeLimitError = new OtaDownloadError(
+                                        undefined,
+                                        `HTTP download exceeds maxDownloadSize of ${maxDownloadSize}bytes`,
+                                    );
+                                    controller.error(sizeLimitError);
+                                    return reader.cancel(sizeLimitError);
                                 }
                                 bytesReceived += value?.length ?? 0;
                                 this.#updateProgress(bytesReceived, totalBytes);
@@ -1050,11 +1091,14 @@ export class OtaSoftwareUpdateRequestorServer extends OtaSoftwareUpdateRequestor
 
             logger.info(`OTA download finished after ${bytesReceived} bytes`);
         } catch (error) {
-            const httpError = new OtaDownloadError(
-                res.status,
-                error instanceof Error ? error.message : "Unknown error",
-            );
-            httpError.cause = error;
+            // A stream consumer may replace the stream's error, as a browser `Response` does with a TypeError
+            let httpError: OtaDownloadError;
+            if (sizeLimitError !== undefined) {
+                httpError = sizeLimitError;
+            } else {
+                httpError = new OtaDownloadError(res.status, error instanceof Error ? error.message : "Unknown error");
+                httpError.cause = error;
+            }
             httpError.bytesTransferred = bytesReceived;
             httpError.totalBytesLength = totalBytes;
             throw httpError;
@@ -1387,6 +1431,14 @@ export namespace OtaSoftwareUpdateRequestorServer {
          * This can be used to store the files in a different persistent storage if needed.
          */
         downloadLocation?: PersistedFileDesignator;
+
+        /**
+         * Largest OTA image in bytes that a BDX or HTTPS download accepts.  A larger image ends the download without a
+         * retry; a BDX provider gets LENGTH_TOO_LARGE.  Set it to what the device can store.  A value that is not a
+         * finite number greater than 0 fails the initialization of the behavior.
+         * Defaults to {@link BdxSessionConfiguration.DEFAULT_MAX_TRANSFER_SIZE} (102,400,000 bytes).
+         */
+        maxDownloadSize = BdxSessionConfiguration.DEFAULT_MAX_TRANSFER_SIZE;
     }
 
     export class Events extends OtaSoftwareUpdateRequestorBehavior.Events {

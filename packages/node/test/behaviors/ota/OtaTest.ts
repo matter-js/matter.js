@@ -31,10 +31,14 @@ import { ServerNode } from "#node/ServerNode.js";
 import {
     Bytes,
     createPromise,
+    Diagnostic,
     Duration,
     Hours,
     ImplementationError,
     InternalError,
+    LogDestination,
+    Logger,
+    LogFormat,
     MaybePromise,
     MemoryBlobStorageDriver,
     Millis,
@@ -49,6 +53,7 @@ import {
 import { MockSite, subscribedPeer } from "@matter/node/testing";
 import {
     BdxClient,
+    BdxError,
     BdxMessenger,
     BdxProtocol,
     BdxSession,
@@ -2552,6 +2557,223 @@ describe("Ota", () => {
         expect(queue[0].status).equals("in-progress");
         expect(queue[0].lastProgressStatus).equals(OtaUpdateStatus.Downloading);
     }).timeout(10_000);
+
+    describe("download attempts", () => {
+        const httpsUri = "https://example.com/ota.bin";
+
+        /**
+         * Offers the test image to the requestor, by BDX or with `https` by an HTTPS URI, and resolves once the
+         * requestor applied it or returned to idle because the download failed, as `outcome` expects.  Resolves with
+         * the number of BDX sessions the provider saw, the DownloadError events of the requestor and the errors it
+         * logged for failed downloads.
+         */
+        async function download({
+            outcome,
+            maxDownloadSize,
+            https,
+            prepareProvider,
+        }: {
+            outcome: "applied" | "failed";
+            maxDownloadSize?: (imageSize: number) => number;
+            https?: (image: Bytes) => { body: Bytes; headers?: Record<string, string>; chunkSize?: number };
+            prepareProvider?: (otaProvider: Endpoint) => MaybePromise<void>;
+        }) {
+            const { TestOtaProviderServer } = InstrumentedOtaProviderServer({ requestUserConsentForUpdate: false });
+            class HttpsOtaProviderServer extends TestOtaProviderServer {
+                protected override async checkUpdateAvailable(
+                    request: OtaSoftwareUpdateProvider.QueryImageRequest,
+                    peerAddress: PeerAddress,
+                ) {
+                    const details = await super.checkUpdateAvailable(request, peerAddress);
+                    return details && { ...details, httpsUri };
+                }
+            }
+            const data = { expectedOtaImage: Bytes.fromHex("") };
+            const { applyUpdatePromise, TestOtaRequestorServer } = InstrumentedOtaRequestorServer(
+                { requestUserConsent: false, applyUpdate: outcome === "applied" ? undefined : false },
+                data,
+            );
+            const { site, device, controller, otaProvider } = await initOtaSite(
+                https === undefined ? TestOtaProviderServer : HttpsOtaProviderServer,
+                TestOtaRequestorServer,
+            );
+            await using _localSite = site;
+
+            const { otaImage, vendorId, productId, targetSoftwareVersion } = await addTestOtaImage(device, controller);
+            const image = Bytes.of(otaImage.image);
+            data.expectedOtaImage = image;
+            const otaRequestor = device.parts.require("ota-requestor");
+            const peerAddress = controller.peers.get("peer1")!.state.commissioning.peerAddress!;
+
+            if (maxDownloadSize !== undefined) {
+                await otaRequestor.setStateOf(OtaSoftwareUpdateRequestorServer, {
+                    maxDownloadSize: maxDownloadSize(image.byteLength),
+                });
+            }
+            if (https !== undefined) {
+                const { body, headers, chunkSize } = https(image);
+                fetchMock.addResponse(httpsUri, body, { binary: true, headers, chunkSize });
+                await otaRequestor.setStateOf(OtaSoftwareUpdateRequestorServer, {
+                    transferProtocolsSupported: [OtaSoftwareUpdateProvider.DownloadProtocol.Https],
+                });
+            }
+
+            let sessions = 0;
+            await otaProvider.act(agent => {
+                agent
+                    .get(SoftwareUpdateManager)
+                    .env.get(BdxProtocol)
+                    .sessionStarted.on(() => void sessions++);
+            });
+            await prepareProvider?.(otaProvider);
+
+            const downloadErrors = new Array<OtaSoftwareUpdateRequestor.DownloadErrorEvent>();
+            otaRequestor.eventsOf(TestOtaRequestorServer).downloadError.on(event => void downloadErrors.push(event));
+            const { promise: downloadFailed, resolver } = createPromise<void>();
+            otaRequestor.eventsOf(TestOtaRequestorServer).stateTransition.on(({ newState, reason }) => {
+                if (
+                    newState === OtaSoftwareUpdateRequestor.UpdateState.Idle &&
+                    reason === OtaSoftwareUpdateRequestor.ChangeReason.Failure
+                ) {
+                    resolver();
+                }
+            });
+
+            const failures = new Array<unknown>();
+            Logger.destinations.capture = LogDestination({
+                add(message: Diagnostic.Message) {
+                    if (
+                        message.facility === "OtaSoftwareUpdateRequestorServer" &&
+                        String(message.values[0]).startsWith("OTA download failed")
+                    ) {
+                        failures.push(message.values[1]);
+                    }
+                },
+            });
+            try {
+                await otaProvider.act(agent =>
+                    agent
+                        .get(SoftwareUpdateManager)
+                        .forceUpdate(peerAddress, { vendorId: VendorId(vendorId), productId, targetSoftwareVersion }),
+                );
+                await MockTime.resolve(outcome === "applied" ? applyUpdatePromise : downloadFailed);
+            } finally {
+                delete Logger.destinations.capture;
+            }
+            return { sessions, downloadErrors, failures };
+        }
+
+        function bytesAndCode({ platformCode, bytesDownloaded }: OtaSoftwareUpdateRequestor.DownloadErrorEvent) {
+            return { platformCode, bytesDownloaded };
+        }
+
+        it("ends a BDX download over maxDownloadSize without a retry", async () => {
+            const { sessions, downloadErrors, failures } = await download({
+                outcome: "failed",
+                maxDownloadSize: () => 10_000,
+            });
+            expect(sessions).equals(1);
+            expect(downloadErrors.map(bytesAndCode)).deep.equals([
+                { platformCode: BdxStatusCode.LengthTooLarge, bytesDownloaded: 9216 },
+            ]);
+            expect(failures.map(failure => String(failure).includes("exceeds the maximum transfer size"))).deep.equals([
+                true,
+            ]);
+            expect(failures[0]).property("bytesTransferred", 9216);
+        }).timeout(10_000);
+
+        it("downloads a BDX image of exactly maxDownloadSize", async () => {
+            const { sessions } = await download({ outcome: "applied", maxDownloadSize: imageSize => imageSize });
+            expect(sessions).equals(1);
+        }).timeout(10_000);
+
+        it("retries a BDX download that the provider ends, also with LENGTH_TOO_LARGE", async () => {
+            const { sessions, downloadErrors } = await download({
+                outcome: "failed",
+                prepareProvider: otaProvider =>
+                    otaProvider.act(agent => {
+                        agent
+                            .get(SoftwareUpdateManager)
+                            .env.get(BdxProtocol)
+                            .sessionStarted.on((session: BdxSession) =>
+                                session.progressInfo.on(bytes => {
+                                    if (bytes > 0) {
+                                        session.cancel(new BdxError("Provider gave up", BdxStatusCode.LengthTooLarge));
+                                    }
+                                }),
+                            );
+                    }),
+            });
+            expect(sessions).equals(3);
+            expect(downloadErrors.map(bytesAndCode)).deep.equals([
+                { platformCode: BdxStatusCode.LengthTooLarge, bytesDownloaded: 1024 },
+            ]);
+        }).timeout(10_000);
+
+        it("ends an HTTPS download whose Content-Length exceeds maxDownloadSize before reading it", async () => {
+            // The body itself fits, so only the announced length can end the download
+            const { downloadErrors, failures } = await download({
+                outcome: "failed",
+                maxDownloadSize: imageSize => imageSize,
+                https: image => ({ body: image, headers: { "content-length": String(image.byteLength + 1) } }),
+            });
+            expect(downloadErrors.map(bytesAndCode)).deep.equals([{ platformCode: null, bytesDownloaded: 0 }]);
+            expect(failures.map(failure => String(failure).includes("exceeds maxDownloadSize"))).deep.equals([true]);
+            expect(failures.map(failure => String(failure).includes("Error undefined"))).deep.equals([false]);
+        }).timeout(10_000);
+
+        it("ends an HTTPS download without Content-Length once its chunks exceed maxDownloadSize", async () => {
+            const { downloadErrors, failures } = await download({
+                outcome: "failed",
+                maxDownloadSize: () => 10_000,
+                https: image => ({ body: image, chunkSize: 4096 }),
+            });
+            expect(downloadErrors.map(bytesAndCode)).deep.equals([{ platformCode: null, bytesDownloaded: 8192 }]);
+            expect(failures.map(failure => String(failure).includes("exceeds maxDownloadSize"))).deep.equals([true]);
+        }).timeout(10_000);
+
+        it("downloads an HTTPS image of exactly maxDownloadSize", async () => {
+            await download({
+                outcome: "applied",
+                maxDownloadSize: imageSize => imageSize,
+                https: image => ({
+                    body: image,
+                    headers: { "content-length": String(image.byteLength) },
+                    chunkSize: 4096,
+                }),
+            });
+        }).timeout(10_000);
+
+        for (const maxDownloadSize of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+            it(`refuses to start with a maxDownloadSize of ${maxDownloadSize}`, async () => {
+                const { TestOtaProviderServer } = InstrumentedOtaProviderServer({ requestUserConsentForUpdate: false });
+                const { TestOtaRequestorServer } = InstrumentedOtaRequestorServer({ requestUserConsent: false });
+                // The node reports only that the part failed; the reason reaches the log
+                const logLines = new Array<string>();
+                const format = LogFormat.formats.plain;
+                Logger.destinations.capture = LogDestination({
+                    add(message: Diagnostic.Message) {
+                        logLines.push(format(message));
+                    },
+                });
+                let failure: unknown;
+                try {
+                    const { site } = await initOtaSite(
+                        TestOtaProviderServer,
+                        TestOtaRequestorServer.set({ maxDownloadSize }),
+                    );
+                    await site.close();
+                } catch (error) {
+                    failure = error;
+                } finally {
+                    delete Logger.destinations.capture;
+                }
+                expect(String(failure)).contains("initialization error");
+                const reason = `maxDownloadSize must be a finite number of bytes greater than 0, got ${maxDownloadSize}`;
+                expect(logLines.some(line => line.includes(reason))).true;
+            }).timeout(10_000);
+        }
+    });
 
     it("A running BDX transfer keeps its in-progress entry alive, including a session opened for a retry", async () => {
         const data = { expectedOtaImage: Bytes.fromHex("") };
@@ -5184,11 +5406,13 @@ describe("Ota", () => {
             it(`resets an update that followed an ended attempt when the stall check finds no new attempt, failed ${failed}`, async () => {
                 const { ota, events, entryState } = await followEndedAttemptOffline();
                 await using _localSite = ota.site;
+                // Stays in flight; a real announcement to the restarted node aborts after a second
+                const announced = await ota.interceptAnnouncements(() => new Promise<void>(() => {}));
 
                 await MockTime.advance(Minutes(25));
 
                 // The same queue run that resets the update announces it again, as the node did not come back by itself
-                expect({ entry: entryState(), events }).deep.equals({
+                expect({ entry: entryState(), announcements: announced.length, events }).deep.equals({
                     entry: [
                         {
                             targetSoftwareVersion: 1,
@@ -5196,6 +5420,7 @@ describe("Ota", () => {
                             followsEndedAttempt: false,
                         },
                     ],
+                    announcements: failed ? 0 : 1,
                     events: [],
                 });
             }).timeout(10_000);

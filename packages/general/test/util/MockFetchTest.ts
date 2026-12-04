@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { ImplementationError } from "#MatterError.js";
 import { Bytes } from "#util/Bytes.js";
 import { MockFetch } from "#util/MockFetch.js";
 
@@ -18,6 +19,15 @@ describe("MockFetch", () => {
             expect(Bytes.toHex(new Uint8Array(await response.arrayBuffer()))).equals("010203");
         } finally {
             mock.uninstall();
+        }
+    });
+
+    it("rejects a chunk size that is not a positive integer", () => {
+        const mock = new MockFetch();
+        for (const chunkSize of [0, -1, 1.5, NaN]) {
+            expect(() =>
+                mock.addResponse("https://example.com/data", Uint8Array.of(1), { binary: true, chunkSize }),
+            ).throws(ImplementationError);
         }
     });
 });

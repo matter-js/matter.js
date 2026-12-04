@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BdxError } from "#bdx/BdxError.js";
+import { BdxError, BdxStatusResponseError } from "#bdx/BdxError.js";
 import { FileDesignator } from "#bdx/FileDesignator.js";
 import { PersistedFileDesignator } from "#bdx/PersistedFileDesignator.js";
 import { ScopedStorage } from "#bdx/ScopedStorage.js";
@@ -243,10 +243,13 @@ export class BdxProtocol implements ProtocolHandler {
                     try {
                         await bdxSession.processTransfer();
                     } catch (error) {
-                        if (error !== messenger.cancelReason) {
-                            logger.warn(`Error processing BDX transfer:`, error);
-                        } else {
+                        if (error === messenger.cancelReason) {
                             logger.info(`BDX transfer cancelled:`, error);
+                        } else if (error instanceof BdxError || error instanceof BdxStatusResponseError) {
+                            // A peer can repeat a transfer that fails on its input or that it ends itself
+                            logger.debug(`BDX transfer failed:`, error);
+                        } else {
+                            logger.warn(`Error processing BDX transfer:`, error);
                         }
                     }
                 } catch (error) {

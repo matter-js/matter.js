@@ -5,7 +5,7 @@
  */
 
 import { Bytes, DataReader, DataWriter, Endian } from "@matter/general";
-import { BdxStatusCode, Schema, TypeFromPartialBitSchema } from "@matter/types";
+import { BdxStatusCode, TypeFromPartialBitSchema } from "@matter/types";
 import { BdxError } from "../BdxError.js";
 import {
     BDX_VERSION,
@@ -13,6 +13,7 @@ import {
     BdxTransferControlBitmap,
     BdxTransferControlSchema,
 } from "./BdxInitMessagesSchema.js";
+import { BdxSchema } from "./BdxSchema.js";
 
 /** @see {@link MatterSpecification.v161.Core}, section 11.22.5.2 */
 export interface BdxSendAccept {
@@ -47,7 +48,7 @@ export interface BdxReceiveAccept extends BdxSendAccept {
 }
 
 /** Schema for BDX SendAccept message */
-export class BdxSendAcceptMessageSchema<M extends BdxSendAccept> extends Schema<M> {
+export class BdxSendAcceptMessageSchema<M extends BdxSendAccept> extends BdxSchema<M> {
     encodeInternal(message: M) {
         this.validate(message);
         const { transferControl, maxBlockSize, metaData } = message;
@@ -86,9 +87,10 @@ export class BdxSendAcceptMessageSchema<M extends BdxSendAccept> extends Schema<
                 BdxStatusCode.VersionNotSupported,
             );
         }
-        if (!transferControl.senderDrive && !transferControl.receiverDrive && !transferControl.asynchronousTransfer) {
+        const { senderDrive, receiverDrive, asynchronousTransfer } = transferControl;
+        if ([senderDrive, receiverDrive, asynchronousTransfer].filter(Boolean).length !== 1) {
             throw new BdxError(
-                "BDX transfer control need to specify at least one of sender drive, receiver drive or asynchronousTransfer",
+                "BDX transfer control needs to specify exactly one of sender drive, receiver drive or asynchronous transfer",
                 BdxStatusCode.BadMessageContent,
             );
         }
@@ -141,7 +143,7 @@ export class BdxReceiveAcceptMessageSchema extends BdxSendAcceptMessageSchema<Bd
                 ? reader.readUInt64()
                 : reader.readUInt32()
             : undefined;
-        if (length === 0) {
+        if (length === 0 || length === 0n) {
             length = undefined; // 0 also means indefinite length
         }
         const metaData = reader.remainingBytesCount > 0 ? reader.remainingBytes : undefined;
