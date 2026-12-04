@@ -332,7 +332,7 @@ export class AccessControlServer extends AccessControlBase {
                         changeType: AccessControlTypes.ChangeType.Removed,
                         adminNodeId,
                         adminPasscodeId,
-                        latestValue: oldValue[j],
+                        latestValue: oldFabricAcls[j],
                         fabricIndex: relevantFabricIndex,
                     },
                     this.context,
