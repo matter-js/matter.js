@@ -1503,10 +1503,35 @@ describe("MdnsServer", () => {
             ]);
         });
 
-        it("answers a truncated query 500 ms after its first part although more truncated parts follow", async () => {
-            const responses = new Array<Bytes>();
+        it("extends the wait for a truncated query with each further part and merges its known answers", async () => {
+            const responses = new Array<DnsMessage | undefined>();
             onResponse = async (message: Bytes) => {
-                responses.push(message);
+                responses.push(DnsCodec.decode(message));
+            };
+            const truncatedPart = (message: Partial<DnsMessage>) =>
+                send(
+                    DnsCodec.encode({ messageType: DnsMessageType.Query | DnsMessageTypeFlag.TC, ...message }),
+                    DUMMY_IP,
+                    INTERFACE_NAME,
+                );
+
+            truncatedPart({
+                queries: [{ name: DUMMY_QNAME, recordClass: DnsRecordClass.IN, recordType: DnsRecordType.ANY }],
+            });
+            await waitFor(Millis(300));
+            truncatedPart({ answers: [PtrRecord(DUMMY_QNAME, "abcd")] });
+            await waitFor(Millis(300));
+            expect(responses.length).equals(0);
+
+            await waitFor(Millis(300));
+            expect(responses.length).equals(1);
+            expect(responses[0]?.answers.map(({ recordType }) => recordType)).not.include(DnsRecordType.PTR);
+        });
+
+        it("answers a truncated query at the latest 2 s after its first part although more parts follow", async () => {
+            let responses = 0;
+            onResponse = async () => {
+                responses++;
             };
             const truncatedPart = (queries: DnsMessage["queries"]) =>
                 send(
@@ -1520,12 +1545,14 @@ describe("MdnsServer", () => {
                 );
 
             truncatedPart([{ name: DUMMY_QNAME, recordClass: DnsRecordClass.IN, recordType: DnsRecordType.ANY }]);
-            for (let i = 0; i < 2; i++) {
+            for (let elapsed = 300; elapsed <= 2400; elapsed += 300) {
                 await waitFor(Millis(300));
                 truncatedPart([]);
             }
+            expect(responses).equals(1);
 
-            expect(responses.length).equals(1);
+            await waitFor(Millis(600));
+            expect(responses).equals(1);
         });
 
         it("picks up new names after the records generator is replaced", async () => {
