@@ -7,7 +7,6 @@
 import { Behavior } from "#behavior/Behavior.js";
 import { Supervision } from "#behavior/supervision/Supervision.js";
 import { MaybePromise, Observable, Seconds, Time, Timer } from "@matter/general";
-import { hasRemoteActor } from "@matter/protocol";
 import { Identify } from "@matter/types/clusters/identify";
 import { IdentifyBehavior } from "./IdentifyBehavior.js";
 
@@ -39,16 +38,17 @@ export class IdentifyServer extends IdentifyBehavior {
             this.state.identifyType = Identify.IdentifyType.None;
         }
 
+        // Only the countdown's own steps are quiet, except when they reach 0 (§1.2.5.1)
+        const internal = this.internal;
         this.events.identifyTime$Changed.quiet.config = {
-            shouldEmit: (newValue, oldValue, context) =>
-                hasRemoteActor(context) || ((oldValue === 0 || newValue === 0) && newValue !== oldValue)
-                    ? "now"
-                    : false,
+            shouldEmit: (newValue, oldValue) => {
+                const countdownStep = internal.countdownStep;
+                internal.countdownStep = false;
+                return !countdownStep || newValue === 0 || oldValue === 0 ? "now" : false;
+            },
             suppressionEnabled: false,
         };
 
-        // TODO - identifyTime should become virtual attribute with timer to update isIdentifying
-        // Enable I/2.4 once this is done
         this.internal.identifyTimer = Time.getPeriodicTimer(
             "Identify time update",
             Seconds.one,
@@ -120,21 +120,42 @@ export class IdentifyServer extends IdentifyBehavior {
     }
 
     #identifyTick() {
-        let time = (this.state.identifyTime ?? 0) - 1;
-        if (time <= 0) {
-            time = 0;
-        }
-        this.state.identifyTime = time;
+        this.internal.countdownStep = true;
+        this.state.identifyTime = Math.max(this.state.identifyTime - 1, 0);
     }
 
     override identify({ identifyTime }: Identify.IdentifyRequest): MaybePromise {
         this.state.identifyTime = identifyTime;
     }
 
+    /**
+     * Emits {@link IdentifyServer.Events.effectTriggered}.  While the endpoint identifies, the effect acts on the
+     * countdown as the CHIP SDK does: `FinishEffect` ends it at the next countdown step, `StopEffect` ends it at once, and
+     * every other effect ends it before it is triggered.  Neither `FinishEffect` nor `StopEffect` is triggered then.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 1.2.6.2
+     */
     override triggerEffect(effect: Identify.TriggerEffectRequest): MaybePromise {
         if (Identify.EffectVariant[effect.effectVariant] === undefined) {
             effect = { ...effect, effectVariant: Identify.EffectVariant.Default };
         }
+
+        if (this.state.identifyTime > 0) {
+            switch (effect.effectIdentifier) {
+                case Identify.EffectIdentifier.FinishEffect:
+                    this.state.identifyTime = 1;
+                    return;
+
+                case Identify.EffectIdentifier.StopEffect:
+                    this.state.identifyTime = 0;
+                    return;
+
+                default:
+                    this.state.identifyTime = 0;
+                    this.#stopIdentifying();
+            }
+        }
+
         this.events.effectTriggered.emit(effect);
     }
 }
@@ -142,6 +163,9 @@ export class IdentifyServer extends IdentifyBehavior {
 export namespace IdentifyServer {
     export class Internal {
         identifyTimer?: Timer;
+
+        /** Tells the report filter of IdentifyTime that the next change is a countdown step. */
+        countdownStep = false;
     }
 
     export class State extends IdentifyBehavior.State {
