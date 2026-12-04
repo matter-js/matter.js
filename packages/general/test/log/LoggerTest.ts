@@ -458,6 +458,9 @@ describe("Logger", () => {
             );
             expect(LogFormat.formats.plain(["x", Diagnostic.dict({ b: 1, f: unset, c: 2 })])).equals("x b: 1 c: 2");
             expect(LogFormat.formats.plain(["x", Diagnostic.dict({ f: unset }), "y"])).equals("x y");
+            expect(LogFormat.formats.plain(["x", Diagnostic.dict({ b: 1, f: Diagnostic.flag(""), c: 2 })])).equals(
+                "x b: 1 c: 2",
+            );
         });
     });
 
@@ -626,6 +629,14 @@ describe("Logger", () => {
                 'Flags <span class="matter-log-key">a:</span> <span class="matter-log-value">1</span> <span class="matter-log-value"><span class="matter-log-key">secure</span></span> <span class="matter-log-key">lazy:</span> <span class="matter-log-value"><span class="matter-log-key">secure</span></span></span>',
             );
         });
+
+        it("joins the names of a flag list with spaces in ansi and html format", () => {
+            const flags = Diagnostic.asFlags({ "home wifi": true, secure: true });
+            expect(plainly(LogFormat.formats.ansi(["x", flags]))).equals("x home wifi secure");
+            expect(LogFormat.formats.html(["x", flags])).equals(
+                'x <span class="matter-log-key">home wifi secure</span>',
+            );
+        });
     });
 
     describe("jsonFormat", () => {
@@ -755,10 +766,17 @@ describe("Logger", () => {
             ).deep.equals({ offline: true, secure: true });
         });
 
-        it("splits a flag value into one attribute per name", () => {
-            expect(attributes("Started", Diagnostic.flag(" offline  secure "))).deep.equals({
+        it("keeps a flag name with a space as one attribute", () => {
+            const flags = Diagnostic.asFlags({ "home wifi": true, secure: true });
+            expect(attributes("Started", flags)).deep.equals({ "home wifi": true, secure: true });
+            expect(record("Started", flags).message).equals("Started home wifi secure");
+        });
+
+        it("adds each name of a flag list and a single flag name", () => {
+            expect(attributes("Started", Diagnostic.flag(["offline", "secure"]), Diagnostic.flag("test"))).deep.equals({
                 offline: true,
                 secure: true,
+                test: true,
             });
         });
 

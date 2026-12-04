@@ -179,10 +179,10 @@ export namespace Diagnostic {
     /**
      * Create a value presented as key.
      *
-     * The value is a list of flag names separated by spaces, so a name must not contain a space.  Log formats
-     * that record flags as structured values split the list at the spaces.
+     * The value is one flag name or a list of flag names.  The text log formats join a list with spaces; log formats
+     * that record flags as structured values keep each name as it is, including any spaces in it.
      */
-    export function flag(value: string) {
+    export function flag(value: string | readonly string[]) {
         return Diagnostic("flag", value);
     }
 
@@ -422,17 +422,20 @@ export namespace Diagnostic {
      * Convert an object with keys to a flag list listing the truthy keys in a keylike/flag presentation.
      */
     export function asFlags(flags: Record<string, unknown>) {
-        return Diagnostic.flag(Diagnostic.toFlagString(flags));
+        return Diagnostic.flag(truthyKeysOf(flags));
     }
 
     /**
-     * Convert an object with keys to a space-separated list of truthy keys.  A key must not contain a space.
+     * Convert an object with keys to a space-separated list of truthy keys.
      */
     export function toFlagString(flags: Record<string, unknown>) {
+        return truthyKeysOf(flags).join(" ");
+    }
+
+    function truthyKeysOf(flags: Record<string, unknown>) {
         return Object.entries(flags)
             .filter(([, value]) => !!value)
-            .map(([key]) => key)
-            .join(" ");
+            .map(([key]) => key);
     }
 
     /**

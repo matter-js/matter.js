@@ -123,9 +123,9 @@ interface Formatter {
     entry(key: string | undefined, value: unknown, render: DiagnosticProducer): string;
 
     /**
-     * Render the space-separated names of a flag value ({@link Diagnostic.flag}).
+     * Render the names of a flag value ({@link Diagnostic.flag}).  {@link names} is not empty.
      */
-    keylike(text: string): string;
+    keylike(names: readonly string[]): string;
     strong(producer: DiagnosticProducer): string;
     weak(producer: DiagnosticProducer): string;
     error(producer: DiagnosticProducer): string;
@@ -210,7 +210,7 @@ function plainVisitor(indents: number) {
             }${origin === "" ? "" : `${origin} `}${formattedValues}`;
         },
         entry: (key, _value, render) => `${key === undefined ? "" : creator.text(`${key}: `)}${creator.text(render())}`,
-        keylike: text => creator.text(`${text}`),
+        keylike: names => creator.text(names.join(" ")),
         strong: producer => creator.text(producer()),
         weak: producer => creator.text(producer()),
         error: producer => creator.text(producer()),
@@ -305,13 +305,11 @@ LogFormat.formats.json = function json(diagnostic: unknown, indents = 0) {
             return result;
         },
 
-        keylike: text => {
-            for (const flag of text.split(" ")) {
-                if (flag !== "") {
-                    addAttribute(flag, true);
-                }
+        keylike: names => {
+            for (const name of names) {
+                addAttribute(name, true);
             }
-            return plain.keylike(text);
+            return plain.keylike(names);
         },
     } satisfies Formatter;
 
@@ -462,7 +460,7 @@ LogFormat.formats.ansi = function ansi(diagnostic: unknown, indents = 0) {
             return `${keyText}${result}`;
         },
 
-        keylike: text => creator.text(style("key", `${text}`)),
+        keylike: names => creator.text(style("key", names.join(" "))),
 
         strong: producer => {
             styles.push("strong");
@@ -623,7 +621,7 @@ LogFormat.formats.html = function html(diagnostic: unknown) {
         indent: producer => htmlSpan("indent", producer()),
         entry: (key, _value, render) =>
             `${key === undefined ? "" : `${htmlSpan("key", `${escape(key)}:`)} `}${htmlSpan("value", render())}`,
-        keylike: text => htmlSpan("key", `${escape(text)}`),
+        keylike: names => htmlSpan("key", escape(names.join(" "))),
         strong: producer => `<em>${producer()}</em>`,
         weak: producer => htmlSpan("weak", producer()),
         error: producer => htmlSpan("error", producer()),
@@ -715,7 +713,7 @@ function renderDictionary(value: object, formatter: Formatter) {
     const parts = [];
     for (const [k, v] of entries) {
         const suppressKey = isObject(v) && Diagnostic.presentationOf(v) === "flag";
-        if (suppressKey && valueFor(v) === "") {
+        if (suppressKey && !flagNamesOf(valueFor(v)).length) {
             continue;
         }
         if (parts.length) {
@@ -728,6 +726,16 @@ function renderDictionary(value: object, formatter: Formatter) {
     }
 
     return parts.join("").trimEnd();
+}
+
+/**
+ * The names of a flag value ({@link Diagnostic.flag}).  An empty string has no name.
+ */
+function flagNamesOf(value: unknown): readonly string[] {
+    if (Array.isArray(value)) {
+        return value.map(String);
+    }
+    return value === "" ? [] : [String(value)];
 }
 
 function valueFor(value: unknown) {
@@ -808,8 +816,10 @@ function renderDiagnostic(value: unknown, formatter: Formatter, ignorePresentati
         case "deleted":
             return formatter.deleted(() => renderDiagnostic(value, formatter, ignorePresentation));
 
-        case "flag":
-            return (value as string).length ? formatter.keylike(value as string) : "";
+        case "flag": {
+            const names = flagNamesOf(value);
+            return names.length ? formatter.keylike(names) : "";
+        }
 
         case "error":
             return formatter.error(() => renderDiagnostic(value, formatter, ignorePresentation));
