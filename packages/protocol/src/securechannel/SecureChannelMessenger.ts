@@ -211,8 +211,12 @@ export class SecureChannelMessenger {
         return this.close();
     }
 
-    async close() {
-        await this.exchange.close();
+    /**
+     * Close the exchange.  Without a cause the exchange waits for the peer to acknowledge a message still in flight;
+     * with a cause it stops retransmitting and closes at once, and a send that waits for its acknowledgement returns.
+     */
+    async close(cause?: Error) {
+        await this.exchange.close(cause);
     }
 
     async #sendStatusReport(

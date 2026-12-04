@@ -79,6 +79,8 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A BDX message with a 64-bit length of 0 counts as having no definite length
     - Fix: BDX answers a truncated BDX message with BAD_MESSAGE_CONTENTS and a BDX message of an unexpected type with UNEXPECTED_MESSAGE instead of ending the transfer without a status
     - Fix: `BtpSessionHandler.createAsCentral()` rejects a handshake response with window size 0 or a segment size below 6 bytes
+    - Fix: The CASE responder uses the session parameters of a Sigma1 only once the Sigma1 matches a fabric or a resumption record, so the error report for a rejected Sigma1 uses the default MRP timing
+    - Fix: The PASE responder closes the exchange of a pairing attempt at its 60 s timeout without waiting for the peer
     - Fix: A list write with a data version sends no ADD of the list when its REPLACE fails
 
 - @matter/testing
