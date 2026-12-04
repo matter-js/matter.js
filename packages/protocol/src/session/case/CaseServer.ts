@@ -119,11 +119,6 @@ export class CaseServer implements ProtocolHandler {
 
         const context = new Sigma1Context(this.#fabrics.crypto, messenger, sigma1Bytes, sigma1, resumptionRecord);
 
-        // Update the session timing parameters with the just received ones to optimize the session establishment
-        if (sigma1.initiatorSessionParams !== undefined) {
-            messenger.channel.session.timingParameters = sigma1.initiatorSessionParams;
-        }
-
         // Attempt resumption
         if (await this.#resume(context, messenger.channel.transportChannel)) {
             return;
@@ -145,6 +140,18 @@ export class CaseServer implements ProtocolHandler {
         );
 
         throw new UnexpectedDataError("Invalid resumption ID or resume MIC.");
+    }
+
+    /**
+     * Use the initiator's session parameters for the MRP timing of the rest of the handshake.
+     *
+     * Call this only once Sigma1 names a local fabric or its resume MIC verified, so the error report for a rejected
+     * Sigma1 uses the default timing.
+     */
+    #adoptPeerTimingParameters(cx: Sigma1Context) {
+        if (cx.peerSessionParams !== undefined) {
+            cx.messenger.channel.session.timingParameters = cx.peerSessionParams;
+        }
     }
 
     async #resume(cx: Sigma1Context, channel: Channel<Bytes>) {
@@ -170,6 +177,8 @@ export class CaseServer implements ProtocolHandler {
 
             return false;
         }
+
+        this.#adoptPeerTimingParameters(cx);
 
         // Create a secure session
         const responderSessionId = await this.#sessions.getNextAvailableSessionId();
@@ -235,6 +244,7 @@ export class CaseServer implements ProtocolHandler {
 
         // TODO: Pass through a group id?
         const fabric = await this.#fabrics.findFabricFromDestinationId(cx.destinationId, cx.peerRandom);
+        this.#adoptPeerTimingParameters(cx);
         const { operationalCert: nodeOpCert, intermediateCACert, operationalIdentityProtectionKey } = fabric;
         const key = await crypto.createKeyPair();
         const responderEcdhPublicKey = key.publicBits;
