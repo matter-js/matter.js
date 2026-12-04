@@ -75,6 +75,8 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN
     - Fix: `BdxProtocol` runs one transfer per peer and scope and answers a second Init with RESPONDER_BUSY
     - Fix: `BtpSessionHandler.createAsCentral()` rejects a handshake response with window size 0 or a segment size below 6 bytes
+    - Fix: The CASE responder uses the session parameters of a Sigma1 only once the Sigma1 matches a fabric or a resumption record, so the error report for a rejected Sigma1 uses the default MRP timing
+    - Fix: The PASE responder closes the exchange of a pairing attempt at its 60 s timeout without waiting for the peer
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it
