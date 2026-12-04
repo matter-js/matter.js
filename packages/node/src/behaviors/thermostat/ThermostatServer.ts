@@ -9,7 +9,6 @@ import { ActionContext } from "#behavior/context/ActionContext.js";
 import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import { OccupancySensingServer } from "#behaviors/occupancy-sensing";
 import { TemperatureMeasurementServer } from "#behaviors/temperature-measurement";
-import { TimeSynchronizationBehavior } from "#behaviors/time-synchronization";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { Node } from "#node/Node.js";
 import { ServerNode } from "#node/ServerNode.js";
@@ -191,8 +190,7 @@ const schema = ThermostatBehaviorLogicBase.schema.extend({
  * measurement replaces null, or ActivePresetChange when initialization clears a handle that matches no preset.
  *
  * ThermostatSuggestions is implemented with these defaults, each of which an application can replace:
- * * hasSynchronizedTime: the UTCTime of a TimeSynchronization cluster on the node, otherwise the host clock, once it
- *   reads 2025 or later
+ * * hasSynchronizedTime: the host clock, once it reads 2025 or later
  * * selectThermostatSuggestion: the entry with the earliest EffectiveTime, like the CHIP reference thermostat
  * * suggestionNotFollowingReason: OngoingHold while TemperatureSetpointHold is SetpointHoldOn
  *
@@ -397,7 +395,6 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
         this.#setupOccupancyIntegration();
 
         if (this.features.thermostatSuggestions) {
-            this.#setupSuggestionTimeSource();
             this.#reevaluateSuggestions();
         }
     }
@@ -659,7 +656,6 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
      * * when ThermostatSuggestions, the presets or TemperatureSetpointHold change, in the same transaction
      * * when a change of ActivePresetHandle starts or ends an override, in the same transaction
      * * when the timer expires
-     * * when the UTCTime of a TimeSynchronization cluster on the node changes
      *
      * Call this when anything else changes that the protected suggestion methods depend on, for example when the wall
      * clock steps or your {@link hasSynchronizedTime} changes.
@@ -678,12 +674,12 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
      * Whether the thermostat has its time synchronized.  Without synchronized time AddThermostatSuggestion fails with
      * INVALID_IN_STATE and there is no current thermostat suggestion.
      *
-     * The default uses the TimeSynchronization cluster on the node when there is one: the time is synchronized while
-     * its UTCTime is not null.  Without that cluster the host clock is trusted once it reads 2025 or later.  Either
-     * way the host clock ({@link Time.nowMs}) is the time that EffectiveTime and ExpirationTime are compared with.
+     * The default trusts the host clock ({@link Time.nowMs}) once it reads 2025 or later.  The host clock is the time
+     * that EffectiveTime and ExpirationTime are compared with.
      *
      * Override this to use your own time source, and call {@link reevaluateThermostatSuggestions} when its state
-     * changes.
+     * changes.  React to that change with `reactTo` options `offline: true` and `lock: true`: the re-evaluation writes
+     * thermostat state, and another transaction may hold it.
      *
      * Override without `protected`: the {@link ThermostatBaseServer.ExtensionInterface} makes it public on the server
      * types derived with `with()`.
@@ -691,10 +687,6 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
      * @see {@link MatterSpecification.v161.Cluster} § 4.3.4.3
      */
     protected hasSynchronizedTime(): boolean {
-        const node = Node.forEndpoint(this.endpoint);
-        if (node.behaviors.has(TimeSynchronizationBehavior)) {
-            return node.stateOf(TimeSynchronizationBehavior).utcTime !== null;
-        }
         return Time.nowMs >= EARLIEST_SYNCHRONIZED_TIME_MS;
     }
 
@@ -2337,17 +2329,6 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
             state.overriddenSuggestionId = overriddenSuggestionId;
         });
         this.#reevaluateSuggestions();
-    }
-
-    /**
-     * Re-evaluates when the UTCTime of a TimeSynchronization cluster on the node changes: the default
-     * {@link hasSynchronizedTime} follows it, and a new time may pass an EffectiveTime or ExpirationTime.
-     */
-    #setupSuggestionTimeSource() {
-        const node = Node.forEndpoint(this.endpoint);
-        if (node.behaviors.has(TimeSynchronizationBehavior)) {
-            this.reactTo(node.eventsOf(TimeSynchronizationBehavior).utcTime$Changed, this.#reevaluateSuggestions);
-        }
     }
 
     /**
