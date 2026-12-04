@@ -73,7 +73,7 @@ describe("AllDevicesTestInstance --device", () => {
             const powerSourceTags = [...node.parts]
                 .filter(part => part.type.name === "PowerSource")
                 .map(part => JSON.stringify(part.stateOf(TaggedDescriptor).tagList));
-            expect(powerSourceTags).length(2);
+            expect(powerSourceTags).length(3);
             expect(new Set(powerSourceTags).size).equals(powerSourceTags.length);
         } finally {
             await node.close();
@@ -274,6 +274,42 @@ describe("AllDevicesTestInstance --device", () => {
             ValidationError,
             '"bridged" needs an endpoint number',
         );
+    });
+});
+
+describe("AllDevicesTestInstance power-source-simulated", () => {
+    async function nextSecond() {
+        await MockTime.advance(Seconds.one.valueOf());
+        await MockTime.macrotask;
+    }
+
+    it("lowers the battery by 2.5 % and its voltage every second, then reports null", async () => {
+        MockTime.enable();
+        const node = await setupWith("--device", "power-source-simulated:1");
+        try {
+            const [battery] = [...node.parts];
+            const state = () => battery.stateOf(PowerSourceServer);
+            expect(battery.stateOf(TaggedDescriptor).tagList).deep.equals([CommonPositionTag.Bottom]);
+            expect(state().description).equals("Decreasing Battery Power Source");
+            expect([state().batPercentRemaining, state().batVoltage]).deep.equals([200, 3000]);
+
+            await nextSecond();
+            expect([state().batPercentRemaining, state().batVoltage]).deep.equals([195, 2975]);
+
+            for (let tick = 0; tick < 39; tick++) {
+                await nextSecond();
+            }
+            expect([state().batPercentRemaining, state().batVoltage]).deep.equals([0, 2000]);
+
+            await nextSecond();
+            expect([state().batPercentRemaining, state().batVoltage]).deep.equals([null, null]);
+
+            await nextSecond();
+            expect([state().batPercentRemaining, state().batVoltage]).deep.equals([200, 3000]);
+        } finally {
+            await node.close();
+            MockTime.disable();
+        }
     });
 });
 
