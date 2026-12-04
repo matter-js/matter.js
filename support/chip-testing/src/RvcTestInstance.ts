@@ -413,7 +413,10 @@ if (chip.isInitialized) {
         {
             kind: "composite",
             sources: [
-                { kind: "chip", name: "examples/rvc-app/rvc-common/pics/rvc-app-pics-values" },
+                {
+                    kind: "chip",
+                    name: "examples/all-devices-app/all-devices-common/device/types/robotic-vacuum-cleaner/pics/robotic-vacuum-cleaner-pics-values",
+                },
                 { kind: "file", name: "src/chip/matter-js-pics.properties" },
             ],
         },

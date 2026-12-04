@@ -121,7 +121,6 @@ runs:
           bridge:chip-bridge-app
           lit-icd:lit-icd-app
           microwave-oven:chip-microwave-oven-app
-          rvc:chip-rvc-app
           network-manager:matter-network-manager-app
           energy-gateway:chip-energy-gateway-app
           evse:chip-evse-app
