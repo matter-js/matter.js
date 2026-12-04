@@ -60,7 +60,6 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A write request without AttributeDataIBs is answered with FAILURE, as the CHIP SDK does, and ends a chunked write
 
 - @matter/protocol
-    - Fix: Commissionable device discovery over mDNS and BLE handles a device that advertises a vendor ID outside the valid range instead of failing
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
     - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to transfer directions and files
     - Feature: `BdxSession.cancel()` ends a transfer and tells the peer with a StatusReport; a transfer whose last block is sent finishes
@@ -69,6 +68,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: A peer enabled with `BdxProtocol.enablePeerForScope()` may only read files unless `allowedInitMessages` allows SendInit
     - Adjustment: BDX receivers enforce `maxTransferSize` (default 102,400,000 bytes) and refuse or end a larger transfer with LENGTH_TOO_LARGE; a `maxTransferSize` that is not a finite number greater than 0 is refused
     - Adjustment: `BtpSessionHandler.createFromHandshakeRequest()` no longer closes the BLE connection when it rejects a handshake request; the caller closes it
+    - Fix: Commissionable device discovery over mDNS and BLE handles a device that advertises a vendor ID outside the valid range instead of failing
     - Fix: A SUCCESS status for an attribute in a read or subscription report is ignored instead of delivered as an `attr-status` result
     - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN
     - Fix: `BdxProtocol` runs one transfer per peer and scope and answers a second Init with RESPONDER_BUSY
