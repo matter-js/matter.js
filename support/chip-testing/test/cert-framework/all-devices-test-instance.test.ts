@@ -16,6 +16,7 @@ import { SoilMeasurementServer } from "@matter/main/behaviors/soil-measurement";
 import { Binding } from "@matter/main/clusters/binding";
 import { Identify } from "@matter/main/clusters/identify";
 import { OnOff } from "@matter/main/clusters/on-off";
+import { PowerSource } from "@matter/main/clusters/power-source";
 import { OnOffSensorDevice } from "@matter/main/devices/on-off-sensor";
 import { ValidationError } from "@matter/main/types";
 import { AllDevicesTestInstance } from "../../src/AllDevicesTestInstance.js";
@@ -278,6 +279,8 @@ describe("AllDevicesTestInstance --device", () => {
 });
 
 describe("AllDevicesTestInstance power-source-simulated", () => {
+    const BatteryServer = PowerSourceServer.with(PowerSource.Feature.Battery);
+
     async function nextSecond() {
         await MockTime.advance(Seconds.one.valueOf());
         await MockTime.macrotask;
@@ -288,7 +291,7 @@ describe("AllDevicesTestInstance power-source-simulated", () => {
         const node = await setupWith("--device", "power-source-simulated:1");
         try {
             const [battery] = [...node.parts];
-            const state = () => battery.stateOf(PowerSourceServer);
+            const state = () => battery.stateOf(BatteryServer);
             expect(battery.stateOf(TaggedDescriptor).tagList).deep.equals([CommonPositionTag.Bottom]);
             expect(state().description).equals("Decreasing Battery Power Source");
             expect([state().batPercentRemaining, state().batVoltage]).deep.equals([200, 3000]);
