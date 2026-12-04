@@ -501,7 +501,10 @@ export class MdnsServer {
     }
 
     /**
-     * Delays processing of truncated messages to allow combining multiple parts or combines them if possible
+     * Delays processing of truncated messages to allow combining multiple parts or combines them if possible.
+     *
+     * The wait starts with the first truncated part and is not extended by later parts, so a query is answered at the
+     * latest 500 ms after its first part (RFC 6762 § 7.2).
      */
     #prepareMessage(newMessage: MdnsSocket.Message): MdnsSocket.Message | undefined {
         const { messageType, transactionId, sourceIntf, sourceIp } = newMessage;
@@ -512,22 +515,22 @@ export class MdnsServer {
         }
 
         const key = `${transactionId}-${sourceIntf}-${sourceIp}`;
-        const { message: existingMessage, timer } = this.#truncatedQueryCache.get(key) ?? {};
-        this.#truncatedQueryCache.delete(key);
-        timer?.stop();
+        const pending = this.#truncatedQueryCache.get(key);
 
-        const message = existingMessage
+        const message = pending
             ? {
-                  ...existingMessage,
-                  queries: [...existingMessage.queries, ...newMessage.queries],
-                  answers: [...existingMessage.answers, ...newMessage.answers],
-                  additionalRecords: [...existingMessage.additionalRecords, ...newMessage.additionalRecords],
+                  ...pending.message,
+                  queries: [...pending.message.queries, ...newMessage.queries],
+                  answers: [...pending.message.answers, ...newMessage.answers],
+                  additionalRecords: [...pending.message.additionalRecords, ...newMessage.additionalRecords],
                   messageType: newMessage.messageType, // Keep TC flag as is from the latest message
               }
             : newMessage;
 
         // Message was not truncated, or we have now received all details, process it
         if ((messageType & DnsMessageTypeFlag.TC) === 0) {
+            this.#truncatedQueryCache.delete(key);
+            pending?.timer.stop();
             if (message.queries.length === 0) {
                 // Should not happen but ignore if it does
                 return;
@@ -535,8 +538,11 @@ export class MdnsServer {
             return message;
         }
 
-        // We have stored a new or updated truncated message - store and wait for next part
-        // Delay should be max 400-500ms as per RFC 6762 section 7.2
+        if (pending) {
+            pending.message = message;
+            return;
+        }
+
         this.#truncatedQueryCache.set(key, {
             message,
             timer: Time.getTimer(`Truncated MDNS message ${key}`, Millis(400 + Math.floor(Math.random() * 100)), () =>

@@ -1503,6 +1503,31 @@ describe("MdnsServer", () => {
             ]);
         });
 
+        it("answers a truncated query 500 ms after its first part although more truncated parts follow", async () => {
+            const responses = new Array<Bytes>();
+            onResponse = async (message: Bytes) => {
+                responses.push(message);
+            };
+            const truncatedPart = (queries: DnsMessage["queries"]) =>
+                send(
+                    DnsCodec.encode({
+                        messageType: DnsMessageType.Query | DnsMessageTypeFlag.TC,
+                        queries,
+                        answers: [PtrRecord(DUMMY_QNAME, "other")],
+                    }),
+                    DUMMY_IP,
+                    INTERFACE_NAME,
+                );
+
+            truncatedPart([{ name: DUMMY_QNAME, recordClass: DnsRecordClass.IN, recordType: DnsRecordType.ANY }]);
+            for (let i = 0; i < 2; i++) {
+                await waitFor(Millis(300));
+                truncatedPart([]);
+            }
+
+            expect(responses.length).equals(1);
+        });
+
         it("picks up new names after the records generator is replaced", async () => {
             const responses = new Array<{ message?: DnsMessage; netInterface?: string; uniCastTarget?: string }>();
             onResponse = async (message: Bytes, netInterface?: string, uniCastTarget?: string) => {
