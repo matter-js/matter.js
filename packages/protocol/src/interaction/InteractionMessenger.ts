@@ -94,6 +94,19 @@ export type TimedRequest = TypeFromSchema<typeof TlvTimedRequest>;
 export type WriteRequest = TypeFromSchema<typeof TlvWriteRequest>;
 export type WriteResponse = TypeFromSchema<typeof TlvWriteResponse>;
 
+type WriteStatus = WriteResponse["writeResponses"][number];
+
+/**
+ * A write status of {@link InteractionClientMessenger.sendWriteCommand}.  `received` is set when the status was
+ * decoded from the peer's WriteResponse and left unset for a status the client made up, as for `ResultStatus`.
+ */
+export type WriteCommandStatus = WriteStatus & { received?: true };
+
+/** The result of {@link InteractionClientMessenger.sendWriteCommand}: a WriteResponse whose statuses note their origin. */
+export interface WriteCommandResponse extends Omit<WriteResponse, "writeResponses"> {
+    writeResponses: WriteCommandStatus[];
+}
+
 const logger = Logger.get("InteractionMessenger");
 
 function isSameAttribute(a: AttributePath, b: AttributePath) {
@@ -109,8 +122,6 @@ function maxStatusSizeOf(path: AttributePath) {
 function isVersionedListAdd({ path, dataVersion }: AttributeData) {
     return path.listIndex === null && dataVersion !== undefined;
 }
-
-type WriteStatus = WriteResponse["writeResponses"][number];
 
 function lastStatusOf(statuses: WriteStatus[], path: AttributePath) {
     for (let i = statuses.length - 1; i >= 0; i--) {
@@ -1323,17 +1334,17 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
      * can no longer match.  If the REPLACE is not answered with SUCCESS, its ADDs are not sent: a REPLACE that fails
      * for another reason than the data version leaves the version unchanged, and a server checks only that an ADD
      * follows an IB to the same list, so it would append the ADDs to the old list.  The response carries the status
-     * of the REPLACE for each ADD not sent, as a peer that rejected them would answer.  A chunk left without
-     * AttributeDataIBs is not sent, except the last one: it ends the write, so the peer does not hold the attribute
-     * while it waits for a chunk that never comes.  A timed or suppressResponse write that fits one message is not
-     * chunked for this, as such a write cannot be chunked.
+     * of the REPLACE for each ADD not sent, as a peer that rejected them would answer, but without `received`.  A
+     * chunk left without AttributeDataIBs is not sent, except the last one: it ends the write, so the peer does not
+     * hold the attribute while it waits for a chunk that never comes.  A timed or suppressResponse write that fits one
+     * message is not chunked for this, as such a write cannot be chunked.
      *
      * @see {@link MatterSpecification.v161.Core} § 10.7.6.2
      */
     async sendWriteCommand(
         writeRequest: WriteRequest & RequestFlagsOptions,
         options?: ExchangeSendOptions,
-    ): Promise<WriteResponse | undefined> {
+    ): Promise<WriteCommandResponse | undefined> {
         writeRequest = InteractionClientMessenger.requestFlagsForSending(writeRequest, this.session);
         const chunks = this.#chunkWriteRequest(writeRequest);
 
@@ -1342,7 +1353,7 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
             return;
         }
 
-        const writeResponses = new Array<WriteStatus>();
+        const writeResponses = new Array<WriteCommandStatus>();
         const versionedReplaces = new Array<{ path: AttributePath; status: WriteStatus["status"] }>();
         let response: WriteResponse | undefined;
         for (const chunk of chunks) {
@@ -1377,7 +1388,7 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
                 options,
             );
             const statuses = response.writeResponses ?? [];
-            writeResponses.push(...statuses);
+            writeResponses.push(...statuses.map((status): WriteCommandStatus => ({ ...status, received: true })));
 
             for (const { path, dataVersion } of chunk.writeRequests) {
                 if (path.listIndex !== undefined || dataVersion === undefined) {

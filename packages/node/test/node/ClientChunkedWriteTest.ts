@@ -136,9 +136,12 @@ describe("ClientChunkedWrite", () => {
             const peer1 = controller.peers.get("peer1")!;
             const stale = (await labelListVersion(peer1)) - 1;
 
-            expect(await writeLabelList(peer1, labels(50), {}, stale)).deep.equals(
-                new Array(51).fill(Status.DataVersionMismatch),
+            const failed = await MockTime.resolve(
+                peer1.interaction.write(Write(Write.Attribute({ ...labelList, value: labels(50), version: stale }))),
             );
+            expect(failed.map(({ status }) => status)).deep.equals(new Array(51).fill(Status.DataVersionMismatch));
+            // Only the REPLACE reached the device; the client made up the status of each ADD
+            expect(failed.map(({ received }) => received)).deep.equals([true, ...new Array(50).fill(undefined)]);
             expect(await writeLabelList(peer1, labels(2))).deep.equals(new Array(3).fill(Status.Success));
             expect(device.parts.get(1)!.stateOf(UserLabelServer).labelList).deep.equals(labels(2));
         });

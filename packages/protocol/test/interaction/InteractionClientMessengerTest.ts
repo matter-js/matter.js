@@ -797,10 +797,12 @@ describe("InteractionClientMessenger", () => {
 
             expect(received.map(({ request }) => request.writeRequests)).deep.equals([[replace], []]);
             expect(received.map(({ request }) => request.moreChunkedMessages)).deep.equals([true, false]);
-            expect(response?.writeResponses.map(({ path, status }) => [path.listIndex, status.status])).deep.equals([
-                [undefined, Status.DataVersionMismatch],
-                [null, Status.DataVersionMismatch],
-                [null, Status.DataVersionMismatch],
+            expect(
+                response?.writeResponses.map(({ path, status, received }) => [path.listIndex, status.status, received]),
+            ).deep.equals([
+                [undefined, Status.DataVersionMismatch, true],
+                [null, Status.DataVersionMismatch, undefined],
+                [null, Status.DataVersionMismatch, undefined],
             ]);
         });
 
