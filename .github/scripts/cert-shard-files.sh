@@ -61,6 +61,7 @@ find test/cert -name '*.test.ts' | LC_ALL=C sort | awk \
       if (cell[column] != "-") seconds[cell[1]] = cell[column]
       listed[cell[1]] = 1
     }
+    if (column == "") { print "No header row in " weights > "/dev/stderr"; failed = 1; exit 2 }
   }
   { found[$0] = 1; print ($0 in seconds ? seconds[$0] : fallback) "\t" $0 }
   END {
