@@ -714,25 +714,20 @@ function renderDictionary(value: object, formatter: Formatter) {
 
     const parts = [];
     for (const [k, v] of entries) {
+        const suppressKey = isObject(v) && Diagnostic.presentationOf(v) === "flag";
+        if (suppressKey && valueFor(v) === "") {
+            continue;
+        }
         if (parts.length) {
             parts.push(" ");
         }
-        const suppressKey = isObject(v) && Diagnostic.presentationOf(v) === "flag";
         const produced = typeof v === "function" ? v() : v;
-        const formattedValue = formatter.entry(suppressKey ? undefined : String(k), produced, () =>
-            renderDiagnostic(produced, formatter),
+        parts.push(
+            formatter.entry(suppressKey ? undefined : String(k), produced, () => renderDiagnostic(produced, formatter)),
         );
-        if (!suppressKey || formattedValue.length) {
-            parts.push(formattedValue);
-        } else {
-            // if flag but the value is empty we need to remove the last space if added above
-            if (parts.length && parts[parts.length - 1] === " ") {
-                parts.pop();
-            }
-        }
     }
 
-    return parts.join("").trim();
+    return parts.join("").trimEnd();
 }
 
 function valueFor(value: unknown) {

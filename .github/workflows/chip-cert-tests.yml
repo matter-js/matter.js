@@ -23,9 +23,9 @@
 # into test-cert-<controller>-vs-<device> from the table `prepare` emits.
 #
 # Each leg is split into shards that run as parallel jobs, because one job running every case
-# approached the job time limit, and a killed job loses the evidence of every case it ran. A spec
-# file belongs to a shard by a checksum of its path (.github/scripts/cert-shard-files.sh), so new
-# files need no list entry. The shard count is SHARD_COUNT in `prepare`.
+# approached the job time limit, and a killed job loses the evidence of every case it ran. The shards
+# of a leg are balanced by the measured time of its slow spec files (.github/scripts/cert-shard-files.sh
+# and cert-shard-weights.tsv); other files need no entry. The shard count is SHARD_COUNT in `prepare`.
 #
 # Controllers:
 #
@@ -453,6 +453,8 @@ jobs:
       - name: Run certification controller tests (${{ matrix.controller }} controller vs ${{ matrix.device }} device, shard ${{ matrix.shard }})
         env:
           SHARD: ${{ matrix.shard }}
+          CONTROLLER: ${{ matrix.controller }}
+          DEVICE: ${{ matrix.device }}
           MATTER_CHIP_PLATFORM: ${{ matrix.chip-platform }}
           MATTER_CHIP_BINS_SOURCE: ${{ matrix.chip-bins-source }}
           MATTER_CHIP_BINS_TAG: ${{ needs.prepare.outputs.chip-bins-tag }}
@@ -470,7 +472,7 @@ jobs:
           MATTER_CERT_LONG_RUNNING: ${{ needs.prepare.outputs.long-running }}
           MATTER_WTF: 1
         run: |
-          files=$(.github/scripts/cert-shard-files.sh "${SHARD%of*}" "${SHARD#*of}")
+          files=$(.github/scripts/cert-shard-files.sh "${SHARD%of*}" "${SHARD#*of}" "$CONTROLLER" "$DEVICE" ${MATTER_CERT_LONG_RUNNING:+long})
           mapfile -t specs <<< "$files"
           if [ -z "$files" ]; then
             echo "::error::Shard $SHARD selected no cert spec files; lower SHARD_COUNT in prepare"

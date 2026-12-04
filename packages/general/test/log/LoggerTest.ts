@@ -438,6 +438,27 @@ describe("Logger", () => {
                 LogFormat.formats.plain(["x", Diagnostic.list([Diagnostic.deleted("a"), Diagnostic.added("b")])]),
             ).equals("x\n  -a\n  +b");
         });
+
+        it("starts a dictionary after a list on its own line", () => {
+            expect(LogFormat.formats.plain(["x", Diagnostic.list(["a"]), Diagnostic.dict({ b: 1, c: 2 })])).equals(
+                "x\n  a\nb: 1 c: 2",
+            );
+        });
+
+        it("starts each dictionary in a list on its own line", () => {
+            expect(
+                LogFormat.formats.plain(["x", Diagnostic.list([Diagnostic.dict({ a: 1 }), Diagnostic.dict({ b: 2 })])]),
+            ).equals("x\n  a: 1\n  b: 2");
+        });
+
+        it("leaves out an unset flag entry", () => {
+            const unset = Diagnostic.asFlags({ secure: false });
+            expect(LogFormat.formats.plain(["x", Diagnostic.list(["a"]), Diagnostic.dict({ f: unset, b: 1 })])).equals(
+                "x\n  a\nb: 1",
+            );
+            expect(LogFormat.formats.plain(["x", Diagnostic.dict({ b: 1, f: unset, c: 2 })])).equals("x b: 1 c: 2");
+            expect(LogFormat.formats.plain(["x", Diagnostic.dict({ f: unset }), "y"])).equals("x y");
+        });
     });
 
     describe("ansiFormat", () => {
@@ -514,6 +535,12 @@ describe("Logger", () => {
                 "\u001b[2mxxxx-xx-xx xx:xx:xx.xxx ERROR  \u001b[0;1;90mUnitTest             \u001b[0;31mOops: [\u001b[1mimplementation\u001b[0;31m] Hmm you bad at this",
             );
         });
+
+        it("starts a dictionary after a list on its own line", () => {
+            expect(LogFormat.formats.ansi(["x", Diagnostic.list(["a"]), Diagnostic.dict({ b: 1 })])).equals(
+                "x\n  a\n\u001b[34mb: \u001b[2;39m1\u001b[0m",
+            );
+        });
     });
 
     describe("htmlFormat", () => {
@@ -530,6 +557,13 @@ describe("Logger", () => {
 
             expect(result.message).equal(
                 '<span class="matter-log-line debug"><span class="matter-log-time">xxxx-xx-xx xx:xx:xx.xxx</span> <span class="matter-log-level">DEBUG</span> <span class="matter-log-facility">UnitTest</span> dict test <span class="matter-log-key">foo:</span> <span class="matter-log-value">bar</span> <span class="matter-log-key">biz:</span> <span class="matter-log-value">1</span></span>',
+            );
+        });
+
+        it("leaves out an unset flag entry", () => {
+            const unset = Diagnostic.asFlags({ secure: false });
+            expect(LogFormat.formats.html(["x", Diagnostic.dict({ b: 1, f: unset })])).equals(
+                'x <span class="matter-log-key">b:</span> <span class="matter-log-value">1</span>',
             );
         });
 
@@ -589,7 +623,7 @@ describe("Logger", () => {
 
         it("renders a flag entry without its key and a lazy one with its key in html format", () => {
             expect(logFlagEntries(LogFormat.HTML)).contains(
-                'Flags <span class="matter-log-key">a:</span> <span class="matter-log-value">1</span> <span class="matter-log-value"><span class="matter-log-key">secure</span></span> <span class="matter-log-value"></span> <span class="matter-log-key">lazy:</span> <span class="matter-log-value"><span class="matter-log-key">secure</span></span></span>',
+                'Flags <span class="matter-log-key">a:</span> <span class="matter-log-value">1</span> <span class="matter-log-value"><span class="matter-log-key">secure</span></span> <span class="matter-log-key">lazy:</span> <span class="matter-log-value"><span class="matter-log-key">secure</span></span></span>',
             );
         });
     });
