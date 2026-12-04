@@ -1,0 +1,21 @@
+# Seconds a cert spec file takes, per <controller>/<device> leg of the test-cert job; read by
+# cert-shard-files.sh to balance the shards. The "/long" columns apply to runs with
+# MATTER_CERT_LONG_RUNNING, the others to the rest. Lists only files that take a minute or more on some
+# leg; "-" and unlisted files count as the script's fallback. Measured per file, from a case's start to
+# the next case's start, in the evidence bundles of run 47073678227 (push, 2026-12-03) and of the
+# "/long" columns run 47258486296 (schedule, 2026-12-04).
+file	matterjs/matterjs	matterjs/own-built	matterjs/cert-bins	chiptool/matterjs	chiptool/own-built	chiptool/cert-bins	matterjs/matterjs/long	matterjs/own-built/long	matterjs/cert-bins/long	chiptool/matterjs/long	chiptool/own-built/long	chiptool/cert-bins/long
+test/cert/TC-CADMIN-1.1.test.ts	220	224	220	236	233	231	219	225	220	236	233	231
+test/cert/TC-CADMIN-1.17.test.ts	-	-	-	-	70	65	-	-	-	-	69	65
+test/cert/TC-CADMIN-1.18.test.ts	-	-	-	-	70	66	-	-	-	-	69	65
+test/cert/TC-CADMIN-1.2.test.ts	219	224	221	236	233	231	219	225	220	237	233	231
+test/cert/TC-CADMIN-1.7.test.ts	274	277	275	304	306	306	274	278	273	304	307	306
+test/cert/TC-CADMIN-1.8.test.ts	274	275	275	305	306	306	274	277	275	305	306	306
+test/cert/TC-DA-1.8.test.ts	-	97	-	-	-	-	-	88	-	-	-	-
+test/cert/TC-DD-3.17.test.ts	86	87	87	127	127	127	86	87	86	127	127	127
+test/cert/TC-IDM-4.1.test.ts	182	183	182	182	182	182	182	184	181	182	182	182
+test/cert/TC-SU-2.1.test.ts	-	-	-	-	-	-	136	137	135	-	-	-
+test/cert/TC-SU-2.2.test.ts	62	63	61	-	-	-	513	513	512	-	-	-
+test/cert/TC-SU-2.5.test.ts	-	-	-	-	-	-	498	-	-	-	-	-
+test/cert/TC-SU-2.7.test.ts	123	-	-	-	-	-	123	-	-	-	-	-
+test/cert/TC-SU-3.2.test.ts	-	-	-	-	-	-	-	184	181	-	-	-
