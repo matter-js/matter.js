@@ -110,10 +110,12 @@ function isVersionedListAdd({ path, dataVersion }: AttributeData) {
     return path.listIndex === null && dataVersion !== undefined;
 }
 
-function lastStatusOf(statuses: NonNullable<WriteResponse["writeResponses"]>, path: AttributePath) {
+type WriteStatus = WriteResponse["writeResponses"][number];
+
+function lastStatusOf(statuses: WriteStatus[], path: AttributePath) {
     for (let i = statuses.length - 1; i >= 0; i--) {
         if (isSameAttribute(statuses[i].path, path)) {
-            return statuses[i].status.status;
+            return statuses[i].status;
         }
     }
 }
@@ -1318,8 +1320,13 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
      *
      * A list write whose ADDs carry a DataVersion sends its REPLACE as the last AttributeDataIB of a chunk.  Once the
      * REPLACE succeeded, the ADDs are sent without DataVersion: the REPLACE changed the data version, so the held one
-     * can no longer match.  If the REPLACE failed, the ADDs keep it, so a version mismatch rejects them too.  A timed or
-     * suppressResponse write that fits one message is not chunked for this, as such a write cannot be chunked.
+     * can no longer match.  If the REPLACE is not answered with SUCCESS, its ADDs are not sent: a REPLACE that fails
+     * for another reason than the data version leaves the version unchanged, and a server checks only that an ADD
+     * follows an IB to the same list, so it would append the ADDs to the old list.  The response carries the status
+     * of the REPLACE for each ADD not sent, as a peer that rejected them would answer.  A chunk left without
+     * AttributeDataIBs is not sent, except the last one: it ends the write, so the peer does not hold the attribute
+     * while it waits for a chunk that never comes.  A timed or suppressResponse write that fits one message is not
+     * chunked for this, as such a write cannot be chunked.
      *
      * @see {@link MatterSpecification.v161.Core} § 10.7.6.2
      */
@@ -1335,17 +1342,32 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
             return;
         }
 
-        const writeResponses = new Array<WriteResponse["writeResponses"][number]>();
-        const replacedLists = new Array<AttributePath>();
+        const writeResponses = new Array<WriteStatus>();
+        const versionedReplaces = new Array<{ path: AttributePath; status: WriteStatus["status"] }>();
         let response: WriteResponse | undefined;
         for (const chunk of chunks) {
-            const writeRequests = chunk.writeRequests.map(attributeData =>
-                attributeData.path.listIndex === null &&
-                attributeData.dataVersion !== undefined &&
-                replacedLists.some(path => isSameAttribute(path, attributeData.path))
-                    ? { ...attributeData, dataVersion: undefined }
-                    : attributeData,
-            );
+            const writeRequests = new Array<AttributeData>();
+            const notSent = new Array<WriteStatus>();
+            for (const attributeData of chunk.writeRequests) {
+                const replace = isVersionedListAdd(attributeData)
+                    ? versionedReplaces.find(({ path }) => isSameAttribute(path, attributeData.path))
+                    : undefined;
+                if (replace === undefined) {
+                    writeRequests.push(attributeData);
+                } else if (replace.status.status === Status.Success) {
+                    writeRequests.push({ ...attributeData, dataVersion: undefined });
+                } else {
+                    notSent.push({ path: attributeData.path, status: replace.status });
+                }
+            }
+            writeResponses.push(...notSent);
+            if (!writeRequests.length) {
+                if (chunk.moreChunkedMessages) {
+                    continue;
+                }
+                await this.#endWrite(chunk, options);
+                break;
+            }
             response = await this.request(
                 MessageType.WriteRequest,
                 TlvWriteRequest,
@@ -1361,17 +1383,36 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
                 if (path.listIndex !== undefined || dataVersion === undefined) {
                     continue;
                 }
-                const replaced = replacedLists.findIndex(replacedPath => isSameAttribute(replacedPath, path));
-                if (replaced !== -1) {
-                    replacedLists.splice(replaced, 1);
+                const previous = versionedReplaces.findIndex(replace => isSameAttribute(replace.path, path));
+                if (previous !== -1) {
+                    versionedReplaces.splice(previous, 1);
                 }
                 // A versioned REPLACE followed by ADDs ends its chunk, so its status is the last for this attribute
-                if (lastStatusOf(statuses, path) === Status.Success) {
-                    replacedLists.push(path);
-                }
+                versionedReplaces.push({ path, status: lastStatusOf(statuses, path) ?? { status: Status.Failure } });
             }
         }
         return { ...response, writeResponses };
+    }
+
+    /**
+     * Send the last WriteRequestMessage of a chunked write without AttributeDataIBs, so the peer ends the write and
+     * releases its attributes.  Every status of the write is known before, so the answer is ignored, and so is an
+     * error such as a timeout: the CHIP SDK answers with a FAILURE StatusResponse, as it has no status to send in a
+     * WriteResponse.
+     */
+    async #endWrite(chunk: WriteRequest, options?: ExchangeSendOptions) {
+        try {
+            await this.request(
+                MessageType.WriteRequest,
+                TlvWriteRequest,
+                MessageType.WriteResponse,
+                TlvWriteResponse,
+                { ...chunk, writeRequests: [] },
+                options,
+            );
+        } catch (error) {
+            logger.debug("Ignoring the answer to the empty last message of a chunked write:", error);
+        }
     }
 
     /**

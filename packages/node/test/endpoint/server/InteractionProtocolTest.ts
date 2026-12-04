@@ -169,7 +169,7 @@ function createMockInvokeMessenger(): {
 /**
  * Creates a mock messenger for write testing.
  */
-function createMockWriteMessenger(): {
+function createMockWriteMessenger(nextChunks = new Array<WriteRequest>()): {
     messenger: InteractionServerMessenger;
     getResponse: () => WriteResponse | undefined;
 } {
@@ -184,7 +184,11 @@ function createMockWriteMessenger(): {
                 capturedResponse = response;
             },
             readNextWriteRequest: async () => {
-                throw new Error("No more chunks expected");
+                const writeRequest = nextChunks.shift();
+                if (writeRequest === undefined) {
+                    throw new Error("No more chunks expected");
+                }
+                return { writeRequest };
             },
             sendInvokeResponseChunk: async () => true,
             sendInvokeResponse: async () => {},
@@ -1738,6 +1742,49 @@ describe("InteractionProtocol", () => {
             release!();
             await holder;
             expect(node.state.basicInformation.location).equals("YY");
+        });
+
+        it("answers a write request without AttributeDataIBs with FAILURE and releases the held attribute", async () => {
+            const fabric = await node.addFabric();
+            const nodeLabel = {
+                endpointId: EndpointNumber(0),
+                clusterId: ClusterId(0x28),
+                attributeId: AttributeId(5),
+            };
+            const write = (moreChunkedMessages: boolean, value?: string) =>
+                ({
+                    interactionModelRevision: Specification.INTERACTION_MODEL_REVISION,
+                    suppressResponse: false,
+                    timedRequest: false,
+                    moreChunkedMessages,
+                    writeRequests: value === undefined ? [] : [{ path: nodeLabel, data: TlvString.encodeTlv(value) }],
+                }) satisfies WriteRequest;
+            const handle = async (request: WriteRequest, messenger = createMockWriteMessenger().messenger) =>
+                interactionProtocol.handleWriteRequest(
+                    await createDummyMessageExchange(node, { fabric }),
+                    request,
+                    messenger,
+                    interaction.BarelyMockedMessage,
+                );
+
+            const statusOfFailure = async (handling: Promise<void>) => {
+                const error = await handling.then(
+                    () => undefined,
+                    (error: unknown) => error,
+                );
+                expect(error).instanceOf(StatusResponseError);
+                return error instanceof StatusResponseError ? error.code : undefined;
+            };
+
+            expect(await statusOfFailure(handle(write(false)))).equals(Status.Failure);
+            expect(
+                await statusOfFailure(handle(write(true, "first"), createMockWriteMessenger([write(false)]).messenger)),
+            ).equals(Status.Failure);
+
+            const { messenger, getResponse } = createMockWriteMessenger();
+            await handle(write(false, "other"), messenger);
+            expect(getResponse()?.writeResponses.map(({ status }) => status.status)).deep.equals([Status.Success]);
+            expect(node.state.basicInformation.nodeLabel).equals("other");
         });
 
         it("skips an attribute a chunked write holds in another exchange's wildcard write", async () => {
