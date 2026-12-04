@@ -9,8 +9,9 @@ With 0.18 the legacy controller API is being deprecated. The two legacy entry po
   peer's **`ClientNode`** directly. Most `PairedNode` members already just delegate to the underlying
   `ClientNode` (`PairedNode.node`), so a large part of the migration is removing the `.node` hop.
 
-The legacy API stays functional through the deprecation period but will be removed. New code and
-migrating consumers should target the `ClientNode` API.
+The legacy API stays functional through the deprecation period and will be removed in 0.19. New code and
+migrating consumers should target the `ClientNode` API. The [control-onoff example](../examples/control-onoff) shows
+the new API in a small command line controller.
 
 If you migrate in steps, move connection state and change handling to the new API together. `PairedNode` keeps
 its own connection state, which can differ from `clientNode.lifecycle.connectionState` for the same peer.

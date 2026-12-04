@@ -11,10 +11,14 @@
  * without re-commissioning, using a 3-tier PKI hierarchy (RCAC -> ICAC -> NOC).
  *
  * Usage:
- *   npm run matter-shared-fabric toggle - Toggle the device
- *   npm run matter-shared-fabric on - Turn device ON
- *   npm run matter-shared-fabric off - Turn device OFF
- *   npm run matter-shared-fabric read - Read OnOff state
+ *   npm run matter-controller-shared-fabric toggle - Toggle the device
+ *   npm run matter-controller-shared-fabric on - Turn device ON
+ *   npm run matter-controller-shared-fabric off - Turn device OFF
+ *   npm run matter-controller-shared-fabric read - Read OnOff state
+ *
+ * This example uses the legacy controller API (`CommissioningController` of `@project-chip/matter.js`), which is
+ * deprecated and will be removed in matter.js 0.19.  New controllers should use the controller API of `@matter/node`,
+ * as shown in examples/control-onoff; docs/MIGRATION_CONTROLLER_018.md explains how to migrate.
  */
 
 import { Bytes, Crypto, Environment, Logger, LogLevel, StorageService, Time, nextEmitOf } from "@matter/main";

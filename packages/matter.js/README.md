@@ -1,12 +1,12 @@
 # @project-chip/matter.js
 
-> [!IMPORTANT]
-> This package is only needed if you plan to build a Controller for the time being! To build devices or bridges please use the [@matter/main](https://www.npmjs.com/package/@matter/main) package. More details below...
+> [!WARNING]
+> This package contains the legacy controller API (`CommissioningController`, `PairedNode` and related classes). That API is deprecated and will be removed in matter.js 0.19. Build new controllers, devices and bridges with the [@matter/main](https://www.npmjs.com/package/@matter/main) package: a controller is a `ServerNode` whose commissioned devices are `ClientNode`s in `peers`. See the [controller migration guide](https://github.com/matter-js/matter.js/blob/main/docs/MIGRATION_CONTROLLER_018.md) and the [control-onoff example](https://github.com/matter-js/matter.js/blob/main/examples/control-onoff).
 
 > [!IMPORTANT]
 > matter.js as library, along with all related tools (such as the Shell app) and examples, is not certified by the Connectivity Standards Alliance (CSA). They are provided solely to demonstrate the capabilities of our solution and to support testing and development.  Using matter.js does not certify your product — Connectivity Standards Alliance membership and product certification are required to release official Matter devices. For more details, see [A note on certification](https://github.com/matter-js/matter.js/blob/main/README.md#a-note-on-certification).
 
-**With matter.js 0.11.0 the package structure was adjusted. This package is exposing the current API for Controller implementations (a new API will follow soon) and the Legacy Device building Node API and mainly contains compatibility re-exports. Please adjust your code to just use the relevant exports from here and switch for all other matter.js general packages to the [@matter/main](https://www.npmjs.com/package/@matter/main) package.**
+**With matter.js 0.11.0 the package structure was adjusted. This package exposes the legacy Controller API and mainly contains compatibility re-exports. Please switch to the [@matter/main](https://www.npmjs.com/package/@matter/main) package.**
 
 Implementation of Matter protocol in typescript with no native dependencies (and very limited dependencies).
 
@@ -29,7 +29,7 @@ This library exports the Matter protocol functionality as well as some helper fu
 
 | Export                                  | Description                                                                                                                                                                                         |
 |-----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `@project-chip/matter.js`               | Exports the API to implement a Device or a Controller.                                                                                                                                              |
+| `@project-chip/matter.js`               | Exports the legacy Controller API (deprecated, removed in 0.19).                                                                                                                                    |
 | `@project-chip/matter.js/behavior`      | Exports Behavior classes (New API) as framework to implement all relevant Logic for clusters and internal logic. Contains auto-generated class structures and also Cluster default implementations. |
 | `@project-chip/matter.js/certificate`   | Exports Certificate (Root-/PAA/PAI/IAC/DA-Certificates) related functionality                                                                                                                       |
 | `@project-chip/matter.js/cluster`       | Exports Matter Cluster definitions and Default Cluster-Handlers                                                                                                                                     |

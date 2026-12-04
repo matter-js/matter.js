@@ -28,7 +28,12 @@ All examples that have a name starting with `device-` are examples for different
 
 ### Controller Examples
 
-All examples that have a name starting with `controller-` are examples for different types of matter controllers. They show how to implement a controller. These can pair any matter device.
+These examples show how to implement a controller that can commission and control Matter devices.
+
+* [control-onoff](control-onoff) uses the controller API of `@matter/node`: a controller `ServerNode` whose commissioned devices are `ClientNode`s in `peers`. Use this API for new controllers.
+* [controller](controller), [controller-shared-fabric](controller-shared-fabric) and [electron-matter-controller](electron-matter-controller) still use the legacy controller API (`CommissioningController` and `PairedNode` of `@project-chip/matter.js`). That API is deprecated and will be removed in matter.js 0.19.
+
+The [controller migration guide](../docs/MIGRATION_CONTROLLER_018.md) maps the legacy API to the new one.
 
 ## Installation
 
