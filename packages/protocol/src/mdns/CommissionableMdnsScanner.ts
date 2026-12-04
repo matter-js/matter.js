@@ -27,7 +27,6 @@ import {
     Timestamp,
     UINT8_MAX,
 } from "@matter/general";
-import { VendorId } from "@matter/types";
 import {
     CommissionableDevice,
     CommissionableDeviceIdentifiers,
@@ -543,7 +542,7 @@ function matchesIdentifier(device: CommissionableDevice, identifier: Commissiona
     if ("vendorId" in identifier) {
         const vp = device.VP?.split("+");
         if (!vp) return false;
-        const vendorMatch = VendorId(Number(vp[0])) === identifier.vendorId;
+        const vendorMatch = Number(vp[0]) === identifier.vendorId;
         if ("productId" in identifier && identifier.productId !== undefined) {
             return vendorMatch && Number(vp[1]) === identifier.productId;
         }

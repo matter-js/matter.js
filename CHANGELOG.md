@@ -72,6 +72,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: A peer enabled with `BdxProtocol.enablePeerForScope()` may only read files unless `allowedInitMessages` allows SendInit
     - Adjustment: BDX receivers enforce `maxTransferSize` (default 102,400,000 bytes) and refuse or end a larger transfer with LENGTH_TOO_LARGE; a `maxTransferSize` that is not a finite number greater than 0 is refused
     - Adjustment: `BtpSessionHandler.createFromHandshakeRequest()` no longer closes the BLE connection when it rejects a handshake request; the caller closes it
+    - Fix: Commissionable device discovery over mDNS and BLE handles a device that advertises a vendor ID outside the valid range instead of failing
     - Fix: `MdnsServer` answers a truncated query at the latest 2 s after its first part, however many further truncated parts arrive
     - Fix: A SUCCESS status for an attribute in a read or subscription report is ignored instead of delivered as an `attr-status` result
     - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN

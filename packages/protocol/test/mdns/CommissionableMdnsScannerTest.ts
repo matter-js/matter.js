@@ -21,6 +21,7 @@ import {
     Seconds,
     Time,
 } from "@matter/general";
+import { VendorId } from "@matter/types";
 
 const SERVER_IPv4 = "10.10.10.1";
 const SERVER_IPv6 = "abcd::1";
@@ -621,6 +622,65 @@ describe("CommissionableMdnsScanner", () => {
 
             const noResults = scanner.getDiscoveredCommissionableDevices({ longDiscriminator: 1234 });
             expect(noResults.length).equals(0);
+        } finally {
+            await scanner.close();
+            await clientNames.close();
+            await serverSocket.close();
+            await clientSocket.close();
+        }
+    });
+
+    it("finds devices by vendor while another device advertises a vendor ID outside the valid range", async () => {
+        const simulator = new NetworkSimulator();
+        const serverNetwork = new MockNetwork(simulator, SERVER_MAC, [SERVER_IPv4, SERVER_IPv6]);
+        const clientNetwork = new MockNetwork(simulator, CLIENT_MAC, [CLIENT_IPv4, CLIENT_IPv6]);
+
+        const serverSocket = await MdnsSocket.create(serverNetwork);
+        const clientSocket = await MdnsSocket.create(clientNetwork);
+        const clientNames = new DnssdNames({ socket: clientSocket, entropy: MockCrypto(0x02) });
+        const scanner = new CommissionableMdnsScanner(clientNames);
+
+        const instance = (instanceId: string, vp: string) => {
+            const name = `${instanceId}._matterc._udp.local`;
+            return [
+                {
+                    name,
+                    recordType: DnsRecordType.TXT,
+                    recordClass: DnsRecordClass.IN,
+                    ttl: Seconds(120),
+                    value: [`D=3840`, `CM=1`, `VP=${vp}`],
+                },
+                {
+                    name,
+                    recordType: DnsRecordType.SRV,
+                    recordClass: DnsRecordClass.IN,
+                    ttl: Seconds(120),
+                    value: { priority: 0, weight: 0, port: PORT, target: HOSTNAME },
+                },
+            ];
+        };
+
+        try {
+            await serverSocket.send({
+                messageType: DnsMessageType.Response,
+                answers: [
+                    ...instance("0000000000000001", "65535+1"),
+                    ...instance(INSTANCE_ID, "4996+22"),
+                    {
+                        name: HOSTNAME,
+                        recordType: DnsRecordType.A,
+                        recordClass: DnsRecordClass.IN,
+                        ttl: Seconds(120),
+                        value: SERVER_IPv4,
+                    },
+                ],
+                additionalRecords: [],
+            });
+
+            await MockTime.advance(10);
+
+            const results = scanner.getDiscoveredCommissionableDevices({ vendorId: VendorId(4996) });
+            expect(results.map(({ deviceIdentifier }) => deviceIdentifier)).deep.equals([INSTANCE_ID]);
         } finally {
             await scanner.close();
             await clientNames.close();
