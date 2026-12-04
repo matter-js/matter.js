@@ -1,5 +1,8 @@
 # Controller example to commission and connect devices
 
+> [!WARNING]
+> This example uses the legacy controller API (`CommissioningController` and `PairedNode` of `@project-chip/matter.js`). That API is deprecated and will be removed in matter.js 0.19. New controllers should use the controller API of `@matter/node`: a controller `ServerNode` whose commissioned devices are `ClientNode`s in `peers`. See the [control-onoff example](https://github.com/matter-js/matter.js/blob/main/examples/control-onoff) for that API and the [controller migration guide](https://github.com/matter-js/matter.js/blob/main/docs/MIGRATION_CONTROLLER_018.md) for how to move existing code.
+
 > [!IMPORTANT]
 > matter.js as library, along with all related tools (such as the Shell app) and examples, is not certified by the Connectivity Standards Alliance (CSA). They are provided solely to demonstrate the capabilities of our solution and to support testing and development.  Using matter.js does not certify your product — Connectivity Standards Alliance membership and product certification are required to release official Matter devices. For more details, see [A note on certification](https://github.com/matter-js/matter.js/blob/main/README.md#a-note-on-certification).
 
@@ -7,10 +10,9 @@ This example shows basically how a controller could be implemented by showing pa
 
 ## Usage
 
-For general documentation about the CLI parameters or environment variables that can be used for matter.js please refer to the [Examples README](../../README.md#cli-usage).
+For general documentation about the CLI parameters or environment variables that can be used for matter.js please refer to the [Examples README](../README.md#cli-usage).
 
 The current controller implementation is no CLI tool, but shows the pairing of devices and resuming the connection and also showcase the existing low-level controller API. It is just intended to be used for debugging, during development! The code contains some commented-out examples of how to use the low level controller API.
-Please **do not** use this for production, we will replace the API soon!
 
 The controller currently is not discovering the device to pair, but directly connects to the IP/port defined bin the command line parameters.
 

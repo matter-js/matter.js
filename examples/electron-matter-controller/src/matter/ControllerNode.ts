@@ -1,3 +1,9 @@
+/**
+ * This example uses the legacy controller API (`CommissioningController` of `@project-chip/matter.js`), which is
+ * deprecated and will be removed in matter.js 0.19.  New controllers should use the controller API of `@matter/node`,
+ * as shown in examples/control-onoff; docs/MIGRATION_CONTROLLER_018.md explains how to migrate.
+ */
+
 // // Matter.js
 // import { Logger, Environment, singleton } from "@matter/main";
 

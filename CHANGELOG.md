@@ -11,6 +11,11 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 ## __WORK IN PROGRESS__
 
+- @matter/examples
+    - Fix: The control-onoff example closes the controller after each command, so the process exits
+    - Fix: `npm run matter-controller-shared-fabric` starts the shared fabric controller example
+    - Adjustment: The controller examples on the legacy controller API state that this API is removed in 0.19 and point to the control-onoff example and the controller migration guide
+
 - @matter/general
     - Feature: `MockFetch` responses accept `headers` and `chunkSize`
     - Fix: `deepCopy` copies an `ArrayBuffer` with its bytes instead of turning it into an empty object
