@@ -806,6 +806,13 @@ describe("InteractionClientMessenger", () => {
             ]);
         });
 
+        it("passes on the peer's error for a write without AttributeDataIBs", async () => {
+            const { received, messenger } = await writeResponder(1);
+
+            await expect(messenger.sendWriteCommand(writeRequest([]))).rejectedWith(ReceivedStatusResponseError);
+            expect(received.map(({ request }) => request.writeRequests)).deep.equals([[]]);
+        });
+
         it("ignores a status response to the empty last message of a list write whose REPLACE failed", async () => {
             const { received, messenger } = await writeResponder(2, ({ path }) =>
                 path.listIndex === undefined ? Status.ConstraintError : Status.Success,

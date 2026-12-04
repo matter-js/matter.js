@@ -1372,7 +1372,8 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
                 }
             }
             writeResponses.push(...notSent);
-            if (!writeRequests.length) {
+            const onlyDroppedAdds = !writeRequests.length && notSent.length > 0;
+            if (onlyDroppedAdds) {
                 if (chunk.moreChunkedMessages) {
                     continue;
                 }
