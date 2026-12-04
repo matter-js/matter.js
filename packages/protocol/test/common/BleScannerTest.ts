@@ -12,6 +12,7 @@ import { VendorId } from "@matter/types";
 
 const SERVICE_DATA_A = Bytes.fromHex("00c9067c11018000"); // D=1737, VP=4476+32769
 const SERVICE_DATA_B = Bytes.fromHex("00e8037c11018000"); // D=1000, VP=4476+32769
+const SERVICE_DATA_INVALID_VENDOR = Bytes.fromHex("00c906ffff018000"); // D=1737, VP=65535+32769
 
 class MockBleScannerClient implements BleScannerClient {
     callback?: (peripheral: BlePeripheral, data: Bytes) => void;
@@ -331,6 +332,26 @@ describe("BleScanner", () => {
             await settleDiscovery();
 
             expect(candidates).to.have.lengthOf(0);
+
+            await scanner.close();
+            await discovery;
+        });
+
+        it("hands a discovery a peripheral whose vendor ID is outside the valid range", async () => {
+            const client = new MockBleScannerClient();
+            const scanner = new BleScanner(client);
+
+            const candidates = new Array<string>();
+            const discovery = scanner.findCommissionableDevicesContinuously(
+                { longDiscriminator: 1737 },
+                ({ deviceIdentifier }) => candidates.push(deviceIdentifier),
+            );
+            await settleDiscovery();
+
+            client.discover("aa:aa:aa:aa:aa:aa", SERVICE_DATA_INVALID_VENDOR);
+            await settleDiscovery();
+
+            expect(candidates).to.have.lengthOf(1);
 
             await scanner.close();
             await discovery;
