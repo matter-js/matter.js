@@ -5,7 +5,6 @@
  */
 
 import { Behavior } from "#behavior/Behavior.js";
-import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { Supervision } from "#behavior/supervision/Supervision.js";
 import { MaybePromise, Observable, Seconds, Time, Timer, Transaction } from "@matter/general";
 import { Identify } from "@matter/types/clusters/identify";
@@ -96,37 +95,31 @@ export class IdentifyServer extends IdentifyBehavior {
     #startIdentifying() {
         if (!this.internal.identifyTimer?.isRunning) {
             this.internal.identifyTimer?.start();
+        }
+        if (!this.state.isIdentifying) {
             this.state.isIdentifying = true;
             this.events.startIdentifying.emit();
         }
     }
 
     #stopIdentifying() {
-        if (this.internal.identifyTimer?.isRunning) {
-            this.internal.identifyTimer?.stop();
+        if (this.state.isIdentifying) {
             this.state.isIdentifying = false;
             this.events.stopIdentifying.emit();
         }
     }
 
-    #identifyTimeChangedHandler(_value: number, _oldValue: number, context: ActionContext | undefined) {
+    #identifyTimeChangedHandler() {
         if (this.state.identifyTime === 0) {
+            this.internal.identifyTimer?.stop();
             this.#stopIdentifying();
         } else {
             this.#startIdentifying();
         }
-
-        if (context === undefined) {
-            return;
-        }
-        const effect = this.internal.effectsAfterStop.get(context.transaction);
-        if (effect !== undefined) {
-            this.internal.effectsAfterStop.delete(context.transaction);
-            this.events.effectTriggered.emit(effect);
-        }
     }
 
     override async [Symbol.asyncDispose]() {
+        this.internal.identifyTimer?.stop();
         this.#stopIdentifying();
         await super[Symbol.asyncDispose]?.();
     }
@@ -143,8 +136,8 @@ export class IdentifyServer extends IdentifyBehavior {
     /**
      * Emits {@link IdentifyServer.Events.effectTriggered}.  While the endpoint identifies, the effect acts on the
      * countdown as the CHIP SDK does: `FinishEffect` ends it at the next countdown step, `StopEffect` ends it at once, and
-     * every other effect ends it and is triggered once the transaction has committed.  Neither `FinishEffect` nor
-     * `StopEffect` is triggered then.
+     * every other effect ends it, emitting {@link IdentifyServer.Events.stopIdentifying}, before it is triggered.  Neither
+     * `FinishEffect` nor `StopEffect` is triggered then.
      *
      * @see {@link MatterSpecification.v161.Cluster} § 1.2.6.2
      */
@@ -164,9 +157,9 @@ export class IdentifyServer extends IdentifyBehavior {
                     return;
 
                 default:
-                    this.internal.effectsAfterStop.set(this.context.transaction, effect);
+                    // The timer stops when this change commits, so a rollback leaves the countdown running
                     this.state.identifyTime = 0;
-                    return;
+                    this.#stopIdentifying();
             }
         }
 
@@ -180,9 +173,6 @@ export namespace IdentifyServer {
 
         /** Transactions of countdown steps, which the report filter of IdentifyTime treats as quiet. */
         countdownSteps = new WeakSet<Transaction>();
-
-        /** Effects to trigger once the transaction that ended the countdown for them has committed. */
-        effectsAfterStop = new WeakMap<Transaction, Identify.TriggerEffectRequest>();
     }
 
     export class State extends IdentifyBehavior.State {

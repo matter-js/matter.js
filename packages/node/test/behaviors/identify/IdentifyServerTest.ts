@@ -284,7 +284,30 @@ describe("IdentifyServer countdown", () => {
         await triggerEffect(Identify.EffectIdentifier.Blink);
 
         expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
-        expect(log).deep.equals(["report 10", "start", "report 0", "stop", "effect Blink"]);
+        expect(log).deep.equals(["report 10", "start", "stop", "effect Blink", "report 0"]);
+    });
+
+    it("triggers effects in order when one ends the countdown in the same transaction", async () => {
+        await identify(10);
+        await endpoint.act(agent => {
+            const identify = agent.get(IdentifyServer);
+            identify.triggerEffect({ effectIdentifier: Identify.EffectIdentifier.Blink, effectVariant: 0 });
+            identify.triggerEffect({ effectIdentifier: Identify.EffectIdentifier.Breathe, effectVariant: 0 });
+        });
+
+        expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
+        expect(log).deep.equals(["report 10", "start", "stop", "effect Blink", "effect Breathe", "report 0"]);
+    });
+
+    it("triggers an effect that ends a countdown started in the same transaction", async () => {
+        await endpoint.act(agent => {
+            const identify = agent.get(IdentifyServer);
+            identify.identify({ identifyTime: 10 });
+            identify.triggerEffect({ effectIdentifier: Identify.EffectIdentifier.Blink, effectVariant: 0 });
+        });
+
+        expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
+        expect(log).deep.equals(["effect Blink"]);
     });
 
     it("keeps counting down when the transaction of an effect rolls back", async () => {
@@ -301,7 +324,7 @@ describe("IdentifyServer countdown", () => {
         await seconds(1);
 
         expect(stateOf()).deep.equals({ identifyTime: 9, isIdentifying: true });
-        expect(log).deep.equals(["report 10", "start"]);
+        expect(log).deep.equals(["report 10", "start", "stop", "effect Blink"]);
     });
 
     it("reports a new time after a countdown step was refused", async () => {
