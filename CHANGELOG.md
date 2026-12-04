@@ -31,7 +31,10 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: The `AccessControlEntryChanged` event for a removed ACL entry carries the removed entry of the writing fabric
     - Fix: `IdentifyServer` reports every `IdentifyTime` change that is not a countdown step at once, also one by a local `identify()` call
     - Fix: `IdentifyServer` applies TriggerEffect to a running Identify countdown as the CHIP SDK does: `FinishEffect` ends it at the next countdown step, `StopEffect` ends it at once, and any other effect ends it before the effect is triggered
-	- Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
+	  - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
+    - Adjustment: `ThermostatServer` suggestions use the host clock and ignore the UTCTime of a TimeSynchronization cluster
+    - Fix: A change of UTCTime while a command holds the thermostat no longer fails the re-evaluation of the thermostat suggestions
+    - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
     - Fix: Mode Select and the Mode Base derived servers replace a mode outside `supportedModes`, for example one stored before a firmware update, with a warning at startup instead of failing the node start
     - Fix: A group invoke leaves the request object passed in unchanged
     - Fix: `ColorControlServer` defaults `colorLoopDirection` to Decrement instead of Increment
@@ -77,8 +80,6 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A BDX initiator rejects an Accept that chooses more than one transfer mode, a mode it did not propose, or a larger block size than it proposed
     - Fix: A BDX message with a 64-bit length of 0 counts as having no definite length
     - Fix: BDX answers a truncated BDX message with BAD_MESSAGE_CONTENTS and a BDX message of an unexpected type with UNEXPECTED_MESSAGE instead of ending the transfer without a status
-    - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN
-    - Fix: `BdxProtocol` runs one transfer per peer and scope and answers a second Init with RESPONDER_BUSY
     - Fix: `BtpSessionHandler.createAsCentral()` rejects a handshake response with window size 0 or a segment size below 6 bytes
     - Fix: A list write with a data version sends no ADD of the list when its REPLACE fails
 
