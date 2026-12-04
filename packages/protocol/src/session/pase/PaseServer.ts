@@ -11,6 +11,7 @@ import {
     Bytes,
     causedBy,
     Channel,
+    ClosedError,
     Crypto,
     Diagnostic,
     Logger,
@@ -19,6 +20,7 @@ import {
     Seconds,
     Spake2p,
     Time,
+    TimeoutError,
     Timer,
     UnexpectedDataError,
 } from "@matter/general";
@@ -125,9 +127,14 @@ export class PaseServer implements ProtocolHandler {
         logger.info("Received pairing request", Mark.INBOUND, Diagnostic.via(messenger.channelName));
 
         this.#pairingTimer = Time.getTimer("PASE pairing timeout", PASE_PAIRING_TIMEOUT, () =>
-            this.cancelPairing(messenger).catch(error =>
-                logger.warn("Error cancelling PASE pairing after timeout:", Diagnostic.errorMessage(asError(error))),
-            ),
+            messenger
+                .close(new TimeoutError("PASE pairing timed out"))
+                .catch(error =>
+                    logger.warn(
+                        "Error cancelling PASE pairing after timeout:",
+                        Diagnostic.errorMessage(asError(error)),
+                    ),
+                ),
         ).start();
 
         // Read pbkdfRequest and send pbkdfResponse
@@ -223,6 +230,6 @@ export class PaseServer implements ProtocolHandler {
 
     async close() {
         this.#closed = true;
-        await this.#pairingMessenger?.close();
+        await this.#pairingMessenger?.close(new ClosedError("PASE server closed"));
     }
 }
