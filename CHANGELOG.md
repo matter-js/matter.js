@@ -60,7 +60,6 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A write request without AttributeDataIBs is answered with FAILURE, as the CHIP SDK does, and ends a chunked write
 
 - @matter/protocol
-    - Fix: `MdnsServer` answers a truncated query at the latest 2 s after its first part, however many further truncated parts arrive
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
     - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to transfer directions and files
     - Feature: `BdxSession.cancel()` ends a transfer and tells the peer with a StatusReport; a transfer whose last block is sent finishes
@@ -81,6 +80,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `BdxProtocol` runs one transfer per peer and scope and answers a second Init with RESPONDER_BUSY
     - Fix: `BtpSessionHandler.createAsCentral()` rejects a handshake response with window size 0 or a segment size below 6 bytes
     - Fix: A list write with a data version sends no ADD of the list when its REPLACE fails
+    - Fix: `MdnsServer` answers a truncated query at the latest 2 s after its first part, however many further truncated parts arrive
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it
