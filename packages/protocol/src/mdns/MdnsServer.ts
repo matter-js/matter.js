@@ -22,6 +22,7 @@ import {
     Seconds,
     Time,
     Timer,
+    Timestamp,
 } from "@matter/general";
 import { InterfaceResponder } from "./InterfaceResponder.js";
 
@@ -31,6 +32,9 @@ const RESPONDER_NAMES_OWNER = "mdns-responder";
 
 /** RFC 6762 §8.3: a responder announces a change at least twice, one second apart */
 const CHANGE_REPEAT_INTERVAL = Seconds(1);
+
+/** How long after its first part a truncated query is answered at the latest, however many parts follow */
+const TRUNCATED_QUERY_MAX_WAIT = Seconds(2);
 
 /**
  * The mDNS responder: publishes the records of registered services, answers queries for them and says goodbye when
@@ -58,7 +62,10 @@ export class MdnsServer {
     #closing?: Promise<void>;
     #pendingAnnouncement?: PendingAnnouncement;
     #hostname?: string;
-    readonly #truncatedQueryCache = new Map<string, { message: MdnsSocket.Message; timer: Timer }>();
+    readonly #truncatedQueryCache = new Map<
+        string,
+        { message: MdnsSocket.Message; firstPartAt: Timestamp; timer: Timer }
+    >();
     readonly #interfacesChangedObserver = (names: string[]) => this.#handleInterfacesChanged(names);
     #isFollowingInterfaces = false;
     /** The interfaces to publish on again when {@link #changeRepeat} fires */
@@ -501,7 +508,10 @@ export class MdnsServer {
     }
 
     /**
-     * Delays processing of truncated messages to allow combining multiple parts or combines them if possible
+     * Delays processing of truncated messages to allow combining multiple parts or combines them if possible.
+     *
+     * Each truncated part extends the wait by 400-500 ms as RFC 6762 § 7.2 asks, but the query is answered at the
+     * latest {@link TRUNCATED_QUERY_MAX_WAIT} after its first part.
      */
     #prepareMessage(newMessage: MdnsSocket.Message): MdnsSocket.Message | undefined {
         const { messageType, transactionId, sourceIntf, sourceIp } = newMessage;
@@ -512,16 +522,16 @@ export class MdnsServer {
         }
 
         const key = `${transactionId}-${sourceIntf}-${sourceIp}`;
-        const { message: existingMessage, timer } = this.#truncatedQueryCache.get(key) ?? {};
+        const pending = this.#truncatedQueryCache.get(key);
         this.#truncatedQueryCache.delete(key);
-        timer?.stop();
+        pending?.timer.stop();
 
-        const message = existingMessage
+        const message = pending
             ? {
-                  ...existingMessage,
-                  queries: [...existingMessage.queries, ...newMessage.queries],
-                  answers: [...existingMessage.answers, ...newMessage.answers],
-                  additionalRecords: [...existingMessage.additionalRecords, ...newMessage.additionalRecords],
+                  ...pending.message,
+                  queries: [...pending.message.queries, ...newMessage.queries],
+                  answers: [...pending.message.answers, ...newMessage.answers],
+                  additionalRecords: [...pending.message.additionalRecords, ...newMessage.additionalRecords],
                   messageType: newMessage.messageType, // Keep TC flag as is from the latest message
               }
             : newMessage;
@@ -535,11 +545,13 @@ export class MdnsServer {
             return message;
         }
 
-        // We have stored a new or updated truncated message - store and wait for next part
-        // Delay should be max 400-500ms as per RFC 6762 section 7.2
+        const firstPartAt = pending?.firstPartAt ?? Time.nowUs;
+        const remaining = TRUNCATED_QUERY_MAX_WAIT - Timestamp.delta(firstPartAt, Time.nowUs);
+        const delay = Millis(Math.max(0, Math.min(400 + Math.floor(Math.random() * 100), remaining)));
         this.#truncatedQueryCache.set(key, {
             message,
-            timer: Time.getTimer(`Truncated MDNS message ${key}`, Millis(400 + Math.floor(Math.random() * 100)), () =>
+            firstPartAt,
+            timer: Time.getTimer(`Truncated MDNS message ${key}`, delay, () =>
                 this.#processTruncatedQuery(key),
             ).start(),
         });
