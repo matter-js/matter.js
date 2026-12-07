@@ -40,6 +40,9 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `ColorControlServer` defaults `colorLoopDirection` to Decrement instead of Increment
     - Fix: `LevelControlServer` ignores MoveToLevel, Move, Step and Stop while the On/Off cluster of the endpoint is off and ExecuteIfOff is not set, also without the OnOff feature
     - Fix: The `LevelControlServer` "with On/Off" commands set the OnOff attribute of the On/Off cluster of the endpoint also without the OnOff feature
+    - Fix: A running `LevelControlServer` "with On/Off" transition no longer turns the On/Off cluster on again after an Off command
+    - Fix: The `LevelControlServer` "with On/Off" commands turn the On/Off cluster on and off with `OnOffServer.on()` and `off()`, so GlobalSceneControl, OnTime and OffWaitTime change as for an On or Off command
+    - Adjustment: `LevelControlServer.couple()` no longer turns the On/Off cluster on; `transition()` does that once at its start
     - Fix: `ColorControlServer` starts MoveHue, EnhancedMoveHue and the color loop when the hue is at its minimum moving down or at its maximum moving up
     - Fix: `ColorControlServer` continues a hue transition from the highest hue to the lowest and back without skipping a value
     - Fix: A transition that matter.js runs with its own timer takes the requested transition time and reports its end after the final value, instead of ending one step early or as soon as the rounded value equals the target
