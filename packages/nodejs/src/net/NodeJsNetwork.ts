@@ -209,7 +209,13 @@ export class NodeJsNetwork extends Network {
         if (netInterfaceInfo === undefined) return undefined;
         const ipV4 = netInterfaceInfo.filter(info => familyIs(4, info)).map(({ address }) => address);
         const ipV6 = netInterfaceInfo.filter(info => familyIs(6, info)).map(({ address }) => address);
-        return { mac: netInterfaceInfo[0].mac, ipV4, ipV6 };
+        const details: NetworkInterfaceDetails = { mac: netInterfaceInfo[0].mac, ipV4, ipV6 };
+        // The scope id of a link-local address is the index of its interface; other addresses report 0
+        const [index] = netInterfaceInfo.flatMap(info => (familyIs(6, info) && info.scopeid ? [info.scopeid] : []));
+        if (index !== undefined) {
+            details.index = index;
+        }
+        return details;
     }
 
     override createUdpSocket(options: UdpSocketOptions): Promise<UdpSocket> {

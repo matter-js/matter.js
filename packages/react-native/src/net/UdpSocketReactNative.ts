@@ -118,33 +118,38 @@ export class UdpSocketReactNative implements UdpSocket {
             socketOptions.ipv6Only = true;
         }
         const socket = await createDgramSocket(listeningAddress, listeningPort, socketOptions);
-        if (Platform.OS !== "android") {
-            socket.setBroadcast(true);
-        }
-
         let netInterfaceZone: string | undefined;
-        if (netInterface !== undefined) {
-            netInterfaceZone = netInterface;
-            let multicastInterface: string | undefined;
-            if (type === "udp4") {
-                multicastInterface = await NetworkReactNative.getMulticastInterfaceIpv4(netInterface);
-                if (multicastInterface === undefined) {
-                    throw new NoAddressAvailableError(`No IPv4 addresses on interface "${netInterface}"`);
-                }
-            } else {
-                // announce ignoring the multicast interface, so selected by the OS
-                // originally was: `::%${netInterfaceZone}`
-                multicastInterface = "::";
+        try {
+            if (Platform.OS !== "android") {
+                socket.setBroadcast(true);
             }
-            logger.debug(
-                "Initialize multicast",
-                Diagnostic.dict({
-                    type: type,
-                    address: `${multicastInterface}:${listeningPort}`,
-                    interface: netInterface,
-                }),
-            );
-            socket.setMulticastInterface(multicastInterface);
+
+            if (netInterface !== undefined) {
+                netInterfaceZone = netInterface;
+                let multicastInterface: string | undefined;
+                if (type === "udp4") {
+                    multicastInterface = await NetworkReactNative.getMulticastInterfaceIpv4(netInterface);
+                    if (multicastInterface === undefined) {
+                        throw new NoAddressAvailableError(`No IPv4 addresses on interface "${netInterface}"`);
+                    }
+                } else {
+                    // announce ignoring the multicast interface, so selected by the OS
+                    // originally was: `::%${netInterfaceZone}`
+                    multicastInterface = "::";
+                }
+                logger.debug(
+                    "Initialize multicast",
+                    Diagnostic.dict({
+                        type: type,
+                        address: `${multicastInterface}:${listeningPort}`,
+                        interface: netInterface,
+                    }),
+                );
+                socket.setMulticastInterface(multicastInterface);
+            }
+        } catch (error) {
+            socket.close();
+            throw error;
         }
         return new UdpSocketReactNative(type, socket, netInterfaceZone);
     }

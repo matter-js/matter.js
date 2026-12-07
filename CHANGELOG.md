@@ -18,6 +18,8 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `isDeepEqual` compares the bytes of two `ArrayBuffer`s instead of treating every pair as equal
     - Fix: `addValueWithOverflow` includes both `min` and `max` in the range, so one above `max` is `min`
     - Fix: The plain and ANSI log formats start a dictionary after a list item on its own line, and all log formats leave out an unset flag entry without an extra space or an empty HTML span
+    - Fix: `UdpMulticastServer` opens its listening sockets again when the network interfaces change, so mDNS is received on an interface that appeared after start
+    - Fix: `Network.interfacesChanged` reports an interface that was removed and added again with the same MAC and addresses, where the platform reports the interface index
 
 - @matter/model
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
@@ -71,6 +73,9 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: Level Control commands of `LevelControlServer` wait for an asynchronous `Transitions.applyUpdates` override and fail when it rejects
     - Fix: A write request without AttributeDataIBs is answered with FAILURE, as the CHIP SDK does, and ends a chunked write
 
+- @matter/nodejs
+    - Enhancement: `NodeJsNetwork.getIpMac` reports the interface index of an interface with a link-local IPv6 address
+
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
     - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to transfer directions and files
@@ -94,6 +99,9 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: The CASE responder uses the session parameters of a Sigma1 only once the Sigma1 matches a fabric or a resumption record, so the error report for a rejected Sigma1 uses the default MRP timing
     - Fix: The PASE responder closes the exchange of a pairing attempt at its 60 s timeout without waiting for the peer
     - Fix: A list write with a data version sends no ADD of the list when its REPLACE fails
+
+- @matter/react-native
+    - Fix: A UDP socket that cannot be set up for its network interface is closed instead of staying open
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it

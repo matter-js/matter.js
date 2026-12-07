@@ -73,6 +73,20 @@ describe("Network interface changes", () => {
         expect(emitted).deep.equals([["docker0", "eth0", "wlan0"]]);
     });
 
+    it("emits the name of an interface that was replaced by one with the same MAC and addresses", async () => {
+        network.interfaces.eth0 = { ...network.interfaces.eth0, index: 2 };
+        network.interfacesChanged.on(record);
+        await network.checkInterfaces();
+
+        await network.checkInterfaces();
+        expect(emitted).deep.equals([]);
+
+        network.interfaces.eth0 = { ...network.interfaces.eth0, index: 7 };
+        await network.checkInterfaces();
+
+        expect(emitted).deep.equals([["eth0"]]);
+    });
+
     it("treats reordering and duplicates as no change", async () => {
         network.interfacesChanged.on(record);
         await network.checkInterfaces();
