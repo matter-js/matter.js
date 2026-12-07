@@ -43,11 +43,10 @@ const logger = Logger.get("LevelControlServer");
 interface CouplingParticipant extends Transaction.Participant {
     turnsOff: boolean;
     colorTemperature: boolean;
-    blocksOnOffReaction: boolean;
 }
 
 function isCoupling(participant: Transaction.Participant): participant is CouplingParticipant {
-    return "turnsOff" in participant && "colorTemperature" in participant && "blocksOnOffReaction" in participant;
+    return "turnsOff" in participant && "colorTemperature" in participant;
 }
 
 const LevelControlBase = LevelControlBehavior.with(LevelControl.Feature.OnOff, LevelControl.Feature.Lighting);
@@ -78,7 +77,7 @@ const LevelControlBase = LevelControlBehavior.with(LevelControl.Feature.OnOff, L
  * * {@link LevelControlBaseServer.stepLogic} steps the value up or down with a defined step size and transition
  * * {@link LevelControlBaseServer.stopLogic} stops any currently running transitions
  * * {@link LevelControlBaseServer.couple} couples the current level with other clusters (e.g. ColorControl)
- * * {@link LevelControlBaseServer.handleOnOffChange} transition to onLevel when device turns on or off
+ * * {@link LevelControlBaseServer.handleOnOffChange} applies the effect of a change of the OnOff attribute on the level
  *
  * All overridable methods may be implemented sync or async by returning a Promise.
  */
@@ -273,7 +272,15 @@ export class LevelControlBaseServer extends LevelControlBase {
      * This only applies if the Level Control cluster has the "OO" feature enabled.
      */
     protected initializeOnOff() {
-        this.reactTo(this.agent.get(OnOffServer).events.onOff$Changed, this.handleOnOffChange);
+        this.reactTo(this.agent.get(OnOffServer).events.onOff$Changed, this.#reactToOnOffChange);
+    }
+
+    #reactToOnOffChange(onOff: boolean, _previous: boolean, context?: ActionContext) {
+        if (context !== undefined && this.internal.onOffChangesOfLevelCommands.delete(context.transaction)) {
+            return;
+        }
+
+        return this.handleOnOffChange(onOff);
     }
 
     /**
@@ -368,7 +375,7 @@ export class LevelControlBaseServer extends LevelControlBase {
      * otherwise the implementation uses a step based logic to manage the move. It also checks if the level is within
      * min/max range and sets the level accordingly.
      *
-     * If CurrentLevel is still null after the OnOff coupling, there is no level to start a transition from, so the
+     * If CurrentLevel is null, there is no level to start a transition from, so the
      * level is set at once and the transition time is ignored.  The specification does not define this case.
      *
      * @see {@link MatterSpecification.v161.Cluster} §1.6.7.1.1
@@ -388,7 +395,8 @@ export class LevelControlBaseServer extends LevelControlBase {
 
         let effectiveRate;
         if (effectiveTransitionTime) {
-            // Delay the calculation of the effective rate because the coupling to OnOff might change the currentLevel
+            // The rate is computed after the coupling: an override of couple() or of OnOffServer.on() may change
+            // CurrentLevel
             effectiveRate = (currentLevel: number) => changePerS(level - currentLevel, effectiveTransitionTime);
         }
 
@@ -605,7 +613,11 @@ export class LevelControlBaseServer extends LevelControlBase {
         withOnOff = false,
         options: LevelControl.Options = {},
     ): MaybePromise {
-        return MaybePromise.then(this.couple(withOnOff, options, targetLevel), () => {
+        const coupled = MaybePromise.then(this.couple(withOnOff, options, targetLevel), () =>
+            this.#turnOnForLevel(withOnOff),
+        );
+
+        return MaybePromise.then(coupled, () => {
             if (typeof changePerS === "function") {
                 const { currentLevel } = this.state;
                 changePerS = currentLevel === null ? undefined : changePerS(currentLevel);
@@ -634,10 +646,19 @@ export class LevelControlBaseServer extends LevelControlBase {
     /**
      * Configure the current transaction to synchronize state with other clusters.
      *
-     * This handles of on/off state in the On/Off cluster and color temperature in the Color Control cluster.
+     * This handles the on/off state in the On/Off cluster and color temperature in the Color Control cluster.
+     *
+     * {@link transition} calls this method at its start and again in the transaction of every transition step.  The
+     * coupling turns the On/Off cluster off when the transaction commits with the level at the minimum.  It never
+     * turns the On/Off cluster on: {@link transition} does that once, at its start.
+     *
+     * A "with On/Off" command couples the On/Off cluster whenever the endpoint has that cluster, also without the "OO"
+     * feature.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.6
      */
     couple(withOnOff: boolean, options: LevelControl.Options = {}, targetLevel?: number): MaybePromise {
-        const coupleOnOff = this.features.onOff && withOnOff && this.agent.has(OnOffServer);
+        const coupleOnOff = this.#couplesOnOff(withOnOff);
         const coupleColorTemperature = this.#couplesColorTemperature(options);
 
         const { transaction } = this.context;
@@ -667,35 +688,30 @@ export class LevelControlBaseServer extends LevelControlBase {
             resources.push(this.agent.get(ColorControlServer));
         }
 
-        return MaybePromise.then(transaction.lock(...resources), () =>
-            coupleOnOff && !coupling.turnsOff ? this.#turnOnForLevel(coupling) : undefined,
-        );
+        return transaction.lock(...resources);
     }
 
     /**
-     * Moving toward on takes effect immediately, which the CHIP tests require.
+     * Turns the On/Off cluster on before a "with On/Off" level change that ends above the minimum level.  Moving
+     * toward on takes effect immediately, which the CHIP tests require.
+     *
+     * Requires the coupling of {@link couple} in the current transaction.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.6
      */
-    #turnOnForLevel(coupling: CouplingParticipant): MaybePromise {
+    #turnOnForLevel(withOnOff: boolean): MaybePromise {
+        const coupling = this.#coupling(this.context.transaction);
+        if (coupling === undefined || coupling.turnsOff || !this.#couplesOnOff(withOnOff)) {
+            return;
+        }
+
         const onOff = this.agent.get(OnOffServer);
         if (onOff.state.onOff) {
             return;
         }
 
-        onOff.state.onOff = true;
-
-        if (this.state.onLevel === null) {
-            return;
-        }
-
-        // Ensure we move to "on" level before initiating any transition
-        const result = this.handleOnOffChange(true);
-
-        // The reaction this blocks answers `onOff$Changed`, which fires after the commit, so the block cannot live in
-        // this transaction
-        this.internal.blockOnOffCouplingOnce = true;
-        coupling.blocksOnOffReaction = true;
-
-        return result;
+        this.#expectOnOffChange();
+        return onOff.on();
     }
 
     /**
@@ -703,33 +719,63 @@ export class LevelControlBaseServer extends LevelControlBase {
      * actually reached the minimum, and color temperature follows whatever level the transition arrived at.
      */
     #coupleOnCommit(coupling: CouplingParticipant): MaybePromise<boolean> {
-        let changed = false;
-
-        if (coupling.turnsOff && this.currentLevel === this.minLevel) {
-            const onOff = this.agent.get(OnOffServer);
-            if (onOff.state.onOff) {
-                onOff.state.onOff = false;
-                changed = true;
+        return MaybePromise.then(this.#turnOffAtMinLevel(coupling), turnedOff => {
+            if (!coupling.colorTemperature) {
+                return turnedOff;
             }
+
+            const colorControl = this.agent.get(ColorControlServer);
+            const previousMireds = colorControl.mireds;
+
+            return MaybePromise.then(
+                colorControl.syncColorTemperatureWithLevel(this.currentLevel),
+                () => turnedOff || colorControl.mireds !== previousMireds,
+            );
+        });
+    }
+
+    /**
+     * Calls {@link OnOffServer.off} at most once per transaction, because an override may leave the OnOff attribute
+     * to hardware feedback.
+     *
+     * @returns whether the OnOff attribute changed
+     */
+    #turnOffAtMinLevel(coupling: CouplingParticipant): MaybePromise<boolean> {
+        if (!coupling.turnsOff || this.currentLevel !== this.minLevel) {
+            return false;
+        }
+        coupling.turnsOff = false;
+
+        const onOff = this.agent.get(OnOffServer);
+        if (!onOff.state.onOff) {
+            return false;
         }
 
-        if (!coupling.colorTemperature) {
-            return changed;
-        }
+        this.#expectOnOffChange();
+        return MaybePromise.then(onOff.off(), () => !onOff.state.onOff);
+    }
 
-        const colorControl = this.agent.get(ColorControlServer);
-        const previousMireds = colorControl.mireds;
-
-        return MaybePromise.then(
-            colorControl.syncColorTemperatureWithLevel(this.currentLevel),
-            () => changed || colorControl.mireds !== previousMireds,
-        );
+    /**
+     * Records that a level command changes the OnOff attribute in the current transaction, so that
+     * {@link handleOnOffChange} is not called for the OnOff change of this transaction.
+     */
+    #expectOnOffChange() {
+        this.internal.onOffChangesOfLevelCommands.add(this.context.transaction);
     }
 
     /**
      * Implement mandatory interaction with the OnOff cluster on the same endpoint when "OnOff" feature is enabled
      *
-     * By default we set the current level to the onLevel value when the device is turned on.
+     * With the "OO" feature, called after every change of the OnOff attribute, except a change that a "with On/Off"
+     * level command of this endpoint made.  The cause may be an On/Off cluster command, a local write, a scene recall
+     * or a timer of the On/Off cluster.  A level command made the change only if the change is part of the
+     * transaction in which the level command called {@link OnOffServer.on} or {@link OnOffServer.off}; a later write
+     * of hardware feedback is not.
+     *
+     * | OnOff | Default effect                                                     |
+     * | ----- | ------------------------------------------------------------------ |
+     * | on    | sets the current level to the onLevel value, unless that is null   |
+     * | off   | stops a running level transition with {@link stopLogic}            |
      *
      * Other fading up/down logic required by the {@link MatterSpecification.v161.Cluster} §1.6.4.1.1 needs to be
      * implemented in a specialized implementation if needed.
@@ -737,12 +783,11 @@ export class LevelControlBaseServer extends LevelControlBase {
      * @param onOff The new onOff state
      */
     protected handleOnOffChange(onOff: boolean): MaybePromise {
-        if (this.internal.blockOnOffCouplingOnce) {
-            this.internal.blockOnOffCouplingOnce = false;
-            return;
+        if (!onOff) {
+            return this.stopLogic();
         }
 
-        if (!onOff || this.state.onLevel === null) {
+        if (this.state.onLevel === null) {
             return;
         }
 
@@ -768,23 +813,24 @@ export class LevelControlBaseServer extends LevelControlBase {
 
             turnsOff: false,
             colorTemperature: false,
-            blocksOnOffReaction: false,
 
             toString: () => `${this.endpoint} level coupling`,
 
             preCommit: () => this.#coupleOnCommit(coupling),
 
-            // The block covers one on/off reaction, so it must lift however the transaction ends
+            // A transaction that rolls back or ends without an OnOff change emits no change to match the record
             conclusion: () => {
-                if (coupling.blocksOnOffReaction) {
-                    this.internal.blockOnOffCouplingOnce = false;
-                }
+                this.internal.onOffChangesOfLevelCommands.delete(transaction);
             },
         };
 
         transaction.addParticipants(coupling);
 
         return coupling;
+    }
+
+    #couplesOnOff(withOnOff: boolean) {
+        return withOnOff && this.agent.has(OnOffServer);
     }
 
     #couplesColorTemperature(options: LevelControl.Options) {
@@ -812,12 +858,7 @@ export class LevelControlBaseServer extends LevelControlBase {
     }
 
     #optionsAllowExecution(options: LevelControl.Options) {
-        return (
-            options.executeIfOff ||
-            !this.features.onOff ||
-            !this.agent.has(OnOffServer) ||
-            this.agent.get(OnOffServer).state.onOff
-        );
+        return options.executeIfOff || !this.agent.has(OnOffServer) || this.agent.get(OnOffServer).state.onOff;
     }
 
     #getBootReason() {
@@ -861,8 +902,11 @@ export namespace LevelControlBaseServer {
         /** Transition management. */
         transitions?: Transitions<LevelControlBaseServer>;
 
-        /** Internal flag to avoid on/off coupling during transitions */
-        blockOnOffCouplingOnce = false;
+        /**
+         * The transactions in which a level command of this endpoint turned the On/Off cluster on or off.  The entry
+         * of a transaction ends with the OnOff change event of its commit, at the latest with its conclusion.
+         */
+        onOffChangesOfLevelCommands = new WeakSet<Transaction>();
     }
 
     export class State extends LevelControlBase.State {

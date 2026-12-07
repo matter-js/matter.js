@@ -38,6 +38,14 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: Mode Select and the Mode Base derived servers replace a mode outside `supportedModes`, for example one stored before a firmware update, with a warning at startup instead of failing the node start
     - Fix: A group invoke leaves the request object passed in unchanged
     - Fix: `ColorControlServer` defaults `colorLoopDirection` to Decrement instead of Increment
+    - Fix: `LevelControlServer` ignores MoveToLevel, Move, Step and Stop while the On/Off cluster of the endpoint is off and ExecuteIfOff is not set, also without the OnOff feature
+    - Fix: The `LevelControlServer` "with On/Off" commands set the OnOff attribute of the On/Off cluster of the endpoint also without the OnOff feature
+    - Fix: A running `LevelControlServer` "with On/Off" transition no longer turns the On/Off cluster on again after an Off command
+    - Fix: The `LevelControlServer` "with On/Off" commands turn the On/Off cluster on and off through `OnOffServer.on()` and `off()`
+    - Fix: A `LevelControlServer` "with On/Off" command that turns the device on starts from CurrentLevel instead of OnLevel
+    - Adjustment: `LevelControlServer.couple()` no longer turns the On/Off cluster on; `transition()` does
+    - Adjustment: `LevelControlServer.handleOnOffChange()` is not called for an OnOff change that a "with On/Off" level command made
+    - Fix: `LevelControlServer` with the OnOff feature stops a running level transition when the OnOff attribute changes to off and no level command made that change
     - Fix: `ColorControlServer` starts MoveHue, EnhancedMoveHue and the color loop when the hue is at its minimum moving down or at its maximum moving up
     - Fix: `ColorControlServer` continues a hue transition from the highest hue to the lowest and back without skipping a value
     - Fix: A transition that matter.js runs with its own timer takes the requested transition time and reports its end after the final value, instead of ending one step early or as soon as the rounded value equals the target
