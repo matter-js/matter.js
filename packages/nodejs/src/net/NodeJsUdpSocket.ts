@@ -195,6 +195,10 @@ export class NodeJsUdpSocket implements UdpSocket {
             try {
                 this.#socket.addMembership(membershipAddress, multicastInterface);
             } catch (error) {
+                // Re-joining on an interface that already holds membership throws EADDRINUSE; treat as idempotent.
+                if ((error as { code?: string })?.code === "EADDRINUSE") {
+                    continue;
+                }
                 logger.warn(
                     `Error adding membership for address ${membershipAddress}${
                         multicastInterface ? ` with interface ${multicastInterface}` : ""

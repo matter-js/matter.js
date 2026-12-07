@@ -35,6 +35,7 @@ export class UdpMulticastServer {
     readonly #broadcastPort: number;
     readonly #serverIpv4: UdpSocket | undefined;
     readonly #serverIpv6: UdpSocket;
+    readonly #onInterfacesChanged: (names: string[]) => Promise<void>;
 
     static async create({
         netInterface,
@@ -133,6 +134,8 @@ export class UdpMulticastServer {
         this.#serverIpv4 = serverIpv4;
         this.#serverIpv6 = serverIpv6;
         this.netInterface = netInterface;
+        this.#onInterfacesChanged = names => this.#handleInterfacesChanged(names);
+        this.network.interfacesChanged.on(this.#onInterfacesChanged);
     }
 
     get supportsIpv4() {
@@ -283,8 +286,34 @@ export class UdpMulticastServer {
         });
     }
 
+    async #handleInterfacesChanged(changed: string[]) {
+        if (this.#lifetime.isClosing) {
+            return;
+        }
+        if (this.netInterface !== undefined && !changed.includes(this.netInterface)) {
+            return;
+        }
+        for (const iface of changed) {
+            await this.#evictBroadcastChannel(iface, true);
+            await this.#evictBroadcastChannel(iface, false);
+        }
+        if (this.#serverIpv4 !== undefined && this.#broadcastAddressIpv4 !== undefined) {
+            try {
+                await this.#serverIpv4.addMembership(this.#broadcastAddressIpv4);
+            } catch (error) {
+                this.#logSendFailure(`IPv4 addMembership on interface change failed: ${asError(error).message}`);
+            }
+        }
+        try {
+            await this.#serverIpv6.addMembership(this.#broadcastAddressIpv6);
+        } catch (error) {
+            this.#logSendFailure(`IPv6 addMembership on interface change failed: ${asError(error).message}`);
+        }
+    }
+
     async close() {
         using _closing = this.#lifetime.closing();
+        this.network.interfacesChanged.off(this.#onInterfacesChanged);
         await this.#serverIpv4?.close();
         await this.#serverIpv6.close();
         await this.broadcastChannels.close();

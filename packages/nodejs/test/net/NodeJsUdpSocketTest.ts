@@ -58,4 +58,14 @@ describe("NodeJsUdpSocket", () => {
         const socket = await NodeJsUdpSocket.create({ type: "udp4", listeningPort: port });
         await socket.close();
     });
+
+    it("treats repeated addMembership calls as idempotent", async () => {
+        const socket = await NodeJsUdpSocket.create({ type: "udp4", listeningPort: 0, reuseAddress: true });
+        try {
+            expect(() => socket.addMembership("224.0.0.251")).not.throws();
+            expect(() => socket.addMembership("224.0.0.251")).not.throws();
+        } finally {
+            await socket.close();
+        }
+    });
 });

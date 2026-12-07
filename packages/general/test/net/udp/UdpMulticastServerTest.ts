@@ -358,6 +358,48 @@ describe("UdpMulticastServer", () => {
     it("closes both sockets when the IPv6 socket cannot join the multicast group", async () => {
         await expectFailedStartToCloseSockets("membership", "00:11:22:33:44:05", ["192.168.1.6", "fe80::5"]);
     });
+
+    it("re-joins multicast groups and evicts cached broadcast channels on interfacesChanged (#5119)", async () => {
+        const network = new MembershipTrackingNetwork(new NetworkSimulator(), "00:11:22:33:44:0a", [
+            "192.168.1.12",
+            "fe80::a",
+        ]);
+        const server = await UdpMulticastServer.create({
+            network,
+            listeningPort: BROADCAST_PORT,
+            broadcastAddressIpv4: BROADCAST_IPV4,
+            broadcastAddressIpv6: BROADCAST_IPV6,
+        });
+
+        try {
+            expect(network.memberships).deep.equals([BROADCAST_IPV4, BROADCAST_IPV6]);
+
+            // Populate outbound broadcast channel cache
+            network.createCount = 0;
+            await server.send(new Uint8Array([1, 2, 3]));
+            expect(network.createCount).equals(2);
+
+            // Simulate an interface appearing / changing after start
+            network.memberships.length = 0;
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            // Listening sockets re-joined both multicast groups
+            expect(network.memberships).deep.equals([BROADCAST_IPV4, BROADCAST_IPV6]);
+
+            // Cached outbound broadcast channels were evicted, so next send rebuilds them
+            await server.send(new Uint8Array([1, 2, 3]));
+            expect(network.createCount).equals(4);
+        } finally {
+            await server.close();
+        }
+
+        // After close, interfacesChanged must no longer trigger addMembership
+        network.memberships.length = 0;
+        await network.interfacesChanged.emit([NET_INTERFACE]);
+        expect(network.memberships).deep.equals([]);
+
+        await network.close();
+    });
 });
 
 /** Collects the levels of UdpMulticastServer log messages until `Logger.destinations.capture` is deleted. */
@@ -371,6 +413,23 @@ function captureLogLevels() {
         },
     });
     return levels;
+}
+
+/** A network that tracks addMembership calls and socket creation count. */
+class MembershipTrackingNetwork extends MockNetwork {
+    createCount = 0;
+    readonly memberships = new Array<string>();
+
+    override async createUdpSocket(options: UdpSocketOptions) {
+        this.createCount++;
+        const socket = await super.createUdpSocket(options);
+        const addMembership = socket.addMembership.bind(socket);
+        socket.addMembership = async (address: string) => {
+            this.memberships.push(address);
+            await addMembership(address);
+        };
+        return socket;
+    }
 }
 
 /** A network that counts the sockets left open. */

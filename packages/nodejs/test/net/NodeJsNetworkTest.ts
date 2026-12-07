@@ -219,10 +219,31 @@ describe("NodeJsNetwork", () => {
     });
 
     describe("getMembershipMulticastInterfaces", () => {
-        it("returns [undefined] for IPv4 without an interface", () => {
-            const interfaces = NodeJsNetwork.getMembershipMulticastInterfaces(undefined, true);
+        it("returns all non-internal IPv4 addresses when no interface is specified", () => {
+            withInterfaces(
+                {
+                    lo: [{ ...ipv4("127.0.0.1"), internal: true }],
+                    eth0: [ipv4("192.168.1.10"), ipv6LinkLocal("fe80::1", 2)],
+                    wlan0: [ipv4("10.0.0.5"), ipv6LinkLocal("fe80::2", 3)],
+                },
+                () => {
+                    expect(NodeJsNetwork.getMembershipMulticastInterfaces(undefined, true)).deep.equal([
+                        "192.168.1.10",
+                        "10.0.0.5",
+                    ]);
+                },
+            );
+        });
 
-            expect(interfaces).deep.equal([undefined]);
+        it("falls back to [undefined] for IPv4 without an interface when no non-internal IPv4 address exists", () => {
+            withInterfaces(
+                {
+                    lo: [{ ...ipv4("127.0.0.1"), internal: true }],
+                },
+                () => {
+                    expect(NodeJsNetwork.getMembershipMulticastInterfaces(undefined, true)).deep.equal([undefined]);
+                },
+            );
         });
 
         it("returns the IPv4 address of the specified interface, not the default-route one", () => {
