@@ -562,6 +562,104 @@ describe("LevelControl stop", () => {
     });
 });
 
+describe("LevelControl options without the OnOff feature", () => {
+    before(MockTime.enable);
+
+    async function speaker(onOff: boolean, onLevel: number | null = null) {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(SpeakerDevice, {
+            onOff: { onOff },
+            levelControl: { currentLevel: 10, options: {}, onLevel, managedTransitionTimeHandling: true },
+        });
+
+        const moveToLevel = (level: number, executeIfOff: boolean) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level,
+                    transitionTime: 0,
+                    optionsMask: { executeIfOff },
+                    optionsOverride: { executeIfOff },
+                });
+            });
+
+        const moveToLevelWithOnOff = (level: number, transitionTime = 0) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevelWithOnOff({
+                    level,
+                    transitionTime,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+
+        return { node, endpoint, moveToLevel, moveToLevelWithOnOff };
+    }
+
+    it("ignores MoveToLevel while the On/Off cluster of the endpoint is off", async () => {
+        const { node, endpoint, moveToLevel } = await speaker(false);
+
+        await moveToLevel(100, false);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(10);
+
+        await node.close();
+    });
+
+    it("executes MoveToLevel with an ExecuteIfOff override while the On/Off cluster of the endpoint is off", async () => {
+        const { node, endpoint, moveToLevel } = await speaker(false);
+
+        await moveToLevel(100, true);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+
+        await node.close();
+    });
+
+    it("executes MoveToLevel while the On/Off cluster of the endpoint is on", async () => {
+        const { node, endpoint, moveToLevel } = await speaker(true);
+
+        await moveToLevel(100, false);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+
+        await node.close();
+    });
+
+    it("turns the On/Off cluster on with MoveToLevelWithOnOff above the minimum level", async () => {
+        const { node, endpoint, moveToLevelWithOnOff } = await speaker(false);
+
+        await moveToLevelWithOnOff(100);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+        expect(endpoint.state.onOff.onOff).equals(true);
+
+        await node.close();
+    });
+
+    it("turns the On/Off cluster off with MoveToLevelWithOnOff to the minimum level", async () => {
+        const { node, endpoint, moveToLevelWithOnOff } = await speaker(true);
+
+        await moveToLevelWithOnOff(0);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(0);
+        expect(endpoint.state.onOff.onOff).equals(false);
+
+        await node.close();
+    });
+
+    it("does not apply OnLevel when MoveToLevelWithOnOff turns the On/Off cluster on", async () => {
+        const { node, endpoint, moveToLevelWithOnOff } = await speaker(false, 50);
+
+        await moveToLevelWithOnOff(100, 100);
+
+        expect(endpoint.state.onOff.onOff).equals(true);
+        expect(endpoint.state.levelControl.currentLevel).equals(10);
+
+        await node.close();
+    });
+});
+
 /** A device that is off, with a transition underway that only an ExecuteIfOff override could have started. */
 async function transitioningWhileOff(onLevel: number | null = null) {
     MockTime.reset();

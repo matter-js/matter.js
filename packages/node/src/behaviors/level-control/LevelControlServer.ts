@@ -635,9 +635,14 @@ export class LevelControlBaseServer extends LevelControlBase {
      * Configure the current transaction to synchronize state with other clusters.
      *
      * This handles of on/off state in the On/Off cluster and color temperature in the Color Control cluster.
+     *
+     * A "with On/Off" command sets the OnOff attribute whenever the endpoint has the On/Off cluster, also without the
+     * "OO" feature.  The OnLevel is applied only with the "OO" feature.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.6
      */
     couple(withOnOff: boolean, options: LevelControl.Options = {}, targetLevel?: number): MaybePromise {
-        const coupleOnOff = this.features.onOff && withOnOff && this.agent.has(OnOffServer);
+        const coupleOnOff = withOnOff && this.agent.has(OnOffServer);
         const coupleColorTemperature = this.#couplesColorTemperature(options);
 
         const { transaction } = this.context;
@@ -683,7 +688,7 @@ export class LevelControlBaseServer extends LevelControlBase {
 
         onOff.state.onOff = true;
 
-        if (this.state.onLevel === null) {
+        if (!this.features.onOff || this.state.onLevel === null) {
             return;
         }
 
@@ -812,12 +817,7 @@ export class LevelControlBaseServer extends LevelControlBase {
     }
 
     #optionsAllowExecution(options: LevelControl.Options) {
-        return (
-            options.executeIfOff ||
-            !this.features.onOff ||
-            !this.agent.has(OnOffServer) ||
-            this.agent.get(OnOffServer).state.onOff
-        );
+        return options.executeIfOff || !this.agent.has(OnOffServer) || this.agent.get(OnOffServer).state.onOff;
     }
 
     #getBootReason() {
