@@ -12,9 +12,9 @@ import { Logger } from "../../log/Logger.js";
 import { AsyncCache } from "../../util/Cache.js";
 import { asError } from "../../util/Error.js";
 import { isIPv4 } from "../../util/Ip.js";
-import { Network, NetworkError, NoAddressAvailableError } from "../Network.js";
+import { MulticastMembershipError, Network, NetworkError, NoAddressAvailableError } from "../Network.js";
 import { Transport } from "../Transport.js";
-import { UdpSocket } from "./UdpSocket.js";
+import { UdpSocket, UdpSocketType } from "./UdpSocket.js";
 
 const logger = Logger.get("UdpMulticastServer");
 
@@ -30,8 +30,8 @@ export interface UdpMulticastServerOptions {
 type MessageListener = (message: Bytes, peerAddress: string, netInterface: string) => void;
 
 interface ListeningSockets {
-    ipv4?: UdpSocket;
-    ipv6: UdpSocket;
+    ipv4?: ListeningSocket;
+    ipv6: ListeningSocket;
 }
 
 /**
@@ -41,7 +41,8 @@ interface ListeningSockets {
  * observes {@link Network.interfacesChanged} until it closes, which keeps the periodic interface check running.  On a
  * change, or with a configured {@link netInterface} on a change of that interface, the server opens new listening
  * sockets that join the groups on the current interfaces, moves the message listeners to them and closes the previous
- * sockets.  When the new sockets cannot be opened, the previous ones stay in use until the next change.
+ * sockets.  When the new sockets cannot be opened, the previous ones stay in use until the next change.  The same
+ * holds for the socket of one address family that joined its group on no interface.
  */
 export class UdpMulticastServer {
     #lifetime: Lifetime;
@@ -52,7 +53,6 @@ export class UdpMulticastServer {
     readonly #broadcastPort: number;
     #listening: ListeningSockets;
     readonly #messageListeners = new Array<MessageListener>();
-    #receivers = new Array<Transport.Listener>();
     #replacing?: Promise<void>;
     readonly #interfacesChangedObserver = (names: string[]) => this.#handleInterfacesChanged(names);
 
@@ -101,7 +101,8 @@ export class UdpMulticastServer {
 
     onMessage(listener: MessageListener) {
         this.#messageListeners.push(listener);
-        this.#receivers.push(...receiveOn(this.#listening, listener));
+        this.#listening.ipv4?.receive(listener);
+        this.#listening.ipv6.receive(listener);
     }
 
     /**
@@ -245,9 +246,9 @@ export class UdpMulticastServer {
     }
 
     async #replaceListeningSockets() {
-        let listening;
+        let opened;
         try {
-            listening = await openListeningSockets(this.#lifetime, {
+            opened = await openListeningSockets(this.#lifetime, {
                 network: this.network,
                 netInterface: this.netInterface,
                 broadcastAddressIpv4: this.#broadcastAddressIpv4,
@@ -263,11 +264,29 @@ export class UdpMulticastServer {
         }
 
         const previous = this.#listening;
-        const previousReceivers = this.#receivers;
+        const listening = {
+            ipv4: opened.ipv4 === undefined ? undefined : this.#select(opened.ipv4, previous.ipv4),
+            ipv6: this.#select(opened.ipv6, previous.ipv6),
+        };
         this.#listening = listening;
-        this.#receivers = this.#messageListeners.flatMap(listener => receiveOn(listening, listener));
         logger.debug("Opened new multicast listening sockets after an interface change");
-        await closeListeningSockets(previous, previousReceivers);
+        await closeListeningSockets(
+            [previous.ipv4, previous.ipv6, opened.ipv4, opened.ipv6].filter(
+                socket => socket !== listening.ipv4 && socket !== listening.ipv6,
+            ),
+        );
+    }
+
+    /** The socket of one address family to listen on from now on; {@link opened} receives the message listeners. */
+    #select(opened: ListeningSocket, previous: ListeningSocket | undefined) {
+        // The previous socket may still hold a membership, a socket that joined no interface receives nothing
+        if (!opened.hasJoined && previous !== undefined) {
+            return previous;
+        }
+        for (const listener of this.#messageListeners) {
+            opened.receive(listener);
+        }
+        return opened;
     }
 
     async close() {
@@ -275,8 +294,8 @@ export class UdpMulticastServer {
         this.network.interfacesChanged.off(this.#interfacesChangedObserver);
         // A replacement that still runs would leave its new sockets open
         await this.#replacing;
-        await this.#listening.ipv4?.close();
-        await this.#listening.ipv6.close();
+        await this.#listening.ipv4?.socket.close();
+        await this.#listening.ipv6.socket.close();
         await this.broadcastChannels.close();
     }
 }
@@ -286,74 +305,93 @@ type ListeningOptions = Required<
 > &
     Pick<UdpMulticastServerOptions, "netInterface" | "broadcastAddressIpv4">;
 
+/** A socket that listens on the multicast port for one address family. */
+class ListeningSocket {
+    readonly #receivers = new Array<Transport.Listener>();
+
+    constructor(
+        readonly socket: UdpSocket,
+
+        /** False when the socket joined the multicast group on no interface, so it receives nothing. */
+        readonly hasJoined: boolean,
+    ) {}
+
+    receive(listener: MessageListener) {
+        this.#receivers.push(
+            this.socket.onData((netInterface, peerAddress, _port, message) => {
+                if (netInterface !== undefined) {
+                    listener(message, peerAddress, netInterface);
+                }
+            }),
+        );
+    }
+
+    async close() {
+        await MatterAggregateError.allSettled(
+            [...this.#receivers.map(receiver => receiver.close()), this.socket.close()],
+            "Error closing a listening socket of a multicast server",
+        );
+    }
+}
+
 /**
  * Open the listening sockets and join the multicast groups on the current interfaces.  IPv4 is left out when it is
- * not configured or not available.  Rejects without leaving a socket open when the IPv6 socket cannot be set up; IPv6
- * is required.
+ * not configured or not available.  A socket that joined its group on no interface is returned with
+ * {@link ListeningSocket.hasJoined} false.  Rejects without leaving a socket open when the IPv6 socket cannot be
+ * opened; IPv6 is required.
  */
 async function openListeningSockets(
     lifetime: Lifetime,
-    { network, netInterface, broadcastAddressIpv4, broadcastAddressIpv6, listeningPort }: ListeningOptions,
+    { broadcastAddressIpv4, broadcastAddressIpv6, ...options }: ListeningOptions,
 ): Promise<ListeningSockets> {
-    let ipv4: UdpSocket | undefined;
-    let ipv6: UdpSocket | undefined;
-    try {
-        if (broadcastAddressIpv4 !== undefined) {
-            try {
-                ipv4 = await network.createUdpSocket({
-                    lifetime,
-                    type: "udp4",
-                    netInterface,
-                    listeningPort,
-                    reuseAddress: true,
-                });
-                await ipv4.addMembership(broadcastAddressIpv4);
-            } catch (error) {
-                NoAddressAvailableError.accept(error);
-                logger.info(`IPv4 UDP channel not created because IPv4 is not available: ${asError(error).message}`);
-            }
+    let ipv4: ListeningSocket | undefined;
+    if (broadcastAddressIpv4 !== undefined) {
+        try {
+            ipv4 = await openListeningSocket(lifetime, options, "udp4", broadcastAddressIpv4);
+        } catch (error) {
+            NoAddressAvailableError.accept(error);
+            logger.info(`IPv4 UDP channel not created because IPv4 is not available: ${asError(error).message}`);
         }
-
-        ipv6 = await network.createUdpSocket({
-            lifetime,
-            type: "udp6",
-            netInterface,
-            listeningPort,
-            reuseAddress: true,
-        });
-        await ipv6.addMembership(broadcastAddressIpv6);
-
-        return { ipv4, ipv6 };
+    }
+    try {
+        return { ipv4, ipv6: await openListeningSocket(lifetime, options, "udp6", broadcastAddressIpv6) };
     } catch (error) {
-        await closeListeningSockets({ ipv4, ipv6 });
+        await closeListeningSockets([ipv4]);
+        throw error;
+    }
+}
+
+async function openListeningSocket(
+    lifetime: Lifetime,
+    { network, netInterface, listeningPort }: Pick<ListeningOptions, "network" | "netInterface" | "listeningPort">,
+    type: UdpSocketType,
+    group: string,
+) {
+    const socket = await network.createUdpSocket({ lifetime, type, netInterface, listeningPort, reuseAddress: true });
+    try {
+        await socket.addMembership(group);
+        return new ListeningSocket(socket, true);
+    } catch (error) {
+        const listening = new ListeningSocket(socket, false);
+        if (error instanceof MulticastMembershipError) {
+            logger.info("Multicast listening socket joined no interface:", error);
+            return listening;
+        }
+        await closeListeningSockets([listening]);
         throw error;
     }
 }
 
 /** Close the sockets and the receivers on them; a failure is logged, so every one is closed. */
-async function closeListeningSockets(
-    { ipv4, ipv6 }: Partial<ListeningSockets>,
-    receivers: readonly Transport.Listener[] = [],
-) {
+async function closeListeningSockets(sockets: (ListeningSocket | undefined)[]) {
     try {
         await MatterAggregateError.allSettled(
-            [...receivers.map(receiver => receiver.close()), ipv4?.close(), ipv6?.close()],
+            sockets.map(socket => socket?.close()),
             "Error closing the listening sockets of a multicast server",
         );
     } catch (error) {
         logger.warn(error);
     }
-}
-
-function receiveOn({ ipv4, ipv6 }: ListeningSockets, listener: MessageListener) {
-    const sockets = ipv4 === undefined ? [ipv6] : [ipv4, ipv6];
-    return sockets.map(socket =>
-        socket.onData((netInterface, peerAddress, _port, message) => {
-            if (netInterface !== undefined) {
-                listener(message, peerAddress, netInterface);
-            }
-        }),
-    );
 }
 
 /** The outcome of one send on a named interface, see {@link UdpMulticastServer.send}. */

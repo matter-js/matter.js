@@ -9,7 +9,6 @@ import {
     InterfaceType,
     isIPv6,
     Lifetime,
-    Logger,
     Minutes,
     Network,
     NetworkError,
@@ -30,8 +29,6 @@ import os, { NetworkInterfaceInfo } from "node:os";
 import { NodeJsTcpConnection } from "./NodeJsTcpConnection.js";
 import { NodeJsTcpListener } from "./NodeJsTcpListener.js";
 import { NodeJsUdpSocket } from "./NodeJsUdpSocket.js";
-
-const logger = Logger.get("NetworkNode");
 
 export class NodeJsNetwork extends Network {
     protected override clearInterfaceCaches() {
@@ -69,9 +66,6 @@ export class NodeJsNetwork extends Network {
                 const ipv4Info = netIfInfo.find(info => familyIs(4, info));
                 return ipv4Info === undefined ? [] : [ipv4Info.address];
             });
-            if (multicastInterfaces.length === 0) {
-                logger.warn(`No IPv4 multicast interface found for interface ${netInterfaceOrZone}.`);
-            }
             return multicastInterfaces;
         } else {
             const multicastInterfaces = Object.entries(os.networkInterfaces()).flatMap(([netIf, netIfInfo]) => {
@@ -89,13 +83,6 @@ export class NodeJsNetwork extends Network {
                 }
                 return [`::%${zone}`];
             });
-            if (multicastInterfaces.length === 0) {
-                logger.warn(
-                    `No IPv6 multicast interface found${
-                        netInterfaceOrZone !== undefined ? ` for interface ${netInterfaceOrZone}` : ""
-                    }.`,
-                );
-            }
             return multicastInterfaces;
         }
     }

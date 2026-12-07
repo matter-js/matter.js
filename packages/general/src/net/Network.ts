@@ -65,6 +65,9 @@ export class AddressUnreachableError extends NetworkError {}
 
 export class NetworkUnreachableError extends NetworkError {}
 
+/** Thrown when a socket could not join a multicast group on any interface. */
+export class MulticastMembershipError extends NetworkError {}
+
 export function tcpErrorFrom(error: Error): NetworkError {
     const code = (error as { code?: string }).code;
     switch (code) {

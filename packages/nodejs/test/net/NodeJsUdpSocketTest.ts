@@ -5,7 +5,7 @@
  */
 
 import { NodeJsUdpSocket } from "#net/NodeJsUdpSocket.js";
-import { ImplementationError, NetworkError } from "@matter/general";
+import { ImplementationError, MulticastMembershipError, NetworkError } from "@matter/general";
 
 describe("NodeJsUdpSocket", () => {
     it("creates and closes an IPv4 socket", async () => {
@@ -44,6 +44,19 @@ describe("NodeJsUdpSocket", () => {
         await socket.send("127.0.0.1", 9, new Uint8Array([1, 2, 3]));
 
         await socket.close();
+    });
+
+    it("reports a group that it cannot join on any interface", async () => {
+        const socket = await NodeJsUdpSocket.create({ type: "udp4", listeningPort: 0 });
+
+        try {
+            expect(() => socket.addMembership("192.0.2.1")).throws(
+                MulticastMembershipError,
+                "Cannot join 192.0.2.1 on any interface",
+            );
+        } finally {
+            await socket.close();
+        }
     });
 
     it("releases the port when the network interface does not exist", async () => {

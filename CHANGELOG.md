@@ -20,6 +20,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: The plain and ANSI log formats start a dictionary after a list item on its own line, and all log formats leave out an unset flag entry without an extra space or an empty HTML span
     - Fix: `UdpMulticastServer` opens its listening sockets again when the network interfaces change, so mDNS is received on an interface that appeared after start
     - Fix: `Network.interfacesChanged` reports an interface that was removed and added again with the same MAC and addresses, where the platform reports the interface index
+    - Adjustment: `UdpSocket.addMembership` fails with `MulticastMembershipError` when the group is joined on no interface
 
 - @matter/model
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
@@ -75,6 +76,7 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 - @matter/nodejs
     - Enhancement: `NodeJsNetwork.getIpMac` reports the interface index of an interface with a link-local IPv6 address
+    - Fix: `NodeJsUdpSocket.addMembership` reports a multicast group that it joined on no interface instead of only logging it
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
@@ -102,6 +104,7 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 - @matter/react-native
     - Fix: A UDP socket that cannot be set up for its network interface is closed instead of staying open
+    - Fix: `UdpSocketReactNative.addMembership` reports a multicast group that it joined on no interface instead of only logging it
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it

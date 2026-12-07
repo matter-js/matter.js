@@ -10,6 +10,7 @@ import {
     Logger,
     LogLevel,
     MockNetwork,
+    MulticastMembershipError,
     NetworkError,
     NetworkSimulator,
     NoAddressAvailableError,
@@ -458,6 +459,33 @@ describe("UdpMulticastServer", () => {
             expect(await receiveFromPeer()).deep.equals(["fe80::b"]);
         });
 
+        it("keeps the listening socket of an address family whose new socket joins no interface", async () => {
+            await start();
+            network.failingJoin = "udp4";
+
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            expect(network.sockets.map(({ type, isOpen }) => [type, isOpen])).deep.equals([
+                ["udp4", true],
+                ["udp6", false],
+                ["udp4", false],
+                ["udp6", true],
+            ]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+        });
+
+        it("starts with a socket that joins no interface and replaces it on the next change", async () => {
+            network.failingJoin = "udp4";
+            await start();
+            expect(await receiveFromPeer()).deep.equals(["fe80::b"]);
+
+            network.failingJoin = undefined;
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            expect(network.openSockets.length).equals(2);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+        });
+
         it("closes the new listening sockets when the server closes while they open", async () => {
             const server = await start();
             let openSockets = () => {};
@@ -519,6 +547,7 @@ function captureLogLevels() {
 class SocketTrackingNetwork extends MockNetwork {
     readonly sockets = new Array<{ type: UdpSocketType; isOpen: boolean; memberships: string[] }>();
     failingCreate?: { type: UdpSocketType; error: Error };
+    failingJoin?: UdpSocketType;
     createGate?: Promise<void>;
 
     get openSockets() {
@@ -540,6 +569,9 @@ class SocketTrackingNetwork extends MockNetwork {
         };
         const addMembership = socket.addMembership.bind(socket);
         socket.addMembership = address => {
+            if (this.failingJoin === options.type) {
+                throw new MulticastMembershipError(`Cannot join ${address} on any interface`);
+            }
             state.memberships.push(address);
             return addMembership(address);
         };
