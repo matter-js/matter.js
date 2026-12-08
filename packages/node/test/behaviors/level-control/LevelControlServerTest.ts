@@ -18,6 +18,7 @@ import { MockServerNode, MockSite } from "@matter/node/testing";
 import { AttributeId, ClusterId, GroupId, Status, StatusResponseError } from "@matter/types";
 import { GeneralDiagnostics } from "@matter/types/clusters/general-diagnostics";
 import { LevelControl } from "@matter/types/clusters/level-control";
+import { OnOff } from "@matter/types/clusters/on-off";
 
 describe("LevelControlServer", () => {
     before(MockTime.enable);
@@ -522,8 +523,8 @@ describe("LevelControl stop", () => {
         await node.close();
     });
 
-    it("reports the end of a transition that turning on replaces with the OnLevel", async () => {
-        const { node, endpoint } = await transitioningWhileOff(200);
+    it("reports the end of a transition that MoveToLevelWithOnOff replaces while the device is off", async () => {
+        const { node, endpoint } = await transitioningWhileOff(100);
         await MockTime.advance(Millis(1000));
 
         const events = new Array<string>();
@@ -557,6 +558,343 @@ describe("LevelControl stop", () => {
 
         // Stop is one of the commands the ExecuteIfOff option gates, so an off device ignores it
         expect(endpoint.state.levelControl.remainingTime).greaterThan(0);
+
+        await node.close();
+    });
+});
+
+describe("LevelControl coupling of the On/Off cluster", () => {
+    before(MockTime.enable);
+
+    async function light(onOff: { onOff: boolean; onTime?: number }, onLevel: number | null = null) {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff,
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 10, onLevel },
+        });
+
+        const moveToLevelWithOnOff = (level: number, transitionTime = 0) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevelWithOnOff({
+                    level,
+                    transitionTime,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+
+        const onOffCommand = (command: "off" | "offWithEffect") =>
+            node.online({ command: true }, async agent => {
+                const onOff = endpoint.agentFor(agent.context).onOff;
+                if (command === "off") {
+                    await onOff.off();
+                } else {
+                    await onOff.offWithEffect({
+                        effectIdentifier: OnOff.EffectIdentifier.DelayedAllOff,
+                        effectVariant: 0,
+                    });
+                }
+            });
+
+        return { node, endpoint, moveToLevelWithOnOff, onOffCommand };
+    }
+
+    it("stays off after an Off command during a MoveToLevelWithOnOff transition", async () => {
+        const { node, endpoint, moveToLevelWithOnOff, onOffCommand } = await light({ onOff: true });
+
+        await moveToLevelWithOnOff(200, 100);
+        await MockTime.advance(Millis(2000));
+        await onOffCommand("off");
+        await MockTime.advance(Millis(2000));
+
+        expect(endpoint.state.onOff.onOff).equals(false);
+
+        await node.close();
+    });
+
+    it("stops a running transition on an Off command", async () => {
+        const { node, endpoint, moveToLevelWithOnOff, onOffCommand } = await light({ onOff: true });
+
+        await moveToLevelWithOnOff(200, 100);
+        await MockTime.advance(Millis(2000));
+        await onOffCommand("off");
+        await MockTime.yield();
+        const levelAtOff = endpoint.state.levelControl.currentLevel;
+        await MockTime.advance(Millis(2000));
+
+        expect(levelAtOff).greaterThan(10);
+        expect(endpoint.state.levelControl.currentLevel).equals(levelAtOff);
+        expect(endpoint.state.levelControl.remainingTime).equals(0);
+
+        await node.close();
+    });
+
+    it("does not apply OnLevel when MoveToLevelWithOnOff turns the device on", async () => {
+        const { node, endpoint, moveToLevelWithOnOff } = await light({ onOff: false }, 150);
+
+        await moveToLevelWithOnOff(100, 100);
+        expect(endpoint.state.levelControl.currentLevel).equals(10);
+        await MockTime.advance(Millis(1000));
+
+        expect(endpoint.state.onOff.onOff).equals(true);
+        expect(endpoint.state.levelControl.currentLevel).within(11, 30);
+
+        await node.close();
+    });
+
+    it("calls a handleOnOffChange override only for OnOff changes that no level command made", async () => {
+        const changes = new Array<boolean>();
+        class RecordingLevelControlServer extends DimmableLightDevice.requirements.LevelControlServer {
+            override handleOnOffChange(onOff: boolean) {
+                changes.push(onOff);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(RecordingLevelControlServer), {
+            onOff: { onOff: false },
+            levelControl: { currentLevel: 10 },
+        });
+        const moveToLevelWithOnOff = (level: number) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevelWithOnOff({
+                    level,
+                    transitionTime: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+
+        await moveToLevelWithOnOff(100);
+        await moveToLevelWithOnOff(1);
+        expect(endpoint.state.onOff.onOff).equals(false);
+        expect(changes).deep.equals([]);
+
+        await endpoint.set({ onOff: { onOff: true } });
+        await endpoint.set({ onOff: { onOff: false } });
+        expect(changes).deep.equals([true, false]);
+
+        await node.close();
+    });
+
+    it("does not stop a transition whose last step turns the device off", async () => {
+        const { node, endpoint, moveToLevelWithOnOff } = await light({ onOff: true });
+        await endpoint.set({ levelControl: { currentLevel: 100 } });
+
+        await moveToLevelWithOnOff(1, 20);
+        await MockTime.advance(Millis(1000));
+        expect(endpoint.state.onOff.onOff).equals(true);
+        await MockTime.advance(Millis(1500));
+
+        expect(endpoint.state.levelControl.currentLevel).equals(1);
+        expect(endpoint.state.onOff.onOff).equals(false);
+        expect(endpoint.state.levelControl.remainingTime).equals(0);
+
+        await node.close();
+    });
+
+    it("sets GlobalSceneControl when MoveToLevelWithOnOff turns the device on", async () => {
+        const { node, endpoint, moveToLevelWithOnOff, onOffCommand } = await light({ onOff: true });
+        await onOffCommand("offWithEffect");
+        expect(endpoint.state.onOff.globalSceneControl).equals(false);
+
+        await moveToLevelWithOnOff(128);
+
+        expect(endpoint.state.onOff.onOff).equals(true);
+        expect(endpoint.state.onOff.globalSceneControl).equals(true);
+
+        await node.close();
+    });
+
+    it("calls an off() override that leaves OnOff unchanged once", async () => {
+        let offCalls = 0;
+        class FeedbackOnOffServer extends DimmableLightDevice.requirements.OnOffServer {
+            override off() {
+                offCalls++;
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(FeedbackOnOffServer), {
+            onOff: { onOff: true },
+            levelControl: { currentLevel: 10 },
+        });
+        // An observer of a pending change makes the transaction run its pre-commit phase a second time
+        endpoint.events.levelControl.currentLevel$Changing.on(() => {});
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveToLevelWithOnOff({
+                level: 1,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+
+        expect(offCalls).equals(1);
+        expect(endpoint.state.levelControl.currentLevel).equals(1);
+
+        await node.close();
+    });
+
+    it("sets OnTime to 0 when MoveToLevelWithOnOff turns the device off", async () => {
+        const { node, endpoint, moveToLevelWithOnOff } = await light({ onOff: true, onTime: 600 });
+
+        await moveToLevelWithOnOff(1);
+
+        expect(endpoint.state.onOff.onOff).equals(false);
+        expect(endpoint.state.onOff.onTime).equals(0);
+
+        await node.close();
+    });
+});
+
+describe("LevelControl options without the OnOff feature", () => {
+    before(MockTime.enable);
+
+    async function speaker(onOff: boolean, onLevel: number | null = null) {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(SpeakerDevice, {
+            onOff: { onOff },
+            levelControl: { currentLevel: 10, options: {}, onLevel, managedTransitionTimeHandling: true },
+        });
+
+        const moveToLevel = (level: number, executeIfOff: boolean) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level,
+                    transitionTime: 0,
+                    optionsMask: { executeIfOff },
+                    optionsOverride: { executeIfOff },
+                });
+            });
+
+        const moveToLevelWithOnOff = (level: number, transitionTime = 0) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevelWithOnOff({
+                    level,
+                    transitionTime,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+
+        return { node, endpoint, moveToLevel, moveToLevelWithOnOff };
+    }
+
+    it("ignores MoveToLevel while the On/Off cluster of the endpoint is off", async () => {
+        const { node, endpoint, moveToLevel } = await speaker(false);
+
+        await moveToLevel(100, false);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(10);
+
+        await node.close();
+    });
+
+    it("executes MoveToLevel with an ExecuteIfOff override while the On/Off cluster of the endpoint is off", async () => {
+        const { node, endpoint, moveToLevel } = await speaker(false);
+
+        await moveToLevel(100, true);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+
+        await node.close();
+    });
+
+    it("executes MoveToLevel while the On/Off cluster of the endpoint is on", async () => {
+        const { node, endpoint, moveToLevel } = await speaker(true);
+
+        await moveToLevel(100, false);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+
+        await node.close();
+    });
+
+    it("ignores Move, Step and Stop while the On/Off cluster of the endpoint is off", async () => {
+        const { node, endpoint, moveToLevel } = await speaker(false);
+        const options = { optionsMask: {}, optionsOverride: {} };
+
+        await moveToLevel(200, true);
+        await node.online({ command: true }, async agent => {
+            const { levelControl } = endpoint.agentFor(agent.context);
+            await levelControl.step({
+                stepMode: LevelControl.StepMode.Down,
+                stepSize: 50,
+                transitionTime: 0,
+                ...options,
+            });
+            await levelControl.move({ moveMode: LevelControl.MoveMode.Down, rate: null, ...options });
+        });
+        expect(endpoint.state.levelControl.currentLevel).equals(200);
+
+        await node.online({ command: true }, async agent => {
+            const { levelControl } = endpoint.agentFor(agent.context);
+            await levelControl.moveToLevel({
+                level: 100,
+                transitionTime: 100,
+                optionsMask: { executeIfOff: true },
+                optionsOverride: { executeIfOff: true },
+            });
+            await levelControl.stop(options);
+        });
+        await MockTime.advance(Millis(11000));
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+
+        await node.close();
+    });
+
+    it("turns the On/Off cluster on with MoveToLevelWithOnOff above the minimum level", async () => {
+        const { node, endpoint, moveToLevelWithOnOff } = await speaker(false);
+
+        await moveToLevelWithOnOff(100);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+        expect(endpoint.state.onOff.onOff).equals(true);
+
+        await node.close();
+    });
+
+    it("turns the On/Off cluster off with MoveToLevelWithOnOff to the minimum level", async () => {
+        const { node, endpoint, moveToLevelWithOnOff } = await speaker(true);
+
+        await moveToLevelWithOnOff(0);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(0);
+        expect(endpoint.state.onOff.onOff).equals(false);
+
+        await node.close();
+    });
+
+    it("stays off and continues the transition after an Off command during MoveToLevelWithOnOff", async () => {
+        const { node, endpoint, moveToLevelWithOnOff } = await speaker(true);
+
+        await moveToLevelWithOnOff(200, 100);
+        await MockTime.advance(Millis(2000));
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).onOff.off();
+        });
+        const levelAtOff = endpoint.state.levelControl.currentLevel;
+        await MockTime.advance(Millis(2000));
+
+        expect(endpoint.state.levelControl.currentLevel).greaterThan(levelAtOff ?? 0);
+        expect(endpoint.state.onOff.onOff).equals(false);
+
+        await node.close();
+    });
+
+    it("does not apply OnLevel when MoveToLevelWithOnOff turns the On/Off cluster on", async () => {
+        const { node, endpoint, moveToLevelWithOnOff } = await speaker(false, 50);
+
+        await moveToLevelWithOnOff(100, 100);
+
+        expect(endpoint.state.onOff.onOff).equals(true);
+        expect(endpoint.state.levelControl.currentLevel).equals(10);
 
         await node.close();
     });
@@ -821,7 +1159,7 @@ describe("LevelControl step, move and startup", () => {
         await node.close();
     });
 
-    it("transitions from OnLevel on MoveToLevelWithOnOff when turning on sets a null CurrentLevel", async () => {
+    it("sets the level at once on MoveToLevelWithOnOff while CurrentLevel is null, also with an OnLevel", async () => {
         const { node, endpoint } = await dimmableLight(
             { currentLevel: null, onLevel: 50, managedTransitionTimeHandling: true },
             false,
@@ -832,12 +1170,8 @@ describe("LevelControl step, move and startup", () => {
         );
 
         expect(endpoint.state.onOff.onOff).equals(true);
-        expect(endpoint.state.levelControl.currentLevel).lessThan(200);
-        expect(endpoint.state.levelControl.remainingTime).greaterThan(0);
-
-        await MockTime.advance(6000);
-
         expect(endpoint.state.levelControl.currentLevel).equals(200);
+        expect(endpoint.state.levelControl.remainingTime).equals(0);
 
         await node.close();
     });
