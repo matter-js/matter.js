@@ -7,8 +7,8 @@
 import { IdentifyServer } from "#behaviors/identify";
 import { ContactSensorDevice } from "#devices/contact-sensor";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import type { Endpoint } from "#endpoint/Endpoint.js";
-import { interaction, MockServerNode } from "@matter/node/testing";
+import { Endpoint } from "#endpoint/Endpoint.js";
+import { interaction, MockServerNode, MockSite } from "@matter/node/testing";
 import {
     ClusterId,
     CommandId,
@@ -349,6 +349,72 @@ describe("IdentifyServer countdown", () => {
 
         expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
         expect(log).deep.equals(["effect FinishEffect", "effect StopEffect"]);
+    });
+});
+
+describe("IdentifyServer startup", () => {
+    const light = (identifyTime?: number) =>
+        new Endpoint(OnOffLightDevice, {
+            id: "light",
+            number: 1,
+            ...(identifyTime === undefined ? {} : { identify: { identifyTime } }),
+        });
+
+    async function start(site: MockSite, identifyTime?: number) {
+        const node = await MockTime.resolve(site.addNode(undefined, { id: "device", device: light(identifyTime) }), {
+            macrotasks: true,
+        });
+        const endpoint = node.parts.get("light")!;
+        const log = new Array<string>();
+        const events = endpoint.eventsOf(IdentifyServer);
+        events.startIdentifying.on(() => {
+            log.push("start");
+        });
+        events.stopIdentifying.on(() => {
+            log.push("stop");
+        });
+        events.identifyTime$Changed.on(identifyTime => {
+            log.push(`change ${identifyTime}`);
+        });
+
+        return {
+            node,
+            endpoint,
+            log,
+            async idle() {
+                await MockTime.advance(2000);
+                await MockTime.macrotasks;
+                return endpoint.stateOf(IdentifyServer).identifyTime;
+            },
+        };
+    }
+
+    it("resets a stored IdentifyTime to 0 on restart", async () => {
+        await using site = new MockSite();
+        const stored = () => {
+            const storage = site.storageFor("device");
+            const key = Object.keys(storage).find(key => key.endsWith(".light.identify"));
+            return key === undefined ? undefined : storage[key].identifyTime;
+        };
+
+        const first = await start(site);
+        await MockTime.resolve(first.endpoint.act(agent => agent.get(IdentifyServer).identify({ identifyTime: 30 })));
+        await MockTime.resolve(first.node.close(), { macrotasks: true });
+        expect(stored()).equals(30);
+
+        const second = await start(site);
+        expect(await second.idle()).equals(0);
+        expect(second.endpoint.stateOf(IdentifyServer).isIdentifying).equals(false);
+        expect(second.log).deep.equals([]);
+        expect(stored()).equals(0);
+    });
+
+    it("resets an IdentifyTime given at construction to 0", async () => {
+        await using site = new MockSite();
+
+        const { log, idle } = await start(site, 5);
+        expect(await idle()).equals(0);
+        expect(log).deep.equals([]);
     });
 });
 

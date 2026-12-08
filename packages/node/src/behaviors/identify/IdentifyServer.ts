@@ -38,6 +38,11 @@ export class IdentifyServer extends IdentifyBehavior {
             this.state.identifyType = Identify.IdentifyType.None;
         }
 
+        // Storage keeps IdentifyTime because it is writable, but identification never continues after a restart
+        if (this.state.identifyTime !== 0) {
+            this.state.identifyTime = 0;
+        }
+
         // Only the countdown's own steps are quiet, except when they reach 0 (§1.2.5.1)
         const internal = this.internal;
         this.events.identifyTime$Changed.quiet.config = {
