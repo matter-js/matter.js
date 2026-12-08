@@ -442,7 +442,7 @@ describe("UdpMulticastServer", () => {
         });
 
         it("replaces on the next change after a failed replacement, also when the changed interfaces are gone", async () => {
-            await start();
+            await start(NET_INTERFACE);
             network.failingCreate = { type: "udp6", error: new NetworkError("Unknown interface") };
             await network.interfacesChanged.emit([NET_INTERFACE]);
 
@@ -479,8 +479,22 @@ describe("UdpMulticastServer", () => {
             expect(await receiveFromPeer()).deep.equals(["fe80::b"]);
         });
 
-        it("keeps the listening sockets when the changed interfaces are gone", async () => {
+        it("replaces only the IPv4 listening socket, which follows the route, when the changed interfaces are gone", async () => {
             await start();
+            network.missingInterfaces = ["other0"];
+
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.sockets.map(({ type, isOpen }) => [type, isOpen])).deep.equals([
+                ["udp4", false],
+                ["udp6", true],
+                ["udp4", true],
+            ]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+        });
+
+        it("keeps the listening sockets of a configured interface when the changed interfaces are gone", async () => {
+            await start(NET_INTERFACE);
             network.missingInterfaces = [NET_INTERFACE];
 
             await network.interfacesChanged.emit([NET_INTERFACE]);
@@ -517,7 +531,38 @@ describe("UdpMulticastServer", () => {
             network.missingInterfaces = ["other0"];
             await network.interfacesChanged.emit(["other0"]);
 
-            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([false, false, false, false, true, true]);
+            expect(network.sockets.map(({ type, isOpen }) => [type, isOpen])).deep.equals([
+                ["udp4", false],
+                ["udp6", false],
+                ["udp4", false],
+                ["udp6", true],
+                ["udp4", true],
+            ]);
+        });
+
+        it("replaces on the next change after the interface lookup failed", async () => {
+            await start(NET_INTERFACE);
+            network.failingLookup = true;
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+            expect(network.sockets.length).equals(2);
+
+            network.failingLookup = false;
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([false, false, true, true]);
+        });
+
+        it("replaces a kept IPv4 listening socket of a configured interface on the next change", async () => {
+            await start(NET_INTERFACE);
+            network.failingJoin = "udp4";
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            network.failingJoin = undefined;
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.openSockets.map(({ type }) => type)).deep.equals(["udp6", "udp4"]);
+            expect(network.sockets.length).equals(5);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
         });
 
         it("replaces a kept IPv6 listening socket on the next change", async () => {
@@ -608,6 +653,7 @@ class SocketTrackingNetwork extends MockNetwork {
     readonly sockets = new Array<{ type: UdpSocketType; isOpen: boolean; memberships: string[] }>();
     failingCreate?: { type: UdpSocketType; error: Error };
     failingJoin?: UdpSocketType;
+    failingLookup = false;
     createGate?: Promise<void>;
 
     get openSockets() {
@@ -618,6 +664,13 @@ class SocketTrackingNetwork extends MockNetwork {
     set missingInterfaces(names: string[]) {
         const network: Network = this;
         network.getIpMac = name => (names.includes(name) ? undefined : super.getIpMac(name));
+    }
+
+    override getIpMac(name: string) {
+        if (this.failingLookup) {
+            throw new NetworkError("Interface lookup failed");
+        }
+        return super.getIpMac(name);
     }
 
     override async createUdpSocket(options: UdpSocketOptions) {

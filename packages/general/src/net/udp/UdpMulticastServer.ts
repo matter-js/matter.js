@@ -44,9 +44,18 @@ interface ListeningSockets {
  * sockets.  When the new sockets cannot be opened, the previous ones stay in use until the next change.  The same
  * holds for the socket of one address family that joined its group on no interface.
  *
- * A change that only reports interfaces that are gone adds no interface to join, so the sockets stay.  They still
- * receive on an interface whose link returns.  After a replacement that failed or kept a previous socket, the next
- * change replaces in any case.
+ * A change replaces the socket of an address family only when the join of that family may have a new result:
+ *
+ * | Join of the address family                          | Uses                  | Replaced on                           |
+ * |-----------------------------------------------------|-----------------------|---------------------------------------|
+ * | IPv6, and IPv4 with a configured {@link netInterface} | the interfaces        | a change that reports a present interface |
+ * | IPv4 without a configured {@link netInterface}      | the route to the group | every change, the route may have moved |
+ *
+ * A change that only reports interfaces that are gone adds no interface to join.  The sockets that use the interfaces
+ * stay then, and they still receive on an interface whose link returns.  After a replacement that failed or kept the
+ * previous socket of an address family, the next change replaces that family in any case.
+ *
+ * The table holds for a platform whose IPv4 join uses the configured interface, as Node.js does.
  */
 export class UdpMulticastServer {
     #lifetime: Lifetime;
@@ -58,7 +67,8 @@ export class UdpMulticastServer {
     #listening: ListeningSockets;
     readonly #messageListeners = new Array<MessageListener>();
     #replacing?: Promise<void>;
-    #isReplacementOwed = false;
+    #owesIpv4Replacement = false;
+    #owesIpv6Replacement = false;
     readonly #interfacesChangedObserver = (names: string[]) => this.#handleInterfacesChanged(names);
 
     static async create({
@@ -254,37 +264,57 @@ export class UdpMulticastServer {
     }
 
     async #replaceListeningSockets(changed: string[]) {
-        let opened;
+        const options = {
+            network: this.network,
+            netInterface: this.netInterface,
+            broadcastAddressIpv4: this.#broadcastAddressIpv4,
+            broadcastAddressIpv6: this.#broadcastAddressIpv6,
+            listeningPort: this.#broadcastPort,
+        };
+        const usesIpv4 = options.broadcastAddressIpv4 !== undefined;
+        let replacesIpv4 = usesIpv4;
+        let replacesIpv6 = true;
+        let openedIpv4, openedIpv6;
         try {
-            if (!this.#isReplacementOwed && !(await this.#isAnyPresent(changed))) {
-                return;
+            const isAnyPresent = await this.#isAnyPresent(changed);
+            replacesIpv6 = isAnyPresent || this.#owesIpv6Replacement;
+            replacesIpv4 =
+                usesIpv4 && (isAnyPresent || this.#owesIpv4Replacement || options.netInterface === undefined);
+            if (replacesIpv4) {
+                openedIpv4 = await openIpv4ListeningSocket(this.#lifetime, options);
             }
-            opened = await openListeningSockets(this.#lifetime, {
-                network: this.network,
-                netInterface: this.netInterface,
-                broadcastAddressIpv4: this.#broadcastAddressIpv4,
-                broadcastAddressIpv6: this.#broadcastAddressIpv6,
-                listeningPort: this.#broadcastPort,
-            });
+            if (replacesIpv6) {
+                openedIpv6 = await openIpv6ListeningSocket(this.#lifetime, options);
+            }
         } catch (error) {
-            this.#isReplacementOwed = true;
+            this.#owesIpv4Replacement ||= replacesIpv4;
+            this.#owesIpv6Replacement ||= replacesIpv6;
             logger.info(
                 "Cannot replace the multicast listening sockets after an interface change, keeping the previous ones",
                 error,
             );
+            await closeListeningSockets([openedIpv4]);
+            return;
+        }
+        if (!replacesIpv4 && !replacesIpv6) {
             return;
         }
 
         const previous = this.#listening;
         const listening = {
-            ipv4: opened.ipv4 === undefined ? undefined : this.#select(opened.ipv4, previous.ipv4),
-            ipv6: this.#select(opened.ipv6, previous.ipv6),
+            ipv4: replacesIpv4 ? openedIpv4 && this.#select(openedIpv4, previous.ipv4) : previous.ipv4,
+            ipv6: openedIpv6 === undefined ? previous.ipv6 : this.#select(openedIpv6, previous.ipv6),
         };
         this.#listening = listening;
-        this.#isReplacementOwed = listening.ipv4 !== opened.ipv4 || listening.ipv6 !== opened.ipv6;
+        if (replacesIpv4) {
+            this.#owesIpv4Replacement = listening.ipv4 !== openedIpv4;
+        }
+        if (replacesIpv6) {
+            this.#owesIpv6Replacement = listening.ipv6 !== openedIpv6;
+        }
         logger.debug("Opened new multicast listening sockets after an interface change");
         await closeListeningSockets(
-            [previous.ipv4, previous.ipv6, opened.ipv4, opened.ipv6].filter(
+            [previous.ipv4, previous.ipv6, openedIpv4, openedIpv6].filter(
                 socket => socket !== listening.ipv4 && socket !== listening.ipv6,
             ),
         );
@@ -357,32 +387,37 @@ class ListeningSocket {
 }
 
 /**
- * Open the listening sockets and join the multicast groups on the current interfaces.  IPv4 is left out when it is
- * not configured or not available.  A socket that joined its group on no interface is returned with
- * {@link ListeningSocket.hasJoined} false.  Rejects without leaving a socket open when the IPv6 socket cannot be
- * opened; IPv6 is required.
+ * Open the listening sockets and join the multicast groups on the current interfaces.  Rejects without leaving a
+ * socket open when the IPv6 socket cannot be opened; IPv6 is required.
  */
-async function openListeningSockets(
-    lifetime: Lifetime,
-    { broadcastAddressIpv4, broadcastAddressIpv6, ...options }: ListeningOptions,
-): Promise<ListeningSockets> {
-    let ipv4: ListeningSocket | undefined;
-    if (broadcastAddressIpv4 !== undefined) {
-        try {
-            ipv4 = await openListeningSocket(lifetime, options, "udp4", broadcastAddressIpv4);
-        } catch (error) {
-            NoAddressAvailableError.accept(error);
-            logger.info(`IPv4 UDP channel not created because IPv4 is not available: ${asError(error).message}`);
-        }
-    }
+async function openListeningSockets(lifetime: Lifetime, options: ListeningOptions): Promise<ListeningSockets> {
+    const ipv4 = await openIpv4ListeningSocket(lifetime, options);
     try {
-        return { ipv4, ipv6: await openListeningSocket(lifetime, options, "udp6", broadcastAddressIpv6) };
+        return { ipv4, ipv6: await openIpv6ListeningSocket(lifetime, options) };
     } catch (error) {
         await closeListeningSockets([ipv4]);
         throw error;
     }
 }
 
+/** Resolves to undefined when IPv4 is not configured or not available. */
+async function openIpv4ListeningSocket(lifetime: Lifetime, options: ListeningOptions) {
+    if (options.broadcastAddressIpv4 === undefined) {
+        return undefined;
+    }
+    try {
+        return await openListeningSocket(lifetime, options, "udp4", options.broadcastAddressIpv4);
+    } catch (error) {
+        NoAddressAvailableError.accept(error);
+        logger.info(`IPv4 UDP channel not created because IPv4 is not available: ${asError(error).message}`);
+    }
+}
+
+function openIpv6ListeningSocket(lifetime: Lifetime, options: ListeningOptions) {
+    return openListeningSocket(lifetime, options, "udp6", options.broadcastAddressIpv6);
+}
+
+/** A socket that joined its group on no interface is returned with {@link ListeningSocket.hasJoined} false. */
 async function openListeningSocket(
     lifetime: Lifetime,
     { network, netInterface, listeningPort }: Pick<ListeningOptions, "network" | "netInterface" | "listeningPort">,
