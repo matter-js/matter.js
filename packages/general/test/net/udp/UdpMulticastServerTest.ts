@@ -11,6 +11,7 @@ import {
     LogLevel,
     MockNetwork,
     MulticastMembershipError,
+    Network,
     NetworkError,
     NetworkSimulator,
     NoAddressAvailableError,
@@ -440,6 +441,25 @@ describe("UdpMulticastServer", () => {
             expect(levels).deep.equals([LogLevel.INFO]);
         });
 
+        it("replaces on the next change after a failed replacement, also when the changed interfaces are gone", async () => {
+            await start();
+            network.failingCreate = { type: "udp6", error: new NetworkError("Unknown interface") };
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            network.failingCreate = undefined;
+            network.missingInterfaces = ["other0"];
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.openSockets.length).equals(2);
+            expect(network.sockets.slice(0, 2).map(({ isOpen }) => isOpen)).deep.equals([false, false]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.openSockets.length).equals(2);
+            expect(network.sockets.length).equals(5);
+        });
+
         it("listens on IPv4 while the interface has an IPv4 address", async () => {
             const noIpv4 = { type: "udp4", error: new NoAddressAvailableError("No IPv4 addresses") } as const;
             network.failingCreate = noIpv4;
@@ -459,6 +479,26 @@ describe("UdpMulticastServer", () => {
             expect(await receiveFromPeer()).deep.equals(["fe80::b"]);
         });
 
+        it("keeps the listening sockets when the changed interfaces are gone", async () => {
+            await start();
+            network.missingInterfaces = [NET_INTERFACE];
+
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([true, true]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+
+            network.missingInterfaces = [NET_INTERFACE, "other0"];
+            await network.interfacesChanged.emit([NET_INTERFACE, "other0"]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([true, true]);
+
+            network.missingInterfaces = ["eth9"];
+            await network.interfacesChanged.emit(["eth9", NET_INTERFACE]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([false, false, true, true]);
+        });
+
         it("keeps the listening socket of an address family whose new socket joins no interface", async () => {
             await start();
             network.failingJoin = "udp4";
@@ -471,6 +511,26 @@ describe("UdpMulticastServer", () => {
                 ["udp4", false],
                 ["udp6", true],
             ]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+
+            network.failingJoin = undefined;
+            network.missingInterfaces = ["other0"];
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([false, false, false, false, true, true]);
+        });
+
+        it("replaces a kept IPv6 listening socket on the next change", async () => {
+            await start();
+            network.failingJoin = "udp6";
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+            expect(network.openSockets.map(({ type }) => type)).deep.equals(["udp6", "udp4"]);
+
+            network.failingJoin = undefined;
+            network.missingInterfaces = ["other0"];
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([false, false, false, false, true, true]);
             expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
         });
 
@@ -552,6 +612,12 @@ class SocketTrackingNetwork extends MockNetwork {
 
     get openSockets() {
         return this.sockets.filter(({ isOpen }) => isOpen);
+    }
+
+    /** Reports the named interfaces as absent, as a platform does for an interface that is down or deleted. */
+    set missingInterfaces(names: string[]) {
+        const network: Network = this;
+        network.getIpMac = name => (names.includes(name) ? undefined : super.getIpMac(name));
     }
 
     override async createUdpSocket(options: UdpSocketOptions) {

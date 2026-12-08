@@ -43,6 +43,10 @@ interface ListeningSockets {
  * sockets that join the groups on the current interfaces, moves the message listeners to them and closes the previous
  * sockets.  When the new sockets cannot be opened, the previous ones stay in use until the next change.  The same
  * holds for the socket of one address family that joined its group on no interface.
+ *
+ * A change that only reports interfaces that are gone adds no interface to join, so the sockets stay.  They still
+ * receive on an interface whose link returns.  After a replacement that failed or kept a previous socket, the next
+ * change replaces in any case.
  */
 export class UdpMulticastServer {
     #lifetime: Lifetime;
@@ -54,6 +58,7 @@ export class UdpMulticastServer {
     #listening: ListeningSockets;
     readonly #messageListeners = new Array<MessageListener>();
     #replacing?: Promise<void>;
+    #isReplacementOwed = false;
     readonly #interfacesChangedObserver = (names: string[]) => this.#handleInterfacesChanged(names);
 
     static async create({
@@ -234,10 +239,13 @@ export class UdpMulticastServer {
 
     /** Logs and does not throw, so the other observers of {@link Network.interfacesChanged} still run. */
     async #handleInterfacesChanged(names: string[]) {
-        if (this.#lifetime.isClosing || (this.netInterface !== undefined && !names.includes(this.netInterface))) {
+        if (this.#lifetime.isClosing) {
             return;
         }
-        this.#replacing = this.#replaceListeningSockets();
+        const { netInterface } = this;
+        this.#replacing = this.#replaceListeningSockets(
+            netInterface === undefined ? names : names.filter(name => name === netInterface),
+        );
         try {
             await this.#replacing;
         } finally {
@@ -245,9 +253,12 @@ export class UdpMulticastServer {
         }
     }
 
-    async #replaceListeningSockets() {
+    async #replaceListeningSockets(changed: string[]) {
         let opened;
         try {
+            if (!this.#isReplacementOwed && !(await this.#isAnyPresent(changed))) {
+                return;
+            }
             opened = await openListeningSockets(this.#lifetime, {
                 network: this.network,
                 netInterface: this.netInterface,
@@ -256,8 +267,9 @@ export class UdpMulticastServer {
                 listeningPort: this.#broadcastPort,
             });
         } catch (error) {
+            this.#isReplacementOwed = true;
             logger.info(
-                "Cannot open the multicast listening sockets after an interface change, keeping the previous ones",
+                "Cannot replace the multicast listening sockets after an interface change, keeping the previous ones",
                 error,
             );
             return;
@@ -269,12 +281,22 @@ export class UdpMulticastServer {
             ipv6: this.#select(opened.ipv6, previous.ipv6),
         };
         this.#listening = listening;
+        this.#isReplacementOwed = listening.ipv4 !== opened.ipv4 || listening.ipv6 !== opened.ipv6;
         logger.debug("Opened new multicast listening sockets after an interface change");
         await closeListeningSockets(
             [previous.ipv4, previous.ipv6, opened.ipv4, opened.ipv6].filter(
                 socket => socket !== listening.ipv4 && socket !== listening.ipv6,
             ),
         );
+    }
+
+    async #isAnyPresent(netInterfaces: string[]) {
+        for (const netInterface of netInterfaces) {
+            if ((await this.network.getIpMac(netInterface)) !== undefined) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The socket of one address family to listen on from now on; {@link opened} receives the message listeners. */
