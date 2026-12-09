@@ -1306,6 +1306,123 @@ describe("BdxTest", () => {
                     },
                 });
             });
+
+            describe("ReceiveInit with a start offset, as an OTA requestor resuming a download", () => {
+                const data = crypto.randomBytes(3000);
+
+                /**
+                 * Downloads `blob` (default `data`) from a responder that allows only ReceiveInit, as the OTA
+                 * provider's scope does, with `startOffset` and `maxLength` (default none) set in the ReceiveInit.
+                 * `init` receives the ReceiveInit as the client built it, without the start offset.
+                 */
+                function resume(
+                    { startOffset, maxLength, blob = data }: { startOffset: number; maxLength?: number; blob?: Bytes },
+                    validate: Parameters<typeof bdxTransfer>[0]["validate"],
+                    observe?: {
+                        init?: (init: Message) => void;
+                        responder?: (session: BdxSession, context: ResponderContext) => void;
+                    },
+                ) {
+                    let fd: PersistedFileDesignator;
+                    return bdxTransfer({
+                        prepare: async (clientStorage, serverStorage, messenger) => {
+                            fd = new PersistedFileDesignator("data", clientStorage);
+                            writeBlob(serverStorage, "data", blob);
+                            return {
+                                bdxClient: BdxClient.asReceiver(messenger, {
+                                    fileDesignator: fd,
+                                    preferredDriverModes: [Flow.DriverMode.ReceiverDrive],
+                                }),
+                                expectedInitialMessageType: BdxMessageType.ReceiveInit,
+                                serverLimits: { allowedInitMessages: [BdxMessageType.ReceiveInit] },
+                            };
+                        },
+                        clientExchangeManipulator: message => {
+                            if (message.payloadHeader.messageType === BdxMessageType.ReceiveInit) {
+                                observe?.init?.({ ...message });
+                                const init = BdxReceiveInitMessage.decode(message.payload);
+                                init.startOffset = startOffset;
+                                init.maxLength = maxLength;
+                                message.payload = BdxReceiveInitMessage.encode(init);
+                            }
+                            return message;
+                        },
+                        observeResponder: (session, context) => observe?.responder?.(session, context),
+                        validate,
+                    });
+                }
+
+                it("sends the data from the start offset and reports the remaining length as total", async () => {
+                    const totals = new Set<number | undefined>();
+                    await resume(
+                        { startOffset: 1000 },
+                        async (clientStorage, _serverStorage, { clientError, serverExchangeData }) => {
+                            expect(clientError).equals(undefined);
+                            expect(serverExchangeData[0].type).equals(BdxMessageType.ReceiveAccept);
+                            expect(readBlob(clientStorage, "data")).deep.equals(Bytes.of(data).slice(1000));
+                            expect([...totals]).deep.equals([2000]);
+                        },
+                        {
+                            responder: session => session.progressInfo.on((_bytes, total) => void totals.add(total)),
+                        },
+                    );
+                });
+
+                it("sends the last byte for the highest start offset inside the blob", async () => {
+                    await resume({ startOffset: 2999 }, async (clientStorage, _serverStorage, { clientError }) => {
+                        expect(clientError).equals(undefined);
+                        expect(readBlob(clientStorage, "data")).deep.equals(Bytes.of(data).slice(2999));
+                    });
+                });
+
+                it("sends an empty blob for start offset 0", async () => {
+                    await resume(
+                        { startOffset: 0, blob: new Uint8Array() },
+                        async (clientStorage, _serverStorage, { clientError }) => {
+                            expect(clientError).equals(undefined);
+                            expect(readBlob(clientStorage, "data")).deep.equals(new Uint8Array());
+                        },
+                    );
+                });
+
+                it("rejects a start offset at the end of the blob with START_OFFSET_NOT_SUPPORTED also with a length", async () => {
+                    await resume(
+                        { startOffset: 3000, maxLength: 100 },
+                        async (_clientStorage, _serverStorage, { clientError }) => {
+                            expect(clientError).instanceOf(BdxStatusResponseError);
+                            expect(clientError.protocolStatusCode).equals(BdxStatusCode.StartOffsetNotSupported);
+                        },
+                    );
+                });
+
+                for (const startOffset of [3000, 3001]) {
+                    it(`rejects start offset ${startOffset} of a 3000 byte blob with START_OFFSET_NOT_SUPPORTED`, async () => {
+                        await resume({ startOffset }, async (clientStorage, _serverStorage, { clientError }) => {
+                            expect(clientError).instanceOf(BdxStatusResponseError);
+                            expect(clientError.protocolStatusCode).equals(BdxStatusCode.StartOffsetNotSupported);
+                            expect(clientStorage.blobDriver.has(clientStorage.baseContexts, "data")).equals(false);
+                        });
+                    });
+                }
+
+                it("accepts a ReceiveInit from offset 0 on a new exchange after it rejected the start offset", async () => {
+                    let original: Message | undefined;
+                    let responder: ResponderContext | undefined;
+                    await resume(
+                        { startOffset: 5000 },
+                        async (_clientStorage, _serverStorage, { clientError }) => {
+                            expect(clientError.protocolStatusCode).equals(BdxStatusCode.StartOffsetNotSupported);
+                            const answer = await responder?.repeatInit(original);
+                            expect(answer?.type).equals(BdxMessageType.ReceiveAccept);
+                        },
+                        {
+                            init: init => (original = init),
+                            responder: (_session, context) => (responder = context),
+                        },
+                    );
+                    expect(responder).not.equals(undefined);
+                });
+            });
         });
     });
 

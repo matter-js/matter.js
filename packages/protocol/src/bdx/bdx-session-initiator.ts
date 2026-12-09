@@ -85,9 +85,14 @@ export async function bdxSessionInitiator(messenger: BdxMessenger, config: BdxSe
 
         const { length } = acceptMessage;
 
-        // If we received an Init message with a maxLength and we are the sender, we need to check if the
-        // available blob size is enough to send the requested maxLength.
         const blobToRead = await config.fileDesignator.openBlob();
+
+        if (startOffset !== undefined && startOffset > 0 && startOffset >= blobToRead.size) {
+            throw new BdxError(
+                `Start offset ${startOffset} is not below the size ${blobToRead.size} of blob ${config.fileDesignator.text}`,
+                BdxStatusCode.StartOffsetNotSupported,
+            );
+        }
 
         if (length !== undefined) {
             const availableSize = blobToRead.size - (startOffset ?? 0);
