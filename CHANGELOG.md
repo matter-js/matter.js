@@ -90,6 +90,8 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A BDX responder keeps the length that a SendInit announces and holds the upload to it
     - Fix: A BDX initiator rejects an Accept that chooses more than one transfer mode, a mode it did not propose, or a larger block size than it proposed
     - Fix: A BDX message with a 64-bit length of 0 counts as having no definite length
+    - Fix: A BDX responder rejects a ReceiveInit whose start offset is at or past the end of the file with START_OFFSET_NOT_SUPPORTED instead of sending an empty file
+    - Fix: The progress of a BDX transfer that starts at an offset without a definite length counts the bytes from the offset to the end of the file as total
     - Fix: BDX answers a truncated BDX message with BAD_MESSAGE_CONTENTS and a BDX message of an unexpected type with UNEXPECTED_MESSAGE instead of ending the transfer without a status
     - Fix: `BtpSessionHandler.createAsCentral()` rejects a handshake response with window size 0 or a segment size below 6 bytes
     - Fix: The CASE responder uses the session parameters of a Sigma1 only once the Sigma1 matches a fabric or a resumption record, so the error report for a rejected Sigma1 uses the default MRP timing

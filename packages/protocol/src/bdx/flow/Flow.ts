@@ -28,7 +28,7 @@ export abstract class Flow {
         this.#messenger = messenger;
         this.#transferParameters = transferParameters;
         this.#bytesLeft = transferParameters.dataLength;
-        this.#dataLength = transferParameters.dataLength; // Could be undefined when unknown, will be updated with blob size when outbound flow
+        this.#dataLength = transferParameters.dataLength; // Could be undefined when unknown; an outbound flow sets it to the bytes it sends
     }
 
     protected set dataLength(value: number) {
