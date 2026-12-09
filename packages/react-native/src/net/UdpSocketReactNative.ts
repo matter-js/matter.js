@@ -7,6 +7,7 @@
 import dgram from "react-native-udp";
 
 import {
+    asError,
     Bytes,
     ChannelType,
     Diagnostic,
@@ -14,6 +15,7 @@ import {
     isIPv6,
     Logger,
     MAX_UDP_MESSAGE_SIZE,
+    MulticastMembershipError,
     NetworkError,
     NoAddressAvailableError,
     repackErrorAs,
@@ -118,33 +120,38 @@ export class UdpSocketReactNative implements UdpSocket {
             socketOptions.ipv6Only = true;
         }
         const socket = await createDgramSocket(listeningAddress, listeningPort, socketOptions);
-        if (Platform.OS !== "android") {
-            socket.setBroadcast(true);
-        }
-
         let netInterfaceZone: string | undefined;
-        if (netInterface !== undefined) {
-            netInterfaceZone = netInterface;
-            let multicastInterface: string | undefined;
-            if (type === "udp4") {
-                multicastInterface = await NetworkReactNative.getMulticastInterfaceIpv4(netInterface);
-                if (multicastInterface === undefined) {
-                    throw new NoAddressAvailableError(`No IPv4 addresses on interface "${netInterface}"`);
-                }
-            } else {
-                // announce ignoring the multicast interface, so selected by the OS
-                // originally was: `::%${netInterfaceZone}`
-                multicastInterface = "::";
+        try {
+            if (Platform.OS !== "android") {
+                socket.setBroadcast(true);
             }
-            logger.debug(
-                "Initialize multicast",
-                Diagnostic.dict({
-                    type: type,
-                    address: `${multicastInterface}:${listeningPort}`,
-                    interface: netInterface,
-                }),
-            );
-            socket.setMulticastInterface(multicastInterface);
+
+            if (netInterface !== undefined) {
+                netInterfaceZone = netInterface;
+                let multicastInterface: string | undefined;
+                if (type === "udp4") {
+                    multicastInterface = await NetworkReactNative.getMulticastInterfaceIpv4(netInterface);
+                    if (multicastInterface === undefined) {
+                        throw new NoAddressAvailableError(`No IPv4 addresses on interface "${netInterface}"`);
+                    }
+                } else {
+                    // announce ignoring the multicast interface, so selected by the OS
+                    // originally was: `::%${netInterfaceZone}`
+                    multicastInterface = "::";
+                }
+                logger.debug(
+                    "Initialize multicast",
+                    Diagnostic.dict({
+                        type: type,
+                        address: `${multicastInterface}:${listeningPort}`,
+                        interface: netInterface,
+                    }),
+                );
+                socket.setMulticastInterface(multicastInterface);
+            }
+        } catch (error) {
+            socket.close();
+            throw error;
         }
         return new UdpSocketReactNative(type, socket, netInterfaceZone);
     }
@@ -162,16 +169,23 @@ export class UdpSocketReactNative implements UdpSocket {
             this.#netInterface,
             this.#type === "udp4",
         );
+        const failures = new Array<string>();
         for (const multicastInterface of multicastInterfaces) {
             try {
                 this.#socket.addMembership(membershipAddress, multicastInterface);
             } catch (error) {
-                logger.warn(
-                    `Error adding membership for address ${membershipAddress}${
-                        multicastInterface ? ` with interface ${multicastInterface}` : ""
-                    }: ${error}`,
-                );
+                failures.push(`${multicastInterface ?? "default interface"}: ${asError(error).message}`);
             }
+        }
+        if (failures.length === multicastInterfaces.length) {
+            throw new MulticastMembershipError(
+                failures.length
+                    ? `Cannot join ${membershipAddress} on any interface (${failures.join(", ")})`
+                    : `No interface to join ${membershipAddress} on`,
+            );
+        }
+        for (const failure of failures) {
+            logger.info(`Cannot join ${membershipAddress} on interface ${failure}`);
         }
     }
 

@@ -10,11 +10,14 @@ import {
     Logger,
     LogLevel,
     MockNetwork,
+    MulticastMembershipError,
+    Network,
     NetworkError,
     NetworkSimulator,
     NoAddressAvailableError,
     UdpMulticastServer,
     UdpSocketOptions,
+    UdpSocketType,
 } from "#index.js";
 
 const BROADCAST_PORT = 5540;
@@ -351,6 +354,278 @@ describe("UdpMulticastServer", () => {
         });
     });
 
+    describe("interface change", () => {
+        const MESSAGE = new Uint8Array([1, 2, 3]);
+        let simulator: NetworkSimulator;
+        let network: SocketTrackingNetwork;
+        let server: UdpMulticastServer | undefined;
+        let received: string[];
+
+        beforeEach(() => {
+            simulator = new NetworkSimulator();
+            network = new SocketTrackingNetwork(simulator, "00:11:22:33:44:0a", ["192.168.1.12", "fe80::a"]);
+            received = new Array<string>();
+        });
+
+        afterEach(async () => {
+            delete Logger.destinations.capture;
+            await server?.close();
+            server = undefined;
+            await network.close();
+        });
+
+        async function start(netInterface?: string) {
+            server = await UdpMulticastServer.create({
+                network,
+                listeningPort: BROADCAST_PORT,
+                broadcastAddressIpv4: BROADCAST_IPV4,
+                broadcastAddressIpv6: BROADCAST_IPV6,
+                netInterface,
+            });
+            server.onMessage((_message, peerAddress) => received.push(peerAddress));
+            return server;
+        }
+
+        /** Sends one datagram to each multicast group from another host and returns the peers the server heard. */
+        async function receiveFromPeer() {
+            const peer = new MockNetwork(simulator, "00:11:22:33:44:0b", ["192.168.1.13", "fe80::b"]);
+            try {
+                for (const [type, group, source] of [
+                    ["udp4", BROADCAST_IPV4, "192.168.1.13"],
+                    ["udp6", BROADCAST_IPV6, "fe80::b"],
+                ] as const) {
+                    peer.defaultRoute = source;
+                    const socket = await peer.createUdpSocket({ type, listeningPort: BROADCAST_PORT });
+                    await socket.send(group, BROADCAST_PORT, MESSAGE);
+                    await socket.close();
+                }
+            } finally {
+                await peer.close();
+            }
+            return received.splice(0);
+        }
+
+        it("opens new listening sockets and closes the previous ones", async () => {
+            await start();
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([false, false, true, true]);
+            expect(network.sockets.slice(2).map(({ memberships }) => memberships)).deep.equals([
+                [BROADCAST_IPV4],
+                [BROADCAST_IPV6],
+            ]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+        });
+
+        it("follows only the configured interface", async () => {
+            await start(NET_INTERFACE);
+
+            await network.interfacesChanged.emit(["other0"]);
+            expect(network.sockets.length).equals(2);
+
+            await network.interfacesChanged.emit(["other0", NET_INTERFACE]);
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([false, false, true, true]);
+        });
+
+        it("keeps the previous listening sockets when the new ones cannot be opened", async () => {
+            await start();
+            const levels = captureLogLevels();
+            network.failingCreate = { type: "udp6", error: new NetworkError("Unknown interface") };
+
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([true, true, false]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+            expect(levels).deep.equals([LogLevel.INFO]);
+        });
+
+        it("replaces on the next change after a failed replacement, also when the changed interfaces are gone", async () => {
+            await start(NET_INTERFACE);
+            network.failingCreate = { type: "udp6", error: new NetworkError("Unknown interface") };
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            network.failingCreate = undefined;
+            network.missingInterfaces = ["other0"];
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.openSockets.length).equals(2);
+            expect(network.sockets.slice(0, 2).map(({ isOpen }) => isOpen)).deep.equals([false, false]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.openSockets.length).equals(2);
+            expect(network.sockets.length).equals(5);
+        });
+
+        it("listens on IPv4 while the interface has an IPv4 address", async () => {
+            const noIpv4 = { type: "udp4", error: new NoAddressAvailableError("No IPv4 addresses") } as const;
+            network.failingCreate = noIpv4;
+            const server = await start(NET_INTERFACE);
+            expect(server.supportsIpv4).equals(false);
+            expect(await receiveFromPeer()).deep.equals(["fe80::b"]);
+
+            network.failingCreate = undefined;
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+            expect(server.supportsIpv4).equals(true);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+
+            network.failingCreate = noIpv4;
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+            expect(server.supportsIpv4).equals(false);
+            expect(network.openSockets.map(({ type }) => type)).deep.equals(["udp6"]);
+            expect(await receiveFromPeer()).deep.equals(["fe80::b"]);
+        });
+
+        it("replaces only the IPv4 listening socket, which follows the route, when the changed interfaces are gone", async () => {
+            await start();
+            network.missingInterfaces = ["other0"];
+
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.sockets.map(({ type, isOpen }) => [type, isOpen])).deep.equals([
+                ["udp4", false],
+                ["udp6", true],
+                ["udp4", true],
+            ]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+        });
+
+        it("keeps the listening sockets of a configured interface when the changed interfaces are gone", async () => {
+            await start(NET_INTERFACE);
+            network.missingInterfaces = [NET_INTERFACE];
+
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([true, true]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+
+            network.missingInterfaces = [NET_INTERFACE, "other0"];
+            await network.interfacesChanged.emit([NET_INTERFACE, "other0"]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([true, true]);
+
+            network.missingInterfaces = ["eth9"];
+            await network.interfacesChanged.emit(["eth9", NET_INTERFACE]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([false, false, true, true]);
+        });
+
+        it("keeps the listening socket of an address family whose new socket joins no interface", async () => {
+            await start();
+            network.failingJoin = "udp4";
+
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            expect(network.sockets.map(({ type, isOpen }) => [type, isOpen])).deep.equals([
+                ["udp4", true],
+                ["udp6", false],
+                ["udp4", false],
+                ["udp6", true],
+            ]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+
+            network.failingJoin = undefined;
+            network.missingInterfaces = ["other0"];
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.sockets.map(({ type, isOpen }) => [type, isOpen])).deep.equals([
+                ["udp4", false],
+                ["udp6", false],
+                ["udp4", false],
+                ["udp6", true],
+                ["udp4", true],
+            ]);
+        });
+
+        it("replaces on the next change after the interface lookup failed", async () => {
+            await start(NET_INTERFACE);
+            network.failingLookup = true;
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+            expect(network.sockets.length).equals(2);
+
+            network.failingLookup = false;
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([false, false, true, true]);
+        });
+
+        it("replaces a kept IPv4 listening socket of a configured interface on the next change", async () => {
+            await start(NET_INTERFACE);
+            network.failingJoin = "udp4";
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            network.failingJoin = undefined;
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.openSockets.map(({ type }) => type)).deep.equals(["udp6", "udp4"]);
+            expect(network.sockets.length).equals(5);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+        });
+
+        it("replaces a kept IPv6 listening socket on the next change", async () => {
+            await start();
+            network.failingJoin = "udp6";
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+            expect(network.openSockets.map(({ type }) => type)).deep.equals(["udp6", "udp4"]);
+
+            network.failingJoin = undefined;
+            network.missingInterfaces = ["other0"];
+            await network.interfacesChanged.emit(["other0"]);
+
+            expect(network.sockets.map(({ isOpen }) => isOpen)).deep.equals([false, false, false, false, true, true]);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+        });
+
+        it("starts with a socket that joins no interface and replaces it on the next change", async () => {
+            network.failingJoin = "udp4";
+            await start();
+            expect(await receiveFromPeer()).deep.equals(["fe80::b"]);
+
+            network.failingJoin = undefined;
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            expect(network.openSockets.length).equals(2);
+            expect(await receiveFromPeer()).deep.equals(["192.168.1.13", "fe80::b"]);
+        });
+
+        it("closes the new listening sockets when the server closes while they open", async () => {
+            const server = await start();
+            let openSockets = () => {};
+            network.createGate = new Promise<void>(resolve => (openSockets = resolve));
+
+            const changed = network.interfacesChanged.emit([NET_INTERFACE]);
+            const closing = server.close();
+            openSockets();
+            await closing;
+
+            expect(network.sockets.length).equals(4);
+            expect(network.openSockets).deep.equals([]);
+            await changed;
+        });
+
+        it("opens no sockets for a change reported while the server closed", async () => {
+            let server: UdpMulticastServer | undefined;
+            network.interfacesChanged.on(() => server?.close());
+            server = await start();
+
+            await network.interfacesChanged.emit([NET_INTERFACE]);
+
+            expect(network.sockets.length).equals(2);
+        });
+
+        it("stops following the interfaces when closed", async () => {
+            const server = await start();
+            expect(network.interfacesChanged.isObserved).equals(true);
+
+            await server.close();
+
+            expect(network.interfacesChanged.isObserved).equals(false);
+        });
+    });
+
     it("closes the IPv4 socket when the IPv6 socket cannot be created", async () => {
         await expectFailedStartToCloseSockets("create", "00:11:22:33:44:04", ["192.168.1.5", "fe80::4"]);
     });
@@ -371,6 +646,56 @@ function captureLogLevels() {
         },
     });
     return levels;
+}
+
+/** A network that records each socket it creates, and can fail or delay the creation. */
+class SocketTrackingNetwork extends MockNetwork {
+    readonly sockets = new Array<{ type: UdpSocketType; isOpen: boolean; memberships: string[] }>();
+    failingCreate?: { type: UdpSocketType; error: Error };
+    failingJoin?: UdpSocketType;
+    failingLookup = false;
+    createGate?: Promise<void>;
+
+    get openSockets() {
+        return this.sockets.filter(({ isOpen }) => isOpen);
+    }
+
+    /** Reports the named interfaces as absent, as a platform does for an interface that is down or deleted. */
+    set missingInterfaces(names: string[]) {
+        const network: Network = this;
+        network.getIpMac = name => (names.includes(name) ? undefined : super.getIpMac(name));
+    }
+
+    override getIpMac(name: string) {
+        if (this.failingLookup) {
+            throw new NetworkError("Interface lookup failed");
+        }
+        return super.getIpMac(name);
+    }
+
+    override async createUdpSocket(options: UdpSocketOptions) {
+        if (this.failingCreate?.type === options.type) {
+            throw this.failingCreate.error;
+        }
+        await this.createGate;
+        const socket = await super.createUdpSocket(options);
+        const state = { type: options.type, isOpen: true, memberships: new Array<string>() };
+        this.sockets.push(state);
+        const close = socket.close.bind(socket);
+        socket.close = async () => {
+            state.isOpen = false;
+            await close();
+        };
+        const addMembership = socket.addMembership.bind(socket);
+        socket.addMembership = address => {
+            if (this.failingJoin === options.type) {
+                throw new MulticastMembershipError(`Cannot join ${address} on any interface`);
+            }
+            state.memberships.push(address);
+            return addMembership(address);
+        };
+        return socket;
+    }
 }
 
 /** A network that counts the sockets left open. */

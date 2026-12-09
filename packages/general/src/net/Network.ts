@@ -65,6 +65,9 @@ export class AddressUnreachableError extends NetworkError {}
 
 export class NetworkUnreachableError extends NetworkError {}
 
+/** Thrown when a socket could not join a multicast group on any interface. */
+export class MulticastMembershipError extends NetworkError {}
+
 export function tcpErrorFrom(error: Error): NetworkError {
     const code = (error as { code?: string }).code;
     switch (code) {
@@ -134,14 +137,21 @@ export type NetworkInterfaceDetails = {
     mac: string;
     ipV4: string[];
     ipV6: string[];
+
+    /**
+     * The index the operating system gave the interface, when the platform reports one.  Linux gives an interface
+     * that is removed and added again a new index, also when its name, MAC and addresses stay the same.
+     */
+    index?: number;
 };
 
 export type NetworkInterfaceDetailed = NetworkInterface & NetworkInterfaceDetails;
 
 export abstract class Network {
     /**
-     * Emits the sorted names of the interfaces that were added, removed, or whose MAC or address set changed since
-     * the previous check.  The order of addresses and duplicates do not count as a change.
+     * Emits the sorted names of the interfaces that were added, removed, or whose MAC, address set or
+     * {@link NetworkInterfaceDetails.index} changed since the previous check.  The order of addresses and duplicates
+     * do not count as a change.
      *
      * While at least one observant observer is registered, the interfaces are checked every
      * {@link INTERFACE_CHECK_INTERVAL}; the first check after observation starts only records the current state.
@@ -248,7 +258,7 @@ function logCheckFailure(error: unknown) {
     logger.debug("Cannot check the network interfaces", error);
 }
 
-function describeDetails({ mac, ipV4, ipV6 }: NetworkInterfaceDetails) {
+function describeDetails({ mac, ipV4, ipV6, index }: NetworkInterfaceDetails) {
     const sorted = (addresses: string[]) => [...new Set(addresses)].sort().join(",");
-    return `${mac}|${sorted(ipV4)}|${sorted(ipV6)}`;
+    return `${mac}|${sorted(ipV4)}|${sorted(ipV6)}|${index ?? ""}`;
 }
