@@ -68,6 +68,17 @@ const MAX_SATURATION_VALUE = 0xfe;
 const MIN_CURRENT_LEVEL = 0x01;
 const MAX_CURRENT_LEVEL = 0xfe;
 
+type ColorProperty = Transitions.PropertyOf<ColorControlBaseServer>;
+
+const HUE_SATURATION_PROPERTIES: readonly ColorProperty[] = ["currentHue", "enhancedCurrentHue", "currentSaturation"];
+
+const COLOR_PROPERTIES: readonly ColorProperty[] = [
+    ...HUE_SATURATION_PROPERTIES,
+    "currentX",
+    "currentY",
+    "colorTemperatureMireds",
+];
+
 /** The duration of a transition time that a command gives in 1/10 s. */
 function transitionTimeOf(tenthsOfSecond: number) {
     return Millis(tenthsOfSecond * 100);
@@ -75,6 +86,27 @@ function transitionTimeOf(tenthsOfSecond: number) {
 
 function changePerS(distance: number, transitionTime: Duration) {
     return distance / Seconds.fractionalOf(transitionTime);
+}
+
+type LinearColorProperty = "currentSaturation" | "currentX" | "currentY" | "colorTemperatureMireds";
+
+/** The range of a color property; a physical color temperature bound of 0 means the bound is not known. */
+function rangeOf(
+    name: LinearColorProperty,
+    state: { colorTempPhysicalMinMireds: number; colorTempPhysicalMaxMireds: number },
+): [min: number, max: number] {
+    switch (name) {
+        case "currentSaturation":
+            return [MIN_SATURATION_VALUE, MAX_SATURATION_VALUE];
+        case "currentX":
+        case "currentY":
+            return [MIN_CIE_XY_VALUE, MAX_CIE_XY_VALUE];
+        case "colorTemperatureMireds":
+            return [
+                state.colorTempPhysicalMinMireds === 0 ? MIN_TEMPERATURE_VALUE : state.colorTempPhysicalMinMireds,
+                state.colorTempPhysicalMaxMireds === 0 ? MAX_TEMPERATURE_VALUE : state.colorTempPhysicalMaxMireds,
+            ];
+    }
 }
 
 /**
@@ -119,7 +151,9 @@ function changePerS(distance: number, transitionTime: Duration) {
  *   rate/second
  * * {@link ColorControlBaseServer.stepColorTemperatureLogic} Logic to move the color temperature one defined step in a
  *   defined time
- * * {@link ColorControlBaseServer.stopHueAndSaturationMovement} Logic to stop any hue and saturation movements
+ * * {@link ColorControlBaseServer.stopHueAndSaturationMovement} Logic to stop any hue and saturation movements; not
+ *   called while a color loop moves the enhanced hue
+ * * {@link ColorControlBaseServer.stopColorTemperatureMovement} Logic to stop any color temperature movement
  * * {@link ColorControlBaseServer.stopAllColorMovement} Logic to stop any color movements
  * * {@link ColorControlBaseServer.startColorLoopLogic} Logic to start the color loop (looping enhanced hue endlessly)
  * * {@link ColorControlBaseServer.stopColorLoopLogic} Logic to stop the color loop
@@ -423,7 +457,7 @@ export class ColorControlBaseServer extends ColorControlBase {
         if (!this.#optionsAllowExecution(optionsMask, optionsOverride)) {
             return;
         }
-        return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentHueAndCurrentSaturation), () =>
+        return MaybePromise.then(this.#setHueColorMode(false), () =>
             this.moveToHueLogic(hue, direction, transitionTimeOf(transitionTime)),
         );
     }
@@ -463,32 +497,28 @@ export class ColorControlBaseServer extends ColorControlBase {
      * Default implementation notes:
      * After the options checks it uses the {@link moveHueLogic} method to set the hue.
      * If you want to implement own logic just override {@link moveHueLogic} with is also used for {@link enhancedMoveHue}.
-     * If a currently running movement should be stopped {@link stopHueAndSaturationMovement} is used which can also be
-     * overridden.
-     * The logic is implemented as follows: Depending on the provided rate the server will move as fast as possible, but
-     * increase only one rate directly if the managed transition is not used. Else the step logic is applied and the
-     * level is increased or decreased by the step size every second.
+     * MoveMode Stop uses {@link stopHueAndSaturationMovement}, which can also be overridden, or {@link stopMoveStepLogic}
+     * while a color loop moves the enhanced hue, and leaves the color mode as it is.
+     * With managed transitions the hue moves by the rate until a Stop. A continuous hue movement has no end value, so
+     * without managed transitions the hue is left to the application, which implements the movement by overriding
+     * {@link moveHueLogic}.
      */
     override moveHue({ optionsMask, optionsOverride, moveMode, rate }: ColorControl.MoveHueRequest) {
         this.#assertRate(moveMode, rate);
         if (!this.#optionsAllowExecution(optionsMask, optionsOverride)) {
             return;
         }
-        return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentHueAndCurrentSaturation), () => {
-            if (moveMode === ColorControl.MoveMode.Stop) {
-                return this.stopHueAndSaturationMovement();
-            }
-
-            return this.moveHueLogic(moveMode, rate);
-        });
+        if (moveMode === ColorControl.MoveMode.Stop) {
+            return this.#stopHueAndSaturation();
+        }
+        return MaybePromise.then(this.#setHueColorMode(false), () => this.moveHueLogic(moveMode, rate));
     }
 
     /**
-     * Default implementation of the moveHue logic. The method handled hue and enhanced-Hue changes depending on the
+     * Default implementation of the moveHue logic. The method handles hue and enhanced hue changes depending on the
      * last parameter.
-     * If the managed transition time handling is disabled the method directly increases the hue value by one rate step.
-     * So without managed transition not too much happens.
-     * Otherwise, the method initiates a transition with the given rate.
+     * With managed transitions the method starts a transition with the given rate that wraps around the hue circle
+     * until it is stopped. Without managed transitions it changes nothing, as the movement has no end value to set.
      *
      * @param moveMode Move Mode to move the hue up or down (Stop should not be provided in here because already handled)
      * @param rate The rate to move the hue up or down. 0 should never be provided her because handled here.
@@ -507,14 +537,42 @@ export class ColorControlBaseServer extends ColorControlBase {
 
     /**
      * Default implementation notes:
-     * This method is called to stop any hue, enhanced hue and/or saturation movements potentially in progress. Override
-     * this method with hardware specific logic to implement this functionality.
+     * This method is called to stop any hue, enhanced hue and/or saturation movements potentially in progress, by
+     * MoveHue, MoveSaturation and EnhancedMoveHue with MoveMode Stop and through {@link stopAllColorMovement}. It is not
+     * called while a color loop moves the enhanced hue ({@link colorLoopMovesHue}); a Stop command then uses
+     * {@link stopMoveStepLogic}. Override this method with hardware specific logic to implement this functionality.
      * @protected
      */
     protected stopHueAndSaturationMovement(): MaybePromise {
         this.internal.transitions?.stop("currentHue");
         this.internal.transitions?.stop("enhancedCurrentHue");
         this.internal.transitions?.stop("currentSaturation");
+    }
+
+    /**
+     * Default implementation notes:
+     * This method is called to stop a color temperature movement potentially in progress, by MoveColorTemperature with
+     * MoveMode Stop. Override this method with hardware specific logic to implement this functionality.
+     * @protected
+     */
+    protected stopColorTemperatureMovement(): MaybePromise {
+        this.internal.transitions?.stop("colorTemperatureMireds");
+    }
+
+    /**
+     * Stop the hue and saturation movements of a command with MoveMode Stop. A color loop that moves the enhanced hue
+     * keeps moving, because only ColorLoopSet stops a color loop.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 3.2.8.1
+     */
+    #stopHueAndSaturation() {
+        const stopped = this.colorLoopMovesHue ? this.stopMoveStepLogic() : this.stopHueAndSaturationMovement();
+        return MaybePromise.then(stopped, () =>
+            this.#endTransitionsOfMode(
+                ColorControl.ColorMode.CurrentHueAndCurrentSaturation,
+                HUE_SATURATION_PROPERTIES,
+            ),
+        );
     }
 
     #assertStepSize(stepSize: number, errorContext: string) {
@@ -542,7 +600,7 @@ export class ColorControlBaseServer extends ColorControlBase {
         if (!this.#optionsAllowExecution(optionsMask, optionsOverride)) {
             return;
         }
-        return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentHueAndCurrentSaturation), () =>
+        return MaybePromise.then(this.#setHueColorMode(false), () =>
             this.stepHueLogic(stepMode, stepSize, transitionTimeOf(transitionTime)),
         );
     }
@@ -616,51 +674,47 @@ export class ColorControlBaseServer extends ColorControlBase {
      * @protected
      */
     protected moveToSaturationLogic(targetSaturation: number, transitionTime: Duration): MaybePromise {
-        const effectiveRate = changePerS(targetSaturation - this.state.currentSaturation, transitionTime);
-        return this.#startTransition({
-            name: "currentSaturation",
-            owner: this,
-            changePerS: effectiveRate,
-            targetValue: targetSaturation,
-        });
+        return this.#transitionTo("currentSaturation", targetSaturation, transitionTime);
     }
 
     /**
      * Default implementation notes:
-     * After the options checks it uses the {@link moveSaturationLogic} method to set the hue.
+     * After the options checks it uses the {@link moveSaturationLogic} method to set the saturation.
      * If you want to implement own logic just override {@link moveSaturationLogic}.
-     * The logic is implemented as follows: When no transition time is provided, the server will move as fast as
-     * possible, so we set to min/max directly. Else the step logic is applied and the saturation is increased or
-     * decreased by the step size every transition time interval.
+     * MoveMode Stop uses {@link stopHueAndSaturationMovement}, or {@link stopMoveStepLogic} while a color loop moves the
+     * enhanced hue, and leaves the color mode as it is.
+     * The saturation moves by the rate to its minimum or maximum. Without managed transitions it is set to that bound
+     * at once.
      */
     override moveSaturation({ optionsMask, optionsOverride, moveMode, rate }: ColorControl.MoveSaturationRequest) {
         this.#assertRate(moveMode, rate);
         if (!this.#optionsAllowExecution(optionsMask, optionsOverride)) {
             return;
         }
-        return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentHueAndCurrentSaturation), () => {
-            if (moveMode === ColorControl.MoveMode.Stop) {
-                return this.stopHueAndSaturationMovement();
-            }
-
-            return this.moveSaturationLogic(moveMode, rate);
-        });
+        if (moveMode === ColorControl.MoveMode.Stop) {
+            return this.#stopHueAndSaturation();
+        }
+        return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentHueAndCurrentSaturation), () =>
+            this.moveSaturationLogic(moveMode, rate),
+        );
     }
 
     /**
      * Default implementation of the moveSaturation logic.
-     * If the managed transition time handling is disabled the method directly sets the new saturation value.
-     * Otherwise the method initiates a transition with the given rate.
+     * The method moves the saturation by the rate to its minimum or maximum. If the managed transition time handling is
+     * disabled the method sets the saturation to that bound at once.
      *
      * @param moveMode Move Mode to move the saturation up or down
      * @param rate The rate to move the saturation up or down
      * @protected
      */
     protected moveSaturationLogic(moveMode: ColorControl.MoveMode, rate: number): MaybePromise {
+        const up = moveMode === ColorControl.MoveMode.Up;
         return this.#startTransition({
             name: "currentSaturation",
             owner: this,
-            changePerS: rate * (moveMode === ColorControl.MoveMode.Up ? 1 : -1),
+            changePerS: up ? rate : -rate,
+            targetValue: up ? MAX_SATURATION_VALUE : MIN_SATURATION_VALUE,
         });
     }
 
@@ -706,14 +760,11 @@ export class ColorControlBaseServer extends ColorControlBase {
     ): MaybePromise {
         const direction = stepMode === ColorControl.StepMode.Up ? 1 : -1;
 
-        const effectiveRate = changePerS(stepSize * direction, transitionTime);
-
-        return this.#startTransition({
-            name: "currentSaturation",
-            owner: this,
-            changePerS: effectiveRate,
-            targetValue: this.state.currentSaturation + stepSize * direction,
-        });
+        return this.#transitionTo(
+            "currentSaturation",
+            this.state.currentSaturation + stepSize * direction,
+            transitionTime,
+        );
     }
 
     /**
@@ -736,7 +787,7 @@ export class ColorControlBaseServer extends ColorControlBase {
             return;
         }
         this.#invalidateScenes();
-        return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentHueAndCurrentSaturation), () =>
+        return MaybePromise.then(this.#setHueColorMode(false), () =>
             this.moveToHueAndSaturationLogic(hue, saturation, transitionTimeOf(transitionTime)),
         );
     }
@@ -801,20 +852,8 @@ export class ColorControlBaseServer extends ColorControlBase {
      * @protected
      */
     protected moveToColorLogic(targetX: number, targetY: number, transitionTime: Duration): MaybePromise {
-        return MaybePromise.then(
-            this.#startTransition({
-                name: "currentX",
-                owner: this,
-                changePerS: changePerS(targetX - this.state.currentX, transitionTime),
-                targetValue: targetX,
-            }),
-            () =>
-                this.#startTransition({
-                    name: "currentY",
-                    owner: this,
-                    changePerS: changePerS(targetY - this.state.currentY, transitionTime),
-                    targetValue: targetY,
-                }),
+        return MaybePromise.then(this.#transitionTo("currentX", targetX, transitionTime), () =>
+            this.#transitionTo("currentY", targetY, transitionTime),
         );
     }
 
@@ -822,9 +861,9 @@ export class ColorControlBaseServer extends ColorControlBase {
      * Default implementation notes:
      * After the options checks it uses the {@link moveColorLogic} method to set the x and y value.
      * If you want to implement own logic just override {@link moveColorLogic}.
-     * The logic is implemented as follows: When no transition time is provided, the server will move as fast as
-     * possible, so we set the target values directly. Else the step logic is applied and the x and y is
-     * increased or decreased by the step size every transition time interval.
+     * Both rates 0 stop the movement like StopMoveStep, through {@link stopMoveStepLogic}.
+     * Each of x and y with a rate other than 0 moves by its rate to its minimum or maximum. Without managed transitions
+     * it is set to that bound at once.
      */
     override moveColor({ optionsOverride, optionsMask, rateX, rateY }: ColorControl.MoveColorRequest): MaybePromise {
         if (!this.#optionsAllowExecution(optionsMask, optionsOverride)) {
@@ -832,7 +871,7 @@ export class ColorControlBaseServer extends ColorControlBase {
         }
 
         if (rateX === 0 && rateY === 0) {
-            return MaybePromise.then(this.stopAllColorMovement(), () => this.#endTransitions());
+            return this.#stopMoveStep();
         }
 
         return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.CurrentXAndCurrentY), () =>
@@ -843,7 +882,8 @@ export class ColorControlBaseServer extends ColorControlBase {
     /**
      * Default implementation notes:
      * This method is called to stop any color movements potentially in progress, including any x/y, hue, saturation and
-     * color temperature transitions. Override this method with hardware specific logic to implement this functionality.
+     * color temperature transitions. A color mode switch and a scene recall use it, after a color loop stopped moving
+     * the enhanced hue. Override this method with hardware specific logic to implement this functionality.
      * @protected
      */
     protected stopAllColorMovement(): MaybePromise {
@@ -855,8 +895,8 @@ export class ColorControlBaseServer extends ColorControlBase {
 
     /**
      * Default implementation of the moveColor logic.
-     * If the managed transition time handling is disabled the method directly sets the new x and y values.
-     * Otherwise, the method initiates a transition with the given rate.
+     * The method moves x and y by their rates to their minimum or maximum. If the managed transition time handling is
+     * disabled the method sets them to those bounds at once.
      *
      * @param rateX The rate to move the x value up or down (positive values mean up, negative down)
      * @param rateY The rate to move the y value up or down (positive values mean up, negative down)
@@ -870,6 +910,7 @@ export class ColorControlBaseServer extends ColorControlBase {
                         name: "currentX",
                         owner: this,
                         changePerS: rateX,
+                        targetValue: rateX > 0 ? MAX_CIE_XY_VALUE : MIN_CIE_XY_VALUE,
                     });
                 }
             },
@@ -879,6 +920,7 @@ export class ColorControlBaseServer extends ColorControlBase {
                         name: "currentY",
                         owner: this,
                         changePerS: rateY,
+                        targetValue: rateY > 0 ? MAX_CIE_XY_VALUE : MIN_CIE_XY_VALUE,
                     });
                 }
             },
@@ -925,22 +967,12 @@ export class ColorControlBaseServer extends ColorControlBase {
         return MaybePromise.then(
             () => {
                 if (stepX !== 0) {
-                    return this.#startTransition({
-                        name: "currentX",
-                        owner: this,
-                        changePerS: changePerS(stepX, transitionTime),
-                        targetValue: this.state.currentX + stepX,
-                    });
+                    return this.#transitionTo("currentX", this.state.currentX + stepX, transitionTime);
                 }
             },
             () => {
                 if (stepY !== 0) {
-                    return this.#startTransition({
-                        name: "currentY",
-                        owner: this,
-                        changePerS: changePerS(stepY, transitionTime),
-                        targetValue: this.state.currentY + stepY,
-                    });
+                    return this.#transitionTo("currentY", this.state.currentY + stepY, transitionTime);
                 }
             },
         );
@@ -978,12 +1010,7 @@ export class ColorControlBaseServer extends ColorControlBase {
      * @protected
      */
     protected moveToColorTemperatureLogic(targetMireds: number, transitionTime: Duration): MaybePromise {
-        return this.#startTransition({
-            name: "colorTemperatureMireds",
-            owner: this,
-            changePerS: changePerS(targetMireds - this.state.colorTemperatureMireds, transitionTime),
-            targetValue: targetMireds,
-        });
+        return this.#transitionTo("colorTemperatureMireds", targetMireds, transitionTime);
     }
 
     /**
@@ -1005,9 +1032,8 @@ export class ColorControlBaseServer extends ColorControlBase {
         if (!this.#optionsAllowExecution(optionsMask, optionsOverride)) {
             return;
         }
-        return MaybePromise.then(
-            this.setEnhancedColorMode(ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation),
-            () => this.moveToHueLogic(enhancedHue, direction, transitionTimeOf(transitionTime), true),
+        return MaybePromise.then(this.#setHueColorMode(true), () =>
+            this.moveToHueLogic(enhancedHue, direction, transitionTimeOf(transitionTime), true),
         );
     }
 
@@ -1016,6 +1042,8 @@ export class ColorControlBaseServer extends ColorControlBase {
      * After the options checks it uses the {@link moveHueLogic} method to set the enhanced hue.
      * If you want to implement own logic just override {@link moveHueLogic} which is used together with
      * {@link moveHue}.
+     * MoveMode Stop uses {@link stopHueAndSaturationMovement}, or {@link stopMoveStepLogic} while a color loop moves the
+     * enhanced hue, and leaves the color mode as it is.
      * The logic is implemented as follows: Depending on the provided rate the server will move as fast as possible, but
      * increase only one rate directly if the managed transition is not used. Else the step logic is applied and the
      * level is increased or decreased by the step size every second.
@@ -1025,16 +1053,10 @@ export class ColorControlBaseServer extends ColorControlBase {
         if (!this.#optionsAllowExecution(optionsMask, optionsOverride)) {
             return;
         }
-        return MaybePromise.then(
-            this.setEnhancedColorMode(ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation),
-            () => {
-                if (moveMode === ColorControl.MoveMode.Stop) {
-                    return this.stopHueAndSaturationMovement();
-                }
-
-                return this.moveHueLogic(moveMode, rate, true);
-            },
-        );
+        if (moveMode === ColorControl.MoveMode.Stop) {
+            return this.#stopHueAndSaturation();
+        }
+        return MaybePromise.then(this.#setHueColorMode(true), () => this.moveHueLogic(moveMode, rate, true));
     }
 
     /**
@@ -1057,9 +1079,8 @@ export class ColorControlBaseServer extends ColorControlBase {
         if (!this.#optionsAllowExecution(optionsMask, optionsOverride)) {
             return;
         }
-        return MaybePromise.then(
-            this.setEnhancedColorMode(ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation),
-            () => this.stepHueLogic(stepMode, stepSize, transitionTimeOf(transitionTime), true),
+        return MaybePromise.then(this.#setHueColorMode(true), () =>
+            this.stepHueLogic(stepMode, stepSize, transitionTimeOf(transitionTime), true),
         );
     }
 
@@ -1083,9 +1104,8 @@ export class ColorControlBaseServer extends ColorControlBase {
             return;
         }
         this.#invalidateScenes();
-        return MaybePromise.then(
-            this.setEnhancedColorMode(ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation),
-            () => this.moveToEnhancedHueAndSaturationLogic(enhancedHue, saturation, transitionTimeOf(transitionTime)),
+        return MaybePromise.then(this.#setHueColorMode(true), () =>
+            this.moveToEnhancedHueAndSaturationLogic(enhancedHue, saturation, transitionTimeOf(transitionTime)),
         );
     }
 
@@ -1161,27 +1181,87 @@ export class ColorControlBaseServer extends ColorControlBase {
                         this.state.colorLoopStoredEnhancedHue = this.state.enhancedCurrentHue;
                         this.state.colorLoopActive = ColorControl.ColorLoopActive.Active;
                         if (action === ColorControl.ColorLoopAction.ActivateFromColorLoopStartEnhancedHue) {
-                            return this.startColorLoopLogic(this.state.colorLoopStartEnhancedHue);
+                            return this.#startColorLoop(this.state.colorLoopStartEnhancedHue);
                         } else if (action === ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue) {
-                            return this.startColorLoopLogic(this.state.enhancedCurrentHue);
+                            return this.#startColorLoop(this.state.enhancedCurrentHue);
                         }
                     },
                 );
             }
-        } else if (loopConfigChanged && this.state.colorLoopActive === ColorControl.ColorLoopActive.Active) {
+        } else if (loopConfigChanged && this.colorLoopMovesHue) {
             // If the loop config changed while the loop is running, we need to restart from current value
-            return this.startColorLoopLogic(this.state.enhancedCurrentHue);
+            return this.#startColorLoop(this.state.enhancedCurrentHue);
         }
     }
 
     /**
-     * Internal method to step the color loop and sync the internal ColorLoopActive state and restore the stored
-     * enhanced hue. It uses {@link stopColorLoopLogic} to execute the stop.
+     * Whether a color loop moves the enhanced hue. ColorLoopSet starts the movement. A hue command, a color mode switch,
+     * a scene recall and ColorLoopSet with action Deactivate end it; ColorLoopActive stays Active after the first two.
+     * A Stop command and StopMoveStep leave the movement alone, so an override of {@link stopMoveStepLogic} must not stop
+     * the enhanced hue while this is true.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 3.2.8.1
+     */
+    protected get colorLoopMovesHue() {
+        return (
+            this.internal.colorLoopEngaged &&
+            this.state.colorLoopActive === ColorControl.ColorLoopActive.Active &&
+            this.state.enhancedColorMode === ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation
+        );
+    }
+
+    /**
+     * Set the color mode of a command that moves the hue. The command moves the hue itself, so a color loop stops moving
+     * it first.
+     *
+     * @param enhanced Whether the command moves the enhanced hue
+     */
+    #setHueColorMode(enhanced: boolean) {
+        return MaybePromise.then(this.#endColorLoopMovement(), () =>
+            enhanced
+                ? this.setEnhancedColorMode(ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation)
+                : this.setEnhancedColorMode(ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation),
+        );
+    }
+
+    /**
+     * Start the color loop through {@link startColorLoopLogic}. The loop moves the enhanced hue once that returned.
+     */
+    #startColorLoop(startHue: number) {
+        return MaybePromise.then(this.startColorLoopLogic(startHue), () => {
+            this.internal.colorLoopEngaged = true;
+        });
+    }
+
+    /**
+     * Stop the movement of a color loop through {@link stopColorLoopLogic}. The loop no longer moves the enhanced hue
+     * once that returned. ColorLoopActive is left as it is.
+     */
+    #endColorLoopMovement(): MaybePromise {
+        if (!this.internal.colorLoopEngaged) {
+            return;
+        }
+        return MaybePromise.then(this.stopColorLoopLogic(), () => {
+            this.internal.colorLoopEngaged = false;
+        });
+    }
+
+    /**
+     * Deactivate the color loop: end its movement, set ColorLoopActive to Inactive and restore the stored enhanced hue
+     * where the enhanced hue color mode is still set, as the CHIP SDK does. A command that switched the color mode left
+     * the loop active without an enhanced hue to restore.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 3.2.8.19.7
      */
     #stopColorLoop() {
-        return MaybePromise.then(this.stopColorLoopLogic(), () => {
-            if (this.state.colorLoopActive === ColorControl.ColorLoopActive.Active) {
-                this.state.colorLoopActive = ColorControl.ColorLoopActive.Inactive;
+        return MaybePromise.then(this.#endColorLoopMovement(), () => {
+            if (this.state.colorLoopActive !== ColorControl.ColorLoopActive.Active) {
+                return;
+            }
+            this.state.colorLoopActive = ColorControl.ColorLoopActive.Inactive;
+            if (
+                this.state.enhancedColorMode === ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation
+            ) {
                 this.state.enhancedCurrentHue = this.state.colorLoopStoredEnhancedHue;
             }
         });
@@ -1189,7 +1269,9 @@ export class ColorControlBaseServer extends ColorControlBase {
 
     /**
      * Default implementation notes:
-     * Implement stopping the color loop here if any special hardware specific logic is needed.
+     * Implement stopping the color loop here if any special hardware specific logic is needed. It is called once when a
+     * color loop stops moving the enhanced hue: by ColorLoopSet with action Deactivate, a scene recall, a hue command
+     * and a color mode switch. Only the first two also set ColorLoopActive to Inactive.
      * @protected
      */
     protected stopColorLoopLogic(): MaybePromise {
@@ -1199,7 +1281,8 @@ export class ColorControlBaseServer extends ColorControlBase {
     /**
      * Default implementation notes:
      * This method uses {@link moveHueLogic} to start a enhanced color loop and sets the required start hue beforehand.
-     * If this is sufficient for your implementation you might not need to override this method.
+     * Without managed transitions {@link moveHueLogic} does not move the hue, so an application that does not manage
+     * transitions implements the loop by overriding this method or {@link moveHueLogic}.
      *
      * @param startHue The hue to start the color loop at
      * @protected
@@ -1218,7 +1301,8 @@ export class ColorControlBaseServer extends ColorControlBase {
 
     /**
      * Default implementation notes:
-     * After the options checks it uses the {@link stopMoveStepLogic} method to stop any ongoing color movement.
+     * After the options checks it uses the {@link stopMoveStepLogic} method to stop any ongoing color movement except a
+     * moving color loop, and sets the remaining time to 0.
      * If you want to implement own logic just override {@link stopMoveStepLogic}.
      */
     override stopMoveStep({ optionsOverride, optionsMask }: ColorControl.StopMoveStepRequest) {
@@ -1226,25 +1310,23 @@ export class ColorControlBaseServer extends ColorControlBase {
             return;
         }
 
-        // An active color loop is stopped by ColorLoopSet alone, so a transition survives this command and the
-        // remaining time is not this command's to end.  Without the ColorLoop feature the attribute reads undefined,
-        // so only an explicitly active loop may bypass the end of the transition
-        if (this.state.colorLoopActive === ColorControl.ColorLoopActive.Active) {
-            return this.stopMoveStepLogic();
-        }
+        return this.#stopMoveStep();
+    }
 
-        return MaybePromise.then(this.stopMoveStepLogic(), () => this.#endTransitions());
+    #stopMoveStep() {
+        return MaybePromise.then(this.stopMoveStepLogic(), () => this.#endTransitions(COLOR_PROPERTIES));
     }
 
     /**
      * Default implementation notes:
      * Implement stopping any ongoing color movement here if any special hardware specific logic is needed. In fact this
-     * needs to stop any ongoing saturation, color temperature, x or y movement. Hue transitions should only be stopped
-     * when they do not belong to a color loop.
+     * needs to stop any ongoing hue, saturation, color temperature, x or y movement, except the enhanced hue movement
+     * of a color loop ({@link colorLoopMovesHue}). StopMoveStep, MoveColor with both rates 0, and a Stop command while
+     * a color loop moves the enhanced hue use it.
      * @protected
      */
     protected stopMoveStepLogic(): MaybePromise {
-        if (this.state.colorLoopActive !== ColorControl.ColorLoopActive.Active) {
+        if (!this.colorLoopMovesHue) {
             this.internal.transitions?.stop("enhancedCurrentHue");
         }
         this.internal.transitions?.stop("currentHue");
@@ -1258,7 +1340,7 @@ export class ColorControlBaseServer extends ColorControlBase {
      * Default implementation notes:
      * After the options checks and potentially changing the color mode it uses the {@link moveColorTemperatureLogic}
      * method to set the color temperature.
-     * If the current movement should be stopped {@link stopHueAndSaturationMovement} is used.
+     * MoveMode Stop uses {@link stopColorTemperatureMovement} and leaves the color mode as it is.
      * If you want to implement own logic just override {@link moveColorTemperatureLogic}.
      * The logic is implemented as follows: When no transition time is provided, the server will move as fast as
      * possible, so we set the target value directly. Else the step logic is applied and the color temperature is
@@ -1276,11 +1358,12 @@ export class ColorControlBaseServer extends ColorControlBase {
         if (!this.#optionsAllowExecution(optionsMask, optionsOverride)) {
             return;
         }
+        if (moveMode === ColorControl.MoveMode.Stop) {
+            return MaybePromise.then(this.stopColorTemperatureMovement(), () =>
+                this.#endTransitionsOfMode(ColorControl.ColorMode.ColorTemperatureMireds, ["colorTemperatureMireds"]),
+            );
+        }
         return MaybePromise.then(this.setColorMode(ColorControl.ColorMode.ColorTemperatureMireds), () => {
-            if (moveMode === ColorControl.MoveMode.Stop) {
-                return this.stopHueAndSaturationMovement();
-            }
-
             // If no min/max values are provided, use the device limits
             if (colorTemperatureMinimumMireds === 0) {
                 colorTemperatureMinimumMireds = this.minimumColorTemperatureMireds;
@@ -1394,24 +1477,19 @@ export class ColorControlBaseServer extends ColorControlBase {
     ): MaybePromise {
         const direction = stepMode === ColorControl.StepMode.Up ? 1 : -1;
 
-        // Custom min/max so crop here already
         const targetValue = cropValueRange(
             this.state.colorTemperatureMireds + stepSize * direction,
             colorTemperatureMinimumMireds,
             colorTemperatureMaximumMireds,
         );
 
-        return this.#startTransition({
-            name: "colorTemperatureMireds",
-            owner: this,
-            changePerS: changePerS(stepSize * direction, transitionTime),
-            targetValue,
-        });
+        return this.#transitionTo("colorTemperatureMireds", targetValue, transitionTime);
     }
 
     /**
      * Convenient method to change the color mode of the device. It uses {@link switchColorMode} to
-     * convert the current color attributes to the new mode. Override this method for device specific behavior.
+     * convert the current color attributes to the new mode. A color loop that moves the enhanced hue stops moving it
+     * before, through {@link stopColorLoopLogic}. Override this method for device specific behavior.
      * @private
      */
     protected setColorMode(mode: ColorControl.ColorMode): MaybePromise {
@@ -1419,6 +1497,10 @@ export class ColorControlBaseServer extends ColorControlBase {
             return;
         }
 
+        return MaybePromise.then(this.#endColorLoopMovement(), () => this.#switchColorModeTo(mode));
+    }
+
+    #switchColorModeTo(mode: ColorControl.ColorMode) {
         return MaybePromise.then(this.switchColorMode(this.state.colorMode, mode), () => {
             this.state.colorMode = mode;
             this.state.enhancedColorMode = mode as unknown as ColorControl.EnhancedColorMode; // Enhanced just has additional values
@@ -1677,6 +1759,14 @@ export class ColorControlBaseServer extends ColorControlBase {
         // Transitions read continuously from their configuration object so the values need to be dynamic.  To make
         // this efficient we use the read-only view of our state provided by the endpoint as it is always available
         const readOnlyState = (endpoint.state as Record<string, unknown>).colorControl as ColorControlBaseServer.State;
+        const linearProperty = (name: LinearColorProperty) => ({
+            get min() {
+                return rangeOf(name, readOnlyState)[0];
+            },
+            get max() {
+                return rangeOf(name, readOnlyState)[1];
+            },
+        });
 
         return this.createTransitions({
             type: ColorControlBaseServer,
@@ -1706,29 +1796,27 @@ export class ColorControlBaseServer extends ColorControlBase {
                     max: MAX_ENHANCED_HUE_VALUE,
                     cyclic: true,
                 },
-                currentSaturation: {
-                    min: MIN_SATURATION_VALUE,
-                    max: MAX_SATURATION_VALUE,
-                },
-                colorTemperatureMireds: {
-                    get min() {
-                        const colorTempPhysicalMinMireds = readOnlyState.colorTempPhysicalMinMireds;
-                        return colorTempPhysicalMinMireds === 0 ? MIN_TEMPERATURE_VALUE : colorTempPhysicalMinMireds;
-                    },
-                    get max() {
-                        const colorTempPhysicalMaxMireds = readOnlyState.colorTempPhysicalMaxMireds;
-                        return colorTempPhysicalMaxMireds === 0 ? MAX_TEMPERATURE_VALUE : colorTempPhysicalMaxMireds;
-                    },
-                },
-                currentX: {
-                    min: MIN_CIE_XY_VALUE,
-                    max: MAX_CIE_XY_VALUE,
-                },
-                currentY: {
-                    min: MIN_CIE_XY_VALUE,
-                    max: MAX_CIE_XY_VALUE,
-                },
+                currentSaturation: linearProperty("currentSaturation"),
+                colorTemperatureMireds: linearProperty("colorTemperatureMireds"),
+                currentX: linearProperty("currentX"),
+                currentY: linearProperty("currentY"),
             },
+        });
+    }
+
+    /**
+     * Move a color property to a target within its range over the transition time. A target outside the range is
+     * cropped first, so the movement to the bound takes the whole transition time.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 3.2.8.9.5, § 3.2.8.13.4, § 3.2.8.14.2, § 3.2.8.22.4, § 3.2.8.22.5
+     */
+    #transitionTo(name: LinearColorProperty, targetValue: number, transitionTime: Duration): MaybePromise {
+        const target = cropValueRange(targetValue, ...rangeOf(name, this.state));
+        return this.#startTransition({
+            name,
+            owner: this,
+            changePerS: changePerS(target - this.state[name], transitionTime),
+            targetValue: target,
         });
     }
 
@@ -1746,14 +1834,22 @@ export class ColorControlBaseServer extends ColorControlBase {
     }
 
     /**
-     * End the cluster's transition at the request of a command that stops every movement.
+     * End the cluster's transitions of the named properties after a command stopped their movement.
      *
-     * The remaining time becomes zero and is reported, which the specification requires whenever it changes to zero.
-     * The end time stated where the application manages transitions describes the movement that is now over, so it no
-     * longer applies either.
+     * The enhanced hue movement of a color loop has no end and keeps moving. At the conclusion of the command the
+     * values of the named properties are reported, as the specification makes them reportable at the end of a
+     * movement, and then the remaining time where it changes, which the specification requires whenever it changes to
+     * zero. A value that a stop hook writes is among them. The end time the application states
+     * (`managedTransitionTimeHandling` is false) describes a movement with an end, which is over.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 3.2.7.2, § 3.2.7.3, § 3.2.7.4, § 3.2.7.5, § 3.2.7.6, § 3.2.7.9
      */
-    #endTransitions(): MaybePromise {
-        this.internal.transitions?.cancel();
+    #endTransitions(names: readonly ColorProperty[]): MaybePromise {
+        const loopHueMoves = this.colorLoopMovesHue;
+        this.internal.transitions?.cancel(
+            this,
+            names.filter(name => !loopHueMoves || name !== "enhancedCurrentHue"),
+        );
 
         if (this.state.transitionEndTime === undefined) {
             return;
@@ -1764,6 +1860,23 @@ export class ColorControlBaseServer extends ColorControlBase {
         return MaybePromise.then(this.context.transaction.lock(this), () => {
             this.state.transitionEndTime = undefined;
         });
+    }
+
+    /**
+     * End the cluster's transition after a command stopped the movement of one color mode.
+     *
+     * A command that switches the color mode stops all movement through {@link stopAllColorMovement}, so only a
+     * movement in the current color mode can have been running. A stop for another color mode leaves the transition
+     * alone.
+     *
+     * @param mode The color mode whose movement the command stopped
+     * @param names The properties of that color mode
+     */
+    #endTransitionsOfMode(mode: ColorControl.ColorMode, names: readonly ColorProperty[]): MaybePromise {
+        if (this.state.colorMode !== mode) {
+            return;
+        }
+        return this.#endTransitions(names);
     }
 
     #getBootReason() {
@@ -1968,6 +2081,12 @@ export namespace ColorControlBaseServer {
          * Transition management.
          */
         transitions?: Transitions<ColorControlBaseServer>;
+
+        /**
+         * Whether the color loop that ColorLoopSet started still moves the enhanced hue. False after a restart, because
+         * no color loop moves then. Read it through {@link ColorControlBaseServer.colorLoopMovesHue}.
+         */
+        colorLoopEngaged = false;
     }
 
     export class State extends ColorControlBase.State {
@@ -2036,6 +2155,8 @@ export namespace ColorControlBaseServer {
         ): MaybePromise;
         moveHueLogic(moveMode: ColorControl.MoveMode, rate: number, isEnhancedHue: boolean): MaybePromise;
         stopHueAndSaturationMovement(): MaybePromise;
+        stopColorTemperatureMovement(): MaybePromise;
+        get colorLoopMovesHue(): boolean;
         stepHueLogic(
             stepMode: ColorControl.StepMode,
             stepSize: number,

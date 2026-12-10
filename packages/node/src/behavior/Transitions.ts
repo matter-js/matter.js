@@ -32,15 +32,18 @@ import { BehaviorBacking } from "./internal/BehaviorBacking.js";
 const logger = Logger.get("Transition");
 
 interface CommandEndParticipant extends Transaction.Participant {
-    /** Whether the transaction reports the values of properties that no longer move and the remaining time. */
+    /** Whether the transaction reports the values of {@link ended} and the remaining time. */
     reportsEnd: boolean;
 
-    /** The end hooks of transitions that commands in the transaction replaced. */
-    replacedEnds: Array<() => void>;
+    /** The properties whose movement commands in the transaction ended or replaced. */
+    ended: Set<string>;
+
+    /** The end hooks of transitions that commands in the transaction replaced or cancelled. */
+    ends: Array<() => void>;
 }
 
 function isCommandEnd(participant: Transaction.Participant): participant is CommandEndParticipant {
-    return "reportsEnd" in participant && "replacedEnds" in participant;
+    return "reportsEnd" in participant && "ended" in participant && "ends" in participant;
 }
 
 /**
@@ -135,9 +138,10 @@ export class Transitions<B extends Behavior> {
      *
      * A transition of the attribute in progress ends.  Where no gradual transition follows, and a transition of the
      * attribute ended or the last reported remaining time is above zero, the owner's transaction reports at its
-     * conclusion: first the values of properties that no longer move, then the remaining time, zero once no transition
-     * steps.  A client therefore never sees the end before the new values, unless {@link applyUpdates} leaves the state
-     * to hardware feedback.  A transaction that throws without having written reports nothing.
+     * conclusion: first the values of the properties that commands in the transaction stopped or changed without a
+     * gradual transition, then the remaining time, zero once no transition steps.  A client therefore never sees the
+     * end before the new values, unless {@link applyUpdates} leaves the state to hardware feedback.  The report follows
+     * also where the transaction rolls back or throws.
      *
      * The {@link Transitions.Transition.onEnd} hook of the transition that ends runs at the conclusion of the owner's
      * transaction, after the values and before the remaining time where those are reported.  A gradual transition with
@@ -159,8 +163,9 @@ export class Transitions<B extends Behavior> {
         if (reportsEnd || replacedEnd !== undefined) {
             const commandEnd = this.#commandEndOf(owner.context.transaction);
             commandEnd.reportsEnd ||= reportsEnd;
+            commandEnd.ended.add(name);
             if (replacedEnd !== undefined) {
-                commandEnd.replacedEnds.push(replacedEnd);
+                commandEnd.ends.push(replacedEnd);
             }
         }
 
@@ -179,17 +184,18 @@ export class Transitions<B extends Behavior> {
         const commandEnd: CommandEndParticipant = {
             role: this,
             reportsEnd: false,
-            replacedEnds: new Array<() => void>(),
+            ended: new Set<string>(),
+            ends: new Array<() => void>(),
             toString: () => `${this.#endpoint}#${this.#config.type.name} command end`,
             conclusion: () => {
                 if (commandEnd.reportsEnd) {
-                    for (const name in this.#config.properties) {
+                    for (const name of commandEnd.ended) {
                         if (!(name in this.#propertyStates)) {
                             this.#emitQuieterNow(name);
                         }
                     }
                 }
-                for (const end of commandEnd.replacedEnds) {
+                for (const end of commandEnd.ends) {
                     end();
                 }
                 if (commandEnd.reportsEnd) {
@@ -203,7 +209,8 @@ export class Transitions<B extends Behavior> {
     }
 
     /**
-     * Report the remaining time after a command changed a property without a gradual transition.
+     * Report the remaining time after a command changed a property without a gradual transition or cancelled a
+     * transition.
      */
     #reportCommandEnd() {
         if (this.#hasStepsLeft()) {
@@ -334,8 +341,9 @@ export class Transitions<B extends Behavior> {
      * Report a remaining time, by default the current one, following the reporting rules of the specification:
      *
      * - a change from zero is reported only to a value above 10 (one second)
-     * - a change caused by a command is reported only if it differs by more than 10 from the last reported value
-     * - any other change is reported, including a change to zero; a change from zero to zero is not
+     * - a change caused by a command is reported only if it differs by more than 10 from the last reported value, or if
+     *   it is a change to zero
+     * - any other change is reported; a change from zero to zero is not
      */
     #updateRemainingTime(newRemainingTime?: number, fromCommand = false) {
         if (newRemainingTime === undefined) {
@@ -348,7 +356,11 @@ export class Transitions<B extends Behavior> {
         }
 
         // Only report if it changes, with a delta larger than 10, caused by an invoke of a command
-        if (fromCommand && Math.abs(this.#prevPublishedRemainingTime - newRemainingTime) <= 10) {
+        if (
+            fromCommand &&
+            newRemainingTime !== 0 &&
+            Math.abs(this.#prevPublishedRemainingTime - newRemainingTime) <= 10
+        ) {
             return;
         }
 
@@ -491,32 +503,49 @@ export class Transitions<B extends Behavior> {
     }
 
     /**
-     * Stop a transition of one or more attributes at the request of a command.
+     * End transitions of the owner's behavior at the request of a command, before they reach their target values.
      *
-     * Unlike {@link finish} the transition has not reached its target value, and unlike {@link stop} the remaining
-     * time of the transitions this instance manages becomes zero and is reported, which the specification requires
-     * whenever it changes to zero.  Where the transition time is stated elsewhere the caller owns clearing it.
+     * Unlike {@link finish} the transitions have not reached their target values, and unlike {@link stop} the end is
+     * reported.  The movement stops at once.  The owner's transaction reports at its conclusion, whether it commits or
+     * not, like {@link start}: first the values of the named properties, then the
+     * {@link Transitions.Transition.onEnd} hooks of the ended transitions, then the remaining time, zero once no
+     * transition steps.  A value that the command writes after the movement stopped, such as the value at which
+     * hardware stopped, is therefore reported before the remaining time.  The values are reported also where an
+     * application hook already stopped the transition with {@link stop}.  Calling this again in the same transaction
+     * adds only what is new.
+     *
+     * The specification makes the remaining time reportable whenever it changes to zero.  Where the transition time is
+     * stated elsewhere ({@link Transitions.Configuration.transitionEndTime}) the caller owns clearing it.
+     *
+     * Call this from a command of the owner: the owner's transaction must accept a participant, so this throws
+     * `ReadOnlyError` in a read-only transaction.  An {@link Transitions.Transition.onEnd} hook must not call it.
+     *
+     * @param owner the behavior whose command ends the transitions
+     * @param names the properties whose transitions end; all configured properties and every running transition where
+     *   omitted
      */
-    cancel(name?: Transitions.PropertyOf<B>): void {
+    cancel(owner: B, names?: Iterable<Transitions.PropertyOf<B>>): void {
         // The value read before the transition ends is what the change is measured against
         const previousRemainingTime = this.remainingTime;
 
-        const ended = [...this].filter(state => name === undefined || state.name === name);
-        const names = name !== undefined ? [name] : ended.map(({ name }) => name);
+        const commandEnd = this.#commandEndOf(owner.context.transaction);
+        commandEnd.reportsEnd = true;
 
-        this.stop(name);
-
-        for (const stopped of names) {
-            this.#emitQuieterNow(stopped);
-        }
-        for (const { configuration } of ended) {
-            configuration.onEnd?.();
+        const ended: Iterable<string> =
+            names ?? new Set([...Object.keys(this.#config.properties), ...Object.keys(this.#propertyStates)]);
+        for (const name of ended) {
+            commandEnd.ended.add(name);
+            const state = this.#propertyStates[name];
+            if (state === undefined) {
+                continue;
+            }
+            this.stop(state.name);
+            if (state.configuration.onEnd !== undefined) {
+                commandEnd.ends.push(state.configuration.onEnd);
+            }
         }
 
         if (Object.keys(this.#propertyStates).length) {
-            // Other transitions are ongoing, but ending the longest of them shortens the remaining time, which is
-            // reportable where a command causes it to change by more than the reporting floor
-            this.#updateRemainingTime(undefined, true);
             return;
         }
 
@@ -524,11 +553,9 @@ export class Transitions<B extends Behavior> {
 
         // Nothing publishes the remaining time where the transition is managed elsewhere, so the value that was
         // readable is the baseline; without it the report of zero looks like no change
-        if (previousRemainingTime > 10) {
+        if (this.#config.manageTransitions === false && previousRemainingTime > 10) {
             this.#prevPublishedRemainingTime = previousRemainingTime;
         }
-
-        this.#updateRemainingTime(0);
     }
 
     /**
@@ -1061,11 +1088,11 @@ export namespace Transitions {
         /**
          * Invoked once the transition ends:
          *
-         * | End                                   | When                                           |
-         * |---------------------------------------|------------------------------------------------|
-         * | the state reaches the target value    | after the value is reported                    |
-         * | {@link Transitions.cancel}            | during the cancel                              |
-         * | {@link Transitions.start} replaces it | at the conclusion of the replacing transaction |
+         * | End                                   | When                                            |
+         * |---------------------------------------|-------------------------------------------------|
+         * | the state reaches the target value    | after the value is reported                     |
+         * | {@link Transitions.cancel}            | at the conclusion of the cancelling transaction |
+         * | {@link Transitions.start} replaces it | at the conclusion of the replacing transaction  |
          *
          * A replacement that is gradual and has its own hook continues the movement, so only the replacement's hook runs.
          *

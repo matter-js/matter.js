@@ -582,7 +582,7 @@ export class LevelControlBaseServer extends LevelControlBase {
      * Default stop logic. This aborts any level transition currently underway and sets the remaining time to 0.
      */
     protected stopLogic(_options: LevelControl.Options = {}): MaybePromise {
-        this.internal.transitions?.cancel();
+        this.internal.transitions?.cancel(this);
 
         // Where the application manages transitions it states the end time, and the remaining time is computed from it
         // until it passes
