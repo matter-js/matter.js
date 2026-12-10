@@ -34,6 +34,7 @@ export class OnOffBaseServer extends OnOffLogicBase {
         if (
             this.features.lighting &&
             this.#getBootReason() !== GeneralDiagnostics.BootReason.SoftwareUpdateCompleted &&
+            // An endpoint under an aggregator belongs to a bridged device, which applies its own startup state
             !this.endpoint.ownerOfType(AggregatorEndpoint)
         ) {
             const startUpOnOffValue = this.state.startUpOnOff ?? null;

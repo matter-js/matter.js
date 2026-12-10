@@ -795,8 +795,34 @@ describe("ColorControl rate moves", () => {
         await node.close();
     });
 
-    it("leaves y alone on MoveColor with a rate for x only without managed transitions", async () => {
-        const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+    it("leaves y and the stated end time alone on MoveColor with a rate for x only without managed transitions", async () => {
+        const { node, endpoint, reports, invoke } = await setup({ managedTransitionTimeHandling: false });
+        const endTime = Timestamp(Time.nowMs + 10_000);
+        await endpoint.set({
+            colorControl: {
+                colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+                enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+                currentX: 20000,
+                currentY: 30000,
+                transitionEndTime: endTime,
+            },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.moveColor({ rateX: -100, rateY: 0, optionsMask: {}, optionsOverride: {} }),
+        );
+
+        expect(endpoint.state.colorControl.currentX).equals(0);
+        expect(endpoint.state.colorControl.currentY).equals(30000);
+        expect(endpoint.state.colorControl.transitionEndTime).equals(endTime);
+        expect(endpoint.state.colorControl.remainingTime).equals(100);
+        expect(reports).not.includes(0);
+
+        await node.close();
+    });
+
+    it("holds y on MoveColor with a rate for x only while a previous MoveColor moves y", async () => {
+        const { node, endpoint, invoke } = await setup();
         await endpoint.set({
             colorControl: {
                 colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
@@ -807,11 +833,64 @@ describe("ColorControl rate moves", () => {
         });
 
         await invoke(agent =>
+            agent.colorControl.moveColor({ rateX: 100, rateY: 100, optionsMask: {}, optionsOverride: {} }),
+        );
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+        await invoke(agent =>
             agent.colorControl.moveColor({ rateX: -100, rateY: 0, optionsMask: {}, optionsOverride: {} }),
         );
+        const heldY = endpoint.state.colorControl.currentY;
+        const xAtSecondMove = endpoint.state.colorControl.currentX;
+        await MockTime.advance(Millis(2000));
+        await MockTime.yield();
 
-        expect(endpoint.state.colorControl.currentX).equals(0);
-        expect(endpoint.state.colorControl.currentY).equals(30000);
+        expect(heldY).greaterThan(30000);
+        expect(endpoint.state.colorControl.currentY).equals(heldY);
+        expect(endpoint.state.colorControl.currentX).lessThan(xAtSecondMove);
+
+        await node.close();
+    });
+
+    it("holds x on StepColor with a step for y only while a previous StepColor moves x", async () => {
+        const { node, endpoint, invoke } = await setup();
+        await endpoint.set({
+            colorControl: {
+                colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+                enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+                currentX: 20000,
+                currentY: 30000,
+            },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.stepColor({
+                stepX: 1000,
+                stepY: 1000,
+                transitionTime: 40,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+        await invoke(agent =>
+            agent.colorControl.stepColor({
+                stepX: 0,
+                stepY: -500,
+                transitionTime: 10,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        const heldX = endpoint.state.colorControl.currentX;
+        const yAtSecondStep = endpoint.state.colorControl.currentY;
+        await MockTime.advance(Millis(4000));
+        await MockTime.yield();
+
+        expect(heldX).within(20001, 20999);
+        expect(endpoint.state.colorControl.currentX).equals(heldX);
+        expect(endpoint.state.colorControl.currentY).equals(yAtSecondStep - 500);
 
         await node.close();
     });

@@ -261,6 +261,10 @@ export namespace Transaction {
     export interface Finalization {
         /**
          * Finish the transaction.  If {@link result} is a promise this may result in commit or rollback.
+         *
+         * Where the commit fails, or {@link result} rejects, this closes the transaction and the error propagates, so
+         * the caller must not call {@link reject} afterwards.  It rolls back where the failure comes before the second
+         * commit phase.
          */
         resolve<T>(result: T): MaybePromise<Awaited<T>>;
 

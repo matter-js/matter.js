@@ -151,7 +151,7 @@ export class Transitions<B extends Behavior> {
         const { name, owner } = transition;
 
         const replaced = this.#propertyStates[name];
-        this.stop(name);
+        this.#remove(name);
 
         const currentValue = (owner.state as Record<string, number>)[name];
         const result = currentValue === transition.targetValue ? undefined : this.#begin(transition, currentValue);
@@ -427,8 +427,24 @@ export class Transitions<B extends Behavior> {
 
     /**
      * Stop transition of one or all attributes.
+     *
+     * The {@link Transitions.Transition.onEnd} hooks of the stopped transitions run before this returns.  The values
+     * and the remaining time are not reported; use {@link cancel} for that.  A transition that reaches its target, is
+     * cancelled, replaced or closed ends without a call of this method.
      */
     stop(name?: Transitions.PropertyOf<B>) {
+        const stopped =
+            name === undefined ? [...this] : [this.#propertyStates[name]].filter(state => state !== undefined);
+        this.#remove(name);
+        for (const { configuration } of stopped) {
+            configuration.onEnd?.();
+        }
+    }
+
+    /**
+     * Remove the transition of one or all attributes without invoking {@link Transitions.Transition.onEnd}.
+     */
+    #remove(name?: Transitions.PropertyOf<B>) {
         if (name === undefined) {
             this.#propertyStates = {} as Record<any, any>;
         } else {
@@ -483,7 +499,7 @@ export class Transitions<B extends Behavior> {
             const { name } = state;
             logger.debug(this.#logPrefix, "Transition of", Diagnostic.strong(name), "finished");
 
-            this.stop(state.name);
+            this.#remove(state.name);
             this.#emitQuieterNow(name);
             state.configuration.onEnd?.();
         };
@@ -539,7 +555,7 @@ export class Transitions<B extends Behavior> {
             if (state === undefined) {
                 continue;
             }
-            this.stop(state.name);
+            this.#remove(state.name);
             if (state.configuration.onEnd !== undefined) {
                 commandEnd.ends.push(state.configuration.onEnd);
             }
@@ -562,7 +578,7 @@ export class Transitions<B extends Behavior> {
      * Free resources.
      */
     async close() {
-        this.stop();
+        this.#remove();
 
         if (this.#outstandingTick) {
             await this.#outstandingTick;
@@ -847,7 +863,7 @@ export class Transitions<B extends Behavior> {
                     error,
                 );
                 this.#reachedTargets = [];
-                this.stop();
+                this.#remove();
             })
             .finally(() => {
                 if (this.#outstandingTick === promise) {
@@ -858,7 +874,7 @@ export class Transitions<B extends Behavior> {
 
     #stepError(name: string, message: string) {
         logger.warn(this.#logPrefix, "Not transitioning", Diagnostic.strong(name), "because", message);
-        this.stop(name as Transitions.PropertyOf<B>);
+        this.#remove(name as Transitions.PropertyOf<B>);
     }
 
     #determineTargetValue(state: Transitions.PropertyState<B>) {
@@ -1093,10 +1109,11 @@ export namespace Transitions {
          * | the state reaches the target value    | after the value is reported                     |
          * | {@link Transitions.cancel}            | at the conclusion of the cancelling transaction |
          * | {@link Transitions.start} replaces it | at the conclusion of the replacing transaction  |
+         * | {@link Transitions.stop}              | before `stop` returns                           |
          *
          * A replacement that is gradual and has its own hook continues the movement, so only the replacement's hook runs.
          *
-         * {@link Transitions.stop} and {@link Transitions.close} end a transition without invoking it.
+         * {@link Transitions.close} and a failing step end a transition without invoking it.
          *
          * Use it to report state that moves with the transition, such as an attribute of another cluster that is
          * coupled to the property.  It may run without an action context, so it must not write state, and it must not
