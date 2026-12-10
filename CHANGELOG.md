@@ -18,11 +18,13 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `isDeepEqual` compares the bytes of two `ArrayBuffer`s instead of treating every pair as equal
     - Fix: `addValueWithOverflow` includes both `min` and `max` in the range, so one above `max` is `min`
     - Fix: The plain and ANSI log formats start a dictionary after a list item on its own line, and all log formats leave out an unset flag entry without an extra space or an empty HTML span
+    - Fix: A transaction participant that a post-commit handler adds without writing, or that joins without writing before the interaction fails, is rolled back and receives its `conclusion` instead of being dropped
 
 - @matter/model
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
 
 - @matter/node
+    - Breaking: `Transitions.cancel()` takes the owner behavior and optionally the properties whose transitions end, instead of one property name, and reports at the conclusion of the owner's transaction
     - Feature: `Transitions.Transition.onEnd` is called when a transition ends, and `Transitions.reportNow()` reports the held value of a property at once
     - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
     - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
@@ -39,6 +41,21 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: Mode Select and the Mode Base derived servers replace a mode outside `supportedModes`, for example one stored before a firmware update, with a warning at startup instead of failing the node start
     - Fix: A group invoke leaves the request object passed in unchanged
     - Fix: `ColorControlServer` defaults `colorLoopDirection` to Decrement instead of Increment
+    - Feature: `ColorControlServer.stopColorTemperatureMovement()` stops a color temperature movement; MoveColorTemperature with MoveMode Stop uses it instead of `stopHueAndSaturationMovement()`
+    - Adjustment: While a color loop moves the enhanced hue (`ColorControlServer.colorLoopMovesHue`), a Move command with MoveMode Stop uses `stopMoveStepLogic()` instead of `stopHueAndSaturationMovement()`; an override of `stopMoveStepLogic()` must keep the enhanced hue moving then
+    - Adjustment: MoveColor with both rates 0 uses `ColorControlServer.stopMoveStepLogic()` instead of `stopAllColorMovement()`
+    - Adjustment: `ColorControlServer` calls `stopColorLoopLogic()` when a hue command or a color mode switch ends the movement of a color loop
+    - Fix: `ColorControlServer` leaves the color mode unchanged on MoveHue, MoveSaturation, EnhancedMoveHue and MoveColorTemperature with MoveMode Stop
+    - Fix: `ColorControlServer` keeps a moving color loop running on a Move command with MoveMode Stop and on MoveColor with both rates 0
+    - Fix: `ColorControlServer` stops the color temperature instead of hue and saturation on MoveColorTemperature with MoveMode Stop
+    - Fix: `ColorControlServer` reports the last color values and then RemainingTime 0 when StopMoveStep, MoveColor with both rates 0 or a Move command with MoveMode Stop stops a movement
+    - Fix: `ColorControlServer` clears `transitionEndTime` when a Stop ends the movement of the current color mode
+    - Fix: `ColorControlServer` sets EnhancedColorMode to CurrentHueAndCurrentSaturation on MoveToHue, MoveHue, StepHue and MoveToHueAndSaturation
+    - Fix: `ColorControlServer` restarts the color loop on a ColorLoopSet time or direction change only while the loop moves the enhanced hue
+    - Fix: ColorLoopSet with action Deactivate restores the stored enhanced hue only in the enhanced hue color mode, as the CHIP SDK does
+    - Fix: `ColorControlServer` sets the saturation, x and y to the bound of the move direction on MoveSaturation and MoveColor without managed transitions, instead of leaving them unchanged
+    - Fix: `ColorControlServer` takes the whole transition time to reach a range bound when StepSaturation, StepColor, MoveToColorTemperature or StepColorTemperature asks for a value beyond it, with managed transitions
+    - Fix: Transitions report every change of RemainingTime to 0, also one within 1 s of the last value a command reported
     - Fix: `LevelControlServer` ignores MoveToLevel, Move, Step and Stop while the On/Off cluster of the endpoint is off and ExecuteIfOff is not set, also without the OnOff feature
     - Fix: The `LevelControlServer` "with On/Off" commands set the OnOff attribute of the On/Off cluster of the endpoint also without the OnOff feature
     - Fix: A running `LevelControlServer` "with On/Off" transition no longer turns the On/Off cluster on again after an Off command

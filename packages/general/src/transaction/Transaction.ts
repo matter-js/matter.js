@@ -153,6 +153,7 @@ export interface Transaction extends Lifetime.Owner {
      * mid-interaction.
      *
      * After commit an exclusive transaction becomes shared and data references refresh to the most recent value.
+     * Participants that a post-commit handler added without writing are rolled back before the commit returns.
      */
     commit(): MaybePromise;
 
