@@ -461,7 +461,11 @@ export class ColorControlBaseServer extends ColorControlBase {
     /**
      * Initialize Color Temperature features.
      *
-     * This only applies if the Color Control cluster has the "CT" feature enabled.
+     * This only applies if the Color Control cluster has the "CT" feature enabled.  A StartUpColorTemperatureMireds
+     * value outside the physical range counts as null and leaves the color temperature and the color modes unchanged,
+     * as the CHIP SDK does; the specification does not say how to handle such a value.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §3.2.7.23
      */
     protected initializeColorTemperature() {
         // Handle startup color Temperature when the color Temperature feature is supported
@@ -471,10 +475,10 @@ export class ColorControlBaseServer extends ColorControlBase {
             !this.endpoint.ownerOfType(AggregatorEndpoint)
         ) {
             const startUpMiredsValue = this.state.startUpColorTemperatureMireds ?? null;
-            if (startUpMiredsValue !== null) {
+            if (startUpMiredsValue !== null && this.#cropColorTemperature(startUpMiredsValue) === startUpMiredsValue) {
                 this.state.colorMode = ColorControl.ColorMode.ColorTemperatureMireds;
                 this.state.enhancedColorMode = ColorControl.EnhancedColorMode.ColorTemperatureMireds;
-                this.state.colorTemperatureMireds = this.#cropColorTemperature(startUpMiredsValue);
+                this.state.colorTemperatureMireds = startUpMiredsValue;
             }
         }
     }

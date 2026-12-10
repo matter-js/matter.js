@@ -1223,6 +1223,22 @@ describe("ColorControl startup", () => {
         await node.close();
     });
 
+    it("ignores a StartUpColorTemperatureMireds outside the physical range", async () => {
+        const { node, endpoint } = await startedLight({
+            colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+            enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+            startUpColorTemperatureMireds: 400,
+        });
+
+        expect(endpoint.state.colorControl.colorMode).equals(ColorControl.ColorMode.CurrentXAndCurrentY);
+        expect(endpoint.state.colorControl.enhancedColorMode).equals(
+            ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+        );
+        expect(endpoint.state.colorControl.colorTemperatureMireds).equals(250);
+
+        await node.close();
+    });
+
     const disagreeingModes = [
         { colorMode: ColorControl.ColorMode.CurrentHueAndCurrentSaturation, enhancedColorMode: undefined },
         {

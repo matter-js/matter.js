@@ -93,6 +93,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: Managed transitions keep stepping while commands for the same property arrive faster than the step interval, instead of holding the value until the commands stop
     - Fix: `Transitions.Transition.onStep` also runs before the commit of a write from outside the transition timer, such as hardware feedback, so a "with On/Off" level command to the minimum turns OnOff off when the feedback reaches it
     - Fix: `ColorControlServer` sets ColorMode and EnhancedColorMode to color temperature at startup whenever StartUpColorTemperatureMireds applies, also where the color temperature already has that value
+    - Fix: `ColorControlServer` ignores a StartUpColorTemperatureMireds outside the physical range at startup, as the CHIP SDK does, instead of limiting it to that range
     - Fix: `ColorControlServer` sets EnhancedColorMode to the value of ColorMode at startup where only ColorMode is given or the two disagree
 
 - @matter/protocol
