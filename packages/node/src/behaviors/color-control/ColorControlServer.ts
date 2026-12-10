@@ -88,6 +88,27 @@ function changePerS(distance: number, transitionTime: Duration) {
     return distance / Seconds.fractionalOf(transitionTime);
 }
 
+type LinearColorProperty = "currentSaturation" | "currentX" | "currentY" | "colorTemperatureMireds";
+
+/** The range of a color property; a physical color temperature bound of 0 means the bound is not known. */
+function rangeOf(
+    name: LinearColorProperty,
+    state: { colorTempPhysicalMinMireds: number; colorTempPhysicalMaxMireds: number },
+): [min: number, max: number] {
+    switch (name) {
+        case "currentSaturation":
+            return [MIN_SATURATION_VALUE, MAX_SATURATION_VALUE];
+        case "currentX":
+        case "currentY":
+            return [MIN_CIE_XY_VALUE, MAX_CIE_XY_VALUE];
+        case "colorTemperatureMireds":
+            return [
+                state.colorTempPhysicalMinMireds === 0 ? MIN_TEMPERATURE_VALUE : state.colorTempPhysicalMinMireds,
+                state.colorTempPhysicalMaxMireds === 0 ? MAX_TEMPERATURE_VALUE : state.colorTempPhysicalMaxMireds,
+            ];
+    }
+}
+
 /**
  * This is the default server implementation of {@link ColorControlBehavior}.
  *
@@ -653,13 +674,7 @@ export class ColorControlBaseServer extends ColorControlBase {
      * @protected
      */
     protected moveToSaturationLogic(targetSaturation: number, transitionTime: Duration): MaybePromise {
-        const effectiveRate = changePerS(targetSaturation - this.state.currentSaturation, transitionTime);
-        return this.#startTransition({
-            name: "currentSaturation",
-            owner: this,
-            changePerS: effectiveRate,
-            targetValue: targetSaturation,
-        });
+        return this.#transitionTo("currentSaturation", targetSaturation, transitionTime);
     }
 
     /**
@@ -745,14 +760,11 @@ export class ColorControlBaseServer extends ColorControlBase {
     ): MaybePromise {
         const direction = stepMode === ColorControl.StepMode.Up ? 1 : -1;
 
-        const effectiveRate = changePerS(stepSize * direction, transitionTime);
-
-        return this.#startTransition({
-            name: "currentSaturation",
-            owner: this,
-            changePerS: effectiveRate,
-            targetValue: this.state.currentSaturation + stepSize * direction,
-        });
+        return this.#transitionTo(
+            "currentSaturation",
+            this.state.currentSaturation + stepSize * direction,
+            transitionTime,
+        );
     }
 
     /**
@@ -840,20 +852,8 @@ export class ColorControlBaseServer extends ColorControlBase {
      * @protected
      */
     protected moveToColorLogic(targetX: number, targetY: number, transitionTime: Duration): MaybePromise {
-        return MaybePromise.then(
-            this.#startTransition({
-                name: "currentX",
-                owner: this,
-                changePerS: changePerS(targetX - this.state.currentX, transitionTime),
-                targetValue: targetX,
-            }),
-            () =>
-                this.#startTransition({
-                    name: "currentY",
-                    owner: this,
-                    changePerS: changePerS(targetY - this.state.currentY, transitionTime),
-                    targetValue: targetY,
-                }),
+        return MaybePromise.then(this.#transitionTo("currentX", targetX, transitionTime), () =>
+            this.#transitionTo("currentY", targetY, transitionTime),
         );
     }
 
@@ -967,22 +967,12 @@ export class ColorControlBaseServer extends ColorControlBase {
         return MaybePromise.then(
             () => {
                 if (stepX !== 0) {
-                    return this.#startTransition({
-                        name: "currentX",
-                        owner: this,
-                        changePerS: changePerS(stepX, transitionTime),
-                        targetValue: this.state.currentX + stepX,
-                    });
+                    return this.#transitionTo("currentX", this.state.currentX + stepX, transitionTime);
                 }
             },
             () => {
                 if (stepY !== 0) {
-                    return this.#startTransition({
-                        name: "currentY",
-                        owner: this,
-                        changePerS: changePerS(stepY, transitionTime),
-                        targetValue: this.state.currentY + stepY,
-                    });
+                    return this.#transitionTo("currentY", this.state.currentY + stepY, transitionTime);
                 }
             },
         );
@@ -1020,12 +1010,7 @@ export class ColorControlBaseServer extends ColorControlBase {
      * @protected
      */
     protected moveToColorTemperatureLogic(targetMireds: number, transitionTime: Duration): MaybePromise {
-        return this.#startTransition({
-            name: "colorTemperatureMireds",
-            owner: this,
-            changePerS: changePerS(targetMireds - this.state.colorTemperatureMireds, transitionTime),
-            targetValue: targetMireds,
-        });
+        return this.#transitionTo("colorTemperatureMireds", targetMireds, transitionTime);
     }
 
     /**
@@ -1492,19 +1477,13 @@ export class ColorControlBaseServer extends ColorControlBase {
     ): MaybePromise {
         const direction = stepMode === ColorControl.StepMode.Up ? 1 : -1;
 
-        // Custom min/max so crop here already
         const targetValue = cropValueRange(
             this.state.colorTemperatureMireds + stepSize * direction,
             colorTemperatureMinimumMireds,
             colorTemperatureMaximumMireds,
         );
 
-        return this.#startTransition({
-            name: "colorTemperatureMireds",
-            owner: this,
-            changePerS: changePerS(stepSize * direction, transitionTime),
-            targetValue,
-        });
+        return this.#transitionTo("colorTemperatureMireds", targetValue, transitionTime);
     }
 
     /**
@@ -1780,6 +1759,14 @@ export class ColorControlBaseServer extends ColorControlBase {
         // Transitions read continuously from their configuration object so the values need to be dynamic.  To make
         // this efficient we use the read-only view of our state provided by the endpoint as it is always available
         const readOnlyState = (endpoint.state as Record<string, unknown>).colorControl as ColorControlBaseServer.State;
+        const linearProperty = (name: LinearColorProperty) => ({
+            get min() {
+                return rangeOf(name, readOnlyState)[0];
+            },
+            get max() {
+                return rangeOf(name, readOnlyState)[1];
+            },
+        });
 
         return this.createTransitions({
             type: ColorControlBaseServer,
@@ -1809,29 +1796,27 @@ export class ColorControlBaseServer extends ColorControlBase {
                     max: MAX_ENHANCED_HUE_VALUE,
                     cyclic: true,
                 },
-                currentSaturation: {
-                    min: MIN_SATURATION_VALUE,
-                    max: MAX_SATURATION_VALUE,
-                },
-                colorTemperatureMireds: {
-                    get min() {
-                        const colorTempPhysicalMinMireds = readOnlyState.colorTempPhysicalMinMireds;
-                        return colorTempPhysicalMinMireds === 0 ? MIN_TEMPERATURE_VALUE : colorTempPhysicalMinMireds;
-                    },
-                    get max() {
-                        const colorTempPhysicalMaxMireds = readOnlyState.colorTempPhysicalMaxMireds;
-                        return colorTempPhysicalMaxMireds === 0 ? MAX_TEMPERATURE_VALUE : colorTempPhysicalMaxMireds;
-                    },
-                },
-                currentX: {
-                    min: MIN_CIE_XY_VALUE,
-                    max: MAX_CIE_XY_VALUE,
-                },
-                currentY: {
-                    min: MIN_CIE_XY_VALUE,
-                    max: MAX_CIE_XY_VALUE,
-                },
+                currentSaturation: linearProperty("currentSaturation"),
+                colorTemperatureMireds: linearProperty("colorTemperatureMireds"),
+                currentX: linearProperty("currentX"),
+                currentY: linearProperty("currentY"),
             },
+        });
+    }
+
+    /**
+     * Move a color property to a target within its range over the transition time. A target outside the range is
+     * cropped first, so the movement to the bound takes the whole transition time.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 3.2.8.9.5, § 3.2.8.13.4, § 3.2.8.14.2, § 3.2.8.22.4, § 3.2.8.22.5
+     */
+    #transitionTo(name: LinearColorProperty, targetValue: number, transitionTime: Duration): MaybePromise {
+        const target = cropValueRange(targetValue, ...rangeOf(name, this.state));
+        return this.#startTransition({
+            name,
+            owner: this,
+            changePerS: changePerS(target - this.state[name], transitionTime),
+            targetValue: target,
         });
     }
 
