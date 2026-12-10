@@ -309,6 +309,370 @@ async function setupHardwareColorLight() {
     return { node, endpoint, reports, invoke };
 }
 
+/** Records which stop hook a command calls, as hardware that stops movement itself overrides them. */
+class StopHookColorControlServer extends ColorControlServer.with(
+    "HueSaturation",
+    "EnhancedHue",
+    "ColorLoop",
+    "Xy",
+    "ColorTemperature",
+) {
+    static calls = new Array<string>();
+
+    override stopHueAndSaturationMovement() {
+        StopHookColorControlServer.calls.push("hueAndSaturation");
+        return super.stopHueAndSaturationMovement();
+    }
+
+    override stopColorTemperatureMovement() {
+        StopHookColorControlServer.calls.push("colorTemperature");
+        return super.stopColorTemperatureMovement();
+    }
+
+    override stopColorLoopLogic() {
+        StopHookColorControlServer.calls.push("colorLoop");
+        return super.stopColorLoopLogic();
+    }
+
+    override stopMoveStepLogic() {
+        StopHookColorControlServer.calls.push("moveStep");
+        return super.stopMoveStepLogic();
+    }
+
+    override stopAllColorMovement() {
+        StopHookColorControlServer.calls.push("allColor");
+        return super.stopAllColorMovement();
+    }
+}
+
+describe("ColorControl stop hooks", () => {
+    before(MockTime.enable);
+
+    async function stopHookCalls(
+        ...commands: ((colorControl: Agent.Instance<typeof device>["colorControl"]) => MaybePromise)[]
+    ) {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        try {
+            const endpoint = await node.add(device, colorLightState(true));
+            const calls = new Array<string>();
+            for (const command of commands) {
+                StopHookColorControlServer.calls = new Array<string>();
+                await node.online({ command: true }, async agent => {
+                    await command(endpoint.agentFor(agent.context).colorControl);
+                });
+                calls.push(StopHookColorControlServer.calls.join("+"));
+            }
+            return calls;
+        } finally {
+            await node.close();
+        }
+    }
+
+    const device = ExtendedColorLightDevice.with(StopHookColorControlServer);
+
+    const activateColorLoop = (colorControl: Agent.Instance<typeof device>["colorControl"]) =>
+        colorControl.colorLoopSet({
+            updateFlags: { updateAction: true },
+            action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+            direction: ColorControl.ColorLoopDirection.Increment,
+            time: 25,
+            startHue: 0,
+            optionsMask: {},
+            optionsOverride: {},
+        });
+
+    it("stops the color temperature through its hook on MoveColorTemperature with MoveMode Stop", async () => {
+        const calls = await stopHookCalls(colorControl =>
+            colorControl.moveColorTemperature({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                colorTemperatureMinimumMireds: 0,
+                colorTemperatureMaximumMireds: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(calls).deep.equals(["colorTemperature"]);
+    });
+
+    it("stops hue and saturation through their hook on MoveHue with MoveMode Stop", async () => {
+        const calls = await stopHookCalls(colorControl =>
+            colorControl.moveHue({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(calls).deep.equals(["hueAndSaturation"]);
+    });
+
+    it("stops through the StopMoveStep hook on StopMoveStep and on MoveColor with zero rates", async () => {
+        const calls = await stopHookCalls(
+            colorControl => colorControl.stopMoveStep({ optionsMask: {}, optionsOverride: {} }),
+            colorControl => colorControl.moveColor({ rateX: 0, rateY: 0, optionsMask: {}, optionsOverride: {} }),
+        );
+
+        expect(calls).deep.equals(["moveStep", "moveStep"]);
+    });
+
+    it("stops through the StopMoveStep hook on MoveHue with MoveMode Stop while a color loop moves", async () => {
+        const calls = await stopHookCalls(activateColorLoop, colorControl =>
+            colorControl.moveHue({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(calls[1]).equals("moveStep");
+    });
+
+    it("stops a moving color loop through its hook where a hue command takes over the hue", async () => {
+        const calls = await stopHookCalls(
+            activateColorLoop,
+            colorControl =>
+                colorControl.enhancedMoveToHue({
+                    enhancedHue: 1000,
+                    direction: ColorControl.Direction.Up,
+                    transitionTime: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            colorControl =>
+                colorControl.colorLoopSet({
+                    updateFlags: { updateAction: true },
+                    action: ColorControl.ColorLoopAction.Deactivate,
+                    direction: ColorControl.ColorLoopDirection.Increment,
+                    time: 25,
+                    startHue: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        );
+
+        expect(calls.slice(1)).deep.equals(["colorLoop", ""]);
+    });
+
+    it("stops a moving color loop through its hook where a command switches the color mode", async () => {
+        const calls = await stopHookCalls(activateColorLoop, colorControl =>
+            colorControl.moveToColor({
+                colorX: 20000,
+                colorY: 20000,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(calls[1]).equals("colorLoop+allColor+hueAndSaturation");
+    });
+
+    it("leaves the color loop hook alone where a command switches the color mode without a color loop", async () => {
+        const calls = await stopHookCalls(colorControl =>
+            colorControl.moveToColor({
+                colorX: 20000,
+                colorY: 20000,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(calls).deep.equals(["allColor+hueAndSaturation"]);
+    });
+});
+
+/** Optionally stops a color loop in hardware without the default, as an override that does not call super does. */
+class OwnLoopStopColorControlServer extends ColorControlServer.with(
+    "HueSaturation",
+    "EnhancedHue",
+    "ColorLoop",
+    "Xy",
+    "ColorTemperature",
+) {
+    static ownLoopStop = true;
+
+    override stopColorLoopLogic() {
+        if (OwnLoopStopColorControlServer.ownLoopStop) {
+            return;
+        }
+        return super.stopColorLoopLogic();
+    }
+
+    switchToXy() {
+        return this.setColorMode(ColorControl.ColorMode.CurrentXAndCurrentY);
+    }
+
+    get loopMovesHue() {
+        return this.colorLoopMovesHue;
+    }
+}
+
+describe("ColorControl color loop ownership", () => {
+    before(MockTime.enable);
+
+    const device = ExtendedColorLightDevice.with(OwnLoopStopColorControlServer);
+
+    async function setupLoop(ownLoopStop = true) {
+        MockTime.reset();
+        OwnLoopStopColorControlServer.ownLoopStop = ownLoopStop;
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(device, colorLightState(true));
+        const invoke = (actor: (colorControl: Agent.Instance<typeof device>["colorControl"]) => MaybePromise) =>
+            node.online({ command: true }, async agent => {
+                await actor(endpoint.agentFor(agent.context).colorControl);
+            });
+        const colorLoopSet = (
+            updateFlags: ColorControl.ColorLoopSetRequest["updateFlags"],
+            action: ColorControl.ColorLoopAction,
+            time = 25,
+        ) =>
+            invoke(colorControl =>
+                colorControl.colorLoopSet({
+                    updateFlags,
+                    action,
+                    direction: ColorControl.ColorLoopDirection.Increment,
+                    time,
+                    startHue: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+        const moveToColor = () =>
+            invoke(colorControl =>
+                colorControl.moveToColor({
+                    colorX: 20000,
+                    colorY: 20000,
+                    transitionTime: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+        const startLoop = async () => {
+            await colorLoopSet({ updateAction: true }, ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue);
+            await MockTime.advance(Millis(1000));
+            await MockTime.yield();
+        };
+        return { node, endpoint, invoke, colorLoopSet, moveToColor, startLoop };
+    }
+
+    async function hueMovesWithin(endpoint: { state: { colorControl: { enhancedCurrentHue: number } } }) {
+        const hueBefore = endpoint.state.colorControl.enhancedCurrentHue;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+        return endpoint.state.colorControl.enhancedCurrentHue !== hueBefore;
+    }
+
+    it("stops the enhanced hue where a command switches the color mode and the color loop hook leaves it moving", async () => {
+        const { node, endpoint, moveToColor, startLoop } = await setupLoop();
+        await startLoop();
+
+        await moveToColor();
+
+        expect(await hueMovesWithin(endpoint)).equals(false);
+
+        await node.close();
+    });
+
+    it("leaves the enhanced hue alone where ColorLoopSet deactivates a color loop after a color mode switch", async () => {
+        const { node, endpoint, colorLoopSet, moveToColor, startLoop } = await setupLoop();
+        await startLoop();
+        await moveToColor();
+        const hueBefore = endpoint.state.colorControl.enhancedCurrentHue;
+        expect(hueBefore).not.equals(endpoint.state.colorControl.colorLoopStoredEnhancedHue);
+
+        await colorLoopSet({ updateAction: true }, ColorControl.ColorLoopAction.Deactivate);
+
+        expect(endpoint.state.colorControl.colorLoopActive).equals(ColorControl.ColorLoopActive.Inactive);
+        expect(endpoint.state.colorControl.enhancedCurrentHue).equals(hueBefore);
+
+        await node.close();
+    });
+
+    it("restores the stored enhanced hue and keeps a hue transition moving on Deactivate after EnhancedMoveToHue ended the loop movement", async () => {
+        const { node, endpoint, invoke, colorLoopSet, startLoop } = await setupLoop(false);
+        await startLoop();
+        await invoke(colorControl =>
+            colorControl.enhancedMoveToHue({
+                enhancedHue: 40000,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 50,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await colorLoopSet({ updateAction: true }, ColorControl.ColorLoopAction.Deactivate);
+
+        expect(endpoint.state.colorControl.enhancedCurrentHue).equals(
+            endpoint.state.colorControl.colorLoopStoredEnhancedHue,
+        );
+        expect(await hueMovesWithin(endpoint)).equals(true);
+
+        await node.close();
+    });
+
+    it("does not count a color loop as moving the enhanced hue after the application set another color mode", async () => {
+        const { node, endpoint, startLoop } = await setupLoop(false);
+        await startLoop();
+
+        await endpoint.set({
+            colorControl: {
+                colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+                enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+            },
+        });
+
+        expect(await endpoint.act(agent => agent.get(OwnLoopStopColorControlServer).loopMovesHue)).equals(false);
+
+        await node.close();
+    });
+
+    it("leaves the enhanced hue alone on Deactivate after MoveToHue ended the loop movement", async () => {
+        const { node, endpoint, invoke, colorLoopSet, startLoop } = await setupLoop(false);
+        await startLoop();
+        expect(await endpoint.act(agent => agent.get(OwnLoopStopColorControlServer).loopMovesHue)).equals(true);
+        await invoke(colorControl =>
+            colorControl.moveToHue({
+                hue: 100,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        expect(await endpoint.act(agent => agent.get(OwnLoopStopColorControlServer).loopMovesHue)).equals(false);
+        expect(endpoint.state.colorControl.enhancedColorMode).equals(
+            ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation,
+        );
+        const hueBefore = endpoint.state.colorControl.enhancedCurrentHue;
+
+        await colorLoopSet({ updateAction: true }, ColorControl.ColorLoopAction.Deactivate);
+
+        expect(endpoint.state.colorControl.colorLoopActive).equals(ColorControl.ColorLoopActive.Inactive);
+        expect(endpoint.state.colorControl.enhancedCurrentHue).equals(hueBefore);
+
+        await node.close();
+    });
+
+    it("leaves the enhanced hue alone where ColorLoopSet changes the time after the application switched the color mode", async () => {
+        const { node, endpoint, colorLoopSet, startLoop } = await setupLoop();
+        await startLoop();
+
+        await endpoint.act(agent => agent.get(OwnLoopStopColorControlServer).switchToXy());
+        await colorLoopSet({ updateTime: true }, ColorControl.ColorLoopAction.Deactivate, 10);
+
+        expect(await hueMovesWithin(endpoint)).equals(false);
+
+        await node.close();
+    });
+});
+
 describe("ColorControl hue move", () => {
     before(MockTime.enable);
 
@@ -333,6 +697,26 @@ describe("ColorControl hue move", () => {
 
     it("moves hue upwards past the maximum", async () => {
         expect(await hueAfterMove(254, ColorControl.MoveMode.Up)).lessThan(50);
+    });
+
+    it("sets the enhanced hue color mode on EnhancedMoveToHue", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.enhancedMoveToHue({
+                enhancedHue: 1000,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(endpoint.state.colorControl.enhancedColorMode).equals(
+            ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation,
+        );
+
+        await node.close();
     });
 
     it("keeps moving hue while saturation commands arrive faster than the step interval", async () => {
@@ -385,6 +769,21 @@ describe("ColorControl primaries", () => {
         }
     });
 });
+
+/** Writes the saturation at which "hardware" stopped, as an override of the stop hook does. */
+class FinalSaturationColorControlServer extends ColorControlServer.with(
+    "HueSaturation",
+    "EnhancedHue",
+    "ColorLoop",
+    "Xy",
+    "ColorTemperature",
+) {
+    override stopHueAndSaturationMovement() {
+        return MaybePromise.then(super.stopHueAndSaturationMovement(), () => {
+            this.state.currentSaturation = 70;
+        });
+    }
+}
 
 async function setupWithoutColorLoop() {
     MockTime.reset();
@@ -563,8 +962,6 @@ describe("ColorControl stop", () => {
         await node.close();
     });
 
-    // The attribute the color loop carve-out consults is absent without the feature, so it reads undefined rather
-    // than Inactive
     it("reports zero remaining time on StopMoveStep without the ColorLoop feature", async () => {
         const { node, endpoint, reports, invoke } = await setupWithoutColorLoop();
 
@@ -613,8 +1010,46 @@ describe("ColorControl stop", () => {
         await node.close();
     });
 
-    it("leaves the remaining time alone on StopMoveStep while a color loop runs", async () => {
+    it("reports zero on StopMoveStep after a shorter saturation transition replaced a longer one beside a color loop", async () => {
+        const { node, reports, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.colorLoopSet({
+                updateFlags: { updateAction: true },
+                action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                direction: ColorControl.ColorLoopDirection.Increment,
+                time: 25,
+                startHue: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        for (const transitionTime of [100, 10]) {
+            await invoke(agent =>
+                agent.colorControl.moveToSaturation({
+                    saturation: 254,
+                    transitionTime,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+        }
+
+        expect(reports).deep.equals([100, 10]);
+
+        await invoke(agent => agent.colorControl.stopMoveStep({ optionsMask: {}, optionsOverride: {} }));
+
+        expect(reports).deep.equals([100, 10, 0]);
+
+        await node.close();
+    });
+
+    it("stops the saturation, reports zero and keeps a color loop running on StopMoveStep", async () => {
         const { node, endpoint, reports, invoke } = await setup();
+        const saturationReports = new Array<number>();
+        endpoint.events.colorControl.currentSaturation$Changed!.online.on(value => {
+            saturationReports.push(value);
+        });
 
         await invoke(agent =>
             agent.colorControl.colorLoopSet({
@@ -639,6 +1074,9 @@ describe("ColorControl stop", () => {
 
         expect(reports).deep.equals([100]);
 
+        await MockTime.advance(Millis(1500));
+        await MockTime.yield();
+
         await invoke(agent =>
             agent.colorControl.stopMoveStep({
                 optionsMask: {},
@@ -646,8 +1084,634 @@ describe("ColorControl stop", () => {
             }),
         );
 
-        expect(reports).deep.equals([100]);
+        expect(reports).deep.equals([100, 0]);
+        expect(saturationReports.at(-1)).equals(endpoint.state.colorControl.currentSaturation);
         expect(endpoint.state.colorControl.colorLoopActive).equals(ColorControl.ColorLoopActive.Active);
+
+        const { enhancedCurrentHue, currentSaturation } = endpoint.state.colorControl;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.enhancedCurrentHue).not.equals(enhancedCurrentHue);
+        expect(endpoint.state.colorControl.currentSaturation).equals(currentSaturation);
+
+        await node.close();
+    });
+
+    it("stops the color temperature movement and reports zero on MoveColorTemperature with MoveMode Stop", async () => {
+        const { node, endpoint, reports, invoke } = await transitioningColorTemperature();
+
+        await MockTime.advance(Millis(500));
+        await MockTime.yield();
+
+        await invoke(agent =>
+            agent.colorControl.moveColorTemperature({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                colorTemperatureMinimumMireds: 0,
+                colorTemperatureMaximumMireds: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        const stoppedAt = endpoint.state.colorControl.colorTemperatureMireds;
+        await MockTime.advance(Millis(2000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.colorTemperatureMireds).equals(stoppedAt);
+        expect(reports.at(-1)).equals(0);
+        expect(endpoint.state.colorControl.remainingTime).equals(0);
+
+        await node.close();
+    });
+
+    it("clears the end time the application states on MoveColorTemperature with MoveMode Stop", async () => {
+        const { node, endpoint, reports, invoke } = await setup({ managedTransitionTimeHandling: false });
+
+        await endpoint.set({
+            colorControl: {
+                colorMode: ColorControl.ColorMode.ColorTemperatureMireds,
+                enhancedColorMode: ColorControl.EnhancedColorMode.ColorTemperatureMireds,
+                transitionEndTime: Timestamp(Time.nowMs + 10_000),
+            },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.moveColorTemperature({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                colorTemperatureMinimumMireds: 0,
+                colorTemperatureMaximumMireds: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(reports).deep.equals([0]);
+        expect(endpoint.state.colorControl.transitionEndTime).equals(undefined);
+
+        await node.close();
+    });
+
+    it("reports the saturation the application set before the remaining time on MoveSaturation with MoveMode Stop", async () => {
+        const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+        const order = new Array<string>();
+        endpoint.events.colorControl.currentSaturation$Changed!.online.on(value => {
+            order.push(`saturation=${value}`);
+        });
+        endpoint.events.colorControl.remainingTime$Changed!.online.on(value => {
+            order.push(`time=${value}`);
+        });
+
+        await endpoint.set({ colorControl: { transitionEndTime: Timestamp(Time.nowMs + 10_000) } });
+        await endpoint.set({ colorControl: { currentSaturation: 50 } });
+        await endpoint.set({ colorControl: { currentSaturation: 60 } });
+
+        await invoke(agent =>
+            agent.colorControl.moveSaturation({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(order).deep.equals(["saturation=50", "saturation=60", "time=0"]);
+
+        await node.close();
+    });
+
+    it("keeps the end time the application states on MoveColorTemperature with MoveMode Stop in the hue color mode", async () => {
+        const { node, endpoint, reports, invoke } = await setup({ managedTransitionTimeHandling: false });
+        const endTime = Timestamp(Time.nowMs + 10_000);
+        await endpoint.set({ colorControl: { transitionEndTime: endTime } });
+
+        await invoke(agent =>
+            agent.colorControl.moveColorTemperature({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                colorTemperatureMinimumMireds: 0,
+                colorTemperatureMaximumMireds: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(endpoint.state.colorControl.colorMode).equals(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+        expect(endpoint.state.colorControl.transitionEndTime).equals(endTime);
+        expect(reports).deep.equals([]);
+
+        await node.close();
+    });
+
+    it("holds back the report of a color value the Stop did not end on MoveHue with MoveMode Stop", async () => {
+        const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+        const order = new Array<string>();
+        endpoint.events.colorControl.currentX$Changed!.online.on(value => {
+            order.push(`x=${value}`);
+        });
+        endpoint.events.colorControl.remainingTime$Changed!.online.on(value => {
+            order.push(`time=${value}`);
+        });
+
+        await endpoint.set({ colorControl: { transitionEndTime: Timestamp(Time.nowMs + 10_000) } });
+        await endpoint.set({ colorControl: { currentX: 100 } });
+        await endpoint.set({ colorControl: { currentX: 200 } });
+
+        await invoke(agent =>
+            agent.colorControl.moveHue({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(order).deep.equals(["x=100", "time=0"]);
+
+        await node.close();
+    });
+
+    it("reports the saturation a stop hook writes before the remaining time on MoveSaturation with MoveMode Stop", async () => {
+        MockTime.reset();
+        const device = ExtendedColorLightDevice.with(FinalSaturationColorControlServer);
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(device, colorLightState(false));
+        const order = new Array<string>();
+        endpoint.events.colorControl.currentSaturation$Changed!.online.on(value => {
+            order.push(`saturation=${value}`);
+        });
+        endpoint.events.colorControl.remainingTime$Changed!.online.on(value => {
+            order.push(`time=${value}`);
+        });
+
+        await endpoint.set({ colorControl: { transitionEndTime: Timestamp(Time.nowMs + 10_000) } });
+        await endpoint.set({ colorControl: { currentSaturation: 50 } });
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).colorControl.moveSaturation({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.advance(Millis(1500));
+
+        expect(order).deep.equals(["saturation=50", "saturation=70", "time=0"]);
+
+        await node.close();
+    });
+
+    it("stops hue and saturation and reports zero on MoveSaturation with MoveMode Stop", async () => {
+        const { node, endpoint, reports, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.moveToHueAndSaturation({
+                hue: 200,
+                saturation: 200,
+                transitionTime: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await invoke(agent =>
+            agent.colorControl.moveSaturation({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        const { currentHue, currentSaturation } = endpoint.state.colorControl;
+        await MockTime.advance(Millis(2000));
+        await MockTime.yield();
+
+        expect(reports).deep.equals([100, 0]);
+        expect(endpoint.state.colorControl.currentHue).equals(currentHue);
+        expect(endpoint.state.colorControl.currentSaturation).equals(currentSaturation);
+
+        await node.close();
+    });
+
+    for (const [command, stop] of [
+        [
+            "MoveHue",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.moveHue({
+                    moveMode: ColorControl.MoveMode.Stop,
+                    rate: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+        [
+            "MoveSaturation",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.moveSaturation({
+                    moveMode: ColorControl.MoveMode.Stop,
+                    rate: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+        [
+            "EnhancedMoveHue",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.enhancedMoveHue({
+                    moveMode: ColorControl.MoveMode.Stop,
+                    rate: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+    ] as const) {
+        it(`leaves the color mode and the color alone on ${command} with MoveMode Stop while idle`, async () => {
+            const { node, endpoint, invoke } = await setup();
+
+            await endpoint.set({
+                colorControl: {
+                    colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+                    enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+                    currentX: 20000,
+                    currentY: 20000,
+                    currentHue: 10,
+                    currentSaturation: 10,
+                },
+            });
+
+            await invoke(stop);
+
+            const state = endpoint.state.colorControl;
+            expect(state.colorMode).equals(ColorControl.ColorMode.CurrentXAndCurrentY);
+            expect(state.enhancedColorMode).equals(ColorControl.EnhancedColorMode.CurrentXAndCurrentY);
+            expect([state.currentX, state.currentY, state.currentHue, state.currentSaturation]).deep.equals([
+                20000, 20000, 10, 10,
+            ]);
+
+            await node.close();
+        });
+
+        // A color loop has no end, so it adds nothing to the remaining time
+        it(`stops the saturation, reports zero and keeps a color loop running on ${command} with MoveMode Stop`, async () => {
+            const { node, endpoint, reports, invoke } = await setup();
+
+            await invoke(agent =>
+                agent.colorControl.colorLoopSet({
+                    updateFlags: { updateAction: true },
+                    action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                    direction: ColorControl.ColorLoopDirection.Increment,
+                    time: 25,
+                    startHue: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+            await invoke(agent =>
+                agent.colorControl.moveToSaturation({
+                    saturation: 254,
+                    transitionTime: 100,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+
+            await invoke(stop);
+
+            expect(reports).deep.equals([100, 0]);
+            expect(endpoint.state.colorControl.colorLoopActive).equals(ColorControl.ColorLoopActive.Active);
+
+            const { enhancedCurrentHue, currentSaturation } = endpoint.state.colorControl;
+            await MockTime.advance(Millis(1000));
+            await MockTime.yield();
+
+            expect(endpoint.state.colorControl.enhancedCurrentHue).not.equals(enhancedCurrentHue);
+            expect(endpoint.state.colorControl.currentSaturation).equals(currentSaturation);
+
+            await node.close();
+        });
+    }
+
+    for (const [command, stop] of [
+        [
+            "MoveHue",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.moveHue({
+                    moveMode: ColorControl.MoveMode.Stop,
+                    rate: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+        [
+            "EnhancedMoveHue",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.enhancedMoveHue({
+                    moveMode: ColorControl.MoveMode.Stop,
+                    rate: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+    ] as const) {
+        it(`stops an enhanced hue transition and reports zero on ${command} with MoveMode Stop`, async () => {
+            const { node, endpoint, reports, invoke } = await setup();
+
+            await invoke(agent =>
+                agent.colorControl.enhancedMoveToHue({
+                    enhancedHue: 40000,
+                    direction: ColorControl.Direction.Up,
+                    transitionTime: 100,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+            await MockTime.advance(Millis(300));
+            await MockTime.yield();
+
+            await invoke(stop);
+
+            const stoppedAt = endpoint.state.colorControl.enhancedCurrentHue;
+            await MockTime.advance(Millis(2000));
+            await MockTime.yield();
+
+            expect(reports.at(-1)).equals(0);
+            expect(endpoint.state.colorControl.enhancedCurrentHue).equals(stoppedAt);
+
+            await node.close();
+        });
+    }
+
+    it("clears the end time the application states on MoveHue with MoveMode Stop", async () => {
+        const { node, endpoint, reports, invoke } = await setup({ managedTransitionTimeHandling: false });
+
+        await endpoint.set({
+            colorControl: { transitionEndTime: Timestamp(Time.nowMs + 10_000) },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.moveHue({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(reports).deep.equals([0]);
+        expect(endpoint.state.colorControl.transitionEndTime).equals(undefined);
+
+        await node.close();
+    });
+
+    it("keeps hue and saturation moving on MoveColorTemperature with MoveMode Stop", async () => {
+        const { node, endpoint, reports, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.moveToSaturation({
+                saturation: 254,
+                transitionTime: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await invoke(agent =>
+            agent.colorControl.moveColorTemperature({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                colorTemperatureMinimumMireds: 0,
+                colorTemperatureMaximumMireds: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(reports).deep.equals([100]);
+
+        const saturationBefore = endpoint.state.colorControl.currentSaturation;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.currentSaturation).not.equals(saturationBefore);
+
+        await node.close();
+    });
+
+    it("clears the end time the application states on MoveSaturation with MoveMode Stop while a color loop runs", async () => {
+        const { node, endpoint, reports, invoke } = await setup({ managedTransitionTimeHandling: false });
+
+        await invoke(agent =>
+            agent.colorControl.colorLoopSet({
+                updateFlags: { updateAction: true },
+                action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                direction: ColorControl.ColorLoopDirection.Increment,
+                time: 25,
+                startHue: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        const transitionEndTime = Timestamp(Time.nowMs + 10_000);
+        await endpoint.set({ colorControl: { transitionEndTime } });
+
+        await invoke(agent =>
+            agent.colorControl.moveSaturation({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(endpoint.state.colorControl.transitionEndTime).equals(undefined);
+        expect(reports).deep.equals([0]);
+        expect(endpoint.state.colorControl.colorLoopActive).equals(ColorControl.ColorLoopActive.Active);
+
+        await node.close();
+    });
+
+    it("restarts a moving color loop with the new time where ColorLoopSet changes the time", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        for (const [updateFlags, time] of [
+            [{ updateAction: true }, 25],
+            [{ updateTime: true }, 100],
+        ] as const) {
+            await invoke(agent =>
+                agent.colorControl.colorLoopSet({
+                    updateFlags,
+                    action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                    direction: ColorControl.ColorLoopDirection.Decrement,
+                    time,
+                    startHue: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+        }
+
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+        const hueBefore = endpoint.state.colorControl.enhancedCurrentHue;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+
+        // A loop time of 100 s decrements the enhanced hue by 655 per second; 25 s would decrement it by 2621
+        expect(hueBefore - endpoint.state.colorControl.enhancedCurrentHue).equals(655);
+
+        await node.close();
+    });
+
+    for (const [command, move] of [
+        [
+            "MoveToHue",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.moveToHue({
+                    hue: 200,
+                    direction: ColorControl.Direction.Up,
+                    transitionTime: 100,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+        [
+            "MoveHue",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.moveHue({
+                    moveMode: ColorControl.MoveMode.Up,
+                    rate: 10,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+        [
+            "StepHue",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.stepHue({
+                    stepMode: ColorControl.StepMode.Up,
+                    stepSize: 50,
+                    transitionTime: 100,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+        [
+            "MoveToHueAndSaturation",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.moveToHueAndSaturation({
+                    hue: 200,
+                    saturation: 200,
+                    transitionTime: 100,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+        [
+            "EnhancedMoveToHue",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.enhancedMoveToHue({
+                    enhancedHue: 30000,
+                    direction: ColorControl.Direction.Up,
+                    transitionTime: 100,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+        [
+            "EnhancedMoveHue",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.enhancedMoveHue({
+                    moveMode: ColorControl.MoveMode.Up,
+                    rate: 1000,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+        [
+            "EnhancedStepHue",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.enhancedStepHue({
+                    stepMode: ColorControl.StepMode.Up,
+                    stepSize: 10000,
+                    transitionTime: 100,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+        [
+            "EnhancedMoveToHueAndSaturation",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.enhancedMoveToHueAndSaturation({
+                    enhancedHue: 30000,
+                    saturation: 200,
+                    transitionTime: 100,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+    ] as const) {
+        it(`stops the hue movement of ${command} that replaced a color loop on StopMoveStep`, async () => {
+            const { node, endpoint, invoke } = await setup();
+
+            await invoke(agent =>
+                agent.colorControl.colorLoopSet({
+                    updateFlags: { updateAction: true },
+                    action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                    direction: ColorControl.ColorLoopDirection.Increment,
+                    time: 25,
+                    startHue: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+            await invoke(move);
+            await invoke(agent => agent.colorControl.stopMoveStep({ optionsMask: {}, optionsOverride: {} }));
+
+            // A loop that still counted as moving would restart on a new loop time
+            await invoke(agent =>
+                agent.colorControl.colorLoopSet({
+                    updateFlags: { updateTime: true },
+                    action: ColorControl.ColorLoopAction.Deactivate,
+                    direction: ColorControl.ColorLoopDirection.Increment,
+                    time: 10,
+                    startHue: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+
+            const { enhancedCurrentHue, currentHue } = endpoint.state.colorControl;
+            await MockTime.advance(Millis(1000));
+            await MockTime.yield();
+
+            expect([
+                endpoint.state.colorControl.enhancedCurrentHue,
+                endpoint.state.colorControl.currentHue,
+            ]).deep.equals([enhancedCurrentHue, currentHue]);
+
+            await node.close();
+        });
+    }
+
+    it("keeps a color loop started from ColorLoopStartEnhancedHue running on StopMoveStep", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.colorLoopSet({
+                updateFlags: { updateAction: true },
+                action: ColorControl.ColorLoopAction.ActivateFromColorLoopStartEnhancedHue,
+                direction: ColorControl.ColorLoopDirection.Increment,
+                time: 25,
+                startHue: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await invoke(agent => agent.colorControl.stopMoveStep({ optionsMask: {}, optionsOverride: {} }));
 
         const hueBefore = endpoint.state.colorControl.enhancedCurrentHue;
         await MockTime.advance(Millis(1000));
@@ -657,6 +1721,499 @@ describe("ColorControl stop", () => {
 
         await node.close();
     });
+
+    it("leaves the enhanced hue alone where ColorLoopSet changes the time after ColorLoopSet deactivated a color loop", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        for (const [updateFlags, action] of [
+            [{ updateAction: true }, ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue],
+            [{ updateAction: true }, ColorControl.ColorLoopAction.Deactivate],
+            [{ updateTime: true }, ColorControl.ColorLoopAction.Deactivate],
+        ] as const) {
+            await invoke(agent =>
+                agent.colorControl.colorLoopSet({
+                    updateFlags,
+                    action,
+                    direction: ColorControl.ColorLoopDirection.Increment,
+                    time: updateFlags.updateTime ? 10 : 25,
+                    startHue: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+        }
+
+        const hueBefore = endpoint.state.colorControl.enhancedCurrentHue;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.enhancedCurrentHue).equals(hueBefore);
+
+        await node.close();
+    });
+
+    it("leaves the enhanced hue alone where ColorLoopSet changes the time after a color mode switch stopped a color loop", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.colorLoopSet({
+                updateFlags: { updateAction: true },
+                action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                direction: ColorControl.ColorLoopDirection.Increment,
+                time: 25,
+                startHue: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await invoke(agent =>
+            agent.colorControl.moveToColor({
+                colorX: 20000,
+                colorY: 20000,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await invoke(agent =>
+            agent.colorControl.colorLoopSet({
+                updateFlags: { updateTime: true },
+                action: ColorControl.ColorLoopAction.Deactivate,
+                direction: ColorControl.ColorLoopDirection.Increment,
+                time: 10,
+                startHue: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        const hueBefore = endpoint.state.colorControl.enhancedCurrentHue;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.enhancedCurrentHue).equals(hueBefore);
+        expect(endpoint.state.colorControl.colorMode).equals(ColorControl.ColorMode.CurrentXAndCurrentY);
+
+        await node.close();
+    });
+
+    it("clears the end time the application states on StopMoveStep after MoveToHue replaced a color loop", async () => {
+        const { node, endpoint, reports, invoke } = await setup({ managedTransitionTimeHandling: false });
+
+        await invoke(agent =>
+            agent.colorControl.colorLoopSet({
+                updateFlags: { updateAction: true },
+                action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                direction: ColorControl.ColorLoopDirection.Increment,
+                time: 25,
+                startHue: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await invoke(agent =>
+            agent.colorControl.moveToHue({
+                hue: 200,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await endpoint.set({ colorControl: { transitionEndTime: Timestamp(Time.nowMs + 10_000) } });
+
+        await invoke(agent => agent.colorControl.stopMoveStep({ optionsMask: {}, optionsOverride: {} }));
+
+        expect(endpoint.state.colorControl.transitionEndTime).equals(undefined);
+        expect(reports).deep.equals([0]);
+
+        await node.close();
+    });
+
+    it("clears the end time the application states on StopMoveStep after ColorLoopSet deactivated a color loop", async () => {
+        const { node, endpoint, reports, invoke } = await setup({ managedTransitionTimeHandling: false });
+
+        for (const action of [
+            ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+            ColorControl.ColorLoopAction.Deactivate,
+        ]) {
+            await invoke(agent =>
+                agent.colorControl.colorLoopSet({
+                    updateFlags: { updateAction: true },
+                    action,
+                    direction: ColorControl.ColorLoopDirection.Increment,
+                    time: 25,
+                    startHue: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+        }
+        await endpoint.set({ colorControl: { transitionEndTime: Timestamp(Time.nowMs + 10_000) } });
+
+        await invoke(agent => agent.colorControl.stopMoveStep({ optionsMask: {}, optionsOverride: {} }));
+
+        expect(endpoint.state.colorControl.transitionEndTime).equals(undefined);
+        expect(reports).deep.equals([0]);
+
+        await node.close();
+    });
+
+    it("clears the end time the application states on MoveColorTemperature with MoveMode Stop after a color mode switch stopped a color loop", async () => {
+        const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+
+        await invoke(agent =>
+            agent.colorControl.colorLoopSet({
+                updateFlags: { updateAction: true },
+                action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                direction: ColorControl.ColorLoopDirection.Increment,
+                time: 25,
+                startHue: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await invoke(agent =>
+            agent.colorControl.moveToColorTemperature({
+                colorTemperatureMireds: 300,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await endpoint.set({ colorControl: { transitionEndTime: Timestamp(Time.nowMs + 10_000) } });
+
+        await invoke(agent =>
+            agent.colorControl.moveColorTemperature({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                colorTemperatureMinimumMireds: 0,
+                colorTemperatureMaximumMireds: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(endpoint.state.colorControl.colorLoopActive).equals(ColorControl.ColorLoopActive.Active);
+        expect(endpoint.state.colorControl.transitionEndTime).equals(undefined);
+
+        await node.close();
+    });
+
+    it("stops the x and y movement where a command switches the color mode", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.moveToColor({
+                colorX: 40000,
+                colorY: 30000,
+                transitionTime: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await invoke(agent =>
+            agent.colorControl.moveToColorTemperature({
+                colorTemperatureMireds: 300,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        const { currentX, currentY } = endpoint.state.colorControl;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+
+        expect([endpoint.state.colorControl.currentX, endpoint.state.colorControl.currentY]).deep.equals([
+            currentX,
+            currentY,
+        ]);
+
+        await node.close();
+    });
+
+    it("leaves the color mode and the color alone on MoveColorTemperature with MoveMode Stop while idle", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        await endpoint.set({ colorControl: { currentHue: 100, currentSaturation: 100 } });
+
+        await invoke(agent =>
+            agent.colorControl.moveColorTemperature({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                colorTemperatureMinimumMireds: 0,
+                colorTemperatureMaximumMireds: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        const state = endpoint.state.colorControl;
+        expect(state.colorMode).equals(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+        expect([state.currentHue, state.currentSaturation]).deep.equals([100, 100]);
+
+        await node.close();
+    });
+
+    it("keeps the color temperature moving on MoveHue with MoveMode Stop", async () => {
+        const { node, endpoint, reports, invoke } = await transitioningColorTemperature();
+
+        await invoke(agent =>
+            agent.colorControl.moveHue({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(reports).deep.equals([100]);
+        expect(endpoint.state.colorControl.colorMode).equals(ColorControl.ColorMode.ColorTemperatureMireds);
+
+        const miredsBefore = endpoint.state.colorControl.colorTemperatureMireds;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.colorTemperatureMireds).not.equals(miredsBefore);
+
+        await node.close();
+    });
+
+    it("stops the saturation, reports zero and keeps a color loop running on MoveColor with zero rates", async () => {
+        const { node, endpoint, reports, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.colorLoopSet({
+                updateFlags: { updateAction: true },
+                action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                direction: ColorControl.ColorLoopDirection.Increment,
+                time: 25,
+                startHue: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await invoke(agent =>
+            agent.colorControl.moveToSaturation({
+                saturation: 254,
+                transitionTime: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await invoke(agent =>
+            agent.colorControl.moveColor({ rateX: 0, rateY: 0, optionsMask: {}, optionsOverride: {} }),
+        );
+
+        expect(reports).deep.equals([100, 0]);
+        expect(endpoint.state.colorControl.colorLoopActive).equals(ColorControl.ColorLoopActive.Active);
+
+        const { enhancedCurrentHue, currentSaturation } = endpoint.state.colorControl;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.enhancedCurrentHue).not.equals(enhancedCurrentHue);
+        expect(endpoint.state.colorControl.currentSaturation).equals(currentSaturation);
+
+        await node.close();
+    });
+
+    // A color mode switch ends the movement of the color loop while ColorLoopActive stays Active, as the CHIP SDK does,
+    // although § 3.2.8.1 allows only ColorLoopSet to stop it
+    it("stops the enhanced hue movement of a color loop where a command switches the color mode", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.colorLoopSet({
+                updateFlags: { updateAction: true },
+                action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                direction: ColorControl.ColorLoopDirection.Increment,
+                time: 25,
+                startHue: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        await invoke(agent =>
+            agent.colorControl.moveToColor({
+                colorX: 20000,
+                colorY: 20000,
+                transitionTime: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        const hueBefore = endpoint.state.colorControl.enhancedCurrentHue;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.enhancedCurrentHue).equals(hueBefore);
+        expect(endpoint.state.colorControl.colorLoopActive).equals(ColorControl.ColorLoopActive.Active);
+
+        await node.close();
+    });
+
+    it("stops an enhanced hue movement that replaced a color loop on EnhancedMoveHue with MoveMode Stop", async () => {
+        const { node, endpoint, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.colorLoopSet({
+                updateFlags: { updateAction: true },
+                action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                direction: ColorControl.ColorLoopDirection.Increment,
+                time: 25,
+                startHue: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await invoke(agent =>
+            agent.colorControl.enhancedMoveHue({
+                moveMode: ColorControl.MoveMode.Down,
+                rate: 1000,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await invoke(agent =>
+            agent.colorControl.enhancedMoveHue({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        const hueBefore = endpoint.state.colorControl.enhancedCurrentHue;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.enhancedCurrentHue).equals(hueBefore);
+
+        await node.close();
+    });
+
+    it("stops an enhanced hue transition that replaced a color loop and reports zero on StopMoveStep", async () => {
+        const { node, endpoint, reports, invoke } = await setup();
+
+        await invoke(agent =>
+            agent.colorControl.colorLoopSet({
+                updateFlags: { updateAction: true },
+                action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                direction: ColorControl.ColorLoopDirection.Increment,
+                time: 25,
+                startHue: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await invoke(agent =>
+            agent.colorControl.enhancedMoveToHue({
+                enhancedHue: 30000,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 100,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(reports).deep.equals([100]);
+
+        await invoke(agent => agent.colorControl.stopMoveStep({ optionsMask: {}, optionsOverride: {} }));
+
+        expect(reports).deep.equals([100, 0]);
+
+        const hueBefore = endpoint.state.colorControl.enhancedCurrentHue;
+        await MockTime.advance(Millis(1000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.enhancedCurrentHue).equals(hueBefore);
+
+        await node.close();
+    });
+
+    it("reports nothing and leaves the color alone on MoveHue with MoveMode Stop while idle in the hue mode", async () => {
+        const { node, endpoint, reports, invoke } = await setup();
+
+        await endpoint.set({ colorControl: { currentHue: 100, currentSaturation: 100 } });
+
+        let changes = 0;
+        endpoint.events.colorControl.currentHue$Changed.on(() => void changes++);
+        endpoint.events.colorControl.currentSaturation$Changed.on(() => void changes++);
+
+        await invoke(agent =>
+            agent.colorControl.moveHue({
+                moveMode: ColorControl.MoveMode.Stop,
+                rate: 0,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(reports).deep.equals([]);
+        expect(changes).equals(0);
+        expect(endpoint.state.colorControl.colorMode).equals(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+
+        await node.close();
+    });
+
+    for (const [command, stop] of [
+        [
+            "MoveColorTemperature with MoveMode Stop",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.moveColorTemperature({
+                    moveMode: ColorControl.MoveMode.Stop,
+                    rate: 0,
+                    colorTemperatureMinimumMireds: 0,
+                    colorTemperatureMaximumMireds: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+        ],
+        [
+            "StopMoveStep",
+            (agent: Agent.Instance<typeof ColorLightDevice>) =>
+                agent.colorControl.stopMoveStep({ optionsMask: {}, optionsOverride: {} }),
+        ],
+    ] as const) {
+        it(`reports zero remaining time on ${command} after a color mode switch stopped a color loop`, async () => {
+            const { node, endpoint, reports, invoke } = await setup();
+
+            await invoke(agent =>
+                agent.colorControl.colorLoopSet({
+                    updateFlags: { updateAction: true },
+                    action: ColorControl.ColorLoopAction.ActivateFromEnhancedCurrentHue,
+                    direction: ColorControl.ColorLoopDirection.Increment,
+                    time: 25,
+                    startHue: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+            await invoke(agent =>
+                agent.colorControl.moveToColorTemperature({
+                    colorTemperatureMireds: 370,
+                    transitionTime: 100,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+
+            expect(endpoint.state.colorControl.colorLoopActive).equals(ColorControl.ColorLoopActive.Active);
+            expect(reports).deep.equals([100]);
+
+            await invoke(stop);
+
+            expect(reports).deep.equals([100, 0]);
+
+            await node.close();
+        });
+    }
 
     it("reports the new hue before the end where MoveToHue replaces an enhanced hue transition", async () => {
         const { node, endpoint, events, invoke } = await setup();
