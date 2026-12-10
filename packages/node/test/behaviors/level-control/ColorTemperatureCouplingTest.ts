@@ -4,20 +4,58 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { Behavior } from "#behavior/Behavior.js";
+import { Transitions } from "#behavior/Transitions.js";
 import { ColorControlServer } from "#behaviors/color-control";
+import { LevelControlServer } from "#behaviors/level-control";
 import { ColorTemperatureLightDevice } from "#devices/color-temperature-light";
 import { ExtendedColorLightDevice } from "#devices/extended-color-light";
-import { Time } from "@matter/general";
+import { MaybePromise, Time } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { ColorControl } from "@matter/types/clusters/color-control";
 import { LevelControl } from "@matter/types/clusters/level-control";
 
-async function coupledLight(options: LevelControl.Options, managedTransitionTimeHandling = false) {
+/** Stops the transition itself before the default stop logic, as hardware that stops movement itself may. */
+class SelfStoppingLevelControlServer extends LevelControlServer.with(
+    LevelControl.Feature.OnOff,
+    LevelControl.Feature.Lighting,
+) {
+    static stopsByName = false;
+
+    override stopLogic(options?: LevelControl.Options): MaybePromise {
+        const { transitions } = this.endpoint.behaviors.internalsOf(LevelControlServer);
+        if (SelfStoppingLevelControlServer.stopsByName) {
+            transitions?.stop("currentLevel");
+        } else {
+            transitions?.stop();
+        }
+        return super.stopLogic(options);
+    }
+}
+
+/** Counts how often the end of a coupled level transition reports the color temperature. */
+function countReportsNow<B extends Behavior>(transitions: Transitions<B> | undefined) {
+    let count = 0;
+    if (transitions !== undefined) {
+        const reportNow = transitions.reportNow.bind(transitions);
+        transitions.reportNow = name => {
+            count++;
+            reportNow(name);
+        };
+    }
+    return () => count;
+}
+
+async function coupledLight(
+    options: LevelControl.Options,
+    managedTransitionTimeHandling = false,
+    device = ColorTemperatureLightDevice,
+) {
     MockTime.reset();
 
     const node = await MockServerNode.createOnline(undefined, { device: undefined });
 
-    const endpoint = await node.add(ColorTemperatureLightDevice, {
+    const endpoint = await node.add(device, {
         onOff: { onOff: true },
         levelControl: { currentLevel: 254, options, managedTransitionTimeHandling },
         colorControl: {
@@ -224,6 +262,44 @@ describe("LevelControl color temperature coupling", () => {
 
         await node.close();
     });
+
+    for (const stopsByName of [false, true]) {
+        it(`reports the coupled color temperature once when a stop hook stops ${stopsByName ? "the level transition" : "all transitions"} itself`, async () => {
+            SelfStoppingLevelControlServer.stopsByName = stopsByName;
+            const { node, endpoint } = await coupledLight(
+                { coupleColorTempToLevel: true },
+                true,
+                ColorTemperatureLightDevice.with(SelfStoppingLevelControlServer),
+            );
+
+            await node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveWithOnOff({
+                    moveMode: LevelControl.MoveMode.Down,
+                    rate: 100,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+            await advance(1550);
+
+            const reportsAtEnd = countReportsNow(endpoint.behaviors.internalsOf(ColorControlServer).transitions);
+            const miredsReports = new Array<number | null>();
+            endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(
+                value => void miredsReports.push(value),
+            );
+
+            await node.online({ command: true }, async agent => {
+                await endpoint
+                    .agentFor(agent.context)
+                    .levelControl.stopWithOnOff({ optionsMask: {}, optionsOverride: {} });
+            });
+
+            expect(miredsReports).deep.equals([endpoint.state.colorControl.colorTemperatureMireds]);
+            expect(reportsAtEnd()).equals(1);
+
+            await node.close();
+        });
+    }
 
     it("reports a color temperature transition at most once per second where an uncoupled level transition ends", async () => {
         const { node, endpoint } = await coupledLight({ coupleColorTempToLevel: true }, true);

@@ -220,6 +220,7 @@ export class LevelControlBaseServer extends LevelControlBase {
 
         if (
             this.#getBootReason() !== GeneralDiagnostics.BootReason.SoftwareUpdateCompleted &&
+            // An endpoint under an aggregator belongs to a bridged device, which applies its own startup state
             !this.endpoint.ownerOfType(AggregatorEndpoint)
         ) {
             const startUpLevelValue = this.state.startUpCurrentLevel ?? null;

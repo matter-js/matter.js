@@ -90,6 +90,8 @@ function changePerS(distance: number, transitionTime: Duration) {
 
 type LinearColorProperty = "currentSaturation" | "currentX" | "currentY" | "colorTemperatureMireds";
 
+type XyProperty = "currentX" | "currentY";
+
 /** The range of a color property; a physical color temperature bound of 0 means the bound is not known. */
 function rangeOf(
     name: LinearColorProperty,
@@ -424,6 +426,7 @@ export class ColorControlBaseServer extends ColorControlBase {
         // Handle startup color Temperature when the color Temperature feature is supported
         if (
             this.#getBootReason() !== GeneralDiagnostics.BootReason.SoftwareUpdateCompleted &&
+            // An endpoint under an aggregator belongs to a bridged device, which applies its own startup state
             !this.endpoint.ownerOfType(AggregatorEndpoint)
         ) {
             const startUpMiredsValue = this.state.startUpColorTemperatureMireds ?? null;
@@ -896,35 +899,22 @@ export class ColorControlBaseServer extends ColorControlBase {
     /**
      * Default implementation of the moveColor logic.
      * The method moves x and y by their rates to their minimum or maximum. If the managed transition time handling is
-     * disabled the method sets them to those bounds at once.
+     * disabled the method sets them to those bounds at once. An axis with a rate of 0 holds its value, also where a
+     * previous command still moves it.
      *
      * @param rateX The rate to move the x value up or down (positive values mean up, negative down)
      * @param rateY The rate to move the y value up or down (positive values mean up, negative down)
      * @protected
      */
     protected moveColorLogic(rateX: number, rateY: number): MaybePromise {
-        return MaybePromise.then(
-            () => {
-                if (rateX !== 0) {
-                    return this.#startTransition({
-                        name: "currentX",
-                        owner: this,
-                        changePerS: rateX,
-                        targetValue: rateX > 0 ? MAX_CIE_XY_VALUE : MIN_CIE_XY_VALUE,
-                    });
-                }
-            },
-            () => {
-                if (rateY !== 0) {
-                    return this.#startTransition({
-                        name: "currentY",
-                        owner: this,
-                        changePerS: rateY,
-                        targetValue: rateY > 0 ? MAX_CIE_XY_VALUE : MIN_CIE_XY_VALUE,
-                    });
-                }
-            },
-        );
+        const moveAxis = (name: XyProperty, rate: number) =>
+            this.#startTransition({
+                name,
+                owner: this,
+                changePerS: rate,
+                targetValue: rate > 0 ? MAX_CIE_XY_VALUE : MIN_CIE_XY_VALUE,
+            });
+        return this.#moveXy(rateX, rateY, moveAxis);
     }
 
     /**
@@ -958,24 +948,38 @@ export class ColorControlBaseServer extends ColorControlBase {
      * If the managed transition time handling is disabled the method directly sets the new x and y values.
      * Otherwise, the method initiates a transition with the given rate.
      *
+     * An axis with a step of 0 holds its value, also where a previous command still moves it.
+     *
      * @param stepX The step size to move the x value up or down
      * @param stepY The step size to move the y value up or down
      * @param transitionTime The time to move the x and y. 0 means "as fast as possible"
      * @protected
      */
     protected stepColorLogic(stepX: number, stepY: number, transitionTime: Duration): MaybePromise {
-        return MaybePromise.then(
-            () => {
-                if (stepX !== 0) {
-                    return this.#transitionTo("currentX", this.state.currentX + stepX, transitionTime);
-                }
-            },
-            () => {
-                if (stepY !== 0) {
-                    return this.#transitionTo("currentY", this.state.currentY + stepY, transitionTime);
-                }
-            },
+        return this.#moveXy(stepX, stepY, (name, step) =>
+            this.#transitionTo(name, this.state[name] + step, transitionTime),
         );
+    }
+
+    /**
+     * Move each of x and y whose change is not 0, and hold the other axis where a previous command still moves it.
+     * The specification does not say what the axis without change does; the CHIP `ColorControlCluster` holds it.
+     */
+    #moveXy(
+        changeX: number,
+        changeY: number,
+        moveAxis: (name: XyProperty, change: number) => MaybePromise,
+    ): MaybePromise {
+        return MaybePromise.then(
+            () => (changeX === 0 ? this.#holdAxis("currentX") : moveAxis("currentX", changeX)),
+            () => (changeY === 0 ? this.#holdAxis("currentY") : moveAxis("currentY", changeY)),
+        );
+    }
+
+    #holdAxis(name: XyProperty) {
+        if (this.internal.transitions?.stateOf(name) !== undefined) {
+            this.internal.transitions.cancel(this, [name]);
+        }
     }
 
     /**
