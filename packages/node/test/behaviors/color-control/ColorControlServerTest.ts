@@ -753,6 +753,240 @@ describe("ColorControl hue move", () => {
     });
 });
 
+describe("ColorControl rate moves", () => {
+    before(MockTime.enable);
+
+    for (const [moveMode, saturation] of [
+        [ColorControl.MoveMode.Up, 254],
+        [ColorControl.MoveMode.Down, 0],
+    ] as const) {
+        it(`sets the saturation to ${saturation} on MoveSaturation ${ColorControl.MoveMode[moveMode]} without managed transitions`, async () => {
+            const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+            await endpoint.set({ colorControl: { currentSaturation: 100 } });
+
+            await invoke(agent =>
+                agent.colorControl.moveSaturation({ moveMode, rate: 10, optionsMask: {}, optionsOverride: {} }),
+            );
+
+            expect(endpoint.state.colorControl.currentSaturation).equals(saturation);
+
+            await node.close();
+        });
+    }
+
+    it("sets x and y to the bound of their direction on MoveColor without managed transitions", async () => {
+        const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+        await endpoint.set({
+            colorControl: {
+                colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+                enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+                currentX: 20000,
+                currentY: 30000,
+            },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.moveColor({ rateX: 100, rateY: -100, optionsMask: {}, optionsOverride: {} }),
+        );
+
+        expect(endpoint.state.colorControl.currentX).equals(0xfeff);
+        expect(endpoint.state.colorControl.currentY).equals(0);
+
+        await node.close();
+    });
+
+    it("leaves y alone on MoveColor with a rate for x only without managed transitions", async () => {
+        const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+        await endpoint.set({
+            colorControl: {
+                colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+                enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+                currentX: 20000,
+                currentY: 30000,
+            },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.moveColor({ rateX: -100, rateY: 0, optionsMask: {}, optionsOverride: {} }),
+        );
+
+        expect(endpoint.state.colorControl.currentX).equals(0);
+        expect(endpoint.state.colorControl.currentY).equals(30000);
+
+        await node.close();
+    });
+
+    it("leaves the hue alone on MoveHue without managed transitions", async () => {
+        const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+        await endpoint.set({ colorControl: { currentHue: 100 } });
+
+        await invoke(agent =>
+            agent.colorControl.moveHue({
+                moveMode: ColorControl.MoveMode.Up,
+                rate: 10,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(endpoint.state.colorControl.currentHue).equals(100);
+
+        await node.close();
+    });
+
+    it("moves the saturation by the rate and reports the time to its maximum on MoveSaturation with managed transitions", async () => {
+        const { node, endpoint, reports, invoke } = await setup();
+        await endpoint.set({ colorControl: { currentSaturation: 200 } });
+
+        await invoke(agent =>
+            agent.colorControl.moveSaturation({
+                moveMode: ColorControl.MoveMode.Up,
+                rate: 10,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await MockTime.advance(Millis(2000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.currentSaturation).within(201, 220);
+        expect(reports).deep.equals([54]);
+
+        await node.close();
+    });
+});
+
+describe("ColorControl cropped targets", () => {
+    before(MockTime.enable);
+
+    const xyMode = {
+        colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+        enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+    };
+    const temperatureMode = {
+        colorMode: ColorControl.ColorMode.ColorTemperatureMireds,
+        enhancedColorMode: ColorControl.EnhancedColorMode.ColorTemperatureMireds,
+    };
+
+    type ColorState = { currentSaturation: number; currentX: number; colorTemperatureMireds: number };
+
+    async function halfwayAndEnd(
+        state: Record<string, number>,
+        command: (agent: Agent.Instance<typeof ColorLightDevice>) => MaybePromise,
+        read: (state: ColorState) => number,
+    ) {
+        const { node, endpoint, invoke } = await setup();
+        await endpoint.set({ colorControl: state });
+
+        const elapse = async (ms: number) => {
+            for (let elapsed = 0; elapsed < ms; elapsed += 10) {
+                await MockTime.resolve(MockTime.advance(Millis(10)), { macrotasks: true });
+            }
+        };
+
+        await invoke(command);
+        await elapse(500);
+        const halfway = read(endpoint.state.colorControl);
+        await elapse(600);
+        const end = read(endpoint.state.colorControl);
+
+        await node.close();
+        return { halfway, end };
+    }
+
+    it("takes the whole transition time to the maximum on StepSaturation beyond it", async () => {
+        const { halfway, end } = await halfwayAndEnd(
+            { currentSaturation: 234 },
+            agent =>
+                agent.colorControl.stepSaturation({
+                    stepMode: ColorControl.StepMode.Up,
+                    stepSize: 200,
+                    transitionTime: 10,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            state => state.currentSaturation,
+        );
+
+        expect(halfway).within(240, 248);
+        expect(end).equals(254);
+    });
+
+    it("takes the whole transition time to the minimum on StepColor beyond it", async () => {
+        const { halfway, end } = await halfwayAndEnd(
+            { ...xyMode, currentX: 1000, currentY: 30000 },
+            agent =>
+                agent.colorControl.stepColor({
+                    stepX: -20000,
+                    stepY: 0,
+                    transitionTime: 10,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            state => state.currentX,
+        );
+
+        expect(halfway).within(300, 700);
+        expect(end).equals(0);
+    });
+
+    it("takes the whole transition time to the physical maximum on MoveToColorTemperature beyond it", async () => {
+        const { halfway, end } = await halfwayAndEnd(
+            { ...temperatureMode, colorTemperatureMireds: 300 },
+            agent =>
+                agent.colorControl.moveToColorTemperature({
+                    colorTemperatureMireds: 600,
+                    transitionTime: 10,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            state => state.colorTemperatureMireds,
+        );
+
+        expect(halfway).within(325, 345);
+        expect(end).equals(370);
+    });
+
+    it("moves down to the command maximum on StepColorTemperature Up from above it", async () => {
+        const { end } = await halfwayAndEnd(
+            { ...temperatureMode, colorTemperatureMireds: 360 },
+            agent =>
+                agent.colorControl.stepColorTemperature({
+                    stepMode: ColorControl.StepMode.Up,
+                    stepSize: 10,
+                    transitionTime: 10,
+                    colorTemperatureMinimumMireds: 0,
+                    colorTemperatureMaximumMireds: 300,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            state => state.colorTemperatureMireds,
+        );
+
+        expect(end).equals(300);
+    });
+
+    it("takes the whole transition time to the command maximum on StepColorTemperature beyond it", async () => {
+        const { halfway, end } = await halfwayAndEnd(
+            { ...temperatureMode, colorTemperatureMireds: 300 },
+            agent =>
+                agent.colorControl.stepColorTemperature({
+                    stepMode: ColorControl.StepMode.Up,
+                    stepSize: 200,
+                    transitionTime: 10,
+                    colorTemperatureMinimumMireds: 0,
+                    colorTemperatureMaximumMireds: 340,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            state => state.colorTemperatureMireds,
+        );
+
+        expect(halfway).within(310, 330);
+        expect(end).equals(340);
+    });
+});
+
 describe("ColorControl primaries", () => {
     // The specification leaves the primaries optional where NumberOfPrimaries does not require them
     it("accepts a primary a light supplies without stating the number of primaries", async () => {

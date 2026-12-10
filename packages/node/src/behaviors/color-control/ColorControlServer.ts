@@ -88,6 +88,27 @@ function changePerS(distance: number, transitionTime: Duration) {
     return distance / Seconds.fractionalOf(transitionTime);
 }
 
+type LinearColorProperty = "currentSaturation" | "currentX" | "currentY" | "colorTemperatureMireds";
+
+/** The range of a color property; a physical color temperature bound of 0 means the bound is not known. */
+function rangeOf(
+    name: LinearColorProperty,
+    state: { colorTempPhysicalMinMireds: number; colorTempPhysicalMaxMireds: number },
+): [min: number, max: number] {
+    switch (name) {
+        case "currentSaturation":
+            return [MIN_SATURATION_VALUE, MAX_SATURATION_VALUE];
+        case "currentX":
+        case "currentY":
+            return [MIN_CIE_XY_VALUE, MAX_CIE_XY_VALUE];
+        case "colorTemperatureMireds":
+            return [
+                state.colorTempPhysicalMinMireds === 0 ? MIN_TEMPERATURE_VALUE : state.colorTempPhysicalMinMireds,
+                state.colorTempPhysicalMaxMireds === 0 ? MAX_TEMPERATURE_VALUE : state.colorTempPhysicalMaxMireds,
+            ];
+    }
+}
+
 /**
  * This is the default server implementation of {@link ColorControlBehavior}.
  *
@@ -478,9 +499,9 @@ export class ColorControlBaseServer extends ColorControlBase {
      * If you want to implement own logic just override {@link moveHueLogic} with is also used for {@link enhancedMoveHue}.
      * MoveMode Stop uses {@link stopHueAndSaturationMovement}, which can also be overridden, or {@link stopMoveStepLogic}
      * while a color loop moves the enhanced hue, and leaves the color mode as it is.
-     * The logic is implemented as follows: Depending on the provided rate the server will move as fast as possible, but
-     * increase only one rate directly if the managed transition is not used. Else the step logic is applied and the
-     * level is increased or decreased by the step size every second.
+     * With managed transitions the hue moves by the rate until a Stop. A continuous hue movement has no end value, so
+     * without managed transitions the hue is left to the application, which implements the movement by overriding
+     * {@link moveHueLogic}.
      */
     override moveHue({ optionsMask, optionsOverride, moveMode, rate }: ColorControl.MoveHueRequest) {
         this.#assertRate(moveMode, rate);
@@ -494,11 +515,10 @@ export class ColorControlBaseServer extends ColorControlBase {
     }
 
     /**
-     * Default implementation of the moveHue logic. The method handled hue and enhanced-Hue changes depending on the
+     * Default implementation of the moveHue logic. The method handles hue and enhanced hue changes depending on the
      * last parameter.
-     * If the managed transition time handling is disabled the method directly increases the hue value by one rate step.
-     * So without managed transition not too much happens.
-     * Otherwise, the method initiates a transition with the given rate.
+     * With managed transitions the method starts a transition with the given rate that wraps around the hue circle
+     * until it is stopped. Without managed transitions it changes nothing, as the movement has no end value to set.
      *
      * @param moveMode Move Mode to move the hue up or down (Stop should not be provided in here because already handled)
      * @param rate The rate to move the hue up or down. 0 should never be provided her because handled here.
@@ -654,13 +674,7 @@ export class ColorControlBaseServer extends ColorControlBase {
      * @protected
      */
     protected moveToSaturationLogic(targetSaturation: number, transitionTime: Duration): MaybePromise {
-        const effectiveRate = changePerS(targetSaturation - this.state.currentSaturation, transitionTime);
-        return this.#startTransition({
-            name: "currentSaturation",
-            owner: this,
-            changePerS: effectiveRate,
-            targetValue: targetSaturation,
-        });
+        return this.#transitionTo("currentSaturation", targetSaturation, transitionTime);
     }
 
     /**
@@ -669,9 +683,8 @@ export class ColorControlBaseServer extends ColorControlBase {
      * If you want to implement own logic just override {@link moveSaturationLogic}.
      * MoveMode Stop uses {@link stopHueAndSaturationMovement}, or {@link stopMoveStepLogic} while a color loop moves the
      * enhanced hue, and leaves the color mode as it is.
-     * The logic is implemented as follows: When no transition time is provided, the server will move as fast as
-     * possible, so we set to min/max directly. Else the step logic is applied and the saturation is increased or
-     * decreased by the step size every transition time interval.
+     * The saturation moves by the rate to its minimum or maximum. Without managed transitions it is set to that bound
+     * at once.
      */
     override moveSaturation({ optionsMask, optionsOverride, moveMode, rate }: ColorControl.MoveSaturationRequest) {
         this.#assertRate(moveMode, rate);
@@ -688,18 +701,20 @@ export class ColorControlBaseServer extends ColorControlBase {
 
     /**
      * Default implementation of the moveSaturation logic.
-     * If the managed transition time handling is disabled the method directly sets the new saturation value.
-     * Otherwise the method initiates a transition with the given rate.
+     * The method moves the saturation by the rate to its minimum or maximum. If the managed transition time handling is
+     * disabled the method sets the saturation to that bound at once.
      *
      * @param moveMode Move Mode to move the saturation up or down
      * @param rate The rate to move the saturation up or down
      * @protected
      */
     protected moveSaturationLogic(moveMode: ColorControl.MoveMode, rate: number): MaybePromise {
+        const up = moveMode === ColorControl.MoveMode.Up;
         return this.#startTransition({
             name: "currentSaturation",
             owner: this,
-            changePerS: rate * (moveMode === ColorControl.MoveMode.Up ? 1 : -1),
+            changePerS: up ? rate : -rate,
+            targetValue: up ? MAX_SATURATION_VALUE : MIN_SATURATION_VALUE,
         });
     }
 
@@ -745,14 +760,11 @@ export class ColorControlBaseServer extends ColorControlBase {
     ): MaybePromise {
         const direction = stepMode === ColorControl.StepMode.Up ? 1 : -1;
 
-        const effectiveRate = changePerS(stepSize * direction, transitionTime);
-
-        return this.#startTransition({
-            name: "currentSaturation",
-            owner: this,
-            changePerS: effectiveRate,
-            targetValue: this.state.currentSaturation + stepSize * direction,
-        });
+        return this.#transitionTo(
+            "currentSaturation",
+            this.state.currentSaturation + stepSize * direction,
+            transitionTime,
+        );
     }
 
     /**
@@ -840,20 +852,8 @@ export class ColorControlBaseServer extends ColorControlBase {
      * @protected
      */
     protected moveToColorLogic(targetX: number, targetY: number, transitionTime: Duration): MaybePromise {
-        return MaybePromise.then(
-            this.#startTransition({
-                name: "currentX",
-                owner: this,
-                changePerS: changePerS(targetX - this.state.currentX, transitionTime),
-                targetValue: targetX,
-            }),
-            () =>
-                this.#startTransition({
-                    name: "currentY",
-                    owner: this,
-                    changePerS: changePerS(targetY - this.state.currentY, transitionTime),
-                    targetValue: targetY,
-                }),
+        return MaybePromise.then(this.#transitionTo("currentX", targetX, transitionTime), () =>
+            this.#transitionTo("currentY", targetY, transitionTime),
         );
     }
 
@@ -862,9 +862,8 @@ export class ColorControlBaseServer extends ColorControlBase {
      * After the options checks it uses the {@link moveColorLogic} method to set the x and y value.
      * If you want to implement own logic just override {@link moveColorLogic}.
      * Both rates 0 stop the movement like StopMoveStep, through {@link stopMoveStepLogic}.
-     * The logic is implemented as follows: When no transition time is provided, the server will move as fast as
-     * possible, so we set the target values directly. Else the step logic is applied and the x and y is
-     * increased or decreased by the step size every transition time interval.
+     * Each of x and y with a rate other than 0 moves by its rate to its minimum or maximum. Without managed transitions
+     * it is set to that bound at once.
      */
     override moveColor({ optionsOverride, optionsMask, rateX, rateY }: ColorControl.MoveColorRequest): MaybePromise {
         if (!this.#optionsAllowExecution(optionsMask, optionsOverride)) {
@@ -896,8 +895,8 @@ export class ColorControlBaseServer extends ColorControlBase {
 
     /**
      * Default implementation of the moveColor logic.
-     * If the managed transition time handling is disabled the method directly sets the new x and y values.
-     * Otherwise, the method initiates a transition with the given rate.
+     * The method moves x and y by their rates to their minimum or maximum. If the managed transition time handling is
+     * disabled the method sets them to those bounds at once.
      *
      * @param rateX The rate to move the x value up or down (positive values mean up, negative down)
      * @param rateY The rate to move the y value up or down (positive values mean up, negative down)
@@ -911,6 +910,7 @@ export class ColorControlBaseServer extends ColorControlBase {
                         name: "currentX",
                         owner: this,
                         changePerS: rateX,
+                        targetValue: rateX > 0 ? MAX_CIE_XY_VALUE : MIN_CIE_XY_VALUE,
                     });
                 }
             },
@@ -920,6 +920,7 @@ export class ColorControlBaseServer extends ColorControlBase {
                         name: "currentY",
                         owner: this,
                         changePerS: rateY,
+                        targetValue: rateY > 0 ? MAX_CIE_XY_VALUE : MIN_CIE_XY_VALUE,
                     });
                 }
             },
@@ -966,22 +967,12 @@ export class ColorControlBaseServer extends ColorControlBase {
         return MaybePromise.then(
             () => {
                 if (stepX !== 0) {
-                    return this.#startTransition({
-                        name: "currentX",
-                        owner: this,
-                        changePerS: changePerS(stepX, transitionTime),
-                        targetValue: this.state.currentX + stepX,
-                    });
+                    return this.#transitionTo("currentX", this.state.currentX + stepX, transitionTime);
                 }
             },
             () => {
                 if (stepY !== 0) {
-                    return this.#startTransition({
-                        name: "currentY",
-                        owner: this,
-                        changePerS: changePerS(stepY, transitionTime),
-                        targetValue: this.state.currentY + stepY,
-                    });
+                    return this.#transitionTo("currentY", this.state.currentY + stepY, transitionTime);
                 }
             },
         );
@@ -1019,12 +1010,7 @@ export class ColorControlBaseServer extends ColorControlBase {
      * @protected
      */
     protected moveToColorTemperatureLogic(targetMireds: number, transitionTime: Duration): MaybePromise {
-        return this.#startTransition({
-            name: "colorTemperatureMireds",
-            owner: this,
-            changePerS: changePerS(targetMireds - this.state.colorTemperatureMireds, transitionTime),
-            targetValue: targetMireds,
-        });
+        return this.#transitionTo("colorTemperatureMireds", targetMireds, transitionTime);
     }
 
     /**
@@ -1295,7 +1281,8 @@ export class ColorControlBaseServer extends ColorControlBase {
     /**
      * Default implementation notes:
      * This method uses {@link moveHueLogic} to start a enhanced color loop and sets the required start hue beforehand.
-     * If this is sufficient for your implementation you might not need to override this method.
+     * Without managed transitions {@link moveHueLogic} does not move the hue, so an application that does not manage
+     * transitions implements the loop by overriding this method or {@link moveHueLogic}.
      *
      * @param startHue The hue to start the color loop at
      * @protected
@@ -1490,19 +1477,13 @@ export class ColorControlBaseServer extends ColorControlBase {
     ): MaybePromise {
         const direction = stepMode === ColorControl.StepMode.Up ? 1 : -1;
 
-        // Custom min/max so crop here already
         const targetValue = cropValueRange(
             this.state.colorTemperatureMireds + stepSize * direction,
             colorTemperatureMinimumMireds,
             colorTemperatureMaximumMireds,
         );
 
-        return this.#startTransition({
-            name: "colorTemperatureMireds",
-            owner: this,
-            changePerS: changePerS(stepSize * direction, transitionTime),
-            targetValue,
-        });
+        return this.#transitionTo("colorTemperatureMireds", targetValue, transitionTime);
     }
 
     /**
@@ -1778,6 +1759,14 @@ export class ColorControlBaseServer extends ColorControlBase {
         // Transitions read continuously from their configuration object so the values need to be dynamic.  To make
         // this efficient we use the read-only view of our state provided by the endpoint as it is always available
         const readOnlyState = (endpoint.state as Record<string, unknown>).colorControl as ColorControlBaseServer.State;
+        const linearProperty = (name: LinearColorProperty) => ({
+            get min() {
+                return rangeOf(name, readOnlyState)[0];
+            },
+            get max() {
+                return rangeOf(name, readOnlyState)[1];
+            },
+        });
 
         return this.createTransitions({
             type: ColorControlBaseServer,
@@ -1807,29 +1796,27 @@ export class ColorControlBaseServer extends ColorControlBase {
                     max: MAX_ENHANCED_HUE_VALUE,
                     cyclic: true,
                 },
-                currentSaturation: {
-                    min: MIN_SATURATION_VALUE,
-                    max: MAX_SATURATION_VALUE,
-                },
-                colorTemperatureMireds: {
-                    get min() {
-                        const colorTempPhysicalMinMireds = readOnlyState.colorTempPhysicalMinMireds;
-                        return colorTempPhysicalMinMireds === 0 ? MIN_TEMPERATURE_VALUE : colorTempPhysicalMinMireds;
-                    },
-                    get max() {
-                        const colorTempPhysicalMaxMireds = readOnlyState.colorTempPhysicalMaxMireds;
-                        return colorTempPhysicalMaxMireds === 0 ? MAX_TEMPERATURE_VALUE : colorTempPhysicalMaxMireds;
-                    },
-                },
-                currentX: {
-                    min: MIN_CIE_XY_VALUE,
-                    max: MAX_CIE_XY_VALUE,
-                },
-                currentY: {
-                    min: MIN_CIE_XY_VALUE,
-                    max: MAX_CIE_XY_VALUE,
-                },
+                currentSaturation: linearProperty("currentSaturation"),
+                colorTemperatureMireds: linearProperty("colorTemperatureMireds"),
+                currentX: linearProperty("currentX"),
+                currentY: linearProperty("currentY"),
             },
+        });
+    }
+
+    /**
+     * Move a color property to a target within its range over the transition time. A target outside the range is
+     * cropped first, so the movement to the bound takes the whole transition time.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 3.2.8.9.5, § 3.2.8.13.4, § 3.2.8.14.2, § 3.2.8.22.4, § 3.2.8.22.5
+     */
+    #transitionTo(name: LinearColorProperty, targetValue: number, transitionTime: Duration): MaybePromise {
+        const target = cropValueRange(targetValue, ...rangeOf(name, this.state));
+        return this.#startTransition({
+            name,
+            owner: this,
+            changePerS: changePerS(target - this.state[name], transitionTime),
+            targetValue: target,
         });
     }
 
