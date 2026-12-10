@@ -1112,6 +1112,154 @@ describe("Transaction", () => {
             joiner.expect();
         });
 
+        it("reports a participant that joins in post-commit without writing when the commit ends", async () => {
+            const joiner: TestParticipant = TestParticipant({
+                conclusion: outcome => {
+                    joiner.invoked.push(`concluded ${outcome}`);
+                },
+            });
+            joiner.toString = () => "joiner";
+
+            await Transaction.act("test", Lifetime.mock, async tx => {
+                tx.addParticipants(
+                    TestParticipant({
+                        postCommit: () => {
+                            tx.addParticipants(joiner);
+                        },
+                    }),
+                );
+                await tx.begin();
+            });
+
+            joiner.expect("rollback", "concluded rolled back");
+        });
+
+        it("commits a participant that a post-commit handler adds while it begins a write", async () => {
+            const joiner: TestParticipant = TestParticipant({
+                conclusion: outcome => {
+                    joiner.invoked.push(`concluded ${outcome}`);
+                },
+            });
+            joiner.toString = () => "joiner";
+
+            await Transaction.act("test", Lifetime.mock, async tx => {
+                tx.addParticipants(
+                    TestParticipant({
+                        postCommit: () => {
+                            tx.beginSync();
+                            tx.addParticipants(joiner);
+                        },
+                    }),
+                );
+                await tx.begin();
+            });
+
+            joiner.expect("commit1", "commit2", "concluded committed");
+        });
+
+        it("reports a participant that joins without writing before the actor throws", async () => {
+            const joiner: TestParticipant = TestParticipant({
+                conclusion: outcome => {
+                    joiner.invoked.push(`concluded ${outcome}`);
+                },
+            });
+
+            const failure = new SomeError("actor failed");
+            await expect(
+                Transaction.act("test", Lifetime.mock, async tx => {
+                    tx.addParticipants(joiner);
+                    throw failure;
+                }),
+            ).rejectedWith(failure);
+
+            joiner.expect("rollback", "concluded rolled back");
+        });
+
+        it("reports a participant with an asynchronous conclusion that joins without writing before the actor throws", async () => {
+            const joiner: TestParticipant = TestParticipant({
+                conclusion: async outcome => {
+                    await Promise.resolve();
+                    joiner.invoked.push(`concluded ${outcome}`);
+                },
+            });
+
+            const failure = new SomeError("actor failed");
+            await expect(
+                Transaction.act("test", Lifetime.mock, async tx => {
+                    tx.addParticipants(joiner);
+                    throw failure;
+                }),
+            ).rejectedWith(failure);
+
+            joiner.expect("rollback", "concluded rolled back");
+        });
+
+        it("rejects with the actor's error where a participant that joined without writing fails to roll back", async () => {
+            const joiner = TestParticipant({
+                rollback: async () => {
+                    throw new SomeError("oops in rollback");
+                },
+            });
+
+            const failure = new SomeError("actor failed");
+            await expect(
+                Transaction.act("test", Lifetime.mock, async tx => {
+                    tx.addParticipants(joiner);
+                    throw failure;
+                }),
+            ).rejectedWith(failure);
+        });
+
+        it("keeps a commit whose late participant fails to roll back asynchronously", async () => {
+            const joiner: TestParticipant = TestParticipant({
+                rollback: async () => {
+                    throw new SomeError("oops in rollback");
+                },
+                conclusion: outcome => {
+                    joiner.invoked.push(`concluded ${outcome}`);
+                },
+            });
+            joiner.toString = () => "joiner";
+
+            await Transaction.act("test", Lifetime.mock, async tx => {
+                tx.addParticipants(
+                    TestParticipant({
+                        postCommit: () => {
+                            tx.addParticipants(joiner);
+                        },
+                    }),
+                );
+                await tx.begin();
+            });
+
+            joiner.expect("rollback", "concluded inconsistent");
+        });
+
+        it("keeps a commit whose late participant fails to roll back", async () => {
+            const joiner: TestParticipant = TestParticipant({
+                rollback: () => {
+                    throw new SomeError("oops in rollback");
+                },
+                conclusion: outcome => {
+                    joiner.invoked.push(`concluded ${outcome}`);
+                },
+            });
+            joiner.toString = () => "joiner";
+
+            await Transaction.act("test", Lifetime.mock, async tx => {
+                tx.addParticipants(
+                    TestParticipant({
+                        postCommit: () => {
+                            tx.addParticipants(joiner);
+                        },
+                    }),
+                );
+                await tx.begin();
+            });
+
+            joiner.expect("rollback", "concluded inconsistent");
+        });
+
         test("reports once per commit cycle when post-commit writes again", async () => {
             const resource = new TestResource();
             const observed = new Array<string>();

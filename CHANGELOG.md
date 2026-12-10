@@ -18,6 +18,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `isDeepEqual` compares the bytes of two `ArrayBuffer`s instead of treating every pair as equal
     - Fix: `addValueWithOverflow` includes both `min` and `max` in the range, so one above `max` is `min`
     - Fix: The plain and ANSI log formats start a dictionary after a list item on its own line, and all log formats leave out an unset flag entry without an extra space or an empty HTML span
+    - Fix: A transaction participant that a post-commit handler adds without writing, or that joins without writing before the interaction fails, is rolled back and receives its `conclusion` instead of being dropped
 
 - @matter/model
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct

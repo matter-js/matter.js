@@ -366,6 +366,28 @@ class Tx implements Transaction, Transaction.Finalization {
         return result as Awaited<T>;
     }
 
+    /**
+     * Roll back participants that joined while the transaction was shared and wrote nothing, such as one a post-commit
+     * handler added, so that each receives its {@link Participant.conclusion}.
+     *
+     * The outcome of the commit or error before stands, so a failure is only logged here, at debug level: the rollback
+     * already logs each participant that fails to roll back.
+     */
+    #releaseUnwritten(): MaybePromise {
+        const ignoreFailure = (error: unknown) => {
+            logger.debug("Released participants of", this.via, "with error:", error);
+        };
+
+        try {
+            const result = this.rollback();
+            if (MaybePromise.is(result)) {
+                return Promise.resolve(result).catch(ignoreFailure);
+            }
+        } catch (e) {
+            ignoreFailure(e);
+        }
+    }
+
     rollback() {
         this.#assertAvailable();
 
@@ -378,12 +400,24 @@ class Tx implements Transaction, Transaction.Finalization {
         this.#lifetime.closing();
 
         if (this.#status === Status.Shared) {
-            try {
-                this.#reset("released");
-            } finally {
-                this[Symbol.dispose]();
+            const release = (): never => {
+                try {
+                    this.#reset("released");
+                } finally {
+                    this[Symbol.dispose]();
+                }
+                throw cause;
+            };
+
+            if (!this.#participants.size) {
+                return release();
             }
-            throw cause;
+
+            const released = this.#releaseUnwritten();
+            if (MaybePromise.is(released)) {
+                return Promise.resolve(released).then(release);
+            }
+            return release();
         }
 
         logger.warn("Rolling back", this.via, "due to error:", Diagnostic.weak(asError(cause).message));
@@ -463,7 +497,14 @@ class Tx implements Transaction, Transaction.Finalization {
         // reported, so only the path that got here reports
         const reportOutcome = (): MaybePromise => {
             if (this.#status !== Status.Exclusive) {
-                return this.#concludeCycle(cycle);
+                // Participants present now joined after the cycle reset, so the cycle did not reach them
+                if (!this.#participants.size) {
+                    return this.#concludeCycle(cycle);
+                }
+                return MaybePromise.then(
+                    () => this.#concludeCycle(cycle),
+                    () => this.#releaseUnwritten(),
+                );
             }
 
             return this.#thenConclude(() => this.#executeCommitCycle(count), cycle);

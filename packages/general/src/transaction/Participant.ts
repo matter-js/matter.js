@@ -123,9 +123,12 @@ export interface Participant {
      * that skips both {@link postCommit} and {@link rollback}, which is the only outcome no other hook covers.
      *
      * Reaches the participants the cycle dispatched: those {@link commit2} reached, or those a rollback reverted.  A
-     * participant that joins after the phase iterating them has passed it ran no hook of that cycle and does not
-     * receive this either.  A transaction abandoned while exclusive completes no cycle at all, so this is not a
-     * participant's only means of releasing a resource.
+     * participant that joins after the phase iterating them has passed it ran no hook of that cycle and receives no
+     * conclusion of that cycle.  A participant that joins without writing after the last cycle reached the
+     * participants is rolled back on its own, and receives the outcome of that rollback: at the end of the commit
+     * where a {@link postCommit} handler added it, also a commit in the middle of an interaction, or when the
+     * interaction fails before any write.  A transaction abandoned while exclusive
+     * completes no cycle at all, so this is not a participant's only means of releasing a resource.
      *
      * Runs after {@link postCommit} where post-commit runs at all, and after the transaction released its locks.
      * Writes are refused: the transaction has ended, so there is nothing left to write to.  A throw is logged and
@@ -140,7 +143,8 @@ export namespace Participant {
      *
      * - `committed` — every participant's {@link Participant.commit2} succeeded
      * - `rolled back` — nothing stands: the commit was refused before phase two, or phase one failed and every
-     *   participant reverted
+     *   participant reverted.  A participant that joined without writing after the last cycle reached the participants
+     *   receives this from a rollback of its own, so for it the commit before may stand
      * - `inconsistent` — state is neither committed nor restored, because {@link Participant.commit2} threw for at
      *   least one participant and nothing rolled back, or because a {@link Participant.rollback} itself threw
      */
