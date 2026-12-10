@@ -478,9 +478,9 @@ export class ColorControlBaseServer extends ColorControlBase {
      * If you want to implement own logic just override {@link moveHueLogic} with is also used for {@link enhancedMoveHue}.
      * MoveMode Stop uses {@link stopHueAndSaturationMovement}, which can also be overridden, or {@link stopMoveStepLogic}
      * while a color loop moves the enhanced hue, and leaves the color mode as it is.
-     * The logic is implemented as follows: Depending on the provided rate the server will move as fast as possible, but
-     * increase only one rate directly if the managed transition is not used. Else the step logic is applied and the
-     * level is increased or decreased by the step size every second.
+     * With managed transitions the hue moves by the rate until a Stop. A continuous hue movement has no end value, so
+     * without managed transitions the hue is left to the application, which implements the movement by overriding
+     * {@link moveHueLogic}.
      */
     override moveHue({ optionsMask, optionsOverride, moveMode, rate }: ColorControl.MoveHueRequest) {
         this.#assertRate(moveMode, rate);
@@ -494,11 +494,10 @@ export class ColorControlBaseServer extends ColorControlBase {
     }
 
     /**
-     * Default implementation of the moveHue logic. The method handled hue and enhanced-Hue changes depending on the
+     * Default implementation of the moveHue logic. The method handles hue and enhanced hue changes depending on the
      * last parameter.
-     * If the managed transition time handling is disabled the method directly increases the hue value by one rate step.
-     * So without managed transition not too much happens.
-     * Otherwise, the method initiates a transition with the given rate.
+     * With managed transitions the method starts a transition with the given rate that wraps around the hue circle
+     * until it is stopped. Without managed transitions it changes nothing, as the movement has no end value to set.
      *
      * @param moveMode Move Mode to move the hue up or down (Stop should not be provided in here because already handled)
      * @param rate The rate to move the hue up or down. 0 should never be provided her because handled here.
@@ -669,9 +668,8 @@ export class ColorControlBaseServer extends ColorControlBase {
      * If you want to implement own logic just override {@link moveSaturationLogic}.
      * MoveMode Stop uses {@link stopHueAndSaturationMovement}, or {@link stopMoveStepLogic} while a color loop moves the
      * enhanced hue, and leaves the color mode as it is.
-     * The logic is implemented as follows: When no transition time is provided, the server will move as fast as
-     * possible, so we set to min/max directly. Else the step logic is applied and the saturation is increased or
-     * decreased by the step size every transition time interval.
+     * The saturation moves by the rate to its minimum or maximum. Without managed transitions it is set to that bound
+     * at once.
      */
     override moveSaturation({ optionsMask, optionsOverride, moveMode, rate }: ColorControl.MoveSaturationRequest) {
         this.#assertRate(moveMode, rate);
@@ -688,18 +686,20 @@ export class ColorControlBaseServer extends ColorControlBase {
 
     /**
      * Default implementation of the moveSaturation logic.
-     * If the managed transition time handling is disabled the method directly sets the new saturation value.
-     * Otherwise the method initiates a transition with the given rate.
+     * The method moves the saturation by the rate to its minimum or maximum. If the managed transition time handling is
+     * disabled the method sets the saturation to that bound at once.
      *
      * @param moveMode Move Mode to move the saturation up or down
      * @param rate The rate to move the saturation up or down
      * @protected
      */
     protected moveSaturationLogic(moveMode: ColorControl.MoveMode, rate: number): MaybePromise {
+        const up = moveMode === ColorControl.MoveMode.Up;
         return this.#startTransition({
             name: "currentSaturation",
             owner: this,
-            changePerS: rate * (moveMode === ColorControl.MoveMode.Up ? 1 : -1),
+            changePerS: up ? rate : -rate,
+            targetValue: up ? MAX_SATURATION_VALUE : MIN_SATURATION_VALUE,
         });
     }
 
@@ -862,9 +862,8 @@ export class ColorControlBaseServer extends ColorControlBase {
      * After the options checks it uses the {@link moveColorLogic} method to set the x and y value.
      * If you want to implement own logic just override {@link moveColorLogic}.
      * Both rates 0 stop the movement like StopMoveStep, through {@link stopMoveStepLogic}.
-     * The logic is implemented as follows: When no transition time is provided, the server will move as fast as
-     * possible, so we set the target values directly. Else the step logic is applied and the x and y is
-     * increased or decreased by the step size every transition time interval.
+     * Each of x and y with a rate other than 0 moves by its rate to its minimum or maximum. Without managed transitions
+     * it is set to that bound at once.
      */
     override moveColor({ optionsOverride, optionsMask, rateX, rateY }: ColorControl.MoveColorRequest): MaybePromise {
         if (!this.#optionsAllowExecution(optionsMask, optionsOverride)) {
@@ -896,8 +895,8 @@ export class ColorControlBaseServer extends ColorControlBase {
 
     /**
      * Default implementation of the moveColor logic.
-     * If the managed transition time handling is disabled the method directly sets the new x and y values.
-     * Otherwise, the method initiates a transition with the given rate.
+     * The method moves x and y by their rates to their minimum or maximum. If the managed transition time handling is
+     * disabled the method sets them to those bounds at once.
      *
      * @param rateX The rate to move the x value up or down (positive values mean up, negative down)
      * @param rateY The rate to move the y value up or down (positive values mean up, negative down)
@@ -911,6 +910,7 @@ export class ColorControlBaseServer extends ColorControlBase {
                         name: "currentX",
                         owner: this,
                         changePerS: rateX,
+                        targetValue: rateX > 0 ? MAX_CIE_XY_VALUE : MIN_CIE_XY_VALUE,
                     });
                 }
             },
@@ -920,6 +920,7 @@ export class ColorControlBaseServer extends ColorControlBase {
                         name: "currentY",
                         owner: this,
                         changePerS: rateY,
+                        targetValue: rateY > 0 ? MAX_CIE_XY_VALUE : MIN_CIE_XY_VALUE,
                     });
                 }
             },
@@ -1295,7 +1296,8 @@ export class ColorControlBaseServer extends ColorControlBase {
     /**
      * Default implementation notes:
      * This method uses {@link moveHueLogic} to start a enhanced color loop and sets the required start hue beforehand.
-     * If this is sufficient for your implementation you might not need to override this method.
+     * Without managed transitions {@link moveHueLogic} does not move the hue, so an application that does not manage
+     * transitions implements the loop by overriding this method or {@link moveHueLogic}.
      *
      * @param startHue The hue to start the color loop at
      * @protected

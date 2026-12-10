@@ -53,6 +53,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `ColorControlServer` sets EnhancedColorMode to CurrentHueAndCurrentSaturation on MoveToHue, MoveHue, StepHue and MoveToHueAndSaturation
     - Fix: `ColorControlServer` restarts the color loop on a ColorLoopSet time or direction change only while the loop moves the enhanced hue
     - Fix: ColorLoopSet with action Deactivate restores the stored enhanced hue only in the enhanced hue color mode, as the CHIP SDK does
+    - Fix: `ColorControlServer` sets the saturation, x and y to the bound of the move direction on MoveSaturation and MoveColor without managed transitions, instead of leaving them unchanged
     - Fix: Transitions report every change of RemainingTime to 0, also one within 1 s of the last value a command reported
     - Fix: `LevelControlServer` ignores MoveToLevel, Move, Step and Stop while the On/Off cluster of the endpoint is off and ExecuteIfOff is not set, also without the OnOff feature
     - Fix: The `LevelControlServer` "with On/Off" commands set the OnOff attribute of the On/Off cluster of the endpoint also without the OnOff feature

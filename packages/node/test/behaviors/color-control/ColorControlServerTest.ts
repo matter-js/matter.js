@@ -753,6 +753,109 @@ describe("ColorControl hue move", () => {
     });
 });
 
+describe("ColorControl rate moves", () => {
+    before(MockTime.enable);
+
+    for (const [moveMode, saturation] of [
+        [ColorControl.MoveMode.Up, 254],
+        [ColorControl.MoveMode.Down, 0],
+    ] as const) {
+        it(`sets the saturation to ${saturation} on MoveSaturation ${ColorControl.MoveMode[moveMode]} without managed transitions`, async () => {
+            const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+            await endpoint.set({ colorControl: { currentSaturation: 100 } });
+
+            await invoke(agent =>
+                agent.colorControl.moveSaturation({ moveMode, rate: 10, optionsMask: {}, optionsOverride: {} }),
+            );
+
+            expect(endpoint.state.colorControl.currentSaturation).equals(saturation);
+
+            await node.close();
+        });
+    }
+
+    it("sets x and y to the bound of their direction on MoveColor without managed transitions", async () => {
+        const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+        await endpoint.set({
+            colorControl: {
+                colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+                enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+                currentX: 20000,
+                currentY: 30000,
+            },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.moveColor({ rateX: 100, rateY: -100, optionsMask: {}, optionsOverride: {} }),
+        );
+
+        expect(endpoint.state.colorControl.currentX).equals(0xfeff);
+        expect(endpoint.state.colorControl.currentY).equals(0);
+
+        await node.close();
+    });
+
+    it("leaves y alone on MoveColor with a rate for x only without managed transitions", async () => {
+        const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+        await endpoint.set({
+            colorControl: {
+                colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+                enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+                currentX: 20000,
+                currentY: 30000,
+            },
+        });
+
+        await invoke(agent =>
+            agent.colorControl.moveColor({ rateX: -100, rateY: 0, optionsMask: {}, optionsOverride: {} }),
+        );
+
+        expect(endpoint.state.colorControl.currentX).equals(0);
+        expect(endpoint.state.colorControl.currentY).equals(30000);
+
+        await node.close();
+    });
+
+    it("leaves the hue alone on MoveHue without managed transitions", async () => {
+        const { node, endpoint, invoke } = await setup({ managedTransitionTimeHandling: false });
+        await endpoint.set({ colorControl: { currentHue: 100 } });
+
+        await invoke(agent =>
+            agent.colorControl.moveHue({
+                moveMode: ColorControl.MoveMode.Up,
+                rate: 10,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+
+        expect(endpoint.state.colorControl.currentHue).equals(100);
+
+        await node.close();
+    });
+
+    it("moves the saturation by the rate and reports the time to its maximum on MoveSaturation with managed transitions", async () => {
+        const { node, endpoint, reports, invoke } = await setup();
+        await endpoint.set({ colorControl: { currentSaturation: 200 } });
+
+        await invoke(agent =>
+            agent.colorControl.moveSaturation({
+                moveMode: ColorControl.MoveMode.Up,
+                rate: 10,
+                optionsMask: {},
+                optionsOverride: {},
+            }),
+        );
+        await MockTime.advance(Millis(2000));
+        await MockTime.yield();
+
+        expect(endpoint.state.colorControl.currentSaturation).within(201, 220);
+        expect(reports).deep.equals([54]);
+
+        await node.close();
+    });
+});
+
 describe("ColorControl primaries", () => {
     // The specification leaves the primaries optional where NumberOfPrimaries does not require them
     it("accepts a primary a light supplies without stating the number of primaries", async () => {
