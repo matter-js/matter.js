@@ -560,33 +560,42 @@ describe("LevelControl with hardware feedback", () => {
 describe("LevelControl with commands faster than the step interval", () => {
     before(MockTime.enable);
 
-    it("steps the level while MoveToLevel repeats every 50 ms", async () => {
+    async function rapidLight(currentLevel: number) {
         MockTime.reset();
         const node = await MockServerNode.createOnline(undefined, { device: undefined });
         const endpoint = await node.add(DimmableLightDevice, {
             onOff: { onOff: true },
-            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel },
         });
-        const moveToLevel = (transitionTime: number) =>
+        const moveToLevel = (level: number, transitionTime: number) =>
             node.online({ command: true }, agent =>
                 endpoint.agentFor(agent.context).levelControl.moveToLevel({
-                    level: 254,
+                    level,
                     transitionTime,
                     optionsMask: {},
                     optionsOverride: {},
                 }),
             );
+        const repeat = async (level: number, transitionTime: number, times: number) => {
+            for (let i = 0; i < times; i++) {
+                await moveToLevel(level, transitionTime);
+                await MockTime.advance(Millis(50));
+                // A step commits on a host macrotask, which a real gap of 50 ms between commands always contains
+                await MockTime.macrotask;
+            }
+        };
+        return { node, endpoint, moveToLevel, repeat };
+    }
 
-        for (let i = 0; i < 10; i++) {
-            await moveToLevel(10);
-            await MockTime.advance(Millis(50));
-            // A step commits on a host macrotask, which a real gap of 50 ms between commands always contains
-            await MockTime.macrotask;
-        }
+    it("steps the level while MoveToLevel repeats every 50 ms", async () => {
+        const { node, endpoint, moveToLevel, repeat } = await rapidLight(1);
 
-        expect(endpoint.state.levelControl.currentLevel).greaterThan(40);
+        await repeat(254, 10, 10);
 
-        await moveToLevel(0);
+        // 1 s at 253 levels per second, from level 1
+        expect(endpoint.state.levelControl.currentLevel).greaterThan(100);
+
+        await moveToLevel(254, 0);
 
         expect(endpoint.state.levelControl.currentLevel).equals(254);
         expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
@@ -679,6 +688,113 @@ describe("LevelControl with commands faster than the step interval", () => {
 
         await expect(moveToLevel(42, 0)).rejectedWith(LevelRefused);
 
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
+
+        await node.close();
+    });
+
+    it("moves the level a small distance while MoveToLevel repeats every 50 ms", async () => {
+        const { node, endpoint, repeat } = await rapidLight(128);
+
+        await repeat(130, 10, 30);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(130);
+
+        await node.close();
+    });
+
+    it("continues from the level that the replaced move reached at the command", async () => {
+        const { node, endpoint } = await rapidLight(100);
+        const move = (moveMode: LevelControl.MoveMode) =>
+            node.online({ command: true }, agent =>
+                endpoint.agentFor(agent.context).levelControl.move({
+                    moveMode,
+                    rate: 200,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+        const advance = async (ms: number) => {
+            await MockTime.advance(Millis(ms));
+            await MockTime.macrotask;
+        };
+
+        await move(LevelControl.MoveMode.Up);
+        await advance(100);
+        const afterStep = endpoint.state.levelControl.currentLevel!;
+        await advance(90);
+        await move(LevelControl.MoveMode.Down);
+        await advance(10);
+
+        // 90 ms up and 10 ms down at 200 levels per second since the step
+        expect(endpoint.state.levelControl.currentLevel).equals(afterStep + 16);
+
+        await node.close();
+    });
+
+    it("starts a replacing transition from a level written from elsewhere", async () => {
+        const { node, endpoint, moveToLevel, repeat } = await rapidLight(1);
+
+        await repeat(254, 10, 10);
+        await endpoint.set({ levelControl: { currentLevel: 10 } });
+        await repeat(254, 10, 2);
+
+        // At most 100 ms at 244 levels per second, from level 10
+        expect(endpoint.state.levelControl.currentLevel).lessThan(40);
+
+        await moveToLevel(254, 0);
+        await node.close();
+    });
+
+    it("drops a transition whose gradual start fails", async () => {
+        class GradualRefused extends MatterError {}
+
+        class RefusingTransitions<B extends Behavior> extends Transitions<B> {
+            protected override transitionGradually(state: Transitions.PropertyState<B>) {
+                if (state.configuration.targetValue === 42) {
+                    throw new GradualRefused("hardware refused the transition");
+                }
+                super.transitionGradually(state);
+            }
+        }
+
+        class RefusingLevelControlServer extends LevelControlServer.with(
+            LevelControl.Feature.Lighting,
+            LevelControl.Feature.OnOff,
+        ) {
+            override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                return new RefusingTransitions(this.endpoint, config);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(RefusingLevelControlServer), {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 100 },
+        });
+        const moveToLevel = (level: number) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level,
+                    transitionTime: 20,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+
+        const remainingTimeReports = new Array<number | null>();
+        endpoint.events.levelControl.remainingTime$Changed.online.on(value => void remainingTimeReports.push(value));
+
+        await moveToLevel(200);
+        await expect(moveToLevel(42)).rejectedWith(GradualRefused);
+        expect(remainingTimeReports).deep.equals([20, 0]);
+        for (let i = 0; i < 30; i++) {
+            await MockTime.advance(Millis(100));
+            await MockTime.macrotask;
+        }
+
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
         expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
 
         await node.close();

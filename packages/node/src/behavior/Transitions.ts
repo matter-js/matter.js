@@ -162,15 +162,30 @@ export class Transitions<B extends Behavior> {
         const currentValue = (owner.state as Record<string, number>)[name];
         let result;
         try {
-            result = currentValue === transition.targetValue ? undefined : this.#begin(transition, currentValue);
+            result =
+                currentValue === transition.targetValue
+                    ? undefined
+                    : this.#begin(transition, currentValue, this.#progressOf(replaced, currentValue));
         } catch (error) {
-            // No command end follows to stop the timer
+            delete this.#propertyStates[name];
             if (!this.#hasStepsLeft()) {
                 this.#stopTimer();
             }
+            this.#endReplaced(transition, replaced);
             throw error;
         }
 
+        this.#endReplaced(transition, replaced);
+
+        return result;
+    }
+
+    /**
+     * Registers the end of the transition that {@link start} replaced, and the end report of a property that no longer
+     * transitions, with the command end of the owner's transaction.
+     */
+    #endReplaced(transition: Transitions.Transition<B>, replaced: Transitions.PropertyState<B> | undefined) {
+        const { name, owner } = transition;
         const gradual = name in this.#propertyStates;
         const reportsEnd = !gradual && (replaced !== undefined || this.#prevPublishedRemainingTime > 0);
         // A gradual transition with its own end hook continues the movement, so the movement ends with it
@@ -183,8 +198,6 @@ export class Transitions<B extends Behavior> {
                 commandEnd.ends.push(replacedEnd);
             }
         }
-
-        return result;
     }
 
     /**
@@ -273,7 +286,50 @@ export class Transitions<B extends Behavior> {
         return (this.#endpoint.events as Events.Generic<T>)[this.#config.type.id]?.[eventName];
     }
 
-    #begin(transition: Transitions.Transition<B>, currentValue: number) {
+    /**
+     * The value a replaced transition has reached now, where a transition that replaces it continues from there.
+     *
+     * Each step writes the rounded value, so a replacement that started from the state would lose the fractional
+     * progress, and commands that follow each other faster than a step reaches the next integer would never change
+     * the state.  A write from elsewhere ends that progress, so this applies only where the state still holds what the
+     * timer wrote.
+     */
+    #progressOf(replaced: Transitions.PropertyState<B> | undefined, stateValue: number) {
+        if (
+            replaced === undefined ||
+            typeof replaced.currentValue !== "number" ||
+            this.#roundedValue(replaced.name, replaced.currentValue) !== stateValue
+        ) {
+            return;
+        }
+
+        return this.#advance(
+            replaced.name,
+            replaced.currentValue,
+            replaced.changePerMs * (Time.nowMs - replaced.prevStepAt),
+        );
+    }
+
+    /**
+     * The value after a change, wrapped within min and max for a cyclic property and limited to them otherwise.
+     */
+    #advance(name: Transitions.PropertyOf<B>, value: number, change: number) {
+        const { cyclic, min, max } = this.#config.properties[name] ?? {};
+        if (min === undefined || max === undefined) {
+            return value + change;
+        }
+        return cyclic ? addValueWithOverflow(value, change, min, max) : cropValueRange(value + change, min, max);
+    }
+
+    #roundedValue(name: Transitions.PropertyOf<B>, value: number) {
+        const { cyclic, min, max } = this.#config.properties[name] ?? {};
+        return cyclic && min !== undefined && max !== undefined
+            ? addValueWithOverflow(Math.round(value), 0, min, max)
+            : Math.round(value);
+    }
+
+    #begin(transition: Transitions.Transition<B>, stateValue: number, progress?: number) {
+        const currentValue = progress ?? stateValue;
         const { name, owner, changePerS } = transition;
         let { targetValue } = transition;
 
@@ -311,7 +367,7 @@ export class Transitions<B extends Behavior> {
                 return;
             }
         } else if (!cyclic && min !== undefined && max !== undefined) {
-            if ((changePerS < 0 && currentValue === min) || (changePerS > 0 && currentValue === max)) {
+            if ((changePerS < 0 && stateValue === min) || (changePerS > 0 && stateValue === max)) {
                 return;
             }
         }
@@ -699,11 +755,7 @@ export class Transitions<B extends Behavior> {
             // Determine the unclamped next value
             const msSinceLastStep = now - prop.prevStepAt;
             const changeSinceLastStep = changePerMs * msSinceLastStep;
-            let nextValue = cyclic
-                ? addValueWithOverflow(currentValue, changeSinceLastStep, min!, max!)
-                : min !== undefined && max !== undefined
-                  ? cropValueRange(currentValue + changeSinceLastStep, min, max)
-                  : currentValue + changeSinceLastStep;
+            let nextValue = this.#advance(name, currentValue, changeSinceLastStep);
 
             const { targetValue, targetDescription } = this.#determineTargetValue(prop);
 
@@ -782,12 +834,7 @@ export class Transitions<B extends Behavior> {
                 continue;
             }
             const { name, currentValue } = prop;
-
-            const { cyclic, min, max } = this.#config.properties[name] ?? {};
-            const nextValue =
-                cyclic && min !== undefined && max !== undefined
-                    ? addValueWithOverflow(Math.round(currentValue), 0, min, max)
-                    : Math.round(currentValue);
+            const nextValue = this.#roundedValue(name, currentValue);
             if (state[name] !== nextValue && (nextValue === null || typeof nextValue === "number")) {
                 //logger.debug(this.#logPrefix, "Stepping", Diagnostic.strong(name), "to", nextValue);
                 changes[name] = nextValue as unknown as Transitions.StateOf<B>[Transitions.PropertyOf<B>];
