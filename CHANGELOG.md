@@ -290,6 +290,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: The BLE transport opens channels again after the controller went offline and online
 
 - @matter/nodejs-shell
+    - Fix: The `matter-shell` command points to the published ESM app
     - Adjustment: `nodes ota apply` applies only production images while `config ota-test-images` is off
     - Adjustment: With `--local`, the OTA commands skip stored local images with `--mode prod`, and with `--mode auto` while `config ota-test-images` is off, and say so
     - Adjustment: `nodes ota known --local` lists stored local images only while `config ota-test-images` is set
