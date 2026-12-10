@@ -76,10 +76,14 @@ function isCommandEnd(participant: Transaction.Participant): participant is Comm
  *    do not reflect hardware state.  The timer ends a transition after its last step only if the state then holds the
  *    target value.  Otherwise the transition awaits feedback.  Once no transition steps, the timer stops, and a
  *    remaining time of zero is reported unless zero is the last reported value.  The transition then ends when a
- *    write from outside the timer, such as hardware feedback, sets the state to the exact target value, or when a new
+ *    write from outside the timer, such as hardware feedback, sets the state to the exact target value (at the
+ *    conclusion of the writing transaction), or when a new
  *    command, {@link stop}, {@link cancel} or {@link finish} ends it.  An override of {@link step} that does not call
  *    the default implementation ends a transition when the state reaches the target value, or when you invoke
  *    {@link finish}.
+ *
+ * With approaches 2 to 4, {@link Transitions.Transition.onStep} also runs in the transaction of each write of the
+ * property from outside the timer while the transition runs, so state coupled to the property follows the hardware.
  *
  * Whichever approach you take, matter.js attempts to implement the Matter protocol as accurately as possible with the
  * information available.
@@ -150,11 +154,22 @@ export class Transitions<B extends Behavior> {
     start(transition: Transitions.Transition<B>) {
         const { name, owner } = transition;
 
+        // The step timer runs on until the command end below, so commands that follow each other faster than the step
+        // interval do not hold back the steps
         const replaced = this.#propertyStates[name];
-        this.#remove(name);
+        delete this.#propertyStates[name];
 
         const currentValue = (owner.state as Record<string, number>)[name];
-        const result = currentValue === transition.targetValue ? undefined : this.#begin(transition, currentValue);
+        let result;
+        try {
+            result = currentValue === transition.targetValue ? undefined : this.#begin(transition, currentValue);
+        } catch (error) {
+            // No command end follows to stop the timer
+            if (!this.#hasStepsLeft()) {
+                this.#stopTimer();
+            }
+            throw error;
+        }
 
         const gradual = name in this.#propertyStates;
         const reportsEnd = !gradual && (replaced !== undefined || this.#prevPublishedRemainingTime > 0);
@@ -247,9 +262,15 @@ export class Transitions<B extends Behavior> {
     }
 
     #changedEvent(name: string) {
-        return (this.#endpoint.events as Events.Generic<ClusterEvents.ChangedObservable<any>>)[this.#config.type.id]?.[
-            `${name}$Changed`
-        ];
+        return this.#propertyEvent<ClusterEvents.ChangedObservable<any>>(`${name}$Changed`);
+    }
+
+    #changingEvent(name: string) {
+        return this.#propertyEvent<ClusterEvents.ChangingObservable<any>>(`${name}$Changing`);
+    }
+
+    #propertyEvent<T extends AsyncObservable<any, any>>(eventName: string) {
+        return (this.#endpoint.events as Events.Generic<T>)[this.#config.type.id]?.[eventName];
     }
 
     #begin(transition: Transitions.Transition<B>, currentValue: number) {
@@ -917,11 +938,17 @@ export class Transitions<B extends Behavior> {
     }
 
     /**
-     * We add event handlers for any property we transition.  If the property reaches the target value through a change
-     * that a timer step did not make, we end the transition.
+     * We add event handlers for any property we transition, for changes that a timer step did not make, such as
+     * hardware feedback:
      *
-     * This detects the end of a transition that hardware or another writer performs.  The timer step ends the
-     * transitions it performs itself once its last step has committed and the state holds the target value.
+     * | Event       | Effect while a transition of the property runs                                     |
+     * |-------------|------------------------------------------------------------------------------------|
+     * | `$Changing` | {@link Transitions.Transition.onStep} in the writer's transaction, before it commits |
+     * | `$Changed`  | ends the transition where the committed value is its target value, at the          |
+     * |             | conclusion of the writer's transaction or at once for a write without one          |
+     *
+     * The timer step ends the transitions it performs itself once its last step has committed and the state holds the
+     * target value.
      */
     #instrumentProperty(name: Transitions.PropertyOf<B>) {
         if (this.#instrumentedProperties === undefined) {
@@ -943,6 +970,17 @@ export class Transitions<B extends Behavior> {
             this.#observers = new ObserverGroup();
         }
 
+        const changing = this.#changingEvent(name);
+        if (changing !== undefined) {
+            this.#observers.on(changing, (newValue, _oldValue, context) => {
+                if (this.#stepContexts.has(context) || typeof newValue !== "number") {
+                    return;
+                }
+                const onStep = this.#propertyStates[name]?.configuration.onStep;
+                return onStep?.call(this.#endpoint.agentFor(context).get(this.#config.type), newValue);
+            });
+        }
+
         this.#observers.on(event, (newValue, _oldValue, context) => {
             // The timer writes rounded values, so a timer step ends its own transition only after its last step
             if (context !== undefined && this.#stepContexts.has(context)) {
@@ -950,9 +988,23 @@ export class Transitions<B extends Behavior> {
             }
 
             const state = this.#propertyStates[name];
-            if (state !== undefined && newValue === this.#determineTargetValue(state).targetValue) {
+            if (state === undefined || newValue !== this.#determineTargetValue(state).targetValue) {
+                return;
+            }
+            if (context === undefined) {
                 return this.finish(name);
             }
+
+            // The end reports state that onStep coupled to the property, which other behaviors announce in the same
+            // post-commit phase, so the transition ends once the writer's transaction concludes
+            context.transaction.addParticipants({
+                toString: () => `${this.#endpoint}#${this.#config.type.name} end of ${name}`,
+                conclusion: () => {
+                    if (this.#propertyStates[name] === state) {
+                        this.finish(name);
+                    }
+                },
+            });
         });
     }
 }
@@ -1095,9 +1147,13 @@ export namespace Transitions {
         calculateCyclicDistance?: (currentValue: number, targetValue: number) => number;
 
         /**
-         * Invoked every time the transitioning value changes before committing the mutating transaction.
+         * Invoked every time the transitioning value changes before committing the mutating transaction: in the
+         * transaction of each timer step, and in the transaction of a numeric write from outside the timer, such as
+         * hardware feedback.  Changes made here commit with the change of the value.  An error fails the transaction
+         * that changes the value.
          *
-         * The value may be fractional.  For a cyclic property it lies in the range `min` up to, but excluding, `max + 1`.
+         * The value of a timer step may be fractional.  For a cyclic property it lies in the range `min` up to, but
+         * excluding, `max + 1`.
          */
         onStep?: (this: B, value: number) => MaybePromise<void>;
 
@@ -1106,7 +1162,9 @@ export namespace Transitions {
          *
          * | End                                   | When                                            |
          * |---------------------------------------|-------------------------------------------------|
-         * | the state reaches the target value    | after the value is reported                     |
+         * | a timer step reaches the target value | after the value is reported                     |
+         * | a write from outside the timer sets   | at the conclusion of the writing transaction,   |
+         * | the target value                      | if there is one                                 |
          * | {@link Transitions.cancel}            | at the conclusion of the cancelling transaction |
          * | {@link Transitions.start} replaces it | at the conclusion of the replacing transaction  |
          * | {@link Transitions.stop}              | before `stop` returns                           |

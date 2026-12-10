@@ -494,6 +494,53 @@ describe("LevelControl with hardware feedback", () => {
         await node.close();
     });
 
+    it("turns OnOff off when the feedback of MoveToLevelWithOnOff reaches the minimum level", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight(128);
+
+        await moveToLevel(1, true);
+        await MockTime.advance(Millis(3000));
+        expect(transitionOf()?.awaitingFeedback).equals(true);
+
+        await endpoint.set({ levelControl: { currentLevel: 50 } });
+        expect(endpoint.state.onOff.onOff).equals(true);
+
+        const levelContexts = new Array<unknown>();
+        const onOffContexts = new Array<unknown>();
+        endpoint.events.levelControl.currentLevel$Changed.on(
+            (_value, _old, context) => void levelContexts.push(context),
+        );
+        endpoint.events.onOff.onOff$Changed.on((_value, _old, context) => void onOffContexts.push(context));
+
+        await endpoint.set({ levelControl: { currentLevel: 1 } });
+
+        expect(endpoint.state.onOff.onOff).equals(false);
+        expect(endpoint.state.levelControl.currentLevel).equals(1);
+        expect(transitionOf()).equals(undefined);
+        expect(levelContexts).length(1);
+        expect(onOffContexts).length(1);
+        expect(onOffContexts[0]).equals(levelContexts[0]);
+
+        // Feedback after the end of the transition couples nothing
+        await endpoint.set({ onOff: { onOff: true } });
+        await endpoint.set({ levelControl: { currentLevel: 2 } });
+        await endpoint.set({ levelControl: { currentLevel: 1 } });
+        expect(endpoint.state.onOff.onOff).equals(true);
+
+        await node.close();
+    });
+
+    it("leaves OnOff on when the feedback of MoveToLevel reaches the minimum level", async () => {
+        const { node, endpoint, moveToLevel } = await setupHardwareLight(128);
+
+        await moveToLevel(1);
+        await MockTime.advance(Millis(3000));
+        await endpoint.set({ levelControl: { currentLevel: 1 } });
+
+        expect(endpoint.state.onOff.onOff).equals(true);
+
+        await node.close();
+    });
+
     it("ends a waiting transition on Stop", async () => {
         const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight();
 
@@ -510,14 +557,142 @@ describe("LevelControl with hardware feedback", () => {
     });
 });
 
-async function setupHardwareLight() {
+describe("LevelControl with commands faster than the step interval", () => {
+    before(MockTime.enable);
+
+    it("steps the level while MoveToLevel repeats every 50 ms", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        const moveToLevel = (transitionTime: number) =>
+            node.online({ command: true }, agent =>
+                endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level: 254,
+                    transitionTime,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+
+        for (let i = 0; i < 10; i++) {
+            await moveToLevel(10);
+            await MockTime.advance(Millis(50));
+            // A step commits on a host macrotask, which a real gap of 50 ms between commands always contains
+            await MockTime.macrotask;
+        }
+
+        expect(endpoint.state.levelControl.currentLevel).greaterThan(40);
+
+        await moveToLevel(0);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(254);
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
+
+        await node.close();
+    });
+
+    it("couples once per timer step", async () => {
+        class CountingLevelControlServer extends LevelControlServer.with(
+            LevelControl.Feature.Lighting,
+            LevelControl.Feature.OnOff,
+        ) {
+            static couplings = 0;
+
+            override couple(withOnOff: boolean, options?: LevelControl.Options, targetLevel?: number) {
+                CountingLevelControlServer.couplings++;
+                return super.couple(withOnOff, options, targetLevel);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(CountingLevelControlServer), {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        let steps = 0;
+        endpoint.events.levelControl.currentLevel$Changed.on(() => void steps++);
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveToLevelWithOnOff({
+                level: 254,
+                transitionTime: 10,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        for (let i = 0; i < 20; i++) {
+            await MockTime.advance(Millis(100));
+            await MockTime.macrotask;
+        }
+
+        expect(endpoint.state.levelControl.currentLevel).equals(254);
+        expect(steps).greaterThan(5);
+        // One at the command and one for each step
+        expect(CountingLevelControlServer.couplings).equals(steps + 1);
+
+        await node.close();
+    });
+
+    it("stops the step timer where a command that replaces a transition fails", async () => {
+        class LevelRefused extends MatterError {}
+
+        class RefusingTransitions<B extends Behavior> extends Transitions<B> {
+            protected override transitionImmediately(owner: B, name: Transitions.PropertyOf<B>, targetValue: number) {
+                if (targetValue === 42) {
+                    throw new LevelRefused("hardware refused the level");
+                }
+                return super.transitionImmediately(owner, name, targetValue);
+            }
+        }
+
+        class RefusingLevelControlServer extends LevelControlServer.with(
+            LevelControl.Feature.Lighting,
+            LevelControl.Feature.OnOff,
+        ) {
+            override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                return new RefusingTransitions(this.endpoint, config);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(RefusingLevelControlServer), {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        const moveToLevel = (level: number, transitionTime: number) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level,
+                    transitionTime,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+
+        await moveToLevel(200, 20);
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(1);
+
+        await expect(moveToLevel(42, 0)).rejectedWith(LevelRefused);
+
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
+
+        await node.close();
+    });
+});
+
+async function setupHardwareLight(currentLevel = 1) {
     MockTime.reset();
     HardwareTransitions.sent = [];
 
     const node = await MockServerNode.createOnline(undefined, { device: undefined });
     const endpoint = await node.add(DimmableLightDevice.with(HardwareLevelControlServer), {
         onOff: { onOff: true },
-        levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        levelControl: { managedTransitionTimeHandling: true, currentLevel },
     });
 
     const remainingTimeReports = new Array<number>();
@@ -525,14 +700,11 @@ async function setupHardwareLight() {
         remainingTimeReports.push(value);
     });
 
-    const moveToLevel = (level: number) =>
+    const moveToLevel = (level: number, withOnOff = false) =>
         node.online({ command: true }, async agent => {
-            await endpoint.agentFor(agent.context).levelControl.moveToLevel({
-                level,
-                transitionTime: 20,
-                optionsMask: {},
-                optionsOverride: {},
-            });
+            const { levelControl } = endpoint.agentFor(agent.context);
+            const request = { level, transitionTime: 20, optionsMask: {}, optionsOverride: {} };
+            await (withOnOff ? levelControl.moveToLevelWithOnOff(request) : levelControl.moveToLevel(request));
         });
 
     const transitionOf = () =>

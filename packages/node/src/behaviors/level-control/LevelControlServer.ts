@@ -649,9 +649,11 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * This handles the on/off state in the On/Off cluster and color temperature in the Color Control cluster.
      *
-     * {@link transition} calls this method at its start and again in the transaction of every transition step.  The
-     * coupling turns the On/Off cluster off when the transaction commits with the level at the minimum.  It never
-     * turns the On/Off cluster on: {@link transition} does that once, at its start.
+     * {@link transition} calls this method at its start and again in the transaction of every transition step, and of
+     * every write of the level from outside the transition timer while the transition runs, such as hardware feedback
+     * (see {@link Transitions.Transition.onStep}).  The coupling turns the On/Off cluster off when the transaction
+     * commits with the level at the minimum.  It never turns the On/Off cluster on: {@link transition} does that once,
+     * at its start.
      *
      * A "with On/Off" command couples the On/Off cluster whenever the endpoint has that cluster, also without the "OO"
      * feature.
@@ -757,7 +759,7 @@ export class LevelControlBaseServer extends LevelControlBase {
     }
 
     /**
-     * Records that a level command changes the OnOff attribute in the current transaction, so that
+     * Records that the coupling of a level change changes the OnOff attribute in the current transaction, so that
      * {@link handleOnOffChange} is not called for the OnOff change of this transaction.
      */
     #expectOnOffChange() {
@@ -769,9 +771,10 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * With the "OO" feature, called after every change of the OnOff attribute, except a change that a "with On/Off"
      * level command of this endpoint made.  The cause may be an On/Off cluster command, a local write, a scene recall
-     * or a timer of the On/Off cluster.  A level command made the change only if the change is part of the
-     * transaction in which the level command called {@link OnOffServer.on} or {@link OnOffServer.off}; a later write
-     * of hardware feedback is not.
+     * or a timer of the On/Off cluster.  A level command made the change only if the change is part of a
+     * transaction in which the command or the coupling of its level changed the OnOff attribute: the command's own, a
+     * transition step's, or that of a level write from outside the transition timer; a later write of OnOff hardware
+     * feedback is not.
      *
      * | OnOff | Default effect                                                     |
      * | ----- | ------------------------------------------------------------------ |

@@ -88,6 +88,22 @@ function changePerS(distance: number, transitionTime: Duration) {
     return distance / Seconds.fractionalOf(transitionTime);
 }
 
+/**
+ * The EnhancedColorMode value that equals a ColorMode value.
+ *
+ * @see {@link MatterSpecification.v161.Cluster} §3.2.7.13
+ */
+function enhancedColorModeOf(mode: ColorControl.ColorMode) {
+    switch (mode) {
+        case ColorControl.ColorMode.CurrentHueAndCurrentSaturation:
+            return ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation;
+        case ColorControl.ColorMode.CurrentXAndCurrentY:
+            return ColorControl.EnhancedColorMode.CurrentXAndCurrentY;
+        case ColorControl.ColorMode.ColorTemperatureMireds:
+            return ColorControl.EnhancedColorMode.ColorTemperatureMireds;
+    }
+}
+
 type LinearColorProperty = "currentSaturation" | "currentX" | "currentY" | "colorTemperatureMireds";
 
 type XyProperty = "currentX" | "currentY";
@@ -409,12 +425,37 @@ export class ColorControlBaseServer extends ColorControlBase {
         // Sync the colorCapabilities with the features for convenience
         this.state.colorCapabilities = this.features;
 
+        this.#alignEnhancedColorMode();
+
         // Configure Color Temperature Feature
         if (this.features.colorTemperature) {
             this.initializeColorTemperature();
         }
 
         this.agent.maybeGet(ScenesManagementServer)?.implementScenes(this, this.#applySceneValues);
+    }
+
+    /**
+     * Sets EnhancedColorMode to the value of ColorMode where the two disagree.  EnhancedCurrentHueAndCurrentSaturation
+     * agrees with ColorMode CurrentHueAndCurrentSaturation.
+     *
+     * ColorMode has no default, so the application sets it, while EnhancedColorMode defaults to CurrentXAndCurrentY.
+     * An application that sets only ColorMode would otherwise start with modes that disagree.  ColorMode wins, as it
+     * does where ColorMode changes: the specification copies the new value to EnhancedColorMode.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §3.2.7.13
+     */
+    #alignEnhancedColorMode() {
+        const { colorMode, enhancedColorMode } = this.state;
+        if (colorMode === undefined) {
+            return;
+        }
+        const enhancedHue =
+            colorMode === ColorControl.ColorMode.CurrentHueAndCurrentSaturation &&
+            enhancedColorMode === ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation;
+        if (!enhancedHue && enhancedColorMode !== enhancedColorModeOf(colorMode)) {
+            this.state.enhancedColorMode = enhancedColorModeOf(colorMode);
+        }
     }
 
     /**
@@ -431,13 +472,9 @@ export class ColorControlBaseServer extends ColorControlBase {
         ) {
             const startUpMiredsValue = this.state.startUpColorTemperatureMireds ?? null;
             if (startUpMiredsValue !== null) {
-                const currentMiredsValue = this.#cropColorTemperature(this.state.colorTemperatureMireds);
-                const targetMiredsValue = this.#cropColorTemperature(startUpMiredsValue);
-                if (targetMiredsValue !== currentMiredsValue) {
-                    this.state.colorMode = ColorControl.ColorMode.ColorTemperatureMireds;
-                    this.state.enhancedColorMode = ColorControl.EnhancedColorMode.ColorTemperatureMireds;
-                    this.state.colorTemperatureMireds = targetMiredsValue;
-                }
+                this.state.colorMode = ColorControl.ColorMode.ColorTemperatureMireds;
+                this.state.enhancedColorMode = ColorControl.EnhancedColorMode.ColorTemperatureMireds;
+                this.state.colorTemperatureMireds = this.#cropColorTemperature(startUpMiredsValue);
             }
         }
     }
@@ -1507,7 +1544,7 @@ export class ColorControlBaseServer extends ColorControlBase {
     #switchColorModeTo(mode: ColorControl.ColorMode) {
         return MaybePromise.then(this.switchColorMode(this.state.colorMode, mode), () => {
             this.state.colorMode = mode;
-            this.state.enhancedColorMode = mode as unknown as ColorControl.EnhancedColorMode; // Enhanced just has additional values
+            this.state.enhancedColorMode = enhancedColorModeOf(mode);
         });
     }
 

@@ -9,7 +9,7 @@ import { Transitions } from "#behavior/Transitions.js";
 import { ColorControlServer } from "#behaviors/color-control";
 import { ExtendedColorLightDevice } from "#devices/extended-color-light";
 import { Agent } from "#endpoint/Agent.js";
-import { Duration, MaybePromise, Millis, Time, Timespan, Timestamp } from "@matter/general";
+import { Duration, MatterError, MaybePromise, Millis, Time, Timespan, Timestamp } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { ColorControl } from "@matter/types/clusters/color-control";
 
@@ -1191,6 +1191,138 @@ function colorLightState(managedTransitionTimeHandling: boolean) {
         },
     };
 }
+
+describe("ColorControl startup", () => {
+    async function startedLight(colorControl: {
+        colorMode: ColorControl.ColorMode;
+        enhancedColorMode?: ColorControl.EnhancedColorMode;
+        startUpColorTemperatureMireds?: number | null;
+    }) {
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const { enhancedColorMode: _enhancedColorMode, ...state } = colorLightState(false).colorControl;
+        const endpoint = await node.add(ColorLightDevice, {
+            ...colorLightState(false),
+            colorControl: { ...state, colorTemperatureMireds: 250, ...colorControl },
+        });
+        return { node, endpoint };
+    }
+
+    it("sets both color modes to color temperature where StartUpColorTemperatureMireds is the current value", async () => {
+        const { node, endpoint } = await startedLight({
+            colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+            enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+            startUpColorTemperatureMireds: 250,
+        });
+
+        expect(endpoint.state.colorControl.colorMode).equals(ColorControl.ColorMode.ColorTemperatureMireds);
+        expect(endpoint.state.colorControl.enhancedColorMode).equals(
+            ColorControl.EnhancedColorMode.ColorTemperatureMireds,
+        );
+        expect(endpoint.state.colorControl.colorTemperatureMireds).equals(250);
+
+        await node.close();
+    });
+
+    const disagreeingModes = [
+        { colorMode: ColorControl.ColorMode.CurrentHueAndCurrentSaturation, enhancedColorMode: undefined },
+        {
+            colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+            enhancedColorMode: ColorControl.EnhancedColorMode.ColorTemperatureMireds,
+        },
+        { colorMode: ColorControl.ColorMode.ColorTemperatureMireds, enhancedColorMode: undefined },
+    ];
+    for (const { colorMode, enhancedColorMode } of disagreeingModes) {
+        it(`copies ColorMode ${ColorControl.ColorMode[colorMode]} to EnhancedColorMode ${enhancedColorMode === undefined ? "left at its default" : ColorControl.EnhancedColorMode[enhancedColorMode]}`, async () => {
+            const { node, endpoint } = await startedLight(
+                enhancedColorMode === undefined ? { colorMode } : { colorMode, enhancedColorMode },
+            );
+
+            expect(endpoint.state.colorControl.enhancedColorMode).equals(colorMode);
+
+            await node.close();
+        });
+    }
+
+    it("keeps the enhanced hue mode with ColorMode CurrentHueAndCurrentSaturation", async () => {
+        const { node, endpoint } = await startedLight({
+            colorMode: ColorControl.ColorMode.CurrentHueAndCurrentSaturation,
+            enhancedColorMode: ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation,
+        });
+
+        expect(endpoint.state.colorControl.enhancedColorMode).equals(
+            ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation,
+        );
+
+        await node.close();
+    });
+});
+
+describe("ColorControl with a failing command", () => {
+    before(MockTime.enable);
+
+    it("keeps stepping the hue where a saturation command fails", async () => {
+        class SaturationRefused extends MatterError {}
+
+        class RefusingTransitions<B extends Behavior> extends Transitions<B> {
+            protected override transitionImmediately(owner: B, name: Transitions.PropertyOf<B>, targetValue: number) {
+                if (name === "currentSaturation") {
+                    throw new SaturationRefused("hardware refused the saturation");
+                }
+                return super.transitionImmediately(owner, name, targetValue);
+            }
+        }
+
+        class RefusingColorControlServer extends ColorControlServer.with(
+            "HueSaturation",
+            "EnhancedHue",
+            "ColorLoop",
+            "Xy",
+            "ColorTemperature",
+        ) {
+            override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                return new RefusingTransitions(this.endpoint, config);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(ExtendedColorLightDevice.with(RefusingColorControlServer), {
+            ...colorLightState(true),
+        });
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).colorControl.moveToHue({
+                hue: 200,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.advance(Millis(500));
+        await MockTime.macrotask;
+
+        await expect(
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).colorControl.moveToSaturation({
+                    saturation: 42,
+                    transitionTime: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            }),
+        ).rejectedWith(SaturationRefused);
+
+        for (let i = 0; i < 30; i++) {
+            await MockTime.advance(Millis(100));
+            await MockTime.macrotask;
+        }
+
+        expect(endpoint.state.colorControl.currentHue).equals(200);
+
+        await node.close();
+    });
+});
 
 describe("ColorControl stop", () => {
     before(MockTime.enable);
