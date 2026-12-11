@@ -11,7 +11,7 @@ import { Bytes } from "@matter/general";
 import { AccessLevel, AttributeElement, AttributeModel } from "@matter/model";
 import { MockServerNode } from "@matter/node/testing";
 import { AttributeWriteResponse, CommandInvokeResponse, Fabric, Invoke, InvokeResult, Write } from "@matter/protocol";
-import { AttributeId, FabricIndex, NodeId, Status, TlvOfModel } from "@matter/types";
+import { AtomicRequestType, AttributeId, FabricIndex, NodeId, Status, TlvOfModel } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { AtomicWriteHandler } from "../../../src/behaviors/thermostat/AtomicWriteHandler.js";
@@ -61,7 +61,7 @@ function beginWrite(
             cluster: Thermostat,
             command: "atomicRequest",
             fields: {
-                requestType: Thermostat.RequestType.BeginWrite,
+                requestType: AtomicRequestType.BeginWrite,
                 attributeRequests,
                 timeout,
             },
@@ -87,7 +87,7 @@ function commitWrite(endpoint: Endpoint, attributeRequests: number[]) {
             endpoint,
             cluster: Thermostat,
             command: "atomicRequest",
-            fields: { requestType: Thermostat.RequestType.CommitWrite, attributeRequests },
+            fields: { requestType: AtomicRequestType.CommitWrite, attributeRequests },
         }),
     );
 }

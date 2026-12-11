@@ -25,6 +25,7 @@ import {
 } from "@matter/general";
 import { captureLog, interaction, MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
 import {
+    AtomicRequestType,
     ClusterId,
     CommandId,
     EndpointNumber,
@@ -1710,7 +1711,7 @@ describe("Thermostat suggestions", () => {
             );
             expect(device().thermostatSuggestions.length).equals(2);
 
-            const atomic = (requestType: Thermostat.RequestType, timeout?: number) =>
+            const atomic = (requestType: AtomicRequestType, timeout?: number) =>
                 MockTime.resolve(
                     commands.atomicRequest({
                         requestType,
@@ -1719,13 +1720,13 @@ describe("Thermostat suggestions", () => {
                     }),
                     { macrotasks: true },
                 );
-            await atomic(Thermostat.RequestType.BeginWrite, 5000);
+            await atomic(AtomicRequestType.BeginWrite, 5000);
             await MockTime.resolve(
                 ep1.act(agent => {
                     agent.get(ThermostatClient).state.presets = [presets()[1]];
                 }),
             );
-            expect((await atomic(Thermostat.RequestType.CommitWrite)).statusCode).equals(Status.Success);
+            expect((await atomic(AtomicRequestType.CommitWrite)).statusCode).equals(Status.Success);
 
             expect(device().thermostatSuggestions.map(({ presetHandle }) => presetHandle)).deep.equals([PRESET_B]);
             expect(device().currentThermostatSuggestion?.presetHandle).deep.equals(PRESET_B);
