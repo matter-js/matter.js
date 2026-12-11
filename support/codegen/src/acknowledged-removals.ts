@@ -65,19 +65,4 @@ export const AcknowledgedRemovals: AcknowledgedRemoval[] = [
             "Root Node revision 4 -> 5. Matter 1.6.1 adds revision 5 (Added conditions and cluster requirements " +
             "for the Groupcast cluster), so the Descriptor DeviceTypeList default names the new revision.",
     },
-    ...[
-        "cluster#513/command#254/field#0/field#0",
-        "cluster#513/command#254/field#0/field#1",
-        "cluster#513/command#254/field#0/field#2",
-        "cluster#513/response#253/field#1/field:entry/field#0",
-        "cluster#513/response#253/field#1/field:entry/field#1",
-    ].map((key): AcknowledgedRemoval => ({
-        key,
-        kind: "element",
-        revision: "1.6.1",
-        reason:
-            "Thermostat AtomicRequest.RequestType and AtomicResponse.AttributeStatus entries were inline copies. " +
-            "They now reference the global AtomicRequestTypeEnum and AtomicAttributeStatusStruct (core § 7.15), " +
-            "so the fields move to the global types.",
-    })),
 ];
