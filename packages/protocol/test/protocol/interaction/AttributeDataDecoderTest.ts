@@ -1186,7 +1186,7 @@ describe("AttributeDataDecoder", () => {
                 {
                     attributeData: {
                         path: { endpointId: ep, clusterId, attributeId: AttributeId(0xfffc) },
-                        data: TlvUInt32.encodeTlv(0),
+                        data: TlvUInt32.encodeTlv(0b101),
                         dataVersion: 1,
                     },
                 },
@@ -1224,7 +1224,7 @@ describe("AttributeDataDecoder", () => {
             const byName = Object.fromEntries(result.attributeData.map(e => [e.path.attributeName, e.value]));
 
             expect(byName.clusterRevision).equal(3);
-            expect(byName.featureMap).deep.equal({});
+            expect(byName.featureMap).equal(0b101);
             expect(byName.attributeList).deep.equal([0, 1, 2]);
             expect(byName.acceptedCommandList).deep.equal([]);
             expect(byName.generatedCommandList).deep.equal([1]);

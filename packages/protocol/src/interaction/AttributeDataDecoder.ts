@@ -5,7 +5,7 @@
  */
 
 import { Diagnostic, Logger, UnexpectedDataError } from "@matter/general";
-import { Matter } from "@matter/model";
+import { FeatureMap, Matter } from "@matter/model";
 import {
     ArraySchema,
     AttributeId,
@@ -262,9 +262,15 @@ export function normalizeAndDecodeAttributeData(
             const attributeName = attributeModel.propertyName;
             let schema;
             try {
-                schema = TlvOfModel(attributeModel);
+                // The generic FeatureMap of an unknown cluster names no bits, so its schema would drop them all
+                schema =
+                    clusterModel === undefined && attributeId === FeatureMap.id
+                        ? undefined
+                        : TlvOfModel(attributeModel);
             } catch {
                 // Attribute is known but has no schema (e.g. deprecated global attributes) — decode as unknown
+            }
+            if (schema === undefined) {
                 const value = decodeUnknownAttributeValue(values);
                 result.push({
                     path: { nodeId, endpointId, clusterId, attributeId, attributeName },

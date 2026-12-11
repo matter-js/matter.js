@@ -92,6 +92,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
 
 - @matter/protocol
+    - Fix: The FeatureMap of a cluster outside the model, such as a vendor cluster, decodes in read and subscription reports as the raw bitmap number instead of an empty object without its feature bits
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
     - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to transfer directions and files
     - Feature: `BdxSession.cancel()` ends a transfer and tells the peer with a StatusReport; a transfer whose last block is sent finishes

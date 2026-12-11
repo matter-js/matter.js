@@ -14,7 +14,6 @@ import {
     ClusterModel,
     ClusterRevision,
     EventList,
-    FeatureMap,
     GeneratedCommandList,
     Matter,
 } from "@matter/model";
@@ -55,12 +54,13 @@ function schemaOfModel(model: Parameters<typeof TlvOfModel>[0]): TlvSchema<unkno
     }
 }
 
-// Global attributes resolved generically (cluster-independent). Used to decode globals on an unknown cluster — including
-// FeatureMap, which decodes to a bitmap object via its generic schema there (no cluster to name its bits).
+// Global attributes resolved generically (cluster-independent): seeded into each known cluster's attribute cache and used
+// to decode globals on an unknown cluster. FeatureMap is excluded — its generic schema names no bits and would decode
+// every value to an empty object. A known cluster resolves its own FeatureMap (bits named per cluster) on demand; an
+// unknown cluster's FeatureMap decodes as unknown, keeping the raw bitmap.
 const globalAttributeSchemas = new Map<number, TlvSchema<unknown>>();
 for (const id of [
     ClusterRevision.id,
-    FeatureMap.id,
     AttributeList.id,
     EventList.id,
     AcceptedCommandList.id,
@@ -72,11 +72,6 @@ for (const id of [
         globalAttributeSchemas.set(id, schema);
     }
 }
-
-// Seeded into each known cluster's attribute cache. FeatureMap is excluded — its schema is cluster-specialized (bits
-// named per cluster), so a known cluster resolves it per-cluster on demand rather than from the generic schema.
-const seededGlobalAttributeSchemas = new Map(globalAttributeSchemas);
-seededGlobalAttributeSchemas.delete(FeatureMap.id);
 
 interface ClusterSchemaCache {
     model: ClusterModel;
@@ -96,7 +91,7 @@ function clusterCacheOf(clusterId: number): ClusterSchemaCache | undefined {
             return undefined;
         }
         // New cluster: pre-fill its attributes with the shared global schemas, then resolve the rest on demand.
-        cache = { model, attributes: new Map(seededGlobalAttributeSchemas), events: new Map() };
+        cache = { model, attributes: new Map(globalAttributeSchemas), events: new Map() };
         clusterCache.set(clusterId, cache);
     }
     return cache;

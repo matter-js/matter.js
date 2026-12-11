@@ -6,6 +6,7 @@
 
 import { InputChunk } from "#action/client/InputChunk.js";
 import { ReadResult } from "#action/response/ReadResult.js";
+import { FeatureMap } from "@matter/model";
 import {
     AttributeId,
     ClusterId,
@@ -878,6 +879,38 @@ describe("InputChunk", () => {
 
             const chunks = await collect(report);
             expect(chunks.map(c => c.kind)).deep.equal(["attr-value", "event-value"]);
+        });
+    });
+
+    describe("FeatureMap", () => {
+        function featureMapReport(clusterId: number, featureMap: number) {
+            return buildReport({
+                attributeReports: [
+                    {
+                        attributeData: {
+                            path: {
+                                endpointId: EndpointNumber(1),
+                                clusterId: ClusterId(clusterId),
+                                attributeId: AttributeId(FeatureMap.id),
+                            },
+                            dataVersion: 1,
+                            data: TlvUInt32.encodeTlv(featureMap),
+                        },
+                    },
+                ],
+            });
+        }
+
+        it("keeps every feature bit of a cluster outside the model as the raw bitmap", async () => {
+            const chunks = await collect(featureMapReport(0xfff1fc01, 0b1011));
+            expect(chunks.length).equal(1);
+            expect((chunks[0] as ReadResult.AttributeValue).value).equal(0b1011);
+        });
+
+        it("names the feature bits of a cluster in the model", async () => {
+            const chunks = await collect(featureMapReport(OnOff.id, 0b1));
+            expect(chunks.length).equal(1);
+            expect((chunks[0] as ReadResult.AttributeValue).value).deep.include({ lighting: true });
         });
     });
 
