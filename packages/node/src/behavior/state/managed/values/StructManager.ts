@@ -340,7 +340,7 @@ function configureProperty(supervisor: RootSupervisor, schema: ValueModel) {
                         return {};
                     }
 
-                    // Already an object
+                    // Already an object.  The copy drops BitmapEncodedValue because a local change makes it stale
                     return { ...(container as Val.Struct) };
                 };
                 break;

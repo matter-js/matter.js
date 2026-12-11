@@ -8,6 +8,7 @@ import { camelize, GeneratedClass, isObject } from "@matter/general";
 import type { FieldModel, Schema } from "@matter/model";
 import { DataModelPath, FeatureMap, ValueModel } from "@matter/model";
 import { ConstraintError, SchemaImplementationError, Val } from "@matter/protocol";
+import { BitmapEncodedValue, encodedBitmapValue } from "@matter/types";
 import { RootSupervisor } from "../../../supervision/RootSupervisor.js";
 import { ValueSupervisor } from "../../../supervision/ValueSupervisor.js";
 import { assertBoolean, assertNumber } from "../../validation/assertions.js";
@@ -31,6 +32,10 @@ interface Wrapper extends Val.Struct, Internal.Collection {
 
 /**
  * For bitmaps we generate a class with accessors for each bitmap value or range.
+ *
+ * The non-enumerable {@link BitmapEncodedValue} accessor gives the value the bitmap was decoded from, including bits
+ * the schema does not name.  A local change to the bitmap clears it, because the object then no longer matches the
+ * decoded value.
  */
 export function BitmapManager(owner: RootSupervisor, schema: Schema): ValueSupervisor.Manage {
     const instanceDescriptors = {} as PropertyDescriptorMap;
@@ -55,6 +60,12 @@ export function BitmapManager(owner: RootSupervisor, schema: Schema): ValueSuper
 
         instanceDescriptors[name] = descriptor;
     }
+
+    instanceDescriptors[BitmapEncodedValue] = {
+        get(this: Wrapper) {
+            return encodedBitmapValue(ValReference.containerOf(this[Internal.reference]));
+        },
+    };
 
     const Wrapper = GeneratedClass({
         name: schema.name,

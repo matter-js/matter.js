@@ -26,6 +26,7 @@ The main work (all changes without a GitHub username in brackets in the below li
 - @matter/node
     - Breaking: `Transitions.cancel()` takes the owner behavior and optionally the properties whose transitions end, instead of one property name, and reports at the conclusion of the owner's transaction
     - Feature: `Transitions.Transition.onEnd` is called when a transition ends, and `Transitions.reportNow()` reports the held value of a property at once
+    - Feature: The FeatureMap of a peer cluster keeps its numeric value, including bits the model does not name, in `BitmapEncodedValue` and stores it, so it survives a restart; read it with `encodedBitmapValue()`
     - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
     - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
     - Adjustment: The OTA requestor state `maxDownloadSize` (default 102,400,000 bytes) limits BDX and HTTPS downloads; a BDX download over it ends without a retry; vendors set it to what the device can store
@@ -119,6 +120,9 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it
+
+- @matter/types
+    - Feature: `encodedBitmapValue()` returns the numeric value of a decoded bitmap, including bits the model does not name, such as every FeatureMap bit of a cluster outside the model
 
 ## 0.18.1 (2026-11-25)
 

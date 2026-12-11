@@ -10,6 +10,7 @@ import {
     AttributeId,
     ClusterId,
     DataReport,
+    encodedBitmapValue,
     EndpointNumber,
     EventId,
     EventNumber,
@@ -878,6 +879,46 @@ describe("InputChunk", () => {
 
             const chunks = await collect(report);
             expect(chunks.map(c => c.kind)).deep.equal(["attr-value", "event-value"]);
+        });
+    });
+
+    describe("FeatureMap", () => {
+        const featureMapId = AttributeId(0xfffc);
+
+        async function featureMapOf(clusterId: number, featureMap: number) {
+            const chunks = await collect(
+                buildReport({
+                    attributeReports: [
+                        {
+                            attributeData: {
+                                path: {
+                                    endpointId: EndpointNumber(1),
+                                    clusterId: ClusterId(clusterId),
+                                    attributeId: featureMapId,
+                                },
+                                dataVersion: 1,
+                                data: TlvUInt32.encodeTlv(featureMap),
+                            },
+                        },
+                    ],
+                }),
+            );
+            expect(chunks).has.length(1);
+            expect(chunks[0].kind).equal("attr-value");
+            if (chunks[0].kind !== "attr-value") expect.fail("Expected an attribute value");
+            return chunks[0].value;
+        }
+
+        it("keeps every bit of the FeatureMap of a cluster outside the model as the encoded value", async () => {
+            const value = await featureMapOf(0xfff1fc01, 0b1011);
+            expect(value).deep.equal({});
+            expect(encodedBitmapValue(value)).equal(0b1011);
+        });
+
+        it("keeps a FeatureMap bit the model does not name as the encoded value", async () => {
+            const value = await featureMapOf(OnOff.id, 0b1 | (1 << 20));
+            expect(value).deep.include({ lighting: true });
+            expect(encodedBitmapValue(value)).equal(0b1 | (1 << 20));
         });
     });
 

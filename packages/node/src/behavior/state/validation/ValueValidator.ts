@@ -23,7 +23,7 @@ import {
     UnknownEnumValueError,
     Val,
 } from "@matter/protocol";
-import { BitmapEncodedValue, FabricIndex, Status } from "@matter/types";
+import { encodedBitmapValue, FabricIndex, Status } from "@matter/types";
 import { RootSupervisor } from "../../supervision/RootSupervisor.js";
 import { maybeConfigOf } from "../../supervision/SupervisionConfig.js";
 import type { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
@@ -304,8 +304,8 @@ function createBitmapValidator(schema: ValueModel, supervisor: RootSupervisor): 
         }
 
         if (definedMask !== undefined) {
-            const encoded = (value as Record<symbol, unknown>)[BitmapEncodedValue];
-            if (typeof encoded === "number" && (encoded & ~definedMask) >>> 0 !== 0) {
+            const encoded = encodedBitmapValue(value);
+            if (encoded !== undefined && (encoded & ~definedMask) >>> 0 !== 0) {
                 throw new DatatypeError(location, "free of reserved bits", encoded, Status.ConstraintError);
             }
         }

@@ -5,7 +5,7 @@
  */
 
 import { Bytes, MlDsa } from "@matter/general";
-import { BitFlag, BitmapEncodedValue, BitmapSchema, TypeFromPartialBitSchema } from "@matter/types";
+import { BitFlag, BitmapSchema, encodedBitmapValue, TypeFromPartialBitSchema } from "@matter/types";
 
 export const ExtensionKeyUsageBitmap = {
     digitalSignature: BitFlag(0),
@@ -29,8 +29,7 @@ const NAMED_KEY_USAGE_BITS = 0x01ff;
  * must compare this value instead.  A certificate that was not decoded from TLV has no unnamed bits.
  */
 export function rawKeyUsage(keyUsage: TypeFromPartialBitSchema<typeof ExtensionKeyUsageBitmap>) {
-    const decoded: unknown = Reflect.get(keyUsage, BitmapEncodedValue);
-    const unnamed = typeof decoded === "number" ? decoded & ~NAMED_KEY_USAGE_BITS : 0;
+    const unnamed = (encodedBitmapValue(keyUsage) ?? 0) & ~NAMED_KEY_USAGE_BITS;
     return ExtensionKeyUsageSchema.encode(keyUsage) | unnamed;
 }
 
