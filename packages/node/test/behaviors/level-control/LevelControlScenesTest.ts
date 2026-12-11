@@ -64,6 +64,93 @@ describe("LevelControl scene recall", () => {
         await node.close();
     });
 
+    it("stops a transition away from the scene level when the scene is recalled", async () => {
+        MockTime.reset();
+
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const { fabricIndex } = await node.addFabric();
+        const light = await node.add(DimmableLightDevice, {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 100 },
+        });
+
+        await node.online(
+            { exchange: new MockExchange({ fabricIndex, nodeId: NodeId(0n) }), command: true },
+            async agent => {
+                const { levelControl, scenesManagement } = light.agentFor(agent.context);
+                scenesManagement.addScene({
+                    groupId: GroupId(0),
+                    sceneId: 1,
+                    transitionTime: 0,
+                    sceneName: "scene",
+                    extensionFieldSetStructs: [
+                        {
+                            clusterId: LEVEL_CONTROL,
+                            attributeValueList: [{ attributeId: CURRENT_LEVEL, valueUnsigned8: 100 }],
+                        },
+                    ],
+                });
+                await levelControl.moveToLevel({
+                    level: 200,
+                    transitionTime: 20,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            },
+        );
+        expect(light.state.levelControl.currentLevel).equals(100);
+
+        await node.online(
+            { exchange: new MockExchange({ fabricIndex, nodeId: NodeId(0n) }), command: true },
+            async agent => {
+                await light.agentFor(agent.context).scenesManagement.recallScene({ groupId: GroupId(0), sceneId: 1 });
+            },
+        );
+        expect(light.state.levelControl.remainingTime).equals(0);
+        await advance(2500);
+
+        expect(light.state.levelControl.currentLevel).equals(100);
+
+        await node.close();
+    });
+
+    it("leaves an off device off when a recalled scene holds the current level", async () => {
+        MockTime.reset();
+
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const { fabricIndex } = await node.addFabric();
+        const light = await node.add(DimmableLightDevice, {
+            onOff: { onOff: false },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 100 },
+        });
+
+        await node.online(
+            { exchange: new MockExchange({ fabricIndex, nodeId: NodeId(0n) }), command: true },
+            async agent => {
+                const scenes = light.agentFor(agent.context).get(ScenesManagementServer);
+                scenes.addScene({
+                    groupId: GroupId(0),
+                    sceneId: 1,
+                    transitionTime: 1000,
+                    sceneName: "scene",
+                    extensionFieldSetStructs: [
+                        {
+                            clusterId: LEVEL_CONTROL,
+                            attributeValueList: [{ attributeId: CURRENT_LEVEL, valueUnsigned8: 100 }],
+                        },
+                    ],
+                });
+                await scenes.recallScene({ groupId: GroupId(0), sceneId: 1 });
+            },
+        );
+        await advance(1100);
+
+        expect(light.state.onOff.onOff).equals(false);
+        expect(light.state.levelControl.currentLevel).equals(100);
+
+        await node.close();
+    });
+
     // Characterization: covers only the order in which the last level step runs before the turn-off
     it("reaches the scene level when the scene also turns the device off at the end of the transition", async () => {
         MockTime.reset();
