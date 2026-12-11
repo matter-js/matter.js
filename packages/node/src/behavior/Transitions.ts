@@ -47,6 +47,14 @@ function isCommandEnd(participant: Transaction.Participant): participant is Comm
 }
 
 /**
+ * Where a transition starts: a value and the time the transition holds it.
+ */
+interface Start {
+    value: number;
+    at: Timestamp;
+}
+
+/**
  * Attribute transition management.
  *
  * This utility supports updates of one or more attributes of a single behavior when the change occurs gradually over
@@ -98,6 +106,11 @@ export class Transitions<B extends Behavior> {
     #prevPublishedRemainingTime = 0;
     #propertyStates = {} as Record<string, Transitions.PropertyState<B>>;
     #stepContexts = new WeakSet<ActionContext>();
+    /**
+     * Transitions whose latest tick ran the default {@link step}, or that the default {@link transitionGradually} started
+     * with no tick since, so their {@link Transitions.PropertyState.currentValue} and time are where the timer put them.
+     */
+    #trackedPositions = new WeakSet<Transitions.PropertyState<B>>();
     #reachedTargets = new Array<Transitions.PropertyState<B>>();
     #observers?: ObserverGroup;
     #instrumentedProperties?: Set<string>;
@@ -150,38 +163,96 @@ export class Transitions<B extends Behavior> {
      * The {@link Transitions.Transition.onEnd} hook of the transition that ends runs at the conclusion of the owner's
      * transaction, after the values and before the remaining time where those are reported.  A gradual transition with
      * its own hook takes over the end instead.
+     *
+     * A transition starts from the position of the transition it replaces and the time that transition held it, its
+     * last step or its start, where all of these hold:
+     *
+     * - the latest tick ran the default {@link step}, or the default {@link transitionGradually} started the replaced
+     *   transition and no tick ran since
+     * - the replaced transition does not {@link Transitions.PropertyState.awaitingFeedback await feedback}
+     * - the state shows the position, rounded
+     *
+     * Otherwise the transition starts from the state, now.
+     *
+     * | Promised                                                       | Not promised                                |
+     * |----------------------------------------------------------------|---------------------------------------------|
+     * | The time since the last step counts for the new transition, so | That the new transition takes its full time |
+     * | commands that repeat faster than the state changes move it     | from the command: it ends earlier by the    |
+     * |                                                                | time since the last step                    |
+     * | The start value rounds to the state a client sees              |                                             |
+     * | A write that changes the state makes the transition start from | Telling apart a write of the same value     |
+     * | the state                                                      |                                             |
+     *
+     * @throws ImplementationError where the rate is a function and the state is not numeric
      */
-    start(transition: Transitions.Transition<B>) {
-        const { name, owner } = transition;
+    start(request: Transitions.Request<B>) {
+        const { name, owner } = request;
 
         // The step timer runs on until the command end below, so commands that follow each other faster than the step
         // interval do not hold back the steps
         const replaced = this.#propertyStates[name];
         delete this.#propertyStates[name];
 
-        const currentValue = (owner.state as Record<string, number>)[name];
+        const stateValue = this.#stateValueOf(owner, name);
         let result;
         try {
-            result = currentValue === transition.targetValue ? undefined : this.#begin(transition, currentValue);
+            const start = this.#startOf(replaced, stateValue);
+            const transition = this.#resolve(request, start.value);
+            result = stateValue === transition.targetValue ? undefined : this.#begin(transition, start);
         } catch (error) {
             delete this.#propertyStates[name];
             if (!this.#hasStepsLeft()) {
                 this.#stopTimer();
             }
-            this.#endReplaced(transition, replaced);
+            this.#endReplaced(request, replaced);
             throw error;
         }
 
-        this.#endReplaced(transition, replaced);
+        this.#endReplaced(request, replaced);
 
         return result;
+    }
+
+    #stateValueOf(owner: B, name: Transitions.PropertyOf<B>) {
+        return (owner.state as Record<string, number>)[name];
+    }
+
+    /**
+     * The position a requested transition starts from and its time, see {@link start}.
+     */
+    #startOf(replaced: Transitions.PropertyState<B> | undefined, stateValue: number): Start {
+        if (
+            replaced !== undefined &&
+            this.#trackedPositions.has(replaced) &&
+            !replaced.awaitingFeedback &&
+            this.#roundedValue(replaced.name, replaced.currentValue) === stateValue
+        ) {
+            return { value: replaced.currentValue, at: replaced.prevStepAt };
+        }
+        return { value: stateValue, at: Time.nowMs };
+    }
+
+    /**
+     * The transition a request describes, with the rate computed from the value the transition starts at.
+     */
+    #resolve(request: Transitions.Request<B>, startValue: number): Transitions.Transition<B> {
+        const { changePerS, ...transition } = request;
+        if (typeof changePerS !== "function") {
+            return { ...transition, changePerS };
+        }
+        if (typeof startValue !== "number") {
+            throw new ImplementationError(
+                `Cannot compute the transition rate of ${request.name} from the non-numeric value ${startValue}`,
+            );
+        }
+        return { ...transition, changePerS: changePerS(startValue) };
     }
 
     /**
      * Registers the end of the transition that {@link start} replaced, and the end report of a property that no longer
      * transitions, with the command end of the owner's transaction.
      */
-    #endReplaced(transition: Transitions.Transition<B>, replaced: Transitions.PropertyState<B> | undefined) {
+    #endReplaced(transition: Transitions.Request<B>, replaced: Transitions.PropertyState<B> | undefined) {
         const { name, owner } = transition;
         const gradual = name in this.#propertyStates;
         const reportsEnd = !gradual && (replaced !== undefined || this.#prevPublishedRemainingTime > 0);
@@ -283,8 +354,9 @@ export class Transitions<B extends Behavior> {
         return (this.#endpoint.events as Events.Generic<T>)[this.#config.type.id]?.[eventName];
     }
 
-    #begin(transition: Transitions.Transition<B>, currentValue: number) {
+    #begin(transition: Transitions.Transition<B>, start: Start) {
         const { name, owner, changePerS } = transition;
+        const { value: startValue } = start;
         let { targetValue } = transition;
 
         // Handle immediate transition
@@ -316,12 +388,13 @@ export class Transitions<B extends Behavior> {
                 transition.calculateCyclicDistance = (currentValue, targetValue) =>
                     this.calculateCyclicDistance(currentValue, targetValue, changePerS, min, max);
             }
-            distanceLeft = Math.abs(transition.calculateCyclicDistance(currentValue, targetValue));
+            distanceLeft = Math.abs(transition.calculateCyclicDistance(startValue, targetValue));
             if (distanceLeft === 0) {
                 return;
             }
         } else if (!cyclic && min !== undefined && max !== undefined) {
-            if ((changePerS < 0 && currentValue === min) || (changePerS > 0 && currentValue === max)) {
+            const shownValue = this.#roundedValue(name, startValue);
+            if ((changePerS < 0 && shownValue === min) || (changePerS > 0 && shownValue === max)) {
                 return;
             }
         }
@@ -331,9 +404,9 @@ export class Transitions<B extends Behavior> {
         const attr: Transitions.PropertyState<B> = {
             name,
             configuration: transition,
-            currentValue,
+            currentValue: startValue,
             changePerMs: changePerS / 1000,
-            prevStepAt: Time.nowMs,
+            prevStepAt: start.at,
             distanceLeft,
             awaitingFeedback: false,
         };
@@ -345,7 +418,7 @@ export class Transitions<B extends Behavior> {
             "Transitioning",
             Diagnostic.strong(name),
             Diagnostic.dict({
-                from: currentValue,
+                from: startValue,
                 to: targetValue,
                 rate: `${changePerS.toFixed(3)}/s`,
                 distance: cyclic ? distanceLeft : undefined,
@@ -415,9 +488,12 @@ export class Transitions<B extends Behavior> {
      *
      * The default implementation starts a timer to drive transitions over time.
      */
-    protected transitionGradually(_attr: Transitions.PropertyState<B>) {
-        // Restarting a timer that is due sooner would delay the steps of the transitions already running
-        const delay = this.#nextStepDelay();
+    protected transitionGradually(attr: Transitions.PropertyState<B>) {
+        this.#trackedPositions.add(attr);
+
+        // Restarting a timer that is due sooner would delay the steps of the transitions already running.  A transition
+        // that continues an older position may be due at once
+        const delay = Millis(Math.min(this.#nextStepDelay(), Math.max(this.#untilTarget(attr) ?? Infinity, 0)));
         if (this.#timer === undefined || this.#nextStepAt > Time.nowMs + delay) {
             this.#scheduleStep(delay);
         }
@@ -444,16 +520,24 @@ export class Transitions<B extends Behavior> {
         const now = Time.nowMs;
         let delay = Millis(this.#config.stepInterval ?? Transitions.DEFAULT_STEP_INTERVAL);
         for (const state of this) {
-            const distanceLeft = this.#determineDistanceLeft(state);
-            if (distanceLeft === undefined) {
-                continue;
-            }
-            const untilTarget = Math.ceil(Math.abs(distanceLeft / state.changePerMs) - (now - state.prevStepAt));
-            if (untilTarget > 0) {
+            const untilTarget = this.#untilTarget(state, now);
+            if (untilTarget !== undefined && untilTarget > 0) {
                 delay = Millis(Math.min(delay, untilTarget));
             }
         }
         return delay;
+    }
+
+    /**
+     * The milliseconds until a transition reaches its target value, below zero where it is overdue, or undefined where
+     * it has no target value.
+     */
+    #untilTarget(state: Transitions.PropertyState<B>, now = Time.nowMs) {
+        const distanceLeft = this.#determineDistanceLeft(state);
+        if (distanceLeft === undefined) {
+            return undefined;
+        }
+        return Math.ceil(Math.abs(distanceLeft / state.changePerMs) - (now - state.prevStepAt));
     }
 
     /**
@@ -773,6 +857,10 @@ export class Transitions<B extends Behavior> {
             prop.prevStepAt = now;
         }
 
+        for (const prop of this) {
+            this.#trackedPositions.add(prop);
+        }
+
         const applyPromise = this.applyUpdates(behavior, this.determineUpdates(behavior));
         if (MaybePromise.is(applyPromise)) {
             await applyPromise;
@@ -793,11 +881,7 @@ export class Transitions<B extends Behavior> {
             }
             const { name, currentValue } = prop;
 
-            const { cyclic, min, max } = this.#config.properties[name] ?? {};
-            const nextValue =
-                cyclic && min !== undefined && max !== undefined
-                    ? addValueWithOverflow(Math.round(currentValue), 0, min, max)
-                    : Math.round(currentValue);
+            const nextValue = this.#roundedValue(name, currentValue);
             if (state[name] !== nextValue && (nextValue === null || typeof nextValue === "number")) {
                 //logger.debug(this.#logPrefix, "Stepping", Diagnostic.strong(name), "to", nextValue);
                 changes[name] = nextValue as unknown as Transitions.StateOf<B>[Transitions.PropertyOf<B>];
@@ -805,6 +889,16 @@ export class Transitions<B extends Behavior> {
         }
 
         return changes;
+    }
+
+    /**
+     * The state value of a transition value: rounded, and for a cyclic property wrapped into its range.
+     */
+    #roundedValue(name: Transitions.PropertyOf<B>, value: number) {
+        const { cyclic, min, max } = this.#config.properties[name] ?? {};
+        return cyclic && min !== undefined && max !== undefined
+            ? addValueWithOverflow(Math.round(value), 0, min, max)
+            : Math.round(value);
     }
 
     /**
@@ -848,6 +942,10 @@ export class Transitions<B extends Behavior> {
             agent.context.transaction.addResourcesSync(behavior);
             await agent.context.transaction.begin();
 
+            // Only the default step() keeps the position of a transition, so an override that skips it passes on none
+            for (const prop of this) {
+                this.#trackedPositions.delete(prop);
+            }
             await this.step(behavior);
         };
 
@@ -1191,6 +1289,21 @@ export namespace Transitions {
     }
 
     /**
+     * A request to {@link Transitions.start} a transition.  A {@link Transition} is a valid request.
+     */
+    export interface Request<B extends Behavior> extends Omit<Transition<B>, "changePerS"> {
+        /**
+         * The amount to change the attribute per second.
+         *
+         * A function computes the rate from the value the transition starts at.  {@link Transitions.start} calls it
+         * at most once, before it returns.  The value is fractional where the transition starts from the position of the
+         * one it replaces.  An error thrown by the function fails {@link Transitions.start}, which then ends the
+         * transition it replaces.
+         */
+        readonly changePerS?: number | null | ((startValue: number) => number);
+    }
+
+    /**
      * Internal state related to actively transitioning attributes.
      */
     export interface PropertyState<B extends Behavior> {
@@ -1223,7 +1336,8 @@ export namespace Transitions {
         distanceLeft?: number;
 
         /**
-         * The time of the last step.
+         * The time the transition held {@link currentValue}: its start, its last step, or the time the transition it
+         * started from held that value.
          */
         prevStepAt: Timestamp;
 

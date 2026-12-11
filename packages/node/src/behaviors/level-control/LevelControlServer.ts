@@ -398,7 +398,7 @@ export class LevelControlBaseServer extends LevelControlBase {
         if (effectiveTransitionTime) {
             // The rate is computed after the coupling: an override of couple() or of OnOffServer.on() may change
             // CurrentLevel
-            effectiveRate = (currentLevel: number) => changePerS(level - currentLevel, effectiveTransitionTime);
+            effectiveRate = (startLevel: number) => changePerS(level - startLevel, effectiveTransitionTime);
         }
 
         this.#invalidateScenes();
@@ -548,14 +548,14 @@ export class LevelControlBaseServer extends LevelControlBase {
         withOnOff: boolean,
         options: LevelControl.Options = {},
     ): MaybePromise {
-        const direction = stepMode === LevelControl.StepMode.Up ? 1 : -1;
+        const targetLevel = this.currentLevel + stepSize * (stepMode === LevelControl.StepMode.Up ? 1 : -1);
 
         let effectiveRate;
         if (transitionTime !== null) {
-            effectiveRate = changePerS(stepSize * direction, transitionTime);
+            effectiveRate = (startLevel: number) => changePerS(targetLevel - startLevel, transitionTime);
         }
 
-        return this.transition(this.currentLevel + stepSize * direction, effectiveRate, withOnOff, options);
+        return this.transition(targetLevel, effectiveRate, withOnOff, options);
     }
 
     override stop({ optionsMask, optionsOverride }: LevelControl.StopRequest): MaybePromise {
@@ -603,14 +603,14 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * @param targetLevel the new level once transition completes; if omitted transition will stop at min or max value
      * @param changePerS the move rate; 0 or nullish means transition instantly.  A function computes the rate from the
-     * current level after coupling.  A rate function is not called while CurrentLevel is null; the change is then
-     * instant.
+     * level the transition starts at, after coupling: CurrentLevel, or the fractional level of a transition it replaces
+     * (see {@link Transitions.start}).  A rate function is not called while CurrentLevel is null; the change is then instant.
      * @param withOnOff if true follows rules for On/Off command variants
      * @param options additional options supplied by the client
      */
     protected transition(
         targetLevel?: number,
-        changePerS?: number | null | ((currentLevel: number) => number),
+        changePerS?: number | null | ((startLevel: number) => number),
         withOnOff = false,
         options: LevelControl.Options = {},
     ): MaybePromise {
@@ -619,15 +619,12 @@ export class LevelControlBaseServer extends LevelControlBase {
         );
 
         return MaybePromise.then(coupled, () => {
-            if (typeof changePerS === "function") {
-                const { currentLevel } = this.state;
-                changePerS = currentLevel === null ? undefined : changePerS(currentLevel);
-            }
             const { endpoint } = this;
             return this.internal.transitions?.start({
                 name: "currentLevel",
                 owner: this,
-                changePerS,
+                changePerS:
+                    typeof changePerS === "function" && this.state.currentLevel === null ? undefined : changePerS,
                 targetValue: targetLevel,
 
                 onStep() {
@@ -964,7 +961,7 @@ export namespace LevelControlBaseServer {
     export declare const ExtensionInterface: {
         transition(
             targetLevel?: number,
-            changePerS?: number | null | ((currentLevel: number) => number),
+            changePerS?: number | null | ((startLevel: number) => number),
             withOnOff?: boolean,
             options?: LevelControl.Options,
         ): MaybePromise;
