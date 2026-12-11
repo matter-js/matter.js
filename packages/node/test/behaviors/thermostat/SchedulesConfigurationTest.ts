@@ -9,7 +9,7 @@ import { ThermostatDevice } from "#devices/thermostat";
 import { Endpoint } from "#endpoint/index.js";
 import { Environment, ImplementationError, MockStorageService, StorageService } from "@matter/general";
 import { MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
-import { StatusResponse } from "@matter/types";
+import { AtomicRequestType, StatusResponse } from "@matter/types";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import {
     newSchedule,
@@ -150,7 +150,7 @@ describe("Schedules configuration", () => {
         // the endpoint failing to serve the attribute at all
         await MockTime.resolve(
             ep1.commandsOf(ThermostatClient).atomicRequest({
-                requestType: Thermostat.RequestType.BeginWrite,
+                requestType: AtomicRequestType.BeginWrite,
                 attributeRequests: [Thermostat.attributes.schedules.id],
                 timeout: 5000,
             }),
@@ -158,7 +158,7 @@ describe("Schedules configuration", () => {
         await write();
         await MockTime.resolve(
             ep1.commandsOf(ThermostatClient).atomicRequest({
-                requestType: Thermostat.RequestType.CommitWrite,
+                requestType: AtomicRequestType.CommitWrite,
                 attributeRequests: [Thermostat.attributes.schedules.id],
             }),
         );

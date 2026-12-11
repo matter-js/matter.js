@@ -10,8 +10,10 @@ import type { ClusterType, ClusterTyping } from "../cluster/ClusterType.js";
 import type { ClusterId } from "../datatype/ClusterId.js";
 import type { ClusterModel } from "@matter/model";
 import type { Bytes, MaybePromise } from "@matter/general";
+import type { AtomicRequestType } from "../globals/AtomicRequestType.js";
 import type { AttributeId } from "../datatype/AttributeId.js";
 import type { Status } from "../globals/Status.js";
+import type { AtomicAttributeStatus } from "../globals/AtomicAttributeStatus.js";
 
 /**
  * Definitions for the Thermostat cluster.
@@ -3042,7 +3044,7 @@ export declare namespace Thermostat {
 
     export class AtomicRequest {
         constructor(values?: Partial<AtomicRequest>);
-        requestType: RequestType;
+        requestType: AtomicRequestType;
         attributeRequests: AttributeId[];
         timeout?: number;
     }
@@ -3050,7 +3052,7 @@ export declare namespace Thermostat {
     export class AtomicResponse {
         constructor(values?: Partial<AtomicResponse>);
         statusCode: Status;
-        attributeStatus: Entry[];
+        attributeStatus: AtomicAttributeStatus[];
         timeout?: number;
     }
 
@@ -3654,17 +3656,6 @@ export declare namespace Thermostat {
          * @see {@link MatterSpecification.v161.Cluster} § 4.3.10.27.6
          */
         heatingSetpoint?: number;
-    }
-
-    export enum RequestType {
-        BeginWrite = 0,
-        CommitWrite = 1,
-        RollbackWrite = 2
-    }
-    export class Entry {
-        constructor(values?: Partial<Entry>);
-        attributeId: AttributeId;
-        statusCode: Status;
     }
 
     /**
