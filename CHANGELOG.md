@@ -91,6 +91,10 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A command invoked through `Endpoint.commands` returns a rejected promise where it throws, instead of throwing at the call, and a failing commit closes the transaction once
     - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
     - Fix: Managed transitions keep stepping while commands for the same property arrive faster than the step interval, instead of holding the value until the commands stop
+    - Fix: A transition that `Transitions.start()` starts in place of a running one continues from that one's position at its last step, so `LevelControlServer` and `ColorControlServer` commands that repeat faster than one step of the value still move it
+    - Enhancement: `Transitions.start()` accepts a `Transitions.Request` whose rate is a function of the start value
+    - Adjustment: The rate function passed to the protected `LevelControlServer.transition()` receives the start value, which may be fractional, instead of CurrentLevel
+    - Adjustment: `LevelControlServer` and `ColorControlServer` pass a rate function to `Transitions.start()` for MoveTo and Step commands, so an override of `start()` receives a function as `changePerS`
     - Fix: `Transitions.Transition.onStep` also runs before the commit of a write from outside the transition timer, such as hardware feedback, so a "with On/Off" level command to the minimum turns OnOff off when the feedback reaches it
     - Fix: `ColorControlServer` sets ColorMode and EnhancedColorMode to color temperature at startup whenever StartUpColorTemperatureMireds applies, also where the color temperature already has that value
     - Fix: `ColorControlServer` ignores a StartUpColorTemperatureMireds outside the physical range at startup, as the CHIP SDK does, instead of limiting it to that range

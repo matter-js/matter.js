@@ -522,17 +522,13 @@ export class ColorControlBaseServer extends ColorControlBase {
         transitionTime: Duration,
         isEnhancedHue = false,
     ): MaybePromise {
-        const currentHue = isEnhancedHue ? this.state.enhancedCurrentHue : this.state.currentHue;
         const maxHue = isEnhancedHue ? MAX_ENHANCED_HUE_VALUE : MAX_HUE_VALUE;
 
-        const effectiveRate = changePerS(
-            this.#getHueDistanceByDirection(currentHue, targetHue, direction, maxHue),
-            transitionTime,
-        );
         return this.#startTransition({
             name: isEnhancedHue ? "enhancedCurrentHue" : "currentHue",
             owner: this,
-            changePerS: effectiveRate,
+            changePerS: startHue =>
+                changePerS(this.#getHueDistanceByDirection(startHue, targetHue, direction, maxHue), transitionTime),
             targetValue: targetHue,
         });
     }
@@ -670,15 +666,15 @@ export class ColorControlBaseServer extends ColorControlBase {
         const currentHue = isEnhancedHue ? this.state.enhancedCurrentHue : this.state.currentHue;
         const maxHue = isEnhancedHue ? MAX_ENHANCED_HUE_VALUE : MAX_HUE_VALUE;
 
-        const direction = stepMode === ColorControl.StepMode.Up ? 1 : -1;
-        const effectiveRate = changePerS(stepSize * direction, transitionTime);
-
-        const targetValue = addValueWithOverflow(currentHue, stepSize * direction, MIN_HUE_VALUE, maxHue);
+        const up = stepMode === ColorControl.StepMode.Up;
+        const direction = up ? ColorControl.Direction.Up : ColorControl.Direction.Down;
+        const targetValue = addValueWithOverflow(currentHue, up ? stepSize : -stepSize, MIN_HUE_VALUE, maxHue);
 
         return this.#startTransition({
             name: isEnhancedHue ? "enhancedCurrentHue" : "currentHue",
             owner: this,
-            changePerS: effectiveRate,
+            changePerS: startHue =>
+                changePerS(this.#getHueDistanceByDirection(startHue, targetValue, direction, maxHue), transitionTime),
             targetValue,
         });
     }
@@ -1860,12 +1856,12 @@ export class ColorControlBaseServer extends ColorControlBase {
         return this.#startTransition({
             name,
             owner: this,
-            changePerS: changePerS(target - this.state[name], transitionTime),
+            changePerS: startValue => changePerS(target - startValue, transitionTime),
             targetValue: target,
         });
     }
 
-    #startTransition(transition: Transitions.Transition<ColorControlBaseServer>): MaybePromise {
+    #startTransition(transition: Transitions.Request<ColorControlBaseServer>): MaybePromise {
         const { name } = transition;
 
         // When we start a Hue transition make sure both potential relevant are stopped
