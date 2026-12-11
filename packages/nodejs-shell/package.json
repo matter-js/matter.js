@@ -31,7 +31,7 @@
         "bundle-shell": "esbuild src/app.ts --bundle --platform=node --conditions=esbuild --external:@stoprocent/noble --external:@stoprocent/bluetooth-hci-socket --sourcemap --minify --keep-names --outfile=build/bundle/app.cjs"
     },
     "bin": {
-        "matter-shell": "dist/cjs/app.js"
+        "matter-shell": "dist/esm/app.js"
     },
     "dependencies": {
         "@matter/general": "*",
