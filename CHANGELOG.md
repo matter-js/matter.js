@@ -19,6 +19,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `addValueWithOverflow` includes both `min` and `max` in the range, so one above `max` is `min`
     - Fix: The plain and ANSI log formats start a dictionary after a list item on its own line, and all log formats leave out an unset flag entry without an extra space or an empty HTML span
     - Fix: A transaction participant that a post-commit handler adds without writing, or that joins without writing before the interaction fails, is rolled back and receives its `conclusion` instead of being dropped
+    - Feature: `Transport.OpenChannelOptions.exclusive` opens a UDP channel on a socket of its own, on a new local port; `UdpTransport` closes that socket when the opening channel and every holder registered with the new `Channel.retain()` have released it, and opens at most 32 of them at the same time
 
 - @matter/model
     - Adjustment: Thermostat `AtomicRequest` and `AtomicResponse` use the global `AtomicRequestTypeEnum` and `AtomicAttributeStatusStruct`; use `AtomicRequestType` and `AtomicAttributeStatus` from `@matter/types` instead of `Thermostat.RequestType` and `Thermostat.Entry`
@@ -91,6 +92,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A write request without AttributeDataIBs is answered with FAILURE, as the CHIP SDK does, and ends a chunked write
     - Fix: A command invoked through `Endpoint.commands` returns a rejected promise where it throws, instead of throwing at the call, and a failing commit closes the transaction once
     - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
+    - Feature: `network.timing.maxFreshSigma1Sockets` configures `PeerTimingParameters.maxFreshSigma1Sockets`
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
@@ -117,6 +119,8 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: The CASE responder uses the session parameters of a Sigma1 only once the Sigma1 matches a fabric or a resumption record, so the error report for a rejected Sigma1 uses the default MRP timing
     - Fix: The PASE responder closes the exchange of a pairing attempt at its 60 s timeout without waiting for the peer
     - Fix: A list write with a data version sends no ADD of the list when its REPLACE fails
+    - Feature: With `PeerTimingParameters.maxFreshSigma1Sockets` above 0, fresh Sigma1 messages for an unacknowledged Sigma1 go out from new local UDP ports, so a border router or other device that drops the flow of the shared port no longer blocks the connection until restart; disabled by default
+    - Adjustment: A session holds a reference to the transport channel it uses (`Channel.retain()`)
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it

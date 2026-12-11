@@ -132,6 +132,9 @@ export namespace NetworkServer {
 
         @field(AddressChangeProbeCooldownConfig)
         addressChangeProbeCooldown?: AddressChangeProbeCooldownConfig;
+
+        @field(uint16)
+        maxFreshSigma1Sockets?: number;
     }
 
     export class ConcreteLimitsConfig implements Partial<NetworkProfiles.ConcreteLimits> {
