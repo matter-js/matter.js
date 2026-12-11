@@ -21,7 +21,7 @@ import {
 } from "@matter/general";
 import { AttributeModel, DataModelPath, Metatype, SecretRedaction, ValueModel } from "@matter/model";
 import { AccessControl, ExpiredReferenceError, hasRemoteActor, Val, ValidateError } from "@matter/protocol";
-import { BitmapEncodedValue, encodedBitmapValue } from "@matter/types";
+import { encodedBitmapValue } from "@matter/types";
 import { RootSupervisor } from "../../supervision/RootSupervisor.js";
 import type { Supervision } from "../../supervision/Supervision.js";
 import { GlobalConfig, LocalConfig } from "../../supervision/SupervisionConfig.js";
@@ -1732,7 +1732,7 @@ function createReference(resource: Transaction.Resource, internals: DatasourceIm
 
 /**
  * How a reported value differs from the held one.  A bitmap with equal named fields differs only if both carry a
- * {@link BitmapEncodedValue} and the numbers differ.  If only the reported one carries it, the report adds the decoded
+ * `BitmapEncodedValue` and the numbers differ.  If only the reported one carries it, the report adds the decoded
  * value without changing what the bitmap says, so the held value takes it without an announcement.
  */
 function externalDifference(oldValue: unknown, newValue: unknown): "none" | "decodedValue" | "changed" {
