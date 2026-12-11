@@ -21,6 +21,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A transaction participant that a post-commit handler adds without writing, or that joins without writing before the interaction fails, is rolled back and receives its `conclusion` instead of being dropped
 
 - @matter/model
+    - Adjustment: Thermostat `AtomicRequest` and `AtomicResponse` use the global `AtomicRequestTypeEnum` and `AtomicAttributeStatusStruct`; use `AtomicRequestType` and `AtomicAttributeStatus` from `@matter/types` instead of `Thermostat.RequestType` and `Thermostat.Entry`
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
 
 - @matter/node
