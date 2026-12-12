@@ -744,7 +744,7 @@ export class Transitions<B extends Behavior> {
      * Determine time remaining in transition in the external time unit, tenths of a second by default, counted from the
      * last step.
      *
-     * This is computed dynamically based on the longest running individual attribute transition.
+     * This is computed dynamically based on the longest running individual attribute transition whose time still runs.
      */
     get remainingTime() {
         if (this.#config.manageTransitions === false) {
@@ -763,6 +763,9 @@ export class Transitions<B extends Behavior> {
 
         for (const name in this.#propertyStates) {
             const attrState = this.#propertyStates[name];
+            if (!this.#timeRuns(attrState)) {
+                continue;
+            }
 
             const untilTarget = this.#untilTarget(attrState);
             if (untilTarget !== undefined && untilTarget > remainingTime) {

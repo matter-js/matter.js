@@ -541,7 +541,7 @@ describe("LevelControl with hardware feedback", () => {
         await node.close();
     });
 
-    it("sends no step after feedback reaches the target before the writing transaction concludes", async () => {
+    it("sends no step and reads no remaining time after feedback reaches the target before the writing transaction concludes", async () => {
         const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight();
 
         await moveToLevel(128);
@@ -563,6 +563,7 @@ describe("LevelControl with hardware feedback", () => {
         await MockTime.advance(Millis(300));
 
         expect(HardwareTransitions.sent.slice(sentBefore)).deep.equals([]);
+        expect(endpoint.behaviors.internalsOf(LevelControlBaseServer).transitions?.remainingTime).equals(0);
 
         release();
         await feedback;
