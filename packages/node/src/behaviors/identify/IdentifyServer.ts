@@ -22,7 +22,7 @@ import { IdentifyBehavior } from "./IdentifyBehavior.js";
  *
  * Beside the standard events the following additional events are available:
  * * `startIdentifying` - Emitted when the device starts identifying. Use it to start your own identifying logic. This is mandatory.
- * * `stopIdentifying` - Emitted when the device stops identifying. This is mandatory.
+ * * `stopIdentifying` - Emitted when the device stops identifying. This is mandatory. Also emitted when the endpoint closes or resets while identifying; an endpoint that closes no longer accepts `act()` or `set()`.
  * * `effectTriggered` - Emitted when an effect should be triggered. Use it to trigger the effect. Depending on the device type this is mandatory!
  *
  * The following protected methods are available for override:
@@ -103,6 +103,7 @@ export class IdentifyServer extends IdentifyBehavior {
         }
         if (!this.state.isIdentifying) {
             this.state.isIdentifying = true;
+            this.internal.awaitsStop = true;
             this.events.startIdentifying.emit();
         }
     }
@@ -110,6 +111,13 @@ export class IdentifyServer extends IdentifyBehavior {
     #stopIdentifying() {
         if (this.state.isIdentifying) {
             this.state.isIdentifying = false;
+            this.#emitStop();
+        }
+    }
+
+    #emitStop() {
+        if (this.internal.awaitsStop) {
+            this.internal.awaitsStop = false;
             this.events.stopIdentifying.emit();
         }
     }
@@ -125,7 +133,7 @@ export class IdentifyServer extends IdentifyBehavior {
 
     override async [Symbol.asyncDispose]() {
         this.internal.identifyTimer?.stop();
-        this.#stopIdentifying();
+        this.#emitStop();
         await super[Symbol.asyncDispose]?.();
     }
 
@@ -175,6 +183,12 @@ export class IdentifyServer extends IdentifyBehavior {
 export namespace IdentifyServer {
     export class Internal {
         identifyTimer?: Timer;
+
+        /**
+         * Whether {@link Events.startIdentifying} was emitted without a {@link Events.stopIdentifying} yet.  Unlike
+         * {@link State.isIdentifying} this needs no lock, so closing does not wait for an unfinished transaction.
+         */
+        awaitsStop = false;
 
         /** Transactions of countdown steps, which the report filter of IdentifyTime treats as quiet. */
         countdownSteps = new WeakSet<Transaction>();
