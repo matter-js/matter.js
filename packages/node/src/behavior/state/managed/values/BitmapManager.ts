@@ -8,6 +8,7 @@ import { camelize, GeneratedClass, isObject } from "@matter/general";
 import type { FieldModel, Schema } from "@matter/model";
 import { DataModelPath, FeatureMap, ValueModel } from "@matter/model";
 import { ConstraintError, SchemaImplementationError, Val } from "@matter/protocol";
+import { BitmapEncodedValue, encodedBitmapValue } from "@matter/types";
 import { RootSupervisor } from "../../../supervision/RootSupervisor.js";
 import { ValueSupervisor } from "../../../supervision/ValueSupervisor.js";
 import { assertBoolean, assertNumber } from "../../validation/assertions.js";
@@ -31,6 +32,11 @@ interface Wrapper extends Val.Struct, Internal.Collection {
 
 /**
  * For bitmaps we generate a class with accessors for each bitmap value or range.
+ *
+ * The non-enumerable {@link BitmapEncodedValue} accessor returns the encoded value of a decoded bitmap directly below
+ * the root of the datasource, such as an attribute value, including bits the schema does not name.  A report updates
+ * the encoded value only there, so a bitmap inside a struct or list returns undefined.  A local change to a named field
+ * clears the encoded value.  Writing equal named fields may leave it in place, because the commit sees no change.
  */
 export function BitmapManager(owner: RootSupervisor, schema: Schema): ValueSupervisor.Manage {
     const instanceDescriptors = {} as PropertyDescriptorMap;
@@ -55,6 +61,16 @@ export function BitmapManager(owner: RootSupervisor, schema: Schema): ValueSuper
 
         instanceDescriptors[name] = descriptor;
     }
+
+    instanceDescriptors[BitmapEncodedValue] = {
+        get(this: Wrapper) {
+            const reference = this[Internal.reference];
+            if (!isAttributeValue(reference)) {
+                return undefined;
+            }
+            return encodedBitmapValue(ValReference.containerOf(reference));
+        },
+    };
 
     const Wrapper = GeneratedClass({
         name: schema.name,
@@ -173,4 +189,12 @@ function configureProperty(name: string, maxBit: number, schema: ValueModel) {
             }, name);
         },
     };
+}
+
+/**
+ * Whether the reference addresses a member of the datasource root, such as an attribute value, rather than a nested
+ * value.
+ */
+function isAttributeValue(reference: ValReference) {
+    return reference.parent !== undefined && reference.parent.parent === undefined;
 }

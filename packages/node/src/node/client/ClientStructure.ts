@@ -40,7 +40,7 @@ import {
     type FeatureBitmap,
 } from "@matter/model";
 import { ReadScope, Val, type Read, type ReadResult } from "@matter/protocol";
-import { AttributeId, EndpointNumber } from "@matter/types";
+import { AttributeId, encodedBitmapValue, EndpointNumber } from "@matter/types";
 import type { ClusterId, CommandId, DataVersionFilter, EventNumber } from "@matter/types";
 import { Status } from "@matter/types";
 import { Descriptor } from "@matter/types/clusters/descriptor";
@@ -91,6 +91,20 @@ function getStoreValue(values: Record<string | number, unknown> | undefined, id:
         return undefined;
     }
     return memberValueOf(values, id, name);
+}
+
+/**
+ * The features of a cluster shape for a FeatureMap value.  The encoded value comes first because the FeatureMap was
+ * decoded with the standard model, and the node's own model may name bits the standard model does not.
+ */
+function shapeFeaturesOf(featureMap: unknown): FeatureBitmap | number | undefined {
+    const encoded = encodedBitmapValue(featureMap);
+    if (encoded !== undefined) {
+        return encoded;
+    }
+    if (typeof featureMap === "object" && featureMap !== null && !Array.isArray(featureMap)) {
+        return featureMap as FeatureBitmap;
+    }
 }
 
 /**
@@ -783,7 +797,7 @@ export class ClientStructure {
         if (
             attributeSetChanged ||
             (values.has(ClusterRevision.id) && cluster.revision !== values.get(ClusterRevision.id)) ||
-            (values.has(FeatureMap.id) && !isDeepEqual(cluster.features, values.get(FeatureMap.id))) ||
+            (values.has(FeatureMap.id) && this.#featuresChanged(cluster, values.get(FeatureMap.id))) ||
             (Array.isArray(acceptedCommands) &&
                 !isDeepEqual(
                     cluster.commands,
@@ -792,6 +806,18 @@ export class ClientStructure {
         ) {
             cluster.behavior = undefined;
         }
+    }
+
+    /**
+     * Whether a reported FeatureMap changes the features the node's model names for the cluster.  Bits the model does
+     * not name do not change the type, and the stored and reported FeatureMap may differ in form.
+     */
+    #featuresChanged(cluster: ClusterStructure, featureMap: unknown) {
+        const { matter } = this.#node;
+        return (
+            PeerBehavior.namedFeatureBitmap(cluster.id, cluster.features, matter) !==
+            PeerBehavior.namedFeatureBitmap(cluster.id, shapeFeaturesOf(featureMap), matter)
+        );
     }
 
     /**
@@ -908,8 +934,9 @@ export class ClientStructure {
                     cluster.revision = clusterRevision;
                 }
 
-                if (typeof features === "object" && features !== null && !Array.isArray(features)) {
-                    cluster.features = features as FeatureBitmap;
+                const shapeFeatures = shapeFeaturesOf(features);
+                if (shapeFeatures !== undefined) {
+                    cluster.features = shapeFeatures;
                 }
 
                 const reportedList = Array.isArray(attributeList) && attributeList.length ? attributeList : undefined;

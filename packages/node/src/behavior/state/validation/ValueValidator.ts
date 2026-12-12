@@ -19,11 +19,12 @@ import {
     ConformanceError,
     DatatypeError,
     hasLocalActor,
+    hasRemoteActor,
     SchemaImplementationError,
     UnknownEnumValueError,
     Val,
 } from "@matter/protocol";
-import { BitmapEncodedValue, FabricIndex, Status } from "@matter/types";
+import { encodedBitmapValue, FabricIndex, Status } from "@matter/types";
 import { RootSupervisor } from "../../supervision/RootSupervisor.js";
 import { maybeConfigOf } from "../../supervision/SupervisionConfig.js";
 import type { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
@@ -131,7 +132,7 @@ export function ValueValidator(schema: Schema, supervisor: RootSupervisor): Valu
 
     validator = createNullValidator(schema, validator);
 
-    // Catches undefined enum values, reserved bitmap bits and struct-choice conformance errors
+    // Catches undefined enum values and struct-choice conformance errors
     validator = validator && leaveErrorsToRemote(supervisor, validator);
 
     validator = createConformanceValidator(schema, supervisor, validator);
@@ -257,9 +258,6 @@ function createBitmapValidator(schema: ValueModel, supervisor: RootSupervisor): 
     return (value, session, location) => {
         assertObject(value, location);
 
-        // Structural per-field checks run before the checks below.  The reserved-bit check is CONSTRAINT_ERROR-coded
-        // and therefore forwarded for peer writes, so it comes last or a forwarded failure would skip the structural
-        // validation that must always fail fast.
         for (const key in value) {
             const field = fields[key];
             const subpath = location.path.at(key);
@@ -303,9 +301,11 @@ function createBitmapValidator(schema: ValueModel, supervisor: RootSupervisor): 
             }
         }
 
-        if (definedMask !== undefined) {
-            const encoded = (value as Record<symbol, unknown>)[BitmapEncodedValue];
-            if (typeof encoded === "number" && (encoded & ~definedMask) >>> 0 !== 0) {
+        // Only a value a peer writes is refused.  A local value may hold a decoded bitmap whose bits a later
+        // specification revision removed; encoding ignores those bits, so they are never served
+        if (definedMask !== undefined && hasRemoteActor(session)) {
+            const encoded = encodedBitmapValue(value);
+            if (encoded !== undefined && (encoded & ~definedMask) >>> 0 !== 0) {
                 throw new DatatypeError(location, "free of reserved bits", encoded, Status.ConstraintError);
             }
         }

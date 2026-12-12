@@ -106,11 +106,12 @@ describe("ValueValidator", () => {
             Field({ name: "multiB", constraint: "4 to 6" }),
         );
         const validator = RootSupervisor.for(schema).validate!;
+        const peer = { subject: Subject.Node({ id: NodeId(1) }) } as ValueSupervisor.Session;
 
-        function validate(encoded: number, bits: Val.Struct) {
+        function validate(encoded: number, bits: Val.Struct, session = peer) {
             const value: Val.Struct = { ...bits };
             Object.defineProperty(value, BitmapEncodedValue, { value: encoded });
-            validator(value, {} as ValueSupervisor.Session, { path: new DataModelPath(schema.path) });
+            validator(value, session, { path: new DataModelPath(schema.path) });
         }
 
         it("accepts defined multi-bit field values", () => {
@@ -133,10 +134,14 @@ describe("ValueValidator", () => {
 
         it("skips enforcement when no encoded value is carried", () => {
             expect(() =>
-                validator({ multiA: 0, multiB: 0 }, {} as ValueSupervisor.Session, {
+                validator({ multiA: 0, multiB: 0 }, peer, {
                     path: new DataModelPath(schema.path),
                 }),
             ).not.throws();
+        });
+
+        it("accepts reserved bits in a value of a local actor", () => {
+            expect(() => validate(0b1000_0000, { multiA: 0, multiB: 0 }, LocalActorContext.ReadOnly)).not.throws();
         });
     });
 
@@ -585,7 +590,8 @@ describe("ValueValidator", () => {
         });
 
         it("rejects reserved bitmap bits on a server write", () => {
-            expect(() => bitmapValidator(reservedBitmap(), server, bitmapPath)).throws(DatatypeError);
+            const remoteWrite = { subject: Subject.Node({ id: NodeId(1) }) } as ValueSupervisor.Session;
+            expect(() => bitmapValidator(reservedBitmap(), remoteWrite, bitmapPath)).throws(DatatypeError);
         });
 
         it("logs the undefined enum value it leaves to the device once at debug", () => {
@@ -598,7 +604,7 @@ describe("ValueValidator", () => {
             expect(lines[0]).contains(" DEBUG ");
         });
 
-        it("forwards reserved bitmap bits on a client peer write", () => {
+        it("does not check reserved bitmap bits of a client write to a peer", () => {
             expect(() =>
                 bitmapValidator(reservedBitmap(), LocalActorContext.ReadOnly, toPeer(bitmapPath)),
             ).not.throws();
@@ -698,15 +704,6 @@ describe("ValueValidator", () => {
         it("refuses a conformance violation locally on a client peer write to non-cluster state", () => {
             expect(() => localValidator({ gone: 1 }, LocalActorContext.ReadOnly, toPeer(localPath))).throws(
                 ConformanceError,
-            );
-        });
-
-        it("refuses reserved bitmap bits locally on a client peer write to non-cluster state", () => {
-            const flags: Val.Struct = { low: 0 };
-            Object.defineProperty(flags, BitmapEncodedValue, { value: 0b1000_0000 });
-
-            expect(() => localValidator({ flags }, LocalActorContext.ReadOnly, toPeer(localPath))).throws(
-                DatatypeError,
             );
         });
 

@@ -14,6 +14,7 @@ import {
     ClusterRevision,
     CommandModel,
     Conformance,
+    DecodedBitmap,
     EncodedBitmap,
     EventModel,
     FeatureBitmap,
@@ -90,6 +91,19 @@ export namespace PeerBehavior {
          * node supplies its own so custom or extended clusters resolve to real names.
          */
         matter?: MatterModel;
+    }
+
+    /**
+     * The feature bitmap of the features {@link matter} names for cluster {@link id}.  A bit no feature of that model
+     * names does not change the type of a peer cluster, so two FeatureMaps that differ only in such bits give the same
+     * value.
+     */
+    export function namedFeatureBitmap(id: ClusterId, features: FeatureBitmap | number | undefined, matter = Matter) {
+        const schema = matter.clusters(id);
+        if (schema === undefined) {
+            return 0;
+        }
+        return namedFeatureBitmapOf(schema, features);
     }
 
     /**
@@ -187,23 +201,7 @@ function generateDiscoveredType(
     const { attrSupportOverrides, extraAttrs, commandSupportOverrides, extraCommands } = analysis;
 
     // Identify known features the device supports
-    let supportedFeatures = analysis.shape.features;
-    if (typeof supportedFeatures === "number") {
-        // Decode numeric feature bitmap using the schema's featureMap
-        const featureMap = schema.featureMap;
-        const decoded: FeatureBitmap = {};
-        for (const child of featureMap.children) {
-            const bitValue = child.constraint.value;
-            if (typeof bitValue === "number") {
-                const key = camelize(child.title ?? child.name);
-                decoded[key] = !!(supportedFeatures & (1 << bitValue));
-            }
-        }
-        supportedFeatures = decoded;
-    }
-    if (supportedFeatures === undefined) {
-        supportedFeatures = {};
-    }
+    const supportedFeatures = namedFeaturesOf(schema, analysis.shape.features);
 
     // If there are features supported, set them on the schema
     const featureNames = Object.entries(supportedFeatures)
@@ -433,12 +431,7 @@ function DiscoveredShapeAnalysis(
             ? revision
             : undefined;
 
-    let featureBitmap: bigint | number;
-    if (typeof shape.features === "number") {
-        featureBitmap = shape.features;
-    } else {
-        featureBitmap = EncodedBitmap(schema.featureMap, shape.features ?? {});
-    }
+    const featureBitmap = namedFeatureBitmapOf(schema, shape.features);
 
     const attrSupportOverrides = new Map<AttributeModel, boolean>();
     const extraAttrs = new Set<number>(shape.attributes ?? []);
@@ -504,4 +497,20 @@ function maybeOverrideSupport<T extends AttributeModel | CommandModel | EventMod
             overrides.set(element, true);
         }
     }
+}
+
+/**
+ * The feature bitmap of the features {@link schema} names, from a FeatureMap as an object or a number.  A bit or key
+ * the schema does not name is dropped.
+ */
+function namedFeatureBitmapOf(schema: ClusterModel, features: FeatureBitmap | number | undefined) {
+    const { featureMap } = schema;
+    return EncodedBitmap(featureMap, DecodedBitmap(featureMap, features ?? {}));
+}
+
+/**
+ * The features {@link schema} names that {@link features} sets.
+ */
+function namedFeaturesOf(schema: ClusterModel, features: FeatureBitmap | number | undefined) {
+    return DecodedBitmap(schema.featureMap, namedFeatureBitmapOf(schema, features));
 }

@@ -36,7 +36,7 @@ import {
 } from "@matter/model";
 import { captureLog } from "@matter/node/testing";
 import { AccessControl, DatatypeError, Val } from "@matter/protocol";
-import { EndpointNumber, FabricIndex, NodeId } from "@matter/types";
+import { BitmapEncodedValue, EndpointNumber, encodedBitmapValue, FabricIndex, NodeId } from "@matter/types";
 import { AccessControl as AccessControlCluster } from "@matter/types/clusters/access-control";
 import { captureWarningsOf } from "../../../endpoint/validation/validation-helpers.js";
 import { rawValuesOf } from "./values/value-utils.js";
@@ -1667,6 +1667,56 @@ describe("Datasource", () => {
             await withReference(ds, ({ state }) => {
                 expect("__version__" in rawValuesOf(state)).false;
                 expect(state.foo).equals("yo");
+            });
+        });
+
+        describe("decoded bitmap values", () => {
+            const bitmap = (encoded?: number) => {
+                const value: Val.Struct = {};
+                if (encoded !== undefined) {
+                    Object.defineProperty(value, BitmapEncodedValue, { value: encoded });
+                }
+                return value;
+            };
+
+            async function mirrorWith(initial: Val.Struct) {
+                const changes = new Array<string[]>();
+                const store = new MirrorStore(initial, 5);
+                const ds = createMirror(store, props => {
+                    changes.push(props);
+                });
+                const held = () => withReference(ds, ({ state }) => encodedBitmapValue(rawValuesOf(state)[1]));
+                return { changes, store, held };
+            }
+
+            it("reports a change when only bits no field names change", async () => {
+                const { changes, store, held } = await mirrorWith({});
+
+                await store.externalSet(report({ 1: bitmap(0b01) }));
+                await store.externalSet(report({ 1: bitmap(0b11) }));
+                await store.externalSet(report({ 1: bitmap(0b11) }));
+
+                expect(changes).deep.equals([["1"], ["1"]]);
+                expect(await held()).equals(0b11);
+            });
+
+            it("takes the encoded value of a report with equal fields without reporting a change", async () => {
+                const { changes, store, held } = await mirrorWith({ 1: bitmap() });
+
+                await store.externalSet(report({ 1: bitmap(0b11) }));
+
+                expect(changes).deep.equals([]);
+                expect(await held()).equals(0b11);
+            });
+
+            it("keeps the encoded value when a report with equal fields has none", async () => {
+                const { changes, store, held } = await mirrorWith({});
+
+                await store.externalSet(report({ 1: bitmap(0b11) }));
+                await store.externalSet(report({ 1: bitmap() }));
+
+                expect(changes).deep.equals([["1"]]);
+                expect(await held()).equals(0b11);
             });
         });
 
