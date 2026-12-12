@@ -21,6 +21,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A transaction participant that a post-commit handler adds without writing, or that joins without writing before the interaction fails, is rolled back and receives its `conclusion` instead of being dropped
 
 - @matter/model
+    - Adjustment: Thermostat `AtomicRequest` and `AtomicResponse` use the global `AtomicRequestTypeEnum` and `AtomicAttributeStatusStruct`; use `AtomicRequestType` and `AtomicAttributeStatus` from `@matter/types` instead of `Thermostat.RequestType` and `Thermostat.Entry`
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
 
 - @matter/node
@@ -38,7 +39,6 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `IdentifyServer` reports every `IdentifyTime` change that is not a countdown step at once, also one by a local `identify()` call
     - Fix: `IdentifyServer` applies TriggerEffect to a running Identify countdown as the CHIP SDK does: `FinishEffect` ends it at the next countdown step, `StopEffect` ends it at once, and any other effect ends it before the effect is triggered
     - Fix: `IdentifyServer` sets `IdentifyTime` to 0 at startup instead of keeping the stored value
-	  - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
     - Adjustment: `ThermostatServer` suggestions use the host clock and ignore the UTCTime of a TimeSynchronization cluster
     - Fix: A change of UTCTime while a command holds the thermostat no longer fails the re-evaluation of the thermostat suggestions
     - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
@@ -94,6 +94,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A write request without AttributeDataIBs is answered with FAILURE, as the CHIP SDK does, and ends a chunked write
     - Fix: A command invoked through `Endpoint.commands` returns a rejected promise where it throws, instead of throwing at the call, and a failing commit closes the transaction once
     - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
+    - Fix: `LevelControlServer` scene recall stops a transition that moves away from the scene level
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later

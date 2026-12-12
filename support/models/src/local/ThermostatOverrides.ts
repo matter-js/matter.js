@@ -43,13 +43,8 @@ LocalMatter.children.push({
                     tag: "field",
                     id: 0,
                     name: "RequestType",
-                    type: "enum8",
+                    type: "AtomicRequestTypeEnum",
                     conformance: "M",
-                    children: [
-                        { tag: "field", name: "BeginWrite", id: 0 },
-                        { tag: "field", name: "CommitWrite", id: 1 },
-                        { tag: "field", name: "RollbackWrite", id: 2 },
-                    ],
                 },
                 {
                     tag: "field",
@@ -81,29 +76,7 @@ LocalMatter.children.push({
                     name: "AttributeStatus",
                     type: "list",
                     conformance: "M",
-                    children: [
-                        {
-                            tag: "field",
-                            name: "entry",
-                            type: "struct",
-                            children: [
-                                {
-                                    tag: "field",
-                                    id: 0,
-                                    name: "AttributeId",
-                                    type: "attrib-id",
-                                    conformance: "M",
-                                },
-                                {
-                                    tag: "field",
-                                    id: 1,
-                                    name: "StatusCode",
-                                    type: "status",
-                                    conformance: "M",
-                                },
-                            ],
-                        },
-                    ],
+                    children: [{ tag: "field", name: "entry", type: "AtomicAttributeStatusStruct" }],
                 },
                 { tag: "field", id: 2, name: "Timeout", type: "uint16", conformance: "O" },
             ],

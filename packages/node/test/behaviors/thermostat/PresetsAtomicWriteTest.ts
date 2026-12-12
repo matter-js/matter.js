@@ -9,7 +9,7 @@ import { Endpoint } from "#endpoint/index.js";
 import { Bytes } from "@matter/general";
 import { MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
 import { Write } from "@matter/protocol";
-import { EndpointNumber, Status } from "@matter/types";
+import { AtomicRequestType, EndpointNumber, Status } from "@matter/types";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import {
     newPreset,
@@ -36,7 +36,7 @@ async function commissionedThermostat(deviceEp = presetsEndpoint()) {
 function beginWrite(ep1: Endpoint) {
     return MockTime.resolve(
         ep1.commandsOf(ThermostatClient).atomicRequest({
-            requestType: Thermostat.RequestType.BeginWrite,
+            requestType: AtomicRequestType.BeginWrite,
             attributeRequests: [PRESETS_ATTRIBUTE],
             timeout: 5000,
         }),
@@ -46,7 +46,7 @@ function beginWrite(ep1: Endpoint) {
 function commitWrite(ep1: Endpoint) {
     return MockTime.resolve(
         ep1.commandsOf(ThermostatClient).atomicRequest({
-            requestType: Thermostat.RequestType.CommitWrite,
+            requestType: AtomicRequestType.CommitWrite,
             attributeRequests: [PRESETS_ATTRIBUTE],
         }),
     );
@@ -245,7 +245,7 @@ describe("Presets atomic write", () => {
         expect(
             await MockTime.resolve(
                 ep1.commandsOf(ThermostatClient).atomicRequest({
-                    requestType: Thermostat.RequestType.RollbackWrite,
+                    requestType: AtomicRequestType.RollbackWrite,
                     attributeRequests: [PRESETS_ATTRIBUTE],
                 }),
             ),
