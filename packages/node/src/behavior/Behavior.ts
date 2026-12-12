@@ -178,6 +178,10 @@ export abstract class Behavior {
     /**
      * Release resources.  This is the public API for releasing application resources held by behaviors in internal
      * state.
+     *
+     * Runs after the reactors of the behavior are closed.  State is still available.  State written here commits when
+     * disposal is complete and stays locked until then, so do not wait for other work that needs the same lock.  An
+     * error thrown here or by the commit is logged and does not prevent the endpoint from closing.
      */
     [Symbol.asyncDispose](): MaybePromise {}
 

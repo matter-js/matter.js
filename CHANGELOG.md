@@ -91,6 +91,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A command invoked through `Endpoint.commands` returns a rejected promise where it throws, instead of throwing at the call, and a failing commit closes the transaction once
     - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
     - Fix: `LevelControlServer` scene recall stops a transition that moves away from the scene level
+    - Fix: A behavior can read and write its state in `[Symbol.asyncDispose]`, so `IdentifyServer` emits `stopIdentifying` when its endpoint closes while identifying
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later

@@ -94,7 +94,7 @@ export class IcdClient extends Behavior {
     }
 
     override initialize() {
-        // Abort in-flight work while the datasource is still open; it closes before asyncDispose runs
+        // Abort in-flight work when destruction begins; asyncDispose only waits for that work
         this.reactTo(this.endpoint.lifecycle.destroying, this.#onDestroying);
 
         // Announced after commit, so a listener sees the stored registration and cannot undo it

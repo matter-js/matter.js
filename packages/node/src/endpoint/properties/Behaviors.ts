@@ -25,7 +25,6 @@ import {
     Lifecycle,
     Logger,
     MaybePromise,
-    Transaction,
     UnexpectedDataError,
 } from "@matter/general";
 import { ClusterModel, SecretRedaction } from "@matter/model";
@@ -471,12 +470,6 @@ export class Behaviors {
             // Dispose cached event emitters so they cancel deferred-emit timers
             for (const emitter of Object.values(this.#events)) {
                 emitter[Symbol.dispose]?.();
-            }
-
-            // Commit any state changes that occurred during destruction
-            const transaction = agent.context.transaction;
-            if (transaction.status === Transaction.Status.Exclusive) {
-                await transaction.commit();
             }
         };
 

@@ -24,6 +24,7 @@ import {
     MaybePromise,
     Observable,
     Timer,
+    Transaction,
 } from "@matter/general";
 import type { ClusterId } from "@matter/types";
 import { Behavior } from "../Behavior.js";
@@ -133,6 +134,10 @@ export abstract class BehaviorBacking {
 
     /**
      * Destroy the backing.
+     *
+     * With an {@link agent} and after successful initialization this disposes the behavior and commits the state it
+     * writes while doing so.  State then remains available until ongoing reactions and disposal are complete.
+     * Otherwise state is unavailable as soon as destruction begins.
      */
     close(agent?: Agent) {
         const initialized = this.construction.status === Lifecycle.Status.Active;
@@ -146,22 +151,29 @@ export abstract class BehaviorBacking {
                 timer.stop();
             }
 
-            let result = MaybePromise.then(
-                () => this.#reactors?.close(),
-                () => {
-                    this.#reactors = undefined;
-                },
-            );
+            const closeReactors = () =>
+                MaybePromise.then(
+                    () => this.#reactors?.close(),
+                    () => {
+                        this.#reactors = undefined;
+                    },
+                );
 
-            if (agent) {
-                result = MaybePromise.then(result, () => this.#invokeClose(agent));
+            if (!agent) {
+                this.#releaseDatasource();
+                return closeReactors();
             }
 
-            this.#datasource?.close();
-            this.#datasource = undefined;
-
-            return result;
+            return MaybePromise.finally(
+                () => MaybePromise.then(closeReactors, () => this.#invokeClose(agent)),
+                () => this.#releaseDatasource(),
+            );
         });
+    }
+
+    #releaseDatasource() {
+        this.#datasource?.close();
+        this.#datasource = undefined;
     }
 
     /**
@@ -394,21 +406,28 @@ export abstract class BehaviorBacking {
     }
 
     /**
-     * Invoke {@link Behavior.destroy} to clean up application logic.
+     * Dispose the behavior to clean up application logic, then commit the state it wrote.  Failures are logged.
      */
-    #invokeClose(agent: Agent): MaybePromise {
+    async #invokeClose(agent: Agent) {
         // Do not use Agent.get because backing is in "destroying" state
         const behavior = this.#lifecycleInstance(agent);
 
-        return MaybePromise.finally(
-            () =>
-                MaybePromise.then(
-                    () => behavior?.[Symbol.asyncDispose](),
-                    undefined,
-                    e => logger.warn(`Destroying ${this}:`, e),
-                ),
-            () => this.#events?.[Symbol.dispose](),
-        );
+        try {
+            await behavior[Symbol.asyncDispose]();
+        } catch (e) {
+            logger.warn(`Destroying ${this}:`, e);
+        }
+
+        try {
+            const { transaction } = agent.context;
+            if (transaction.status === Transaction.Status.Exclusive) {
+                await transaction.commit();
+            }
+        } catch (e) {
+            logger.warn(`Committing final state of ${this}:`, e);
+        } finally {
+            this.#events?.[Symbol.dispose]();
+        }
     }
 
     /**

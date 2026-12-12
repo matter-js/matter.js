@@ -22,7 +22,7 @@ import { IdentifyBehavior } from "./IdentifyBehavior.js";
  *
  * Beside the standard events the following additional events are available:
  * * `startIdentifying` - Emitted when the device starts identifying. Use it to start your own identifying logic. This is mandatory.
- * * `stopIdentifying` - Emitted when the device stops identifying. This is mandatory.
+ * * `stopIdentifying` - Emitted when the device stops identifying. This is mandatory. Also emitted when the endpoint closes while identifying; the endpoint then no longer accepts `act()` or `set()`.
  * * `effectTriggered` - Emitted when an effect should be triggered. Use it to trigger the effect. Depending on the device type this is mandatory!
  *
  * The following protected methods are available for override:

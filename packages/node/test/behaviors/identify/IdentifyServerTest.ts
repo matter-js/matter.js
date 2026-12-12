@@ -8,7 +8,8 @@ import { IdentifyServer } from "#behaviors/identify";
 import { ContactSensorDevice } from "#devices/contact-sensor";
 import { OnOffLightDevice } from "#devices/on-off-light";
 import { Endpoint } from "#endpoint/Endpoint.js";
-import { interaction, MockServerNode, MockSite } from "@matter/node/testing";
+import { LogLevel } from "@matter/general";
+import { captureLog, interaction, MockServerNode, MockSite } from "@matter/node/testing";
 import {
     ClusterId,
     CommandId,
@@ -297,6 +298,25 @@ describe("IdentifyServer countdown", () => {
 
         expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
         expect(log).deep.equals(["report 10", "start", "stop", "effect Blink", "effect Breathe", "report 0"]);
+    });
+
+    it("stops identifying when the endpoint closes", async () => {
+        await identify(10);
+        using warnings = captureLog(LogLevel.WARN);
+
+        await MockTime.resolve(endpoint.close());
+
+        expect(log).deep.equals(["report 10", "start", "stop"]);
+        expect(warnings.messages).deep.equals([]);
+    });
+
+    it("closes without a stop event when not identifying", async () => {
+        using warnings = captureLog(LogLevel.WARN);
+
+        await MockTime.resolve(endpoint.close());
+
+        expect(log).deep.equals([]);
+        expect(warnings.messages).deep.equals([]);
     });
 
     it("triggers an effect that ends a countdown started in the same transaction", async () => {

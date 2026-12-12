@@ -578,13 +578,13 @@ describe("DescriptorServer", () => {
             {
                 name: "a composed parent while the closed child is still a part",
                 parentType: OnOffLightDevice,
-                delay: 20,
+                delay: 32,
                 expectStillPresent: true,
             },
             {
                 name: "a composed parent whose replacement is listed before the closed child's removal is",
                 parentType: OnOffLightDevice,
-                delay: 14,
+                delay: 26,
                 expectStillPresent: true,
                 expectedWrites: [
                     [2, 3, 4],
@@ -594,13 +594,13 @@ describe("DescriptorServer", () => {
             {
                 name: "an aggregator while the closed child is still a part",
                 parentType: AggregatorEndpoint,
-                delay: 29,
+                delay: 41,
                 expectStillPresent: true,
             },
             {
                 name: "an aggregator after the closed child is gone (characterization)",
                 parentType: AggregatorEndpoint,
-                delay: 40,
+                delay: 52,
                 expectStillPresent: false,
             },
         ];
