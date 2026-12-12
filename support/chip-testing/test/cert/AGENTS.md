@@ -408,7 +408,7 @@ error.
   commissionable absence check takes no instance names: every PTR answer counts against it, so a TH that
   advertises again under a new name fails it, and so does another device that still advertises the same
   discriminator. `noRecordOrNoPase` accepts that false fail because its PASE half decides then; all THs share one
-  host, so their answers cannot be told apart by source address. Every cert TH uses discriminator 3840, so the
+  host, so their answers cannot be told apart by source address. Every primary TH uses discriminator 3840, so the
   discriminator alone also accepts an earlier TH that still answers. For the TH, pass
   `options.commissionableInstanceNames` from `thCommissionableInstanceNames(th)` (`tc-dd-support.ts`): every
   instance the TH's log names once it decided to advertise. A matter.js TH draws a new instance each time it
@@ -2203,10 +2203,12 @@ Only step 6 (DNS-SD) runs; the BLE and Wi-Fi PAF legs carry `notApplicable` and 
 reason the `TC-DD-3.11` section gives. Step 6 uses `ControllerAdapter.discoverCommissionableNodes` (capability
 `commissionable-discovery`), and the three controllers report differently:
 
-- **chip-tool reports at most one node.** `discover find-commissionable-by-long-discriminator` stops at
-  the first match (`--discover-once` defaults to true), so the search is narrowed to the TH's
-  discriminator: an unfiltered `discover commissionables` on a busy LAN reports whichever node answers
-  first. A search that finds nothing ends in chip-tool's fixed 30-second command timeout and rejects.
+- **chip-tool searches for a fixed 30 seconds.** `--discover-once` defaults to true and stops at the first
+  match. Every primary TH uses discriminator 3840, so that match can be an earlier TH whose advertisement is still
+  visible. The adapter passes `--discover-once false` and reports every node. The search then always ends in
+  chip-tool's command timeout, a failure status. The adapter rejects only where chip-tool recorded no node.
+  Do not commission by QR or manual code on the same adapter after this search: the search stays registered in
+  chip-tool and can stop the discovery of the pairing at the first node found.
 - **matterjs-server ignores the filter.** `discover_commissionable_nodes` takes no arguments and
   reports every node it found in its own 3-second window, with -1 for a vendor or product left out.
 - **The check selects.** `discoveredThCheck` passes on one reported node with the TH's long
