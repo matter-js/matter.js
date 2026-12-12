@@ -15,6 +15,7 @@ import { Datasource } from "#behavior/state/managed/Datasource.js";
 import {
     BasicObservable,
     camelize,
+    createPromise,
     Construction,
     DetachedObservers,
     Diagnostic,
@@ -57,9 +58,9 @@ export class Behaviors {
     #detachedObservers?: Record<string, Record<string, DetachedObservers>>;
 
     /**
-     * Behaviors that the ongoing {@link close} already closed.
+     * The ongoing {@link close} and the IDs of the behaviors it already closed.
      */
-    #closed?: Set<string>;
+    #closing?: { closed: Set<string>; done: Promise<void> };
 
     /**
      * The {@link SupportedBehaviors} of the {@link Endpoint}.
@@ -437,14 +438,21 @@ export class Behaviors {
 
     /**
      * Destroy all behaviors that are initialized (have backings present).  The object may be reused after close.
+     *
+     * A call while another close runs waits for that one.
      */
-    async close() {
-        const closed = (this.#closed = new Set<string>());
-        try {
-            await this.#closeAll(closed);
-        } finally {
-            this.#closed = undefined;
+    close(): Promise<void> {
+        if (this.#closing === undefined) {
+            const { promise: done, resolver, rejecter } = createPromise<void>();
+            const closed = new Set<string>();
+            this.#closing = { closed, done };
+            this.#closeAll(closed)
+                .finally(() => {
+                    this.#closing = undefined;
+                })
+                .then(resolver, rejecter);
         }
+        return this.#closing.done;
     }
 
     async #closeAll(closed: Set<string>) {
@@ -774,7 +782,7 @@ export class Behaviors {
             throw new BehaviorInitializationError(`Initializing ${this.#endpoint}.${type.id}: Unsupported behavior`);
         }
 
-        if (this.#closed?.has(myType.id)) {
+        if (this.#closing?.closed.has(myType.id)) {
             throw new ImplementationError(
                 `Cannot access ${this.#endpoint}.${myType.id} because it is already closed; a behavior that uses it while closing must list it in its dependencies`,
             );

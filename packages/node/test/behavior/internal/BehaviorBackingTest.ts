@@ -290,6 +290,44 @@ describe("BehaviorBacking", () => {
             expect(disposed).equals(true);
         });
 
+        it("does not reactivate a closed behavior when a second close starts", async () => {
+            const { promise: finishing, resolver: finish } = createPromise<void>();
+            let initialized = 0;
+            class FirstServer extends Behavior {
+                static override readonly id = "first";
+                static override readonly early = true;
+
+                override initialize() {
+                    initialized++;
+                }
+            }
+            class SecondServer extends Behavior {
+                static override readonly id = "second";
+                static override readonly early = true;
+
+                override async [Symbol.asyncDispose]() {
+                    await finishing;
+                    this.agent.get(FirstServer);
+                }
+            }
+
+            await using site = new MockSite();
+            const { light } = await start(site, ReactingOnOffServer);
+            light.behaviors.inject(FirstServer);
+            light.behaviors.inject(SecondServer);
+            using warnings = captureLog(LogLevel.WARN);
+
+            const closes = [light.behaviors.close()];
+            await MockTime.macrotask;
+            closes.push(light.behaviors.close());
+            await MockTime.macrotask;
+            finish();
+            await MockTime.resolve(Promise.all(closes), { macrotasks: true });
+
+            expect(initialized).equals(1);
+            expect(warnings.messages.filter(text => text.includes("already closed"))).length(1);
+        });
+
         it("does not reactivate a closed behavior that another disposal accesses", async () => {
             const log = new Array<string>();
             class FirstServer extends Behavior {
