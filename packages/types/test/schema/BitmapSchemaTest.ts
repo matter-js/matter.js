@@ -144,7 +144,7 @@ describe("ByteArrayBitmapSchema", () => {
     });
 
     describe("encodedBitmapValue", () => {
-        it("returns the complete decoded value, including bits no field names", () => {
+        it("returns the complete encoded value, including bits no field names", () => {
             const decoded = BitmapSchema({ flag: BitFlag(2) }).decode(0b1000_0000_0000_0100);
             expect(decoded.flag).equal(true);
             expect(encodedBitmapValue(decoded)).equal(0b1000_0000_0000_0100);

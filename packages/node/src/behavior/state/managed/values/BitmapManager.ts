@@ -33,9 +33,10 @@ interface Wrapper extends Val.Struct, Internal.Collection {
 /**
  * For bitmaps we generate a class with accessors for each bitmap value or range.
  *
- * The non-enumerable {@link BitmapEncodedValue} accessor gives the value the bitmap was decoded from, including bits
- * the schema does not name.  A local change to the bitmap clears it, because the object then no longer matches the
- * decoded value.
+ * The non-enumerable {@link BitmapEncodedValue} accessor returns the encoded value of a decoded bitmap directly below
+ * the root of the datasource, such as an attribute value, including bits the schema does not name.  A report updates
+ * the encoded value only there, so a bitmap inside a struct or list returns undefined.  A local change to a named field
+ * clears the encoded value.  Writing equal named fields may leave it in place, because the commit sees no change.
  */
 export function BitmapManager(owner: RootSupervisor, schema: Schema): ValueSupervisor.Manage {
     const instanceDescriptors = {} as PropertyDescriptorMap;
@@ -63,7 +64,11 @@ export function BitmapManager(owner: RootSupervisor, schema: Schema): ValueSuper
 
     instanceDescriptors[BitmapEncodedValue] = {
         get(this: Wrapper) {
-            return encodedBitmapValue(ValReference.containerOf(this[Internal.reference]));
+            const reference = this[Internal.reference];
+            if (!isAttributeValue(reference)) {
+                return undefined;
+            }
+            return encodedBitmapValue(ValReference.containerOf(reference));
         },
     };
 
@@ -184,4 +189,12 @@ function configureProperty(name: string, maxBit: number, schema: ValueModel) {
             }, name);
         },
     };
+}
+
+/**
+ * Whether the reference addresses a member of the datasource root, such as an attribute value, rather than a nested
+ * value.
+ */
+function isAttributeValue(reference: ValReference) {
+    return reference.parent !== undefined && reference.parent.parent === undefined;
 }

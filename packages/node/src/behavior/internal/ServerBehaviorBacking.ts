@@ -12,16 +12,13 @@ import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { Agent } from "#endpoint/index.js";
 import type { SupportedElements } from "#endpoint/properties/Behaviors.js";
 import { DeviceTypeConformanceService } from "#node/server/DeviceTypeConformanceService.js";
-import { camelize, ImplementationError, isObject, Logger, MaybePromise, ObserverGroup } from "@matter/general";
-import { ClusterModel, CommandModel, FeatureSet, FieldValue, Metatype, Schema } from "@matter/model";
+import { camelize, ImplementationError, MaybePromise, ObserverGroup } from "@matter/general";
+import { ClusterModel, CommandModel, FeatureSet, FieldValue, Schema } from "@matter/model";
 import { Val } from "@matter/protocol";
-import { AttributeId, CommandId, encodedBitmapValue } from "@matter/types";
+import { AttributeId, CommandId } from "@matter/types";
 import { Behavior } from "../Behavior.js";
 import { Datasource } from "../state/managed/Datasource.js";
-import { definedBitmapMask } from "../state/validation/bitmap-mask.js";
 import { BehaviorBacking } from "./BehaviorBacking.js";
-
-const logger = Logger.get("ServerBehaviorBacking");
 
 const NoElements = new Set<string>();
 
@@ -53,7 +50,6 @@ export class ServerBehaviorBacking extends BehaviorBacking {
     protected override invokeInitializer(behavior: Behavior, options?: Behavior.Options) {
         const finalizeState = () => {
             this.#applyTransitiveDefaults(behavior.state);
-            this.#clearUndefinedBitmapBits(behavior.state);
 
             if (behavior instanceof ClusterBehavior) {
                 this.#configureElements(behavior);
@@ -101,44 +97,6 @@ export class ServerBehaviorBacking extends BehaviorBacking {
                     }
                 }
             }
-        }
-    }
-
-    /**
-     * Initial state may hold a top-level decoded bitmap with bits the model does not define, such as a bit a later specification
-     * revision removed.  A server cannot serve such bits, and the reserved-bit check would refuse to start the behavior,
-     * so the bits are cleared.
-     */
-    #clearUndefinedBitmapBits(state: Val.Struct) {
-        const schema = this.type.schema;
-        if (!schema) {
-            return;
-        }
-
-        const { supervisor } = this.type;
-        for (const member of supervisor.membersOf(schema)) {
-            if (member.effectiveMetatype !== Metatype.bitmap) {
-                continue;
-            }
-            const name = member.propertyName;
-            const value = state[name];
-            if (!isObject(value)) {
-                continue;
-            }
-            const encoded = encodedBitmapValue(value);
-            const definedMask = definedBitmapMask(supervisor.membersOf(member));
-            if (encoded === undefined || definedMask === undefined) {
-                continue;
-            }
-            const undefinedBits = (encoded & ~definedMask) >>> 0;
-            if (undefinedBits === 0) {
-                continue;
-            }
-
-            state[name] = { ...value };
-            logger.info(
-                `Cleared bits 0x${undefinedBits.toString(16)} of ${this}.${name} that the model does not define`,
-            );
         }
     }
 

@@ -49,7 +49,7 @@ async function store(behaviorId: string, values: Val.Struct) {
 async function reloadedFeatureMap(driver: MemoryStorageDriver, behaviorId: string) {
     const values = (await endpointStoreOn(driver.clone())).loadedValuesOf(behaviorId);
     expect(values).not.undefined;
-    expect(Object.keys(values!)).not.contains("__featureMapEncoded__");
+    expect(Object.keys(values!)).not.contains("__encodedFeatureMap__");
     return values![featureMapKey];
 }
 
@@ -70,30 +70,49 @@ describe("ClientEndpointStore", () => {
             expect(encodedBitmapValue(featureMap)).equal(1 | (1 << 20));
         });
 
-        it("encodes the named bits of a FeatureMap stored without its number", async () => {
+        it("leaves the encoded value undefined for a FeatureMap stored without it", async () => {
             const driver = await store(onOffClusterId, { [featureMapKey]: { lighting: true, offOnly: false } });
-            expect(encodedBitmapValue(await reloadedFeatureMap(driver, onOffClusterId))).equal(1);
+            const featureMap = await reloadedFeatureMap(driver, onOffClusterId);
+            expect(featureMap).deep.equal({ lighting: true, offOnly: false });
+            expect(encodedBitmapValue(featureMap)).undefined;
         });
 
-        it("leaves the number undefined for a cluster outside the model stored without it", async () => {
-            const driver = await store(vendorClusterId, { [featureMapKey]: {} });
-            expect(encodedBitmapValue(await reloadedFeatureMap(driver, vendorClusterId))).undefined;
+        it("drops the data version of a cluster whose FeatureMap is stored without its encoded value", async () => {
+            const driver = await store(onOffClusterId, { [featureMapKey]: { lighting: true }, __version__: 7 });
+            const values = (await endpointStoreOn(driver.clone())).loadedValuesOf(onOffClusterId);
+            expect(values?.__version__).undefined;
         });
 
-        it("restores the number of a FeatureMap in a name-keyed store", async () => {
+        it("keeps the data version of a cluster whose FeatureMap is stored with its encoded value", async () => {
+            const driver = await store(onOffClusterId, {
+                [featureMapKey]: decoded({ lighting: true }, 1),
+                __version__: 7,
+            });
+            const values = (await endpointStoreOn(driver.clone())).loadedValuesOf(onOffClusterId);
+            expect(values?.__version__).equal(7);
+        });
+
+        it("restores the encoded value of a FeatureMap in a name-keyed store", async () => {
             const driver = await store("vendorCluster", { featureMap: decoded({}, 0b1011) });
             const values = (await endpointStoreOn(driver.clone())).loadedValuesOf("vendorCluster");
             expect(encodedBitmapValue(values?.featureMap)).equal(0b1011);
         });
 
-        it("restores a FeatureMap whose object the driver kept with its number", async () => {
+        it("keeps the encoded value a kept FeatureMap object has when storage holds a different one", async () => {
+            const driver = await store(onOffClusterId, { [featureMapKey]: decoded({ lighting: true }, 1) });
+            driver.set(["peer", "endpoints", "1", onOffClusterId], "__encodedFeatureMap__", 5);
+            const values = (await endpointStoreOn(driver)).loadedValuesOf(onOffClusterId);
+            expect(encodedBitmapValue(values?.[featureMapKey])).equal(1);
+        });
+
+        it("restores a FeatureMap whose object the driver kept with its encoded value", async () => {
             const driver = await store(onOffClusterId, { [featureMapKey]: decoded({ lighting: true }, 1 | (1 << 20)) });
             await (await endpointStoreOn(driver)).set({ [onOffClusterId]: { [featureMapKey]: decoded({}, 0) } });
             const values = (await endpointStoreOn(driver)).loadedValuesOf(onOffClusterId);
             expect(encodedBitmapValue(values?.[featureMapKey])).equal(0);
         });
 
-        it("removes a stored number when the FeatureMap is stored again without one", async () => {
+        it("removes a stored encoded value when the FeatureMap is stored again without one", async () => {
             const driver = await store(vendorClusterId, { [featureMapKey]: decoded({}, 0b1011) });
             await (await endpointStoreOn(driver)).set({ [vendorClusterId]: { [featureMapKey]: {} } });
             expect(encodedBitmapValue(await reloadedFeatureMap(driver, vendorClusterId))).undefined;

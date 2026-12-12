@@ -1700,7 +1700,7 @@ describe("Datasource", () => {
                 expect(await held()).equals(0b11);
             });
 
-            it("takes the decoded value of a report with equal fields without reporting a change", async () => {
+            it("takes the encoded value of a report with equal fields without reporting a change", async () => {
                 const { changes, store, held } = await mirrorWith({ 1: bitmap() });
 
                 await store.externalSet(report({ 1: bitmap(0b11) }));
@@ -1709,7 +1709,7 @@ describe("Datasource", () => {
                 expect(await held()).equals(0b11);
             });
 
-            it("keeps the decoded value when a report with equal fields has none", async () => {
+            it("keeps the encoded value when a report with equal fields has none", async () => {
                 const { changes, store, held } = await mirrorWith({});
 
                 await store.externalSet(report({ 1: bitmap(0b11) }));

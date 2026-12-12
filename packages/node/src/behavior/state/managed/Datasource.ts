@@ -982,7 +982,7 @@ class DatasourceImpl implements Datasource, Datasource.ExternallyMutableStore.Co
 
         let changes: Map<string, unknown> | undefined;
         let oldValues: Map<string, unknown> | undefined;
-        let decodedValues: Map<string, unknown> | undefined;
+        let updated: Map<string, unknown> | undefined;
 
         for (const [key, newValue] of potentialChanges) {
             const name = String(key);
@@ -993,8 +993,8 @@ class DatasourceImpl implements Datasource, Datasource.ExternallyMutableStore.Co
             if (difference === "none") {
                 continue;
             }
-            if (difference === "decodedValue") {
-                (decodedValues ??= new Map()).set(name, newValue);
+            (updated ??= new Map()).set(name, newValue);
+            if (difference === "encodedValueAdded") {
                 continue;
             }
 
@@ -1009,21 +1009,16 @@ class DatasourceImpl implements Datasource, Datasource.ExternallyMutableStore.Co
 
         this.version = store.version;
 
-        if (decodedValues) {
+        if (updated) {
             this.values = {
                 ...this.values,
-                ...Object.fromEntries(decodedValues),
+                ...Object.fromEntries(updated),
             };
         }
 
         if (!changes) {
             return;
         }
-
-        this.values = {
-            ...this.values,
-            ...Object.fromEntries(changes),
-        };
 
         const changedProps = Array.from(changes.keys());
 
@@ -1732,10 +1727,13 @@ function createReference(resource: Transaction.Resource, internals: DatasourceIm
 
 /**
  * How a reported value differs from the held one.  A bitmap with equal named fields differs only if both carry a
- * `BitmapEncodedValue` and the numbers differ.  If only the reported one carries it, the report adds the decoded
- * value without changing what the bitmap says, so the held value takes it without an announcement.
+ * `BitmapEncodedValue` and the encoded values differ.  If only the reported one carries it, the report adds the encoded
+ * value without changing what the bitmap says, so the held value stores it without an announcement.
+ *
+ * Only the value of the attribute itself is compared.  Managed state returns no encoded value for a bitmap inside a
+ * struct or list, so no stale one can be read there.
  */
-function externalDifference(oldValue: unknown, newValue: unknown): "none" | "decodedValue" | "changed" {
+function externalDifference(oldValue: unknown, newValue: unknown): "none" | "encodedValueAdded" | "changed" {
     if (!isDeepEqual(oldValue, newValue)) {
         return "changed";
     }
@@ -1745,7 +1743,7 @@ function externalDifference(oldValue: unknown, newValue: unknown): "none" | "dec
     }
     const oldEncoded = encodedBitmapValue(oldValue);
     if (oldEncoded === undefined) {
-        return "decodedValue";
+        return "encodedValueAdded";
     }
     return oldEncoded === newEncoded ? "none" : "changed";
 }

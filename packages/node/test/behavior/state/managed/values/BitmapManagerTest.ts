@@ -33,12 +33,12 @@ function TestBits(bits: Val.Struct) {
 }
 
 describe("BitmapManager", () => {
-    it("offers the decoded value including a bit no field names", () => {
+    it("offers the encoded value including a bit no field names", () => {
         const struct = TestBits(decodedBits(true, 2, 0b1000_0101));
         expect(encodedBitmapValue(struct.fields.bits)).equal(0b1000_0101);
     });
 
-    it("clears the decoded value on a local change", async () => {
+    it("clears the encoded value on a local change", async () => {
         const struct = TestBits(decodedBits(true, 2, 0b1000_0101));
         await LocalActorContext.act("test", cx => {
             (struct.reference(cx).bits as Val.Struct).flag = false;
@@ -46,7 +46,27 @@ describe("BitmapManager", () => {
         expect(encodedBitmapValue(struct.fields.bits)).undefined;
     });
 
-    it("does not enumerate the decoded value", () => {
+    it("returns no encoded value for a bitmap inside a struct", () => {
+        const struct = TestStruct(
+            {
+                wrapper: {
+                    type: "struct",
+                    children: [
+                        FieldElement({
+                            name: "bits",
+                            type: "map8",
+                            children: [FieldElement({ name: "flag", constraint: "0" })],
+                        }),
+                    ],
+                },
+            },
+            { wrapper: { bits: decodedBits(true, 0, 0b1000_0001) } },
+        );
+        const wrapper = struct.fields.wrapper as Val.Struct;
+        expect(encodedBitmapValue(wrapper.bits)).undefined;
+    });
+
+    it("does not enumerate the encoded value", () => {
         const struct = TestBits(decodedBits(true, 2, 0b1000_0101));
         expect(Object.keys(struct.fields.bits as Val.Struct)).deep.equal(["flag", "level"]);
     });

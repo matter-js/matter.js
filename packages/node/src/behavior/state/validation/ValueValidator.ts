@@ -19,6 +19,7 @@ import {
     ConformanceError,
     DatatypeError,
     hasLocalActor,
+    hasRemoteActor,
     SchemaImplementationError,
     UnknownEnumValueError,
     Val,
@@ -38,7 +39,6 @@ import {
     assertObject,
     assertString,
 } from "./assertions.js";
-import { definedBitmapMask } from "./bitmap-mask.js";
 import { astToFunction } from "./conformance-compiler.js";
 import { createConformanceValidator } from "./conformance.js";
 import { createConstraintValidator } from "./constraint.js";
@@ -132,7 +132,7 @@ export function ValueValidator(schema: Schema, supervisor: RootSupervisor): Valu
 
     validator = createNullValidator(schema, validator);
 
-    // Catches undefined enum values, reserved bitmap bits and struct-choice conformance errors
+    // Catches undefined enum values and struct-choice conformance errors
     validator = validator && leaveErrorsToRemote(supervisor, validator);
 
     validator = createConformanceValidator(schema, supervisor, validator);
@@ -185,15 +185,29 @@ function createEnumValidator(schema: ValueModel, supervisor: RootSupervisor): Va
     };
 }
 
+/**
+ * OR the bits [start, start+length) into a 32-bit mask.  Returns undefined (disabling reserved-bit enforcement) if the
+ * range cannot be represented in a 32-bit mask, since JS bitwise operators are 32-bit.
+ */
+function addBitsToMask(mask: number | undefined, start: number, length: number): number | undefined {
+    if (mask === undefined || start < 0 || length <= 0 || start + length > 32) {
+        return undefined;
+    }
+    const lowMask = length >= 32 ? 0xffffffff : 2 ** length - 1;
+    return (mask | ((lowMask << start) >>> 0)) >>> 0;
+}
+
 function createBitmapValidator(schema: ValueModel, supervisor: RootSupervisor): ValueSupervisor.Validate | undefined {
     const fields = {} as Record<
         string,
         { schema: ValueModel; max: number; bit?: number; conformance?: ValueSupervisor.Validate | undefined }
     >;
 
-    // Matter spec: reserved bitmap bits SHALL be 0.  Decode discards reserved bits, so we recover them from
-    // BitmapEncodedValue.  Without a mask we skip the check rather than risk false rejections.
-    const definedMask = definedBitmapMask(supervisor.membersOf(schema));
+    // Union of every bit position covered by a defined field.  Any bit set outside this mask in the encoded value is
+    // reserved and may not be written (Matter spec: reserved bitmap bits SHALL be 0).  Decode discards reserved bits,
+    // so we recover them from BitmapEncodedValue.  Left undefined if any field's bit range cannot be determined, in
+    // which case we skip reserved-bit enforcement rather than risk false rejections.
+    let definedMask: number | undefined = 0;
 
     for (const field of supervisor.membersOf(schema)) {
         const constraint = field.effectiveConstraint;
@@ -202,10 +216,14 @@ function createBitmapValidator(schema: ValueModel, supervisor: RootSupervisor): 
         if (typeof constraint.min === "number" && typeof constraint.max === "number") {
             max = Math.pow(2, constraint.max - constraint.min + 1) - 1; // e.g bits 0..2 -> 2^3 - 1 = 7 aka 111b
             bit = constraint.min;
+            definedMask = addBitsToMask(definedMask, constraint.min, constraint.max - constraint.min + 1);
         } else {
             max = 1;
             if (typeof constraint.value === "number") {
                 bit = constraint.value;
+                definedMask = addBitsToMask(definedMask, constraint.value, 1);
+            } else {
+                definedMask = undefined;
             }
         }
         let name;
@@ -240,9 +258,6 @@ function createBitmapValidator(schema: ValueModel, supervisor: RootSupervisor): 
     return (value, session, location) => {
         assertObject(value, location);
 
-        // Structural per-field checks run before the checks below.  The reserved-bit check is CONSTRAINT_ERROR-coded
-        // and therefore forwarded for peer writes, so it comes last or a forwarded failure would skip the structural
-        // validation that must always fail fast.
         for (const key in value) {
             const field = fields[key];
             const subpath = location.path.at(key);
@@ -286,7 +301,9 @@ function createBitmapValidator(schema: ValueModel, supervisor: RootSupervisor): 
             }
         }
 
-        if (definedMask !== undefined) {
+        // Only a value a peer writes is refused.  A local value may hold a decoded bitmap whose bits a later
+        // specification revision removed; encoding ignores those bits, so they are never served
+        if (definedMask !== undefined && hasRemoteActor(session)) {
             const encoded = encodedBitmapValue(value);
             if (encoded !== undefined && (encoded & ~definedMask) >>> 0 !== 0) {
                 throw new DatatypeError(location, "free of reserved bits", encoded, Status.ConstraintError);
