@@ -494,6 +494,144 @@ describe("LevelControl with hardware feedback", () => {
         await node.close();
     });
 
+    it("turns OnOff off when the feedback of MoveToLevelWithOnOff reaches the minimum level", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight(128);
+
+        await moveToLevel(1, true);
+        await MockTime.advance(Millis(3000));
+        expect(transitionOf()?.awaitingFeedback).equals(true);
+
+        await endpoint.set({ levelControl: { currentLevel: 50 } });
+        expect(endpoint.state.onOff.onOff).equals(true);
+
+        const levelContexts = new Array<unknown>();
+        const onOffContexts = new Array<unknown>();
+        endpoint.events.levelControl.currentLevel$Changed.on(
+            (_value, _old, context) => void levelContexts.push(context),
+        );
+        endpoint.events.onOff.onOff$Changed.on((_value, _old, context) => void onOffContexts.push(context));
+
+        await endpoint.set({ levelControl: { currentLevel: 1 } });
+
+        expect(endpoint.state.onOff.onOff).equals(false);
+        expect(endpoint.state.levelControl.currentLevel).equals(1);
+        expect(transitionOf()).equals(undefined);
+        expect(levelContexts).length(1);
+        expect(onOffContexts).length(1);
+        expect(onOffContexts[0]).equals(levelContexts[0]);
+
+        // Feedback after the end of the transition couples nothing
+        await endpoint.set({ onOff: { onOff: true } });
+        await endpoint.set({ levelControl: { currentLevel: 2 } });
+        await endpoint.set({ levelControl: { currentLevel: 1 } });
+        expect(endpoint.state.onOff.onOff).equals(true);
+
+        await node.close();
+    });
+
+    it("leaves OnOff on when the feedback of MoveToLevel reaches the minimum level", async () => {
+        const { node, endpoint, moveToLevel } = await setupHardwareLight(128);
+
+        await moveToLevel(1);
+        await MockTime.advance(Millis(3000));
+        await endpoint.set({ levelControl: { currentLevel: 1 } });
+
+        expect(endpoint.state.onOff.onOff).equals(true);
+
+        await node.close();
+    });
+
+    it("sends no step after feedback reaches the target before the writing transaction concludes", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight();
+
+        await moveToLevel(128);
+        await MockTime.advance(Millis(500));
+        let release = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        let committed = false;
+        endpoint.events.levelControl.currentLevel$Changed.on(() => {
+            committed = true;
+            return held;
+        });
+
+        const feedback = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !committed; i++) {
+            await MockTime.yield();
+        }
+        expect(committed).equals(true);
+        const sentBefore = HardwareTransitions.sent.length;
+        await MockTime.advance(Millis(300));
+
+        expect(HardwareTransitions.sent.slice(sentBefore)).deep.equals([]);
+
+        release();
+        await feedback;
+        expect(transitionOf()).equals(undefined);
+
+        await node.close();
+    });
+
+    it("keeps a transition that a command starts before the feedback write that reached the target concludes", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight();
+
+        await moveToLevel(128);
+        await MockTime.advance(Millis(500));
+        let release = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        let committed = false;
+        endpoint.events.levelControl.currentLevel$Changed.on(() => {
+            committed = true;
+            return held;
+        });
+
+        const feedback = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !committed; i++) {
+            await MockTime.yield();
+        }
+        expect(committed).equals(true);
+
+        await moveToLevel(200);
+        release();
+        await feedback;
+
+        expect(transitionOf()?.configuration.targetValue).equals(200);
+
+        await node.close();
+    });
+
+    it("fails a feedback write where the coupling of the level fails", async () => {
+        class CouplingFailed extends MatterError {}
+
+        class FailingCouplingServer extends HardwareLevelControlServer {
+            override couple(withOnOff: boolean, options?: LevelControl.Options, targetLevel?: number) {
+                if (this.state.currentLevel === 50) {
+                    throw new CouplingFailed("coupled state refused the level");
+                }
+                return super.couple(withOnOff, options, targetLevel);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(FailingCouplingServer), {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                level: 128,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+
+        await expect(endpoint.set({ levelControl: { currentLevel: 50 } })).rejectedWith(CouplingFailed);
+        expect(endpoint.state.levelControl.currentLevel).equals(1);
+
+        await node.close();
+    });
+
     it("ends a waiting transition on Stop", async () => {
         const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight();
 
@@ -510,14 +648,673 @@ describe("LevelControl with hardware feedback", () => {
     });
 });
 
-async function setupHardwareLight() {
+describe("LevelControl with commands faster than the step interval", () => {
+    before(MockTime.enable);
+
+    async function rapidLight(currentLevel: number) {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel },
+        });
+        const moveToLevel = (level: number, transitionTime: number) =>
+            node.online({ command: true }, agent =>
+                endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level,
+                    transitionTime,
+                    optionsMask: {},
+                    optionsOverride: {},
+                }),
+            );
+        const repeat = async (level: number, transitionTime: number, times: number) => {
+            for (let i = 0; i < times; i++) {
+                await moveToLevel(level, transitionTime);
+                await MockTime.advance(Millis(50));
+                // A step commits on a host macrotask, which a real gap of 50 ms between commands always contains
+                await MockTime.macrotask;
+            }
+        };
+        return { node, endpoint, moveToLevel, repeat };
+    }
+
+    it("steps the level while MoveToLevel repeats every 50 ms", async () => {
+        const { node, endpoint, moveToLevel, repeat } = await rapidLight(1);
+
+        await repeat(254, 10, 10);
+
+        expect(endpoint.state.levelControl.currentLevel).greaterThan(40);
+
+        await moveToLevel(254, 0);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(254);
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
+
+        await node.close();
+    });
+
+    it("couples once per timer step", async () => {
+        class CountingLevelControlServer extends LevelControlServer.with(
+            LevelControl.Feature.Lighting,
+            LevelControl.Feature.OnOff,
+        ) {
+            static couplings = 0;
+
+            override couple(withOnOff: boolean, options?: LevelControl.Options, targetLevel?: number) {
+                CountingLevelControlServer.couplings++;
+                return super.couple(withOnOff, options, targetLevel);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(CountingLevelControlServer), {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        let steps = 0;
+        endpoint.events.levelControl.currentLevel$Changed.on(() => void steps++);
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveToLevelWithOnOff({
+                level: 254,
+                transitionTime: 10,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        for (let i = 0; i < 20; i++) {
+            await MockTime.advance(Millis(100));
+            await MockTime.macrotask;
+        }
+
+        expect(endpoint.state.levelControl.currentLevel).equals(254);
+        expect(steps).greaterThan(5);
+        // One at the command and one for each step
+        expect(CountingLevelControlServer.couplings).equals(steps + 1);
+
+        await node.close();
+    });
+
+    it("stops the step timer where a command that replaces a transition fails", async () => {
+        class LevelRefused extends MatterError {}
+
+        class RefusingTransitions<B extends Behavior> extends Transitions<B> {
+            protected override transitionImmediately(owner: B, name: Transitions.PropertyOf<B>, targetValue: number) {
+                if (targetValue === 42) {
+                    throw new LevelRefused("hardware refused the level");
+                }
+                return super.transitionImmediately(owner, name, targetValue);
+            }
+        }
+
+        class RefusingLevelControlServer extends LevelControlServer.with(
+            LevelControl.Feature.Lighting,
+            LevelControl.Feature.OnOff,
+        ) {
+            override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                return new RefusingTransitions(this.endpoint, config);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(RefusingLevelControlServer), {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        const moveToLevel = (level: number, transitionTime: number) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level,
+                    transitionTime,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+
+        await moveToLevel(200, 20);
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(1);
+
+        await expect(moveToLevel(42, 0)).rejectedWith(LevelRefused);
+
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
+
+        await node.close();
+    });
+
+    it("drops a transition whose gradual start fails", async () => {
+        class GradualRefused extends MatterError {}
+
+        class RefusingTransitions<B extends Behavior> extends Transitions<B> {
+            protected override transitionGradually(state: Transitions.PropertyState<B>) {
+                if (state.configuration.targetValue === 42) {
+                    throw new GradualRefused("hardware refused the transition");
+                }
+                super.transitionGradually(state);
+            }
+        }
+
+        class RefusingLevelControlServer extends LevelControlServer.with(
+            LevelControl.Feature.Lighting,
+            LevelControl.Feature.OnOff,
+        ) {
+            override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                return new RefusingTransitions(this.endpoint, config);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(RefusingLevelControlServer), {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 100 },
+        });
+        const moveToLevel = (level: number) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level,
+                    transitionTime: 20,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+
+        const remainingTimeReports = new Array<number | null>();
+        endpoint.events.levelControl.remainingTime$Changed.online.on(value => void remainingTimeReports.push(value));
+
+        await moveToLevel(200);
+        await expect(moveToLevel(42)).rejectedWith(GradualRefused);
+        expect(remainingTimeReports).deep.equals([20, 0]);
+        for (let i = 0; i < 30; i++) {
+            await MockTime.advance(Millis(100));
+            await MockTime.macrotask;
+        }
+
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
+
+        await node.close();
+    });
+
+    it("stops the step timer where the first gradual start fails after it started the timer", async () => {
+        class GradualRefused extends MatterError {}
+
+        class RefusingTransitions<B extends Behavior> extends Transitions<B> {
+            protected override transitionGradually(state: Transitions.PropertyState<B>) {
+                super.transitionGradually(state);
+                throw new GradualRefused("hardware refused the transition");
+            }
+        }
+
+        class RefusingLevelControlServer extends LevelControlServer.with(
+            LevelControl.Feature.Lighting,
+            LevelControl.Feature.OnOff,
+        ) {
+            override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                return new RefusingTransitions(this.endpoint, config);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(RefusingLevelControlServer), {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 100 },
+        });
+
+        await expect(
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level: 200,
+                    transitionTime: 20,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            }),
+        ).rejectedWith(GradualRefused);
+
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+
+        await node.close();
+    });
+});
+
+/** Runs a transition to level 200 natively and passes every other one to the default timer. */
+class NativeTo200Transitions<B extends Behavior> extends Transitions<B> {
+    protected override transitionGradually(state: Transitions.PropertyState<B>) {
+        if (state.configuration.targetValue !== 200) {
+            super.transitionGradually(state);
+        }
+    }
+}
+
+/** Steps a device itself instead of with the default step. */
+class SkippingTransitions<B extends Behavior> extends Transitions<B> {
+    protected override async step() {}
+}
+
+/** Runs the default step on odd ticks only. */
+class OddTickTransitions<B extends Behavior> extends Transitions<B> {
+    #ticks = 0;
+
+    protected override async step(behavior: B) {
+        if (this.#ticks++ % 2 === 0) {
+            await super.step(behavior);
+        }
+    }
+}
+
+/** Adds to the default start of a gradual transition. */
+class ExtendedStartTransitions<B extends Behavior> extends Transitions<B> {
+    protected override transitionGradually(attr: Transitions.PropertyState<B>) {
+        super.transitionGradually(attr);
+    }
+}
+
+/** Adds to the default step. */
+class ExtendedStepTransitions<B extends Behavior> extends Transitions<B> {
+    protected override async step(behavior: B) {
+        await super.step(behavior);
+    }
+}
+
+/** Runs transitions natively: matter.js tracks them, but no timer steps the state. */
+class NativeTransitions<B extends Behavior> extends Transitions<B> {
+    protected override transitionGradually() {}
+}
+
+describe("LevelControl continuing a replaced transition", () => {
+    before(MockTime.enable);
+
+    async function light(currentLevel: number, transitions: typeof Transitions = Transitions) {
+        MockTime.reset();
+        HardwareTransitions.sent = [];
+
+        class TestLevelControlServer extends LevelControlServer.with(
+            LevelControl.Feature.Lighting,
+            LevelControl.Feature.OnOff,
+        ) {
+            override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                return new transitions(this.endpoint, config);
+            }
+        }
+
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(TestLevelControlServer), {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel },
+        });
+        const command = (actor: (levelControl: TestLevelControlServer) => MaybePromise) =>
+            node.online({ command: true }, agent => actor(endpoint.agentFor(agent.context).levelControl));
+        const options = { optionsMask: {}, optionsOverride: {} };
+
+        return {
+            node,
+            endpoint,
+            moveToLevel: (level: number, transitionTime: number) =>
+                command(levelControl => levelControl.moveToLevel({ level, transitionTime, ...options })),
+            move: (rate: number, moveMode = LevelControl.MoveMode.Up) =>
+                command(levelControl => levelControl.move({ moveMode, rate, ...options })),
+            step: (stepSize: number, transitionTime: number) =>
+                command(levelControl =>
+                    levelControl.step({ stepMode: LevelControl.StepMode.Up, stepSize, transitionTime, ...options }),
+                ),
+            transitionOf: () =>
+                endpoint.behaviors.internalsOf(LevelControlBaseServer).transitions?.stateOf("currentLevel"),
+        };
+    }
+
+    const pass = (ms: number) => MockTime.resolve(MockTime.advance(Millis(ms)), { macrotasks: true });
+
+    for (const transitions of [Transitions, ExtendedStepTransitions, ExtendedStartTransitions]) {
+        it(`moves the level where MoveToLevel to a level two steps away repeats every 50 ms with ${transitions.name}`, async () => {
+            const { node, endpoint, moveToLevel, transitionOf } = await light(128, transitions);
+
+            for (let i = 0; i < 20; i++) {
+                await moveToLevel(130, 10);
+                await advance(50);
+            }
+
+            expect(endpoint.state.levelControl.currentLevel).equals(129);
+
+            await advance(1000);
+
+            expect(endpoint.state.levelControl.currentLevel).equals(130);
+            expect(transitionOf()).equals(undefined);
+
+            await node.close();
+        });
+    }
+
+    for (const { from, to, transitionTime } of [
+        { from: 128, to: 129, transitionTime: 10 },
+        { from: 128, to: 130, transitionTime: 30 },
+        { from: 130, to: 128, transitionTime: 30 },
+    ]) {
+        it(`moves the level from ${from} to ${to} where MoveToLevel over ${transitionTime / 10} s repeats 1 ms before each timer step`, async () => {
+            const { node, endpoint, moveToLevel } = await light(from);
+
+            await moveToLevel(to, transitionTime);
+            await pass(99);
+            for (let i = 0; i < 50 && endpoint.state.levelControl.currentLevel !== to; i++) {
+                await moveToLevel(to, transitionTime);
+                await pass(1);
+                await pass(99);
+            }
+
+            expect(endpoint.state.levelControl.currentLevel).equals(to);
+
+            await node.close();
+        });
+    }
+
+    it("moves the level where Step by 1 over 1 s repeats every 50 ms", async () => {
+        const { node, endpoint, step } = await light(128);
+
+        for (let i = 0; i < 20; i++) {
+            await step(1, 10);
+            await advance(50);
+        }
+
+        expect(endpoint.state.levelControl.currentLevel).equals(129);
+
+        await node.close();
+    });
+
+    it("computes the rate of MoveToLevel from the position of a replaced Move at its last step", async () => {
+        const { node, endpoint, move, moveToLevel, transitionOf } = await light(1);
+
+        await move(100);
+        await advance(150);
+        expect(endpoint.state.levelControl.currentLevel).equals(11);
+        const stepAt = transitionOf()?.prevStepAt;
+
+        await moveToLevel(100, 10);
+
+        expect(transitionOf()?.currentValue).equals(11);
+        expect(transitionOf()?.prevStepAt).equals(stepAt);
+        expect(transitionOf()?.changePerMs).closeTo((100 - 11) / 1000, 1e-9);
+
+        // The transition time counts from the last step, 50 ms before the command
+        await advance(940);
+        expect(endpoint.state.levelControl.currentLevel).lessThan(100);
+        await advance(20);
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+        expect(transitionOf()).equals(undefined);
+
+        await node.close();
+    });
+
+    it("starts each of several commands between two steps from the position of the last step", async () => {
+        const { node, endpoint, move, moveToLevel, transitionOf } = await light(1);
+
+        await move(100);
+        await advance(150);
+        expect(endpoint.state.levelControl.currentLevel).equals(11);
+        const stepAt = transitionOf()?.prevStepAt;
+
+        for (let i = 0; i < 20; i++) {
+            await moveToLevel(200, 10);
+            await pass(1);
+        }
+
+        expect(transitionOf()?.currentValue).equals(11);
+        expect(transitionOf()?.prevStepAt).equals(stepAt);
+        expect(transitionOf()?.changePerMs).closeTo((200 - 11) / 1000, 1e-9);
+
+        await node.close();
+    });
+
+    it("steps at once where a replacing transition is due before the next tick", async () => {
+        const { node, endpoint, moveToLevel } = await light(100);
+        await endpoint.set({ levelControl: { transitionStepInterval: Millis(1000) } });
+
+        await moveToLevel(200, 100);
+        await advance(1250);
+        expect(endpoint.state.levelControl.currentLevel).equals(110);
+
+        await moveToLevel(111, 1);
+        await advance(10);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(111);
+
+        await node.close();
+    });
+
+    it("does not step a native transition that replaces one the timer steps", async () => {
+        const { node, endpoint, moveToLevel } = await light(100, NativeTo200Transitions);
+
+        await moveToLevel(150, 20);
+        await advance(150);
+        const level = endpoint.state.levelControl.currentLevel;
+        expect(level).greaterThan(100);
+
+        await moveToLevel(200, 20);
+        await advance(1000);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(level);
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
+
+        await node.close();
+    });
+
+    it("counts the remaining time of a replacing transition from the last step", async () => {
+        const { node, endpoint, moveToLevel } = await light(1);
+
+        await moveToLevel(201, 200);
+        await advance(1080);
+        expect(endpoint.state.levelControl.currentLevel).equals(11);
+
+        // 90 levels in 10 s, counted from the step at 1000 ms
+        await moveToLevel(101, 100);
+
+        expect(endpoint.state.levelControl.remainingTime).equals(99);
+
+        await node.close();
+    });
+
+    it("computes the rate of MoveToLevel from a fractional position", async () => {
+        const { node, endpoint, move, moveToLevel, transitionOf } = await light(100);
+
+        await move(4);
+        await advance(150);
+        expect(endpoint.state.levelControl.currentLevel).equals(100);
+        expect(transitionOf()?.currentValue).closeTo(100.4, 1e-9);
+
+        await moveToLevel(110, 10);
+
+        expect(transitionOf()?.changePerMs).closeTo((110 - 100.4) / 1000, 1e-9);
+
+        await node.close();
+    });
+
+    it("continues a replaced transition with Move", async () => {
+        const { node, endpoint, move, moveToLevel, transitionOf } = await light(100);
+
+        await moveToLevel(200, 10);
+        await advance(150);
+        expect(endpoint.state.levelControl.currentLevel).equals(110);
+        const stepAt = transitionOf()?.prevStepAt;
+
+        await move(50, LevelControl.MoveMode.Down);
+
+        expect(transitionOf()?.currentValue).equals(110);
+        expect(transitionOf()?.prevStepAt).equals(stepAt);
+
+        await node.close();
+    });
+
+    it("continues a replaced transition with Step to a level relative to the state", async () => {
+        const { node, endpoint, moveToLevel, step, transitionOf } = await light(1);
+
+        await moveToLevel(128, 20);
+        await advance(150);
+        const position = transitionOf()?.currentValue ?? NaN;
+        expect(Number.isInteger(position)).equals(false);
+        const stepAt = transitionOf()?.prevStepAt;
+
+        await step(10, 10);
+
+        expect(transitionOf()?.currentValue).equals(position);
+        expect(transitionOf()?.prevStepAt).equals(stepAt);
+        const target = endpoint.state.levelControl.currentLevel! + 10;
+        expect(transitionOf()?.configuration.targetValue).equals(target);
+        expect(transitionOf()?.changePerMs).closeTo((target - position) / 1000, 1e-9);
+
+        await node.close();
+    });
+
+    it("does not start Move Up from a position that shows the maximum level", async () => {
+        const { node, endpoint, move, moveToLevel, transitionOf } = await light(250);
+
+        await moveToLevel(254, 10);
+        await advance(950);
+        expect(transitionOf()?.currentValue).closeTo(253.6, 1e-9);
+        expect(endpoint.state.levelControl.currentLevel).equals(254);
+
+        await move(50);
+
+        expect(transitionOf()).equals(undefined);
+
+        await node.close();
+    });
+
+    it("starts from a level written from outside the transition", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await light(100);
+
+        await moveToLevel(200, 20);
+        await advance(500);
+        await endpoint.set({ levelControl: { currentLevel: 50 } });
+        await moveToLevel(60, 10);
+
+        expect(transitionOf()?.currentValue).equals(50);
+        expect(transitionOf()?.prevStepAt).equals(Time.nowMs);
+        expect(transitionOf()?.changePerMs).closeTo(10 / 1000, 1e-9);
+
+        await node.close();
+    });
+
+    it("moves only toward a target between the level a client sees and the speed of a replaced Move", async () => {
+        const { node, endpoint, move, moveToLevel } = await light(1);
+        const levels = new Array<number | null>();
+
+        await move(100);
+        await advance(150);
+        expect(endpoint.state.levelControl.currentLevel).equals(11);
+        endpoint.events.levelControl.currentLevel$Changed.on(level => void levels.push(level));
+
+        await moveToLevel(13, 10);
+        await advance(1010);
+
+        expect(levels).deep.equals([12, 13]);
+
+        await node.close();
+    });
+
+    for (const elapsed of [50, 500]) {
+        it(`starts from the state where the timer steps are overridden without the default step, ${elapsed} ms in`, async () => {
+            const { node, move, moveToLevel, transitionOf } = await light(100, SkippingTransitions);
+
+            await moveToLevel(200, 20);
+            await advance(elapsed);
+            await move(100);
+
+            expect(transitionOf()?.currentValue).equals(100);
+
+            await node.close();
+        });
+    }
+
+    it("counts the time from the command where the last tick skipped the default step", async () => {
+        const { node, endpoint, move, moveToLevel } = await light(100, OddTickTransitions);
+
+        await moveToLevel(200, 20);
+        await advance(250);
+        expect(endpoint.state.levelControl.currentLevel).equals(105);
+        await move(100);
+        await advance(50);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(110);
+
+        await node.close();
+    });
+
+    it("starts from the state where the device runs the transition natively", async () => {
+        const { node, moveToLevel, transitionOf } = await light(100, NativeTransitions);
+
+        await moveToLevel(200, 20);
+        await advance(500);
+        await moveToLevel(150, 10);
+
+        expect(transitionOf()?.currentValue).equals(100);
+        expect(transitionOf()?.prevStepAt).equals(Time.nowMs);
+
+        await node.close();
+    });
+
+    it("continues a transition whose hardware feedback shows the position of the last step", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await light(1, HardwareTransitions);
+
+        await moveToLevel(128, 20);
+        await advance(500);
+        const position = transitionOf()?.currentValue ?? NaN;
+        expect(Number.isInteger(position)).equals(false);
+        const stepAt = transitionOf()?.prevStepAt;
+
+        await endpoint.set({ levelControl: { currentLevel: Math.round(position) } });
+        await moveToLevel(200, 20);
+
+        expect(transitionOf()?.currentValue).equals(position);
+        expect(transitionOf()?.prevStepAt).equals(stepAt);
+
+        await node.close();
+    });
+
+    it("starts from the state now where the replaced transition waits for hardware feedback", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await light(1, HardwareTransitions);
+
+        await moveToLevel(128, 20);
+        await advance(2100);
+        expect(transitionOf()?.awaitingFeedback).equals(true);
+
+        await node.online({ command: true }, async agent => {
+            const { levelControl } = endpoint.agentFor(agent.context);
+            levelControl.state.currentLevel = 128;
+            await levelControl.moveToLevel({ level: 200, transitionTime: 20, optionsMask: {}, optionsOverride: {} });
+        });
+
+        expect(transitionOf()?.currentValue).equals(128);
+        expect(transitionOf()?.prevStepAt).equals(Time.nowMs);
+
+        await node.close();
+    });
+
+    it("starts from the hardware feedback now where it lags behind the steps", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await light(1, HardwareTransitions);
+
+        await moveToLevel(128, 20);
+        await advance(500);
+        expect(endpoint.state.levelControl.currentLevel).equals(1);
+
+        await moveToLevel(200, 20);
+
+        expect(transitionOf()?.currentValue).equals(1);
+        expect(transitionOf()?.prevStepAt).equals(Time.nowMs);
+
+        await node.close();
+    });
+});
+
+async function setupHardwareLight(currentLevel = 1) {
     MockTime.reset();
     HardwareTransitions.sent = [];
 
     const node = await MockServerNode.createOnline(undefined, { device: undefined });
     const endpoint = await node.add(DimmableLightDevice.with(HardwareLevelControlServer), {
         onOff: { onOff: true },
-        levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        levelControl: { managedTransitionTimeHandling: true, currentLevel },
     });
 
     const remainingTimeReports = new Array<number>();
@@ -525,14 +1322,11 @@ async function setupHardwareLight() {
         remainingTimeReports.push(value);
     });
 
-    const moveToLevel = (level: number) =>
+    const moveToLevel = (level: number, withOnOff = false) =>
         node.online({ command: true }, async agent => {
-            await endpoint.agentFor(agent.context).levelControl.moveToLevel({
-                level,
-                transitionTime: 20,
-                optionsMask: {},
-                optionsOverride: {},
-            });
+            const { levelControl } = endpoint.agentFor(agent.context);
+            const request = { level, transitionTime: 20, optionsMask: {}, optionsOverride: {} };
+            await (withOnOff ? levelControl.moveToLevelWithOnOff(request) : levelControl.moveToLevel(request));
         });
 
     const transitionOf = () =>

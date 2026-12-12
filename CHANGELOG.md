@@ -25,26 +25,34 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
 
 - @matter/node
-    - Breaking: `Transitions.cancel()` takes the owner behavior and optionally the properties whose transitions end, instead of one property name, and reports at the conclusion of the owner's transaction
     - Feature: `Transitions.Transition.onEnd` is called when a transition ends, and `Transitions.reportNow()` reports the held value of a property at once
+    - Feature: `ColorControlServer.stopColorTemperatureMovement()` stops a color temperature movement; MoveColorTemperature with MoveMode Stop uses it instead of `stopHueAndSaturationMovement()`
+    - Enhancement: `Transitions.start()` accepts a `Transitions.Request` whose rate is a function of the start value
+    - Adjustment: `Transitions.cancel()` takes the owner behavior and optionally the properties whose transitions end, instead of one property name, and reports at the conclusion of the owner's transaction
+    - Adjustment: While a color loop moves the enhanced hue (`ColorControlServer.colorLoopMovesHue`), a Move command with MoveMode Stop uses `stopMoveStepLogic()` instead of `stopHueAndSaturationMovement()`; an override of `stopMoveStepLogic()` must keep the enhanced hue moving then
+    - Adjustment: MoveColor with both rates 0 uses `ColorControlServer.stopMoveStepLogic()` instead of `stopAllColorMovement()`
+    - Adjustment: `ColorControlServer` calls `stopColorLoopLogic()` when a hue command or a color mode switch ends the movement of a color loop
+    - Adjustment: The rate function passed to the protected `LevelControlServer.transition()` receives the start value, which may be fractional, instead of CurrentLevel
+    - Adjustment: An error in `Transitions.Transition.onStep` fails a write of the property from outside the transition timer
+    - Adjustment: `LevelControlServer` and `ColorControlServer` pass a rate function to `Transitions.start()` for MoveTo and Step commands, so an override of `start()` receives a function as `changePerS`
     - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
     - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
     - Adjustment: The OTA requestor state `maxDownloadSize` (default 102,400,000 bytes) limits BDX and HTTPS downloads; a BDX download over it ends without a retry; vendors set it to what the device can store
     - Adjustment: The `transitionTime` of the `LevelControlServer` and `ColorControlServer` `*Logic` methods is a `Duration` instead of a number in 1/10 s; an override that types it as `number` still compiles but receives milliseconds
+    - Adjustment: `ThermostatServer` suggestions use the host clock and ignore the UTCTime of a TimeSynchronization cluster
+    - Adjustment: `LevelControlServer.couple()` no longer turns the On/Off cluster on; `transition()` does
+    - Adjustment: `LevelControlServer.handleOnOffChange()` is not called for an OnOff change that a "with On/Off" level command made
+    - Adjustment: `ThermostatServer` suggestions use the host clock and ignore the UTCTime of a TimeSynchronization cluster
     - Fix: The `AccessControlEntryChanged` event for a removed ACL entry carries the removed entry of the writing fabric
     - Fix: `IdentifyServer` reports every `IdentifyTime` change that is not a countdown step at once, also one by a local `identify()` call
     - Fix: `IdentifyServer` applies TriggerEffect to a running Identify countdown as the CHIP SDK does: `FinishEffect` ends it at the next countdown step, `StopEffect` ends it at once, and any other effect ends it before the effect is triggered
     - Fix: `IdentifyServer` sets `IdentifyTime` to 0 at startup instead of keeping the stored value
-    - Adjustment: `ThermostatServer` suggestions use the host clock and ignore the UTCTime of a TimeSynchronization cluster
+	  - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
     - Fix: A change of UTCTime while a command holds the thermostat no longer fails the re-evaluation of the thermostat suggestions
     - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
     - Fix: Mode Select and the Mode Base derived servers replace a mode outside `supportedModes`, for example one stored before a firmware update, with a warning at startup instead of failing the node start
     - Fix: A group invoke leaves the request object passed in unchanged
     - Fix: `ColorControlServer` defaults `colorLoopDirection` to Decrement instead of Increment
-    - Feature: `ColorControlServer.stopColorTemperatureMovement()` stops a color temperature movement; MoveColorTemperature with MoveMode Stop uses it instead of `stopHueAndSaturationMovement()`
-    - Adjustment: While a color loop moves the enhanced hue (`ColorControlServer.colorLoopMovesHue`), a Move command with MoveMode Stop uses `stopMoveStepLogic()` instead of `stopHueAndSaturationMovement()`; an override of `stopMoveStepLogic()` must keep the enhanced hue moving then
-    - Adjustment: MoveColor with both rates 0 uses `ColorControlServer.stopMoveStepLogic()` instead of `stopAllColorMovement()`
-    - Adjustment: `ColorControlServer` calls `stopColorLoopLogic()` when a hue command or a color mode switch ends the movement of a color loop
     - Fix: `ColorControlServer` leaves the color mode unchanged on MoveHue, MoveSaturation, EnhancedMoveHue and MoveColorTemperature with MoveMode Stop
     - Fix: `ColorControlServer` keeps a moving color loop running on a Move command with MoveMode Stop and on MoveColor with both rates 0
     - Fix: `ColorControlServer` stops the color temperature instead of hue and saturation on MoveColorTemperature with MoveMode Stop
@@ -61,8 +69,6 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A running `LevelControlServer` "with On/Off" transition no longer turns the On/Off cluster on again after an Off command
     - Fix: The `LevelControlServer` "with On/Off" commands turn the On/Off cluster on and off through `OnOffServer.on()` and `off()`
     - Fix: A `LevelControlServer` "with On/Off" command that turns the device on starts from CurrentLevel instead of OnLevel
-    - Adjustment: `LevelControlServer.couple()` no longer turns the On/Off cluster on; `transition()` does
-    - Adjustment: `LevelControlServer.handleOnOffChange()` is not called for an OnOff change that a "with On/Off" level command made
     - Fix: `LevelControlServer` with the OnOff feature stops a running level transition when the OnOff attribute changes to off and no level command made that change
     - Fix: `ColorControlServer` starts MoveHue, EnhancedMoveHue and the color loop when the hue is at its minimum moving down or at its maximum moving up
     - Fix: `ColorControlServer` continues a hue transition from the highest hue to the lowest and back without skipping a value
@@ -90,6 +96,14 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A write request without AttributeDataIBs is answered with FAILURE, as the CHIP SDK does, and ends a chunked write
     - Fix: A command invoked through `Endpoint.commands` returns a rejected promise where it throws, instead of throwing at the call, and a failing commit closes the transaction once
     - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
+    - Fix: Managed transitions keep stepping while commands for the same property arrive faster than the step interval, instead of holding the value until the commands stop
+    - Fix: The `Transitions` step timer steps only transitions that the default `transitionGradually()` started, so it no longer writes simulated values for a transition that an override runs natively
+    - Fix: `Transitions.remainingTime` counts from the last step, so it also decreases between steps and for a transition that the device runs natively
+    - Fix: `Transitions.start()` continues a replaced transition from the position and time of its last step where the state still shows that position, so `LevelControlServer` and `ColorControlServer` commands that repeat faster than one step of the value still move it
+    - Fix: `Transitions.Transition.onStep` also runs before the commit of a write from outside the transition timer, such as hardware feedback, so a "with On/Off" level command to the minimum turns OnOff off when the feedback reaches it
+    - Fix: `ColorControlServer` sets ColorMode and EnhancedColorMode to color temperature at startup whenever StartUpColorTemperatureMireds applies, also where the color temperature already has that value
+    - Fix: `ColorControlServer` ignores a StartUpColorTemperatureMireds outside the physical range at startup, as the CHIP SDK does, instead of limiting it to that range
+    - Fix: `ColorControlServer` sets EnhancedColorMode to the value of ColorMode at startup where only ColorMode is given or the two disagree
     - Fix: `LevelControlServer` scene recall stops a transition that moves away from the scene level
 
 - @matter/protocol

@@ -9,7 +9,7 @@ import { Transitions } from "#behavior/Transitions.js";
 import { ColorControlServer } from "#behaviors/color-control";
 import { ExtendedColorLightDevice } from "#devices/extended-color-light";
 import { Agent } from "#endpoint/Agent.js";
-import { Duration, MaybePromise, Millis, Time, Timespan, Timestamp } from "@matter/general";
+import { Duration, MatterError, MaybePromise, Millis, Time, Timespan, Timestamp } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { ColorControl } from "@matter/types/clusters/color-control";
 
@@ -1191,6 +1191,511 @@ function colorLightState(managedTransitionTimeHandling: boolean) {
         },
     };
 }
+
+describe("ColorControl startup", () => {
+    async function startedLight(colorControl: {
+        colorMode: ColorControl.ColorMode;
+        enhancedColorMode?: ColorControl.EnhancedColorMode;
+        startUpColorTemperatureMireds?: number | null;
+    }) {
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const { enhancedColorMode: _enhancedColorMode, ...state } = colorLightState(false).colorControl;
+        const endpoint = await node.add(ColorLightDevice, {
+            ...colorLightState(false),
+            colorControl: { ...state, colorTemperatureMireds: 250, ...colorControl },
+        });
+        return { node, endpoint };
+    }
+
+    it("sets both color modes to color temperature where StartUpColorTemperatureMireds is the current value", async () => {
+        const { node, endpoint } = await startedLight({
+            colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+            enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+            startUpColorTemperatureMireds: 250,
+        });
+
+        expect(endpoint.state.colorControl.colorMode).equals(ColorControl.ColorMode.ColorTemperatureMireds);
+        expect(endpoint.state.colorControl.enhancedColorMode).equals(
+            ColorControl.EnhancedColorMode.ColorTemperatureMireds,
+        );
+        expect(endpoint.state.colorControl.colorTemperatureMireds).equals(250);
+
+        await node.close();
+    });
+
+    it("ignores a StartUpColorTemperatureMireds outside the physical range", async () => {
+        const { node, endpoint } = await startedLight({
+            colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+            enhancedColorMode: ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+            startUpColorTemperatureMireds: 400,
+        });
+
+        expect(endpoint.state.colorControl.colorMode).equals(ColorControl.ColorMode.CurrentXAndCurrentY);
+        expect(endpoint.state.colorControl.enhancedColorMode).equals(
+            ColorControl.EnhancedColorMode.CurrentXAndCurrentY,
+        );
+        expect(endpoint.state.colorControl.colorTemperatureMireds).equals(250);
+
+        await node.close();
+    });
+
+    const disagreeingModes = [
+        { colorMode: ColorControl.ColorMode.CurrentHueAndCurrentSaturation, enhancedColorMode: undefined },
+        {
+            colorMode: ColorControl.ColorMode.CurrentXAndCurrentY,
+            enhancedColorMode: ColorControl.EnhancedColorMode.ColorTemperatureMireds,
+        },
+        { colorMode: ColorControl.ColorMode.ColorTemperatureMireds, enhancedColorMode: undefined },
+    ];
+    for (const { colorMode, enhancedColorMode } of disagreeingModes) {
+        it(`copies ColorMode ${ColorControl.ColorMode[colorMode]} to EnhancedColorMode ${enhancedColorMode === undefined ? "left at its default" : ColorControl.EnhancedColorMode[enhancedColorMode]}`, async () => {
+            const { node, endpoint } = await startedLight(
+                enhancedColorMode === undefined ? { colorMode } : { colorMode, enhancedColorMode },
+            );
+
+            expect(endpoint.state.colorControl.enhancedColorMode).equals(colorMode);
+
+            await node.close();
+        });
+    }
+
+    it("keeps the enhanced hue mode with ColorMode CurrentHueAndCurrentSaturation", async () => {
+        const { node, endpoint } = await startedLight({
+            colorMode: ColorControl.ColorMode.CurrentHueAndCurrentSaturation,
+            enhancedColorMode: ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation,
+        });
+
+        expect(endpoint.state.colorControl.enhancedColorMode).equals(
+            ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation,
+        );
+
+        await node.close();
+    });
+});
+
+describe("ColorControl with a failing command", () => {
+    before(MockTime.enable);
+
+    it("keeps stepping the hue where a saturation command fails", async () => {
+        class SaturationRefused extends MatterError {}
+
+        class RefusingTransitions<B extends Behavior> extends Transitions<B> {
+            protected override transitionImmediately(owner: B, name: Transitions.PropertyOf<B>, targetValue: number) {
+                if (name === "currentSaturation") {
+                    throw new SaturationRefused("hardware refused the saturation");
+                }
+                return super.transitionImmediately(owner, name, targetValue);
+            }
+        }
+
+        class RefusingColorControlServer extends ColorControlServer.with(
+            "HueSaturation",
+            "EnhancedHue",
+            "ColorLoop",
+            "Xy",
+            "ColorTemperature",
+        ) {
+            override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                return new RefusingTransitions(this.endpoint, config);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(ExtendedColorLightDevice.with(RefusingColorControlServer), {
+            ...colorLightState(true),
+        });
+
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).colorControl.moveToHue({
+                hue: 200,
+                direction: ColorControl.Direction.Up,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.advance(Millis(500));
+        await MockTime.macrotask;
+
+        await expect(
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).colorControl.moveToSaturation({
+                    saturation: 42,
+                    transitionTime: 0,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            }),
+        ).rejectedWith(SaturationRefused);
+
+        for (let i = 0; i < 30; i++) {
+            await MockTime.advance(Millis(100));
+            await MockTime.macrotask;
+        }
+
+        expect(endpoint.state.colorControl.currentHue).equals(200);
+
+        await node.close();
+    });
+});
+
+describe("ColorControl with a native transition", () => {
+    before(MockTime.enable);
+
+    async function nativeSaturationLight() {
+        class NativeSaturationTransitions<B extends Behavior> extends Transitions<B> {
+            protected override transitionGradually(state: Transitions.PropertyState<B>) {
+                if (state.name !== "currentSaturation") {
+                    super.transitionGradually(state);
+                }
+            }
+        }
+
+        class NativeSaturationColorControlServer extends ColorControlServer.with(
+            "HueSaturation",
+            "EnhancedHue",
+            "ColorLoop",
+            "Xy",
+            "ColorTemperature",
+        ) {
+            override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                return new NativeSaturationTransitions(this.endpoint, config);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(ExtendedColorLightDevice.with(NativeSaturationColorControlServer), {
+            ...colorLightState(true),
+        });
+        const invoke = (actor: (colorControl: NativeSaturationColorControlServer) => MaybePromise) =>
+            node.online({ command: true }, agent => actor(endpoint.agentFor(agent.context).colorControl));
+        const options = { optionsMask: {}, optionsOverride: {} };
+        await endpoint.set({ colorControl: { currentHue: 0, currentSaturation: 0 } });
+        return { node, endpoint, invoke, options };
+    }
+
+    it("does not step a native saturation transition while the timer steps the hue", async () => {
+        const { node, endpoint, invoke, options } = await nativeSaturationLight();
+
+        await invoke(cc => cc.moveToSaturation({ saturation: 200, transitionTime: 20, ...options }));
+        await invoke(cc =>
+            cc.moveToHue({ hue: 200, direction: ColorControl.Direction.Up, transitionTime: 20, ...options }),
+        );
+        for (let i = 0; i < 25; i++) {
+            await MockTime.advance(Millis(100));
+            await MockTime.macrotask;
+        }
+
+        expect(endpoint.state.colorControl.currentHue).equals(200);
+        expect(endpoint.state.colorControl.currentSaturation).equals(0);
+
+        // The native transition passes on no position, so the next one counts its time from the command
+        await invoke(cc => cc.moveToSaturation({ saturation: 100, transitionTime: 20, ...options }));
+        expect(
+            endpoint.behaviors.internalsOf(ColorControlServer).transitions?.stateOf("currentSaturation")?.prevStepAt,
+        ).equals(Time.nowMs);
+
+        await node.close();
+    });
+
+    it("reports the end of the remaining time only once the native transition ends", async () => {
+        const { node, endpoint, invoke, options } = await nativeSaturationLight();
+        const remainingTimeReports = new Array<number>();
+        endpoint.events.colorControl.remainingTime$Changed?.online.on(value => void remainingTimeReports.push(value));
+
+        await invoke(cc => cc.moveToSaturation({ saturation: 200, transitionTime: 40, ...options }));
+        await invoke(cc =>
+            cc.moveToHue({ hue: 200, direction: ColorControl.Direction.Up, transitionTime: 20, ...options }),
+        );
+        for (let i = 0; i < 25; i++) {
+            await MockTime.advance(Millis(100));
+            await MockTime.macrotask;
+        }
+        expect(endpoint.state.colorControl.currentHue).equals(200);
+        expect(remainingTimeReports).not.include(0);
+
+        await endpoint.set({ colorControl: { currentSaturation: 200 } });
+        await MockTime.yield();
+
+        expect(remainingTimeReports.at(-1)).equals(0);
+        expect(remainingTimeReports.filter(value => value === 0).length).equals(1);
+
+        await node.close();
+    });
+});
+
+describe("ColorControl continuing a replaced transition", () => {
+    before(MockTime.enable);
+
+    type ColorControlAgent = Agent.Instance<typeof ColorLightDevice>["colorControl"];
+
+    async function advance(ms: number) {
+        for (let elapsed = 0; elapsed < ms; elapsed += 10) {
+            await MockTime.resolve(MockTime.advance(Millis(10)), { macrotasks: true });
+        }
+    }
+
+    const options = { optionsMask: {}, optionsOverride: {} };
+    const up = ColorControl.MoveMode.Up;
+    const stepUp = ColorControl.StepMode.Up;
+    const mireds = { colorTemperatureMinimumMireds: 153, colorTemperatureMaximumMireds: 370 };
+
+    // Each first command moves 100 units per second (x 1000), so after 150 ms the state holds the step at 100 ms
+    const cases = [
+        {
+            name: "currentSaturation",
+            initial: 0,
+            moveTo: (cc: ColorControlAgent) => cc.moveToSaturation({ saturation: 200, transitionTime: 20, ...options }),
+            move: (cc: ColorControlAgent) => cc.moveSaturation({ moveMode: up, rate: 100, ...options }),
+            step: (cc: ColorControlAgent) =>
+                cc.stepSaturation({ stepMode: stepUp, stepSize: 10, transitionTime: 10, ...options }),
+            atStep: 10,
+            mode: "CurrentHueAndCurrentSaturation",
+            enhancedMode: "CurrentHueAndCurrentSaturation",
+        },
+        {
+            name: "currentHue",
+            initial: 0,
+            moveTo: (cc: ColorControlAgent) =>
+                cc.moveToHue({ hue: 100, direction: ColorControl.Direction.Shortest, transitionTime: 10, ...options }),
+            move: (cc: ColorControlAgent) => cc.moveHue({ moveMode: up, rate: 100, ...options }),
+            step: (cc: ColorControlAgent) =>
+                cc.stepHue({ stepMode: stepUp, stepSize: 10, transitionTime: 10, ...options }),
+            atStep: 10,
+            mode: "CurrentHueAndCurrentSaturation",
+            enhancedMode: "CurrentHueAndCurrentSaturation",
+        },
+        {
+            name: "enhancedCurrentHue",
+            initial: 0,
+            moveTo: (cc: ColorControlAgent) =>
+                cc.enhancedMoveToHue({
+                    enhancedHue: 25600,
+                    direction: ColorControl.Direction.Shortest,
+                    transitionTime: 10,
+                    ...options,
+                }),
+            move: (cc: ColorControlAgent) => cc.enhancedMoveHue({ moveMode: up, rate: 25600, ...options }),
+            step: (cc: ColorControlAgent) =>
+                cc.enhancedStepHue({ stepMode: stepUp, stepSize: 2560, transitionTime: 10, ...options }),
+            atStep: 2560,
+            mode: "CurrentHueAndCurrentSaturation",
+            enhancedMode: "EnhancedCurrentHueAndCurrentSaturation",
+        },
+        {
+            name: "colorTemperatureMireds",
+            initial: 200,
+            moveTo: (cc: ColorControlAgent) =>
+                cc.moveToColorTemperature({ colorTemperatureMireds: 300, transitionTime: 10, ...options }),
+            move: (cc: ColorControlAgent) =>
+                cc.moveColorTemperature({ moveMode: up, rate: 100, ...mireds, ...options }),
+            step: (cc: ColorControlAgent) =>
+                cc.stepColorTemperature({ stepMode: stepUp, stepSize: 10, transitionTime: 10, ...mireds, ...options }),
+            atStep: 210,
+            mode: "ColorTemperatureMireds",
+            enhancedMode: "ColorTemperatureMireds",
+        },
+        {
+            name: "currentX",
+            initial: 1000,
+            moveTo: (cc: ColorControlAgent) =>
+                cc.moveToColor({ colorX: 2000, colorY: 1000, transitionTime: 10, ...options }),
+            move: (cc: ColorControlAgent) => cc.moveColor({ rateX: 1000, rateY: 0, ...options }),
+            step: (cc: ColorControlAgent) => cc.stepColor({ stepX: 10, stepY: 0, transitionTime: 10, ...options }),
+            atStep: 1100,
+            mode: "CurrentXAndCurrentY",
+            enhancedMode: "CurrentXAndCurrentY",
+        },
+    ] as const;
+
+    async function light() {
+        const { node, endpoint } = await setup();
+        await endpoint.set({ colorControl: { currentX: 1000, currentY: 1000 } });
+        const invoke = (actor: (colorControl: ColorControlAgent) => MaybePromise) =>
+            node.online({ command: true }, async agent => {
+                await actor(endpoint.agentFor(agent.context).colorControl);
+            });
+        const transitionOf = (name: (typeof cases)[number]["name"] | "currentHue") =>
+            endpoint.behaviors.internalsOf(ColorControlServer).transitions?.stateOf(name);
+        return { node, endpoint, invoke, transitionOf };
+    }
+
+    for (const { name, initial, moveTo, move, step, atStep, mode, enhancedMode } of cases) {
+        async function replace(first: typeof moveTo | typeof move, second: typeof moveTo | typeof move | typeof step) {
+            const { node, endpoint, invoke, transitionOf } = await light();
+            await endpoint.set({
+                colorControl: {
+                    [name]: initial,
+                    colorMode: ColorControl.ColorMode[mode],
+                    enhancedColorMode: ColorControl.EnhancedColorMode[enhancedMode],
+                },
+            });
+
+            await invoke(first);
+            await advance(150);
+            expect(endpoint.state.colorControl[name]).equals(atStep);
+            const stepAt = transitionOf(name)?.prevStepAt;
+            await invoke(second);
+
+            expect(transitionOf(name)?.currentValue).equals(atStep);
+            expect(transitionOf(name)?.prevStepAt).equals(stepAt);
+            await node.close();
+        }
+
+        it(`continues a replaced move of ${name} with a move to a value from its last step`, async () => {
+            await replace(move, moveTo);
+        });
+
+        it(`continues a replaced move to a value of ${name} with a move from its last step`, async () => {
+            await replace(moveTo, move);
+        });
+
+        it(`continues a replaced move of ${name} with a step from its last step`, async () => {
+            await replace(move, step);
+        });
+    }
+
+    it("moves the saturation where MoveToSaturation repeats 1 ms before each timer step", async () => {
+        const { node, endpoint, invoke } = await light();
+        await endpoint.set({ colorControl: { currentSaturation: 100 } });
+        const pass = (ms: number) => MockTime.resolve(MockTime.advance(Millis(ms)), { macrotasks: true });
+        const moveTo = () => invoke(cc => cc.moveToSaturation({ saturation: 101, transitionTime: 10, ...options }));
+
+        await moveTo();
+        await pass(99);
+        for (let i = 0; i < 20 && endpoint.state.colorControl.currentSaturation !== 101; i++) {
+            await moveTo();
+            await pass(1);
+            await pass(99);
+        }
+
+        expect(endpoint.state.colorControl.currentSaturation).equals(101);
+
+        await node.close();
+    });
+
+    it("moves the hue Up only toward a target that a replaced fast hue move would have passed", async () => {
+        const { node, endpoint, invoke, transitionOf } = await light();
+        await endpoint.set({ colorControl: { currentHue: 0 } });
+        const hues = new Array<number>();
+
+        await invoke(cc => cc.moveHue({ moveMode: up, rate: 200, ...options }));
+        await advance(190);
+        expect(endpoint.state.colorControl.currentHue).equals(20);
+        endpoint.events.colorControl.currentHue$Changed.on(hue => void hues.push(hue));
+
+        // At the rate of the move the hue would be at 38 by now, past the target
+        await invoke(cc =>
+            cc.moveToHue({ hue: 30, direction: ColorControl.Direction.Up, transitionTime: 10, ...options }),
+        );
+        expect(transitionOf("currentHue")?.currentValue).equals(20);
+        expect(transitionOf("currentHue")?.changePerMs).closeTo(10 / 1000, 1e-9);
+        await advance(1010);
+
+        expect(endpoint.state.colorControl.currentHue).equals(30);
+        expect(hues.length).greaterThan(0);
+        expect(hues.every(hue => hue > 20 && hue <= 30)).equals(true);
+
+        await node.close();
+    });
+
+    it("chooses the shortest hue direction from a position that rounds to the state", async () => {
+        const { node, endpoint, invoke, transitionOf } = await light();
+        await endpoint.set({ colorControl: { currentHue: 0 } });
+
+        await invoke(cc => cc.moveHue({ moveMode: up, rate: 4, ...options }));
+        await advance(150);
+        expect(endpoint.state.colorControl.currentHue).equals(0);
+
+        // The position 0.4 rounds to 0; from both the shortest way to 128 is down
+        await invoke(cc =>
+            cc.moveToHue({ hue: 128, direction: ColorControl.Direction.Shortest, transitionTime: 10, ...options }),
+        );
+
+        expect(transitionOf("currentHue")?.changePerMs).lessThan(0);
+
+        await node.close();
+    });
+
+    it("computes the rate of a hue step from a fractional position", async () => {
+        const { node, endpoint, invoke, transitionOf } = await light();
+        await endpoint.set({ colorControl: { currentHue: 0 } });
+
+        await invoke(cc => cc.moveHue({ moveMode: up, rate: 4, ...options }));
+        await advance(150);
+        expect(transitionOf("currentHue")?.currentValue).closeTo(0.4, 1e-9);
+
+        await invoke(cc => cc.stepHue({ stepMode: stepUp, stepSize: 10, transitionTime: 10, ...options }));
+
+        expect(transitionOf("currentHue")?.changePerMs).closeTo((10 - 0.4) / 1000, 1e-9);
+
+        await node.close();
+    });
+
+    it("computes the rate of MoveToHue from a fractional position", async () => {
+        const { node, endpoint, invoke, transitionOf } = await light();
+        await endpoint.set({ colorControl: { currentHue: 0 } });
+
+        await invoke(cc => cc.moveHue({ moveMode: up, rate: 4, ...options }));
+        await advance(150);
+        expect(transitionOf("currentHue")?.currentValue).closeTo(0.4, 1e-9);
+
+        await invoke(cc =>
+            cc.moveToHue({ hue: 10, direction: ColorControl.Direction.Up, transitionTime: 10, ...options }),
+        );
+
+        expect(transitionOf("currentHue")?.changePerMs).closeTo((10 - 0.4) / 1000, 1e-9);
+
+        await node.close();
+    });
+
+    it("computes the rate of MoveToSaturation from a fractional position", async () => {
+        const { node, endpoint, invoke, transitionOf } = await light();
+        await endpoint.set({ colorControl: { currentSaturation: 0 } });
+
+        await invoke(cc => cc.moveSaturation({ moveMode: up, rate: 4, ...options }));
+        await advance(150);
+        expect(transitionOf("currentSaturation")?.currentValue).closeTo(0.4, 1e-9);
+
+        await invoke(cc => cc.moveToSaturation({ saturation: 10, transitionTime: 10, ...options }));
+
+        expect(transitionOf("currentSaturation")?.changePerMs).closeTo((10 - 0.4) / 1000, 1e-9);
+
+        await node.close();
+    });
+
+    it("continues a downward hue move from a position across the start of the hue range", async () => {
+        const { node, endpoint, invoke, transitionOf } = await light();
+        await endpoint.set({ colorControl: { currentHue: 0 } });
+
+        await invoke(cc => cc.moveHue({ moveMode: ColorControl.MoveMode.Down, rate: 4, ...options }));
+        await advance(150);
+        expect(endpoint.state.colorControl.currentHue).equals(0);
+
+        await invoke(cc => cc.moveHue({ moveMode: ColorControl.MoveMode.Down, rate: 4, ...options }));
+
+        expect(transitionOf("currentHue")?.currentValue).closeTo(254.6, 1e-9);
+
+        await node.close();
+    });
+
+    it("continues an upward hue move from a position that rounds across the end of the hue range", async () => {
+        const { node, endpoint, invoke, transitionOf } = await light();
+        await endpoint.set({ colorControl: { currentHue: 234 } });
+
+        await invoke(cc => cc.moveHue({ moveMode: up, rate: 205, ...options }));
+        await advance(150);
+        expect(endpoint.state.colorControl.currentHue).equals(0);
+
+        await invoke(cc => cc.moveHue({ moveMode: up, rate: 100, ...options }));
+
+        expect(transitionOf("currentHue")?.currentValue).closeTo(254.5, 1e-9);
+
+        await node.close();
+    });
+});
 
 describe("ColorControl stop", () => {
     before(MockTime.enable);

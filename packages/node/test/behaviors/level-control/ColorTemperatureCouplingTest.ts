@@ -33,6 +33,22 @@ class SelfStoppingLevelControlServer extends LevelControlServer.with(
     }
 }
 
+/** Sends the transition steps to "hardware" and leaves the state to hardware feedback. */
+class FeedbackTransitions<B extends Behavior> extends Transitions<B> {
+    protected override applyUpdates(_behavior: B, changes: Partial<Transitions.StateOf<B>>) {
+        return changes;
+    }
+}
+
+class FeedbackLevelControlServer extends LevelControlServer.with(
+    LevelControl.Feature.OnOff,
+    LevelControl.Feature.Lighting,
+) {
+    override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+        return new FeedbackTransitions(this.endpoint, config);
+    }
+}
+
 /** Counts how often the end of a coupled level transition reports the color temperature. */
 function countReportsNow<B extends Behavior>(transitions: Transitions<B> | undefined) {
     let count = 0;
@@ -234,6 +250,41 @@ describe("LevelControl color temperature coupling", () => {
         const levelEnd = levelReports[levelReports.length - 1];
         expect(levelEnd.value).equals(1);
         expect(miredsReports[miredsReports.length - 1]).deep.equals({ value: MIREDS_AT_MIN_LEVEL, at: levelEnd.at });
+
+        await node.close();
+    });
+
+    it("couples hardware feedback and reports the color temperature and OnOff with the level that ends the transition", async () => {
+        const { node, endpoint } = await coupledLight(
+            { coupleColorTempToLevel: true },
+            true,
+            ColorTemperatureLightDevice.with(FeedbackLevelControlServer),
+        );
+
+        await node.online({ command: true }, async agent => {
+            await endpoint
+                .agentFor(agent.context)
+                .levelControl.moveToLevelWithOnOff({ ...REQUEST, level: 1, transitionTime: 20 });
+        });
+        await advance(3000);
+        expect(endpoint.state.levelControl.currentLevel).equals(254);
+
+        await endpoint.set({ levelControl: { currentLevel: 128 } });
+        expect(endpoint.state.colorControl.colorTemperatureMireds).equals(285);
+        expect(endpoint.state.onOff.onOff).equals(true);
+
+        const reports = new Array<string>();
+        endpoint.events.levelControl.currentLevel$Changed.online.on(value => void reports.push(`level=${value}`));
+        endpoint.events.colorControl.colorTemperatureMireds$Changed.online.on(
+            value => void reports.push(`mireds=${value}`),
+        );
+        endpoint.events.onOff.onOff$Changed.online.on(value => void reports.push(`onOff=${value}`));
+
+        await endpoint.set({ levelControl: { currentLevel: 1 } });
+
+        expect(endpoint.state.colorControl.colorTemperatureMireds).equals(MIREDS_AT_MIN_LEVEL);
+        expect(endpoint.state.onOff.onOff).equals(false);
+        expect(reports).include.members(["level=1", `mireds=${MIREDS_AT_MIN_LEVEL}`, "onOff=false"]);
 
         await node.close();
     });

@@ -398,7 +398,7 @@ export class LevelControlBaseServer extends LevelControlBase {
         if (effectiveTransitionTime) {
             // The rate is computed after the coupling: an override of couple() or of OnOffServer.on() may change
             // CurrentLevel
-            effectiveRate = (currentLevel: number) => changePerS(level - currentLevel, effectiveTransitionTime);
+            effectiveRate = (startLevel: number) => changePerS(level - startLevel, effectiveTransitionTime);
         }
 
         this.#invalidateScenes();
@@ -548,14 +548,14 @@ export class LevelControlBaseServer extends LevelControlBase {
         withOnOff: boolean,
         options: LevelControl.Options = {},
     ): MaybePromise {
-        const direction = stepMode === LevelControl.StepMode.Up ? 1 : -1;
+        const targetLevel = this.currentLevel + stepSize * (stepMode === LevelControl.StepMode.Up ? 1 : -1);
 
         let effectiveRate;
         if (transitionTime !== null) {
-            effectiveRate = changePerS(stepSize * direction, transitionTime);
+            effectiveRate = (startLevel: number) => changePerS(targetLevel - startLevel, transitionTime);
         }
 
-        return this.transition(this.currentLevel + stepSize * direction, effectiveRate, withOnOff, options);
+        return this.transition(targetLevel, effectiveRate, withOnOff, options);
     }
 
     override stop({ optionsMask, optionsOverride }: LevelControl.StopRequest): MaybePromise {
@@ -603,14 +603,14 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * @param targetLevel the new level once transition completes; if omitted transition will stop at min or max value
      * @param changePerS the move rate; 0 or nullish means transition instantly.  A function computes the rate from the
-     * current level after coupling.  A rate function is not called while CurrentLevel is null; the change is then
-     * instant.
+     * level the transition starts at, after coupling: CurrentLevel, or the fractional level of a transition it replaces
+     * (see {@link Transitions.start}).  A rate function is not called while CurrentLevel is null; the change is then instant.
      * @param withOnOff if true follows rules for On/Off command variants
      * @param options additional options supplied by the client
      */
     protected transition(
         targetLevel?: number,
-        changePerS?: number | null | ((currentLevel: number) => number),
+        changePerS?: number | null | ((startLevel: number) => number),
         withOnOff = false,
         options: LevelControl.Options = {},
     ): MaybePromise {
@@ -619,15 +619,12 @@ export class LevelControlBaseServer extends LevelControlBase {
         );
 
         return MaybePromise.then(coupled, () => {
-            if (typeof changePerS === "function") {
-                const { currentLevel } = this.state;
-                changePerS = currentLevel === null ? undefined : changePerS(currentLevel);
-            }
             const { endpoint } = this;
             return this.internal.transitions?.start({
                 name: "currentLevel",
                 owner: this,
-                changePerS,
+                changePerS:
+                    typeof changePerS === "function" && this.state.currentLevel === null ? undefined : changePerS,
                 targetValue: targetLevel,
 
                 onStep() {
@@ -649,9 +646,11 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * This handles the on/off state in the On/Off cluster and color temperature in the Color Control cluster.
      *
-     * {@link transition} calls this method at its start and again in the transaction of every transition step.  The
-     * coupling turns the On/Off cluster off when the transaction commits with the level at the minimum.  It never
-     * turns the On/Off cluster on: {@link transition} does that once, at its start.
+     * {@link transition} calls this method at its start and again in the transaction of every transition step, and of
+     * every write of the level from outside the transition timer while the transition runs, such as hardware feedback
+     * (see {@link Transitions.Transition.onStep}).  The coupling turns the On/Off cluster off when the transaction
+     * commits with the level at the minimum.  It never turns the On/Off cluster on: {@link transition} does that once,
+     * at its start.
      *
      * A "with On/Off" command couples the On/Off cluster whenever the endpoint has that cluster, also without the "OO"
      * feature.
@@ -757,7 +756,7 @@ export class LevelControlBaseServer extends LevelControlBase {
     }
 
     /**
-     * Records that a level command changes the OnOff attribute in the current transaction, so that
+     * Records that the coupling of a level change changes the OnOff attribute in the current transaction, so that
      * {@link handleOnOffChange} is not called for the OnOff change of this transaction.
      */
     #expectOnOffChange() {
@@ -769,9 +768,10 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * With the "OO" feature, called after every change of the OnOff attribute, except a change that a "with On/Off"
      * level command of this endpoint made.  The cause may be an On/Off cluster command, a local write, a scene recall
-     * or a timer of the On/Off cluster.  A level command made the change only if the change is part of the
-     * transaction in which the level command called {@link OnOffServer.on} or {@link OnOffServer.off}; a later write
-     * of hardware feedback is not.
+     * or a timer of the On/Off cluster.  A level command made the change only if the change is part of a
+     * transaction in which the command or the coupling of its level changed the OnOff attribute: the command's own, a
+     * transition step's, or that of a level write from outside the transition timer; a later write of OnOff hardware
+     * feedback is not.
      *
      * | OnOff | Default effect                                                     |
      * | ----- | ------------------------------------------------------------------ |
@@ -957,7 +957,7 @@ export namespace LevelControlBaseServer {
     export declare const ExtensionInterface: {
         transition(
             targetLevel?: number,
-            changePerS?: number | null | ((currentLevel: number) => number),
+            changePerS?: number | null | ((startLevel: number) => number),
             withOnOff?: boolean,
             options?: LevelControl.Options,
         ): MaybePromise;
