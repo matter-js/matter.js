@@ -42,6 +42,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: `ThermostatServer` suggestions use the host clock and ignore the UTCTime of a TimeSynchronization cluster
     - Adjustment: `LevelControlServer.couple()` no longer turns the On/Off cluster on; `transition()` does
     - Adjustment: `LevelControlServer.handleOnOffChange()` is not called for an OnOff change that a "with On/Off" level command made
+    - Adjustment: `ThermostatServer` suggestions use the host clock and ignore the UTCTime of a TimeSynchronization cluster
     - Fix: The `AccessControlEntryChanged` event for a removed ACL entry carries the removed entry of the writing fabric
     - Fix: `IdentifyServer` reports every `IdentifyTime` change that is not a countdown step at once, also one by a local `identify()` call
     - Fix: `IdentifyServer` applies TriggerEffect to a running Identify countdown as the CHIP SDK does: `FinishEffect` ends it at the next countdown step, `StopEffect` ends it at once, and any other effect ends it before the effect is triggered
