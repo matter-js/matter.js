@@ -528,10 +528,7 @@ describe("DescriptorServer", () => {
 
         /**
          * Close one of two children, then add a replacement after {@link delay} microtasks. Returns the settled
-         * parts list of the parent and of the root, whether the closed child was still a part of
-         * {@link parentType} at the moment the replacement was added, and every value the parent's PartsList was
-         * written to in between, so a caller can assert the timing window it means to exercise instead of just the
-         * precondition.
+         * parts list of the parent and of the root, and every value the parent's PartsList was written to in between.
          */
         async function replaceChild(parentType: typeof OnOffLightDevice | typeof AggregatorEndpoint, delay: number) {
             await using node = await MockServerNode.createOnline(undefined, { device: undefined });
@@ -550,7 +547,6 @@ describe("DescriptorServer", () => {
             for (let i = 0; i < delay; i++) {
                 await Promise.resolve();
             }
-            const closedChildStillPresent = parent.parts.has(closing);
 
             await parent.add(TemperatureSensorDevice, { id: "c3", number: 4 });
             await closed;
@@ -558,78 +554,30 @@ describe("DescriptorServer", () => {
             const partsList = await settledPartsListOf(parent);
             const rootPartsList = await settledPartsListOf(node);
             parent.eventsOf(DescriptorBehavior).partsList$Changed.off(onPartsListChanged);
-            return { partsList, rootPartsList, closedChildStillPresent, partsListWrites };
+            return { partsList, rootPartsList, partsListWrites };
         }
 
-        interface ReplaceChildCase {
-            name: string;
-            parentType: typeof OnOffLightDevice | typeof AggregatorEndpoint;
-            delay: number;
-            expectStillPresent: boolean;
-            /**
-             * The exact PartsList write sequence that proves this case reaches the timing window it claims.
-             * Omitted where HEAD writes the final list directly and no intermediate write distinguishes the
-             * window from any other delay that also leaves the closed child present.
-             */
-            expectedWrites?: number[][];
-        }
+        // How the update for the closed child and the update for its replacement can overlap
+        const REPLACEMENT_LISTED_FIRST = "[[2,3,4],[2,4]]";
+        const ONE_UPDATE = "[[2,4]]";
+        const REMOVAL_LISTED_FIRST = "[[2],[2,4]]";
 
-        const cases: ReplaceChildCase[] = [
-            {
-                name: "a composed parent while the closed child is still a part",
-                parentType: OnOffLightDevice,
-                delay: 32,
-                expectStillPresent: true,
-            },
-            {
-                name: "a composed parent whose replacement is listed before the closed child's removal is",
-                parentType: OnOffLightDevice,
-                delay: 26,
-                expectStillPresent: true,
-                expectedWrites: [
-                    [2, 3, 4],
-                    [2, 4],
-                ],
-            },
-            {
-                name: "an aggregator while the closed child is still a part",
-                parentType: AggregatorEndpoint,
-                delay: 41,
-                expectStillPresent: true,
-            },
-            {
-                name: "an aggregator after the closed child is gone (characterization)",
-                parentType: AggregatorEndpoint,
-                delay: 52,
-                expectStillPresent: false,
-            },
-        ];
+        for (const parentType of [OnOffLightDevice, AggregatorEndpoint]) {
+            it(`updates ${parentType.name} wherever the replacement arrives during the close`, async () => {
+                const overlaps = new Set<string>();
 
-        for (const { name, parentType, delay, expectStillPresent, expectedWrites } of cases) {
-            it(`updates ${name}`, async () => {
-                const { partsList, rootPartsList, closedChildStillPresent, partsListWrites } = await replaceChild(
-                    parentType,
-                    delay,
-                );
+                for (let delay = 0; !overlaps.has(REMOVAL_LISTED_FIRST); delay++) {
+                    expect(delay, "microtasks until the closed child is gone").below(500);
+                    const { partsList, rootPartsList, partsListWrites } = await replaceChild(parentType, delay);
 
-                expect(
-                    closedChildStillPresent,
-                    `window precondition for "${name}": closed child present at the delay checkpoint`,
-                ).equals(expectStillPresent);
+                    expect(partsList, `PartsList after ${delay} microtasks`).deep.equals([2, 4]);
 
-                if (expectedWrites) {
-                    expect(
-                        partsListWrites,
-                        `PartsList write sequence for "${name}" must show the stale intermediate list before the ` +
-                            "corrected final write; if this fails after a scheduling change, retune the delay " +
-                            "rather than treat it as a regression",
-                    ).deep.equals(expectedWrites);
+                    // The root's Index-backed PartsList includes the parent and its children (Matter Core § 9.2.8).
+                    expect(rootPartsList, `root PartsList after ${delay} microtasks`).deep.equals([1, 2, 4]);
+                    overlaps.add(JSON.stringify(partsListWrites));
                 }
 
-                expect(partsList, `settled PartsList for "${name}"`).deep.equals([2, 4]);
-
-                // The root's Index-backed PartsList includes the parent and its children (Matter Core § 9.2.8).
-                expect(rootPartsList, `settled root PartsList for "${name}"`).deep.equals([1, 2, 4]);
+                expect([...overlaps]).members([REPLACEMENT_LISTED_FIRST, ONE_UPDATE, REMOVAL_LISTED_FIRST]);
             });
         }
     });

@@ -9,10 +9,9 @@ import { GlobalAttributeState } from "#behavior/cluster/ClusterState.js";
 import { ValidatedElements } from "#behavior/cluster/ValidatedElements.js";
 import { OnlineEvent } from "#behavior/Events.js";
 import type { Endpoint } from "#endpoint/Endpoint.js";
-import type { Agent } from "#endpoint/index.js";
 import type { SupportedElements } from "#endpoint/properties/Behaviors.js";
 import { DeviceTypeConformanceService } from "#node/server/DeviceTypeConformanceService.js";
-import { camelize, ImplementationError, MaybePromise, ObserverGroup } from "@matter/general";
+import { camelize, ImplementationError, ObserverGroup } from "@matter/general";
 import { ClusterModel, CommandModel, FeatureSet, FieldValue, Schema } from "@matter/model";
 import { Val } from "@matter/protocol";
 import { AttributeId, CommandId } from "@matter/types";
@@ -216,9 +215,8 @@ export class ServerBehaviorBacking extends BehaviorBacking {
         return options;
     }
 
-    override close(agent?: Agent): MaybePromise {
+    protected override beginDestruction() {
         this.#quietObservers?.close();
-        return super.close(agent);
     }
 
     /**

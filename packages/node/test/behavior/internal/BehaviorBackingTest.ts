@@ -4,11 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { Behavior } from "#behavior/Behavior.js";
+import { Behavior } from "#behavior/Behavior.js";
+import { BooleanStateServer } from "#behaviors/boolean-state";
 import { IdentifyServer } from "#behaviors/identify";
 import { OnOffClient, OnOffServer } from "#behaviors/on-off";
+import { PowerSourceBehavior } from "#behaviors/power-source";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { InternalError, Lifecycle, LogLevel, MaybePromise, Observable } from "@matter/general";
+import { Endpoint } from "#endpoint/Endpoint.js";
+import { ProtocolService } from "#node/integration/ProtocolService.js";
+import { createPromise, InternalError, Lifecycle, LogLevel, MaybePromise, Observable } from "@matter/general";
 import { captureLog, MockSite } from "@matter/node/testing";
 
 describe("BehaviorBacking", () => {
@@ -68,22 +72,26 @@ describe("BehaviorBacking", () => {
             expect(backing.maybeDatasource).equals(undefined);
         });
 
-        it("releases the datasource when disposal fails", async () => {
+        it("rolls back the state of a disposal that fails", async () => {
             class FailingServer extends ReactingOnOffServer {
                 override async [Symbol.asyncDispose]() {
+                    this.state.onOff = true;
                     await super[Symbol.asyncDispose]();
                     throw new InternalError("disposal failed");
                 }
             }
 
             await using site = new MockSite();
-            const { light, backing } = await start(site, FailingServer);
+            const { light, backing, stored } = await start(site, FailingServer);
             using warnings = captureLog(LogLevel.WARN);
 
             await MockTime.resolve(light.close(), { macrotasks: true });
 
-            expect(warnings.messages).length(1);
-            expect(warnings.messages[0]).match(/Destroying .*light\.onOff.*disposal failed/);
+            expect(
+                warnings.messages.filter(text => /Error disposing .*light\.onOff.*disposal failed/.test(text)),
+            ).length(1);
+            expect(stored("onOff")?.onOff).not.equals(true);
+            expect(backing.status).equals(Lifecycle.Status.Destroyed);
             expect(backing.maybeDatasource).equals(undefined);
         });
 
@@ -112,11 +120,9 @@ describe("BehaviorBacking", () => {
             await MockTime.resolve(light.close(), { macrotasks: true });
 
             expect(backings.map(({ status }) => status)).deep.equals(backings.map(() => Lifecycle.Status.Destroyed));
-            expect(
-                warnings.messages.filter(text =>
-                    /WARN .*Committing final state of .*light\.onOff.*write refused/.test(text),
-                ),
-            ).length(1);
+            expect(warnings.messages.filter(text => /Error disposing .*light\.onOff.*write refused/.test(text))).length(
+                1,
+            );
             expect(stored("onOff")?.onOff).not.equals(true);
             expect(stored("identify")?.identifyTime).equals(7);
             expect(backing.maybeDatasource).equals(undefined);
@@ -136,25 +142,253 @@ describe("BehaviorBacking", () => {
             const reacted = trigger.emit();
 
             const closed = light.behaviors.close();
-            await MockTime.macrotasks;
+            await MockTime.macrotask;
             finish();
             await MockTime.resolve(Promise.all([reacted, closed]), { macrotasks: true });
 
             expect(seen).equals(false);
         });
 
-        it("makes client state unavailable as soon as the store reclaims the values", async () => {
+        it("keeps state available to a running reaction of a behavior that failed to initialize", async () => {
+            const trigger = Observable<[], MaybePromise>();
+            const { promise: finishing, resolver: finish } = createPromise<void>();
+            let seen: unknown;
+            let disposed = false;
+            class BrokenServer extends Behavior {
+                static override readonly id = "broken";
+                static override readonly early = true;
+
+                override initialize() {
+                    this.reactTo(trigger, this.#react);
+                    throw new InternalError("initialization failed");
+                }
+
+                async #react() {
+                    const { behaviors } = this.endpoint;
+                    await finishing;
+                    seen = behaviors.maybeStateOf("broken");
+                }
+
+                override [Symbol.asyncDispose]() {
+                    disposed = true;
+                }
+            }
+
+            await using site = new MockSite();
+            const { light } = await start(site, ReactingOnOffServer);
+            light.behaviors.inject(BrokenServer);
+            const reacted = trigger.emit();
+
+            const closed = light.behaviors.close();
+            await MockTime.macrotask;
+            finish();
+            await MockTime.resolve(Promise.all([reacted, closed]), { macrotasks: true });
+
+            expect(seen).not.equals(undefined);
+            expect(disposed).equals(false);
+        });
+
+        it("disposes a behavior that finishes initialization during close", async () => {
+            const { promise: initializing, resolver: initialized } = createPromise<void>();
+            const log = new Array<string>();
+            class SlowServer extends Behavior {
+                static override readonly id = "slow";
+                static override readonly early = true;
+
+                override async initialize() {
+                    await initializing;
+                    log.push("initialized");
+                }
+
+                override [Symbol.asyncDispose]() {
+                    log.push("disposed");
+                }
+            }
+
+            await using site = new MockSite();
+            const { light } = await start(site, ReactingOnOffServer);
+            light.behaviors.inject(SlowServer);
+
+            const closed = light.behaviors.close();
+            await MockTime.macrotask;
+            initialized();
+            await MockTime.resolve(closed, { macrotasks: true });
+
+            expect(log).deep.equals(["initialized", "disposed"]);
+        });
+
+        for (const [what, close] of [
+            ["its behaviors close", (light: Endpoint) => light.behaviors.close()],
+            ["the endpoint closes", (light: Endpoint) => light.close()],
+        ] as const) {
+            it(`removes a cluster that finishes initialization while ${what} from the protocol`, async () => {
+                const { promise: initializing, resolver: initialized } = createPromise<void>();
+                class SlowBooleanStateServer extends BooleanStateServer {
+                    static override readonly early = true;
+
+                    override async initialize() {
+                        await initializing;
+                    }
+                }
+
+                await using site = new MockSite();
+                const { light } = await start(site, ReactingOnOffServer);
+                const { protocol } = light.env.get(ProtocolService);
+                const { number } = light;
+                light.behaviors.inject(SlowBooleanStateServer);
+                expect(protocol[number]).not.equals(undefined);
+
+                const closed = close(light);
+                await MockTime.macrotask;
+                initialized();
+                await MockTime.resolve(closed, { macrotasks: true });
+
+                expect(protocol[number]).equals(undefined);
+            });
+        }
+
+        it("keeps a cluster registered when a refused second behavior for it closes", async () => {
+            class DuplicateOnOffServer extends OnOffServer {
+                static override readonly early = true;
+            }
+            // The id type is the literal "onOff", so a second behavior for the cluster needs its id set at runtime
+            Object.defineProperty(DuplicateOnOffServer, "id", { value: "duplicateOnOff" });
+
+            await using site = new MockSite();
+            const { light } = await start(site, ReactingOnOffServer);
+            const { protocol } = light.env.get(ProtocolService);
+            using errors = captureLog(LogLevel.ERROR);
+            light.behaviors.inject(DuplicateOnOffServer);
+            await MockTime.macrotask;
+            expect(errors.messages.filter(text => text.includes("two behaviors for cluster")).length).above(0);
+
+            await MockTime.resolve(Promise.resolve(light.behaviors.drop("duplicateOnOff")), { macrotasks: true });
+
+            expect(protocol[light.number]?.[OnOffServer.cluster.id]).not.equals(undefined);
+        });
+
+        it("disposes a behavior whose state is invalid after initialization", async () => {
+            let disposed = false;
+            // Has no status, order or description, which are mandatory
+            class InvalidPowerSourceServer extends PowerSourceBehavior {
+                static override readonly early = true;
+
+                override async [Symbol.asyncDispose]() {
+                    disposed = true;
+                }
+            }
+
+            await using site = new MockSite();
+            const { light } = await start(site, ReactingOnOffServer);
+            using errors = captureLog(LogLevel.ERROR);
+            light.behaviors.inject(InvalidPowerSourceServer);
+            await MockTime.macrotask;
+            expect(errors.messages.length).above(0);
+
+            await MockTime.resolve(light.behaviors.close(), { macrotasks: true });
+
+            expect(disposed).equals(true);
+        });
+
+        it("does not reactivate a closed behavior that another disposal accesses", async () => {
+            const log = new Array<string>();
+            class FirstServer extends Behavior {
+                static override readonly id = "first";
+                static override readonly early = true;
+
+                override initialize() {
+                    log.push("initialize first");
+                }
+
+                override [Symbol.asyncDispose]() {
+                    log.push("dispose first");
+                    this.agent.get(SecondServer);
+                }
+            }
+            class SecondServer extends Behavior {
+                static override readonly id = "second";
+                static override readonly early = true;
+
+                override initialize() {
+                    log.push("initialize second");
+                }
+
+                override [Symbol.asyncDispose]() {
+                    log.push("dispose second");
+                    this.agent.get(FirstServer);
+                }
+            }
+
+            await using site = new MockSite();
+            const { light } = await start(site, ReactingOnOffServer);
+            light.behaviors.inject(FirstServer);
+            light.behaviors.inject(SecondServer);
+            using warnings = captureLog(LogLevel.WARN);
+
+            await MockTime.resolve(light.behaviors.close(), { macrotasks: true });
+
+            expect(log).deep.equals(["initialize first", "initialize second", "dispose first", "dispose second"]);
+            expect(warnings.messages.filter(text => /Error disposing .*second.*already closed/.test(text))).length(1);
+
+            // The endpoint may use its behaviors again after a reset
+            light.behaviors.backingFor(FirstServer);
+            expect(log.at(-1)).equals("initialize first");
+        });
+
+        it("removes observers of the behavior's events", async () => {
+            await using site = new MockSite();
+            const { light, backing } = await start(site, ReactingOnOffServer);
+            const { onOff$Changing } = light.eventsOf(OnOffServer);
+            await light.act(agent => {
+                agent.get(OnOffServer).events.onOff$Changing.on(() => {});
+            });
+            expect(onOff$Changing.isObserved).equals(true);
+
+            await MockTime.resolve(Promise.resolve(backing.close()), { macrotasks: true });
+
+            expect(onOff$Changing.isObserved).equals(false);
+        });
+
+        it("hands client values to the next backing of the same cluster", async () => {
+            await using site = new MockSite();
+            const { controller } = await site.addCommissionedPair();
+            const endpoint = controller.peers.get("peer1")!.parts.get("ep1")!;
+            const type = endpoint.behaviors.supported.onOff;
+            const backing = endpoint.behaviors.backingFor(type);
+            const trigger = Observable<[], MaybePromise>();
+            backing.reactTo(trigger, () => {});
+            const attributesOf = () => [...endpoint.globalsOf(OnOffClient).attributeList];
+            const reported = attributesOf();
+            expect(reported).not.deep.equals([]);
+
+            const dropped = endpoint.behaviors.drop(type.id);
+            endpoint.behaviors.inject(type);
+
+            expect(endpoint.behaviors.backingFor(type)).not.equals(backing);
+            expect(attributesOf()).deep.equals(reported);
+            await MockTime.resolve(Promise.resolve(dropped));
+            expect(attributesOf()).deep.equals(reported);
+        });
+
+        it("does not present released client state as empty to a running reaction", async () => {
             await using site = new MockSite();
             const { controller } = await site.addCommissionedPair();
             const endpoint = controller.peers.get("peer1")!.parts.get("ep1")!;
             const backing = endpoint.behaviors.backingFor(OnOffClient);
-            backing.reactTo(endpoint.eventsOf(OnOffClient).onOff$Changed, () => {});
-            expect(backing.maybeDatasource).not.equals(undefined);
+            const { promise: finishing, resolver: finish } = createPromise<void>();
+            const trigger = Observable<[], MaybePromise>();
+            let available: boolean | undefined;
+            backing.reactTo(trigger, async () => {
+                await finishing;
+                available = backing.maybeDatasource !== undefined;
+            });
+            const reacted = trigger.emit();
 
             const dropped = endpoint.behaviors.drop(OnOffClient.id);
+            finish();
+            await MockTime.resolve(Promise.all([reacted, dropped]), { macrotasks: true });
 
-            expect(backing.maybeDatasource).equals(undefined);
-            await MockTime.resolve(Promise.resolve(dropped));
+            expect(available).equals(false);
         });
     });
 });

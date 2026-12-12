@@ -69,7 +69,7 @@ export class WebRtcTransportRequestorServer extends WebRtcTransportRequestorBeha
      * 5 seconds cover only this wait; the signal then still waits for this behavior's lock, without a time limit.
      *
      * The holds that exist when the node goes offline end then. A hold you take while the node is offline stays until you
-     * dispose it. When the behavior closes, a waiting signal is refused with NotFound.
+     * dispose it. When the behavior closes, a signal that waits for a hold is refused with NotFound.
      *
      * Take the hold before you send the request. Dispose it after you tried to register the session and before any
      * cleanup that ends the session at the provider, so a held signal for a failed session is refused at once. Here

@@ -8,7 +8,7 @@ import { IdentifyServer } from "#behaviors/identify";
 import { ContactSensorDevice } from "#devices/contact-sensor";
 import { OnOffLightDevice } from "#devices/on-off-light";
 import { Endpoint } from "#endpoint/Endpoint.js";
-import { LogLevel } from "@matter/general";
+import { createPromise, LogLevel } from "@matter/general";
 import { captureLog, interaction, MockServerNode, MockSite } from "@matter/node/testing";
 import {
     ClusterId,
@@ -308,6 +308,46 @@ describe("IdentifyServer countdown", () => {
 
         expect(log).deep.equals(["report 10", "start", "stop"]);
         expect(warnings.messages).deep.equals([]);
+    });
+
+    it("stops identifying at close without waiting for a transaction that holds the lock", async () => {
+        await identify(10);
+        const { promise: finishing, resolver: finish } = createPromise<void>();
+        const holding = endpoint.act(async agent => {
+            await agent.context.transaction.lock(agent.get(IdentifyServer));
+            await finishing;
+        });
+        using warnings = captureLog(LogLevel.WARN);
+
+        await MockTime.resolve(endpoint.behaviors.close());
+        expect(log).deep.equals(["report 10", "start", "stop"]);
+        expect(warnings.messages).deep.equals([]);
+
+        finish();
+        await expect(MockTime.resolve(holding)).rejectedWith("Datasource not yet initialized");
+    });
+
+    it("stops identifying at close when the start has not finished its commit", async () => {
+        const { promise: finishing, resolver: finish } = createPromise<void>();
+        endpoint.eventsOf(IdentifyServer).identifyTime$Changed.on(() => finishing);
+        const identified = identify(10);
+        await MockTime.macrotask;
+        expect(log).deep.equals(["report 10", "start"]);
+
+        const closed = endpoint.behaviors.close();
+        await MockTime.macrotask;
+        finish();
+        await MockTime.resolve(Promise.all([identified, closed]));
+
+        expect(log).deep.equals(["report 10", "start", "stop"]);
+    });
+
+    it("stops identifying when the endpoint resets", async () => {
+        await identify(10);
+
+        await MockTime.resolve(endpoint.reset());
+
+        expect(log).deep.equals(["report 10", "start", "stop"]);
     });
 
     it("closes without a stop event when not identifying", async () => {
