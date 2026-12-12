@@ -97,6 +97,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A command invoked through `Endpoint.commands` returns a rejected promise where it throws, instead of throwing at the call, and a failing commit closes the transaction once
     - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
     - Fix: Managed transitions keep stepping while commands for the same property arrive faster than the step interval, instead of holding the value until the commands stop
+    - Fix: The `Transitions` step timer steps only transitions that the default `transitionGradually()` started, so it no longer writes simulated values for a transition that an override runs natively
     - Fix: `Transitions.remainingTime` counts from the last step, so it also decreases between steps and for a transition that the device runs natively
     - Fix: `Transitions.start()` continues a replaced transition from the position and time of its last step where the state still shows that position, so `LevelControlServer` and `ColorControlServer` commands that repeat faster than one step of the value still move it
     - Fix: `Transitions.Transition.onStep` also runs before the commit of a write from outside the transition timer, such as hardware feedback, so a "with On/Off" level command to the minimum turns OnOff off when the feedback reaches it

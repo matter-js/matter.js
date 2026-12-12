@@ -111,6 +111,10 @@ export class Transitions<B extends Behavior> {
      */
     #endingOnWrite = new WeakSet<Transitions.PropertyState<B>>();
     /**
+     * Transitions that the default {@link transitionGradually} started.  The timer steps only these.
+     */
+    #timerDriven = new WeakSet<Transitions.PropertyState<B>>();
+    /**
      * Transitions whose latest tick ran the default {@link step}, or that the default {@link transitionGradually}
      * started with no tick since, so their {@link Transitions.PropertyState.currentValue} and time are where the timer
      * put them.
@@ -209,7 +213,7 @@ export class Transitions<B extends Behavior> {
             result = stateValue === transition.targetValue ? undefined : this.#begin(transition, start);
         } catch (error) {
             delete this.#propertyStates[name];
-            if (!this.#hasStepsLeft()) {
+            if (!this.#timerHasSteps()) {
                 this.#stopTimer();
             }
             this.#endReplaced(request, replaced);
@@ -317,11 +321,10 @@ export class Transitions<B extends Behavior> {
      * transition.
      */
     #reportCommandEnd() {
-        if (this.#hasStepsLeft()) {
+        if (this.#anyTimeRuns()) {
             this.#updateRemainingTime(undefined, true);
-        } else {
-            this.#reportEndIfNoStepsLeft();
         }
+        this.#reportEndIfNoStepsLeft();
     }
 
     /**
@@ -494,9 +497,12 @@ export class Transitions<B extends Behavior> {
     /**
      * Initiate gradual transition to a target value.
      *
-     * The default implementation starts a timer to drive transitions over time.
+     * The default implementation starts a timer to drive transitions over time.  The timer steps only transitions that
+     * the default implementation started, so an override may run some transitions natively and pass others to the
+     * default.
      */
     protected transitionGradually(attr: Transitions.PropertyState<B>) {
+        this.#timerDriven.add(attr);
         this.#trackedPositions.add(attr);
 
         // Restarting a timer that is due sooner would delay the steps of the transitions already running.  A transition
@@ -578,26 +584,33 @@ export class Transitions<B extends Behavior> {
             delete this.#propertyStates[name];
         }
 
-        if (!this.#hasStepsLeft()) {
+        if (!this.#timerHasSteps()) {
             this.#stopTimer();
         }
     }
 
     /**
-     * Whether a transition still steps.  Transitions that await feedback have no steps left but stay active until the
-     * state reaches their target values.
+     * Whether the transition time of a transition still runs.  A transition that awaits feedback, or that a write from
+     * outside the timer set to the target value, stays active until it ends but its time is over.
      */
-    #stepsDone(state: Transitions.PropertyState<B>) {
-        return state.awaitingFeedback || this.#endingOnWrite.has(state);
+    #timeRuns(state: Transitions.PropertyState<B>) {
+        return !state.awaitingFeedback && !this.#endingOnWrite.has(state);
     }
 
-    #hasStepsLeft() {
-        for (const name in this.#propertyStates) {
-            if (!this.#stepsDone(this.#propertyStates[name])) {
-                return true;
-            }
-        }
-        return false;
+    /**
+     * Whether the timer steps a transition.  An override of {@link transitionGradually} that does not call the default
+     * runs its transitions itself.
+     */
+    #timerSteps(state: Transitions.PropertyState<B>) {
+        return this.#timerDriven.has(state) && this.#timeRuns(state);
+    }
+
+    #anyTimeRuns() {
+        return Object.values(this.#propertyStates).some(state => this.#timeRuns(state));
+    }
+
+    #timerHasSteps() {
+        return Object.values(this.#propertyStates).some(state => this.#timerSteps(state));
     }
 
     #stopTimer() {
@@ -608,12 +621,14 @@ export class Transitions<B extends Behavior> {
     }
 
     /**
-     * Once no transition steps, the transition time is over: stop the timer and report a remaining time of zero, which
-     * {@link #updateRemainingTime} skips when the last reported value is zero.
+     * Stop the timer once it steps no transition, and report a remaining time of zero once no transition time runs,
+     * which {@link #updateRemainingTime} skips when the last reported value is zero.
      */
     #reportEndIfNoStepsLeft() {
-        if (!this.#hasStepsLeft()) {
+        if (!this.#timerHasSteps()) {
             this.#stopTimer();
+        }
+        if (!this.#anyTimeRuns()) {
             this.#updateRemainingTime(0);
         }
     }
@@ -784,7 +799,7 @@ export class Transitions<B extends Behavior> {
 
         // Compute updated values for all transitioning attributes
         for (const prop of this) {
-            if (this.#stepsDone(prop)) {
+            if (!this.#timerSteps(prop)) {
                 continue;
             }
             const { currentValue, name, changePerMs } = prop;
@@ -867,7 +882,9 @@ export class Transitions<B extends Behavior> {
         }
 
         for (const prop of this) {
-            this.#trackedPositions.add(prop);
+            if (this.#timerSteps(prop)) {
+                this.#trackedPositions.add(prop);
+            }
         }
 
         const applyPromise = this.applyUpdates(behavior, this.determineUpdates(behavior));
@@ -878,15 +895,15 @@ export class Transitions<B extends Behavior> {
 
     /**
      * Determine the changes to be applied to the behavior and return as key-value object.  Properties that
-     * {@link Transitions.PropertyState.awaitingFeedback await feedback}, or that a write from outside the timer set to
-     * the target value, are left out.
+     * {@link Transitions.PropertyState.awaitingFeedback await feedback}, that a write from outside the timer set to the
+     * target value, or that an override of {@link transitionGradually} runs itself are left out.
      */
     protected determineUpdates(behavior: B) {
         const state = behavior.state as Record<string, number | null>;
         const changes = {} as Partial<Transitions.StateOf<B>>;
 
         for (const prop of this) {
-            if (this.#stepsDone(prop)) {
+            if (!this.#timerSteps(prop)) {
                 continue;
             }
             const { name, currentValue } = prop;
@@ -938,6 +955,10 @@ export class Transitions<B extends Behavior> {
     }
 
     #step() {
+        if (!this.#timerHasSteps()) {
+            this.#stopTimer();
+            return;
+        }
         this.#scheduleStep();
 
         // Skip steps when callbacks overrun the step interval

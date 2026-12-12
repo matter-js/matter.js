@@ -881,6 +881,15 @@ describe("LevelControl with commands faster than the step interval", () => {
     });
 });
 
+/** Runs a transition to level 200 natively and passes every other one to the default timer. */
+class NativeTo200Transitions<B extends Behavior> extends Transitions<B> {
+    protected override transitionGradually(state: Transitions.PropertyState<B>) {
+        if (state.configuration.targetValue !== 200) {
+            super.transitionGradually(state);
+        }
+    }
+}
+
 /** Steps a device itself instead of with the default step. */
 class SkippingTransitions<B extends Behavior> extends Transitions<B> {
     protected override async step() {}
@@ -1070,6 +1079,23 @@ describe("LevelControl continuing a replaced transition", () => {
         await advance(10);
 
         expect(endpoint.state.levelControl.currentLevel).equals(111);
+
+        await node.close();
+    });
+
+    it("does not step a native transition that replaces one the timer steps", async () => {
+        const { node, endpoint, moveToLevel } = await light(100, NativeTo200Transitions);
+
+        await moveToLevel(150, 20);
+        await advance(150);
+        const level = endpoint.state.levelControl.currentLevel;
+        expect(level).greaterThan(100);
+
+        await moveToLevel(200, 20);
+        await advance(1000);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(level);
+        expect(MockTime.timerCountFor(TRANSITION_TIMER)).equals(0);
 
         await node.close();
     });

@@ -1340,6 +1340,92 @@ describe("ColorControl with a failing command", () => {
     });
 });
 
+describe("ColorControl with a native transition", () => {
+    before(MockTime.enable);
+
+    async function nativeSaturationLight() {
+        class NativeSaturationTransitions<B extends Behavior> extends Transitions<B> {
+            protected override transitionGradually(state: Transitions.PropertyState<B>) {
+                if (state.name !== "currentSaturation") {
+                    super.transitionGradually(state);
+                }
+            }
+        }
+
+        class NativeSaturationColorControlServer extends ColorControlServer.with(
+            "HueSaturation",
+            "EnhancedHue",
+            "ColorLoop",
+            "Xy",
+            "ColorTemperature",
+        ) {
+            override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                return new NativeSaturationTransitions(this.endpoint, config);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(ExtendedColorLightDevice.with(NativeSaturationColorControlServer), {
+            ...colorLightState(true),
+        });
+        const invoke = (actor: (colorControl: NativeSaturationColorControlServer) => MaybePromise) =>
+            node.online({ command: true }, agent => actor(endpoint.agentFor(agent.context).colorControl));
+        const options = { optionsMask: {}, optionsOverride: {} };
+        await endpoint.set({ colorControl: { currentHue: 0, currentSaturation: 0 } });
+        return { node, endpoint, invoke, options };
+    }
+
+    it("does not step a native saturation transition while the timer steps the hue", async () => {
+        const { node, endpoint, invoke, options } = await nativeSaturationLight();
+
+        await invoke(cc => cc.moveToSaturation({ saturation: 200, transitionTime: 20, ...options }));
+        await invoke(cc =>
+            cc.moveToHue({ hue: 200, direction: ColorControl.Direction.Up, transitionTime: 20, ...options }),
+        );
+        for (let i = 0; i < 25; i++) {
+            await MockTime.advance(Millis(100));
+            await MockTime.macrotask;
+        }
+
+        expect(endpoint.state.colorControl.currentHue).equals(200);
+        expect(endpoint.state.colorControl.currentSaturation).equals(0);
+
+        // The native transition passes on no position, so the next one counts its time from the command
+        await invoke(cc => cc.moveToSaturation({ saturation: 100, transitionTime: 20, ...options }));
+        expect(
+            endpoint.behaviors.internalsOf(ColorControlServer).transitions?.stateOf("currentSaturation")?.prevStepAt,
+        ).equals(Time.nowMs);
+
+        await node.close();
+    });
+
+    it("reports the end of the remaining time only once the native transition ends", async () => {
+        const { node, endpoint, invoke, options } = await nativeSaturationLight();
+        const remainingTimeReports = new Array<number>();
+        endpoint.events.colorControl.remainingTime$Changed?.online.on(value => void remainingTimeReports.push(value));
+
+        await invoke(cc => cc.moveToSaturation({ saturation: 200, transitionTime: 40, ...options }));
+        await invoke(cc =>
+            cc.moveToHue({ hue: 200, direction: ColorControl.Direction.Up, transitionTime: 20, ...options }),
+        );
+        for (let i = 0; i < 25; i++) {
+            await MockTime.advance(Millis(100));
+            await MockTime.macrotask;
+        }
+        expect(endpoint.state.colorControl.currentHue).equals(200);
+        expect(remainingTimeReports).not.include(0);
+
+        await endpoint.set({ colorControl: { currentSaturation: 200 } });
+        await MockTime.yield();
+
+        expect(remainingTimeReports.at(-1)).equals(0);
+        expect(remainingTimeReports.filter(value => value === 0).length).equals(1);
+
+        await node.close();
+    });
+});
+
 describe("ColorControl continuing a replaced transition", () => {
     before(MockTime.enable);
 
