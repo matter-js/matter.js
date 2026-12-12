@@ -85,10 +85,9 @@ interface Start {
  *    target value.  Otherwise the transition awaits feedback.  Once no transition steps, the timer stops, and a
  *    remaining time of zero is reported unless zero is the last reported value.  The transition then ends when a
  *    write from outside the timer, such as hardware feedback, sets the state to the exact target value (at the
- *    conclusion of the writing transaction), or when a new
- *    command, {@link stop}, {@link cancel} or {@link finish} ends it.  An override of {@link step} that does not call
- *    the default implementation ends a transition when the state reaches the target value, or when you invoke
- *    {@link finish}.
+ *    conclusion of the writing transaction), or when a new command, {@link stop}, {@link cancel} or {@link finish}
+ *    ends it.  An override of {@link step} that does not call the default implementation ends a transition when the
+ *    state reaches the target value, or when you invoke {@link finish}.
  *
  * With approaches 2 to 4, {@link Transitions.Transition.onStep} also runs in the transaction of each write of the
  * property from outside the timer while the transition runs, so state coupled to the property follows the hardware.
@@ -107,8 +106,14 @@ export class Transitions<B extends Behavior> {
     #propertyStates = {} as Record<string, Transitions.PropertyState<B>>;
     #stepContexts = new WeakSet<ActionContext>();
     /**
-     * Transitions whose latest tick ran the default {@link step}, or that the default {@link transitionGradually} started
-     * with no tick since, so their {@link Transitions.PropertyState.currentValue} and time are where the timer put them.
+     * Transitions that a write from outside the timer set to the target value.  They step no more and end at the
+     * conclusion of the writing transaction.
+     */
+    #endingOnWrite = new WeakSet<Transitions.PropertyState<B>>();
+    /**
+     * Transitions whose latest tick ran the default {@link step}, or that the default {@link transitionGradually}
+     * started with no tick since, so their {@link Transitions.PropertyState.currentValue} and time are where the timer
+     * put them.
      */
     #trackedPositions = new WeakSet<Transitions.PropertyState<B>>();
     #reachedTargets = new Array<Transitions.PropertyState<B>>();
@@ -182,6 +187,9 @@ export class Transitions<B extends Behavior> {
      * | The start value rounds to the state a client sees              |                                             |
      * | A write that changes the state makes the transition start from | Telling apart a write of the same value     |
      * | the state                                                      |                                             |
+     *
+     * Where the new transition fails to start, the replaced transition ends as on a replacement without a gradual
+     * transition, and `start()` rethrows the error.
      *
      * @throws ImplementationError where the rate is a function and the state is not numeric
      */
@@ -579,9 +587,13 @@ export class Transitions<B extends Behavior> {
      * Whether a transition still steps.  Transitions that await feedback have no steps left but stay active until the
      * state reaches their target values.
      */
+    #stepsDone(state: Transitions.PropertyState<B>) {
+        return state.awaitingFeedback || this.#endingOnWrite.has(state);
+    }
+
     #hasStepsLeft() {
         for (const name in this.#propertyStates) {
-            if (!this.#propertyStates[name].awaitingFeedback) {
+            if (!this.#stepsDone(this.#propertyStates[name])) {
                 return true;
             }
         }
@@ -714,7 +726,8 @@ export class Transitions<B extends Behavior> {
     }
 
     /**
-     * Determine time remaining in transition in (possibly fractional) seconds.
+     * Determine time remaining in transition in the external time unit, tenths of a second by default, counted from the
+     * last step.
      *
      * This is computed dynamically based on the longest running individual attribute transition.
      */
@@ -736,13 +749,9 @@ export class Transitions<B extends Behavior> {
         for (const name in this.#propertyStates) {
             const attrState = this.#propertyStates[name];
 
-            const distanceLeft = this.#determineDistanceLeft(attrState);
-            if (distanceLeft === undefined) {
-                continue;
-            }
-            const attrRemainingTime = Math.abs(distanceLeft / attrState.changePerMs);
-            if (attrRemainingTime > remainingTime) {
-                remainingTime = attrRemainingTime;
+            const untilTarget = this.#untilTarget(attrState);
+            if (untilTarget !== undefined && untilTarget > remainingTime) {
+                remainingTime = untilTarget;
             }
         }
 
@@ -775,7 +784,7 @@ export class Transitions<B extends Behavior> {
 
         // Compute updated values for all transitioning attributes
         for (const prop of this) {
-            if (prop.awaitingFeedback) {
+            if (this.#stepsDone(prop)) {
                 continue;
             }
             const { currentValue, name, changePerMs } = prop;
@@ -869,14 +878,15 @@ export class Transitions<B extends Behavior> {
 
     /**
      * Determine the changes to be applied to the behavior and return as key-value object.  Properties that
-     * {@link Transitions.PropertyState.awaitingFeedback await feedback} are left out.
+     * {@link Transitions.PropertyState.awaitingFeedback await feedback}, or that a write from outside the timer set to
+     * the target value, are left out.
      */
     protected determineUpdates(behavior: B) {
         const state = behavior.state as Record<string, number | null>;
         const changes = {} as Partial<Transitions.StateOf<B>>;
 
         for (const prop of this) {
-            if (prop.awaitingFeedback) {
+            if (this.#stepsDone(prop)) {
                 continue;
             }
             const { name, currentValue } = prop;
@@ -1113,6 +1123,7 @@ export class Transitions<B extends Behavior> {
                     }
                 },
             });
+            this.#endingOnWrite.add(state);
         });
     }
 }
@@ -1257,7 +1268,8 @@ export namespace Transitions {
         /**
          * Invoked every time the transitioning value changes before committing the mutating transaction: in the
          * transaction of each timer step, and in the transaction of a numeric write from outside the timer, such as
-         * hardware feedback.  Changes made here commit with the change of the value.  An error fails the transaction
+         * hardware feedback.  A write by an override of `step()` that does not call the default counts as a write from
+         * outside the timer.  Changes made here commit with the change of the value.  An error fails the transaction
          * that changes the value.
          *
          * The value of a timer step may be fractional.  For a cyclic property it lies in the range `min` up to, but
@@ -1277,7 +1289,8 @@ export namespace Transitions {
          * | {@link Transitions.start} replaces it | at the conclusion of the replacing transaction  |
          * | {@link Transitions.stop}              | before `stop` returns                           |
          *
-         * A replacement that is gradual and has its own hook continues the movement, so only the replacement's hook runs.
+         * A replacement that is gradual and has its own hook continues the movement, so only the replacement's hook
+         * runs.
          *
          * {@link Transitions.close} and a failing step end a transition without invoking it.
          *
@@ -1295,8 +1308,8 @@ export namespace Transitions {
         /**
          * The amount to change the attribute per second.
          *
-         * A function computes the rate from the value the transition starts at.  {@link Transitions.start} calls it
-         * at most once, before it returns.  The value is fractional where the transition starts from the position of the
+         * A function computes the rate from the value the transition starts at.  {@link Transitions.start} calls it at
+         * most once, before it returns.  The value is fractional where the transition starts from the position of the
          * one it replaces.  An error thrown by the function fails {@link Transitions.start}, which then ends the
          * transition it replaces.
          */
@@ -1318,7 +1331,8 @@ export namespace Transitions {
         configuration: Transition<B>;
 
         /**
-         * The current value for the transition.
+         * The current value for the transition.  It starts at the position of a replaced transition where
+         * {@link Transitions.start} continues that one.
          *
          * We track separately from canonical value because we transition using floats but values are typically
          * integers.  This allows us to avoid rounding errors.

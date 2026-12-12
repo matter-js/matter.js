@@ -33,6 +33,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: MoveColor with both rates 0 uses `ColorControlServer.stopMoveStepLogic()` instead of `stopAllColorMovement()`
     - Adjustment: `ColorControlServer` calls `stopColorLoopLogic()` when a hue command or a color mode switch ends the movement of a color loop
     - Adjustment: The rate function passed to the protected `LevelControlServer.transition()` receives the start value, which may be fractional, instead of CurrentLevel
+    - Adjustment: An error in `Transitions.Transition.onStep` fails a write of the property from outside the transition timer
     - Adjustment: `LevelControlServer` and `ColorControlServer` pass a rate function to `Transitions.start()` for MoveTo and Step commands, so an override of `start()` receives a function as `changePerS`
     - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
     - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
@@ -95,7 +96,8 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A command invoked through `Endpoint.commands` returns a rejected promise where it throws, instead of throwing at the call, and a failing commit closes the transaction once
     - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
     - Fix: Managed transitions keep stepping while commands for the same property arrive faster than the step interval, instead of holding the value until the commands stop
-    - Fix: A transition that `Transitions.start()` starts in place of a running one continues from that one's position at its last step, so `LevelControlServer` and `ColorControlServer` commands that repeat faster than one step of the value still move it
+    - Fix: `Transitions.remainingTime` counts from the last step, so it also decreases between steps and for a transition that the device runs natively
+    - Fix: `Transitions.start()` continues a replaced transition from the position and time of its last step where the state still shows that position, so `LevelControlServer` and `ColorControlServer` commands that repeat faster than one step of the value still move it
     - Fix: `Transitions.Transition.onStep` also runs before the commit of a write from outside the transition timer, such as hardware feedback, so a "with On/Off" level command to the minimum turns OnOff off when the feedback reaches it
     - Fix: `ColorControlServer` sets ColorMode and EnhancedColorMode to color temperature at startup whenever StartUpColorTemperatureMireds applies, also where the color temperature already has that value
     - Fix: `ColorControlServer` ignores a StartUpColorTemperatureMireds outside the physical range at startup, as the CHIP SDK does, instead of limiting it to that range

@@ -1548,6 +1548,38 @@ describe("ColorControl continuing a replaced transition", () => {
         await node.close();
     });
 
+    it("computes the rate of MoveToHue from a fractional position", async () => {
+        const { node, endpoint, invoke, transitionOf } = await light();
+        await endpoint.set({ colorControl: { currentHue: 0 } });
+
+        await invoke(cc => cc.moveHue({ moveMode: up, rate: 4, ...options }));
+        await advance(150);
+        expect(transitionOf("currentHue")?.currentValue).closeTo(0.4, 1e-9);
+
+        await invoke(cc =>
+            cc.moveToHue({ hue: 10, direction: ColorControl.Direction.Up, transitionTime: 10, ...options }),
+        );
+
+        expect(transitionOf("currentHue")?.changePerMs).closeTo((10 - 0.4) / 1000, 1e-9);
+
+        await node.close();
+    });
+
+    it("computes the rate of MoveToSaturation from a fractional position", async () => {
+        const { node, endpoint, invoke, transitionOf } = await light();
+        await endpoint.set({ colorControl: { currentSaturation: 0 } });
+
+        await invoke(cc => cc.moveSaturation({ moveMode: up, rate: 4, ...options }));
+        await advance(150);
+        expect(transitionOf("currentSaturation")?.currentValue).closeTo(0.4, 1e-9);
+
+        await invoke(cc => cc.moveToSaturation({ saturation: 10, transitionTime: 10, ...options }));
+
+        expect(transitionOf("currentSaturation")?.changePerMs).closeTo((10 - 0.4) / 1000, 1e-9);
+
+        await node.close();
+    });
+
     it("continues a downward hue move from a position across the start of the hue range", async () => {
         const { node, endpoint, invoke, transitionOf } = await light();
         await endpoint.set({ colorControl: { currentHue: 0 } });
