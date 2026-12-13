@@ -237,27 +237,19 @@ export interface BdxMessageRecord {
 /**
  * How each flavor's TH states one kind of BDX message in its own log.
  *
- * matter.js names the message and its fields on one line; chip prints the message name on a line of
- * its own and then one indented line per field (`BdxMessages.cpp`'s `LogMessage`), so the two need
- * different readers rather than two spellings of one pattern.
- *
- * A flavor with no entry cannot state the claim at all. That is the case for every `Block` a chip
- * receiver takes in: `TransferSession::HandleBlock` records the block and returns, where
- * `HandleBlockEOF` beside it calls `LogMessage`. It is an absence in chip's own source, not a pattern
- * nobody has written.
+ * matter.js names the message and its fields on one line; chip's message dump spreads them over a
+ * header line and one indented line per field, so the two need different readers rather than two
+ * spellings of one pattern.
  */
 interface BdxMessageKind {
     /** One line carrying the counter as group 1 and, where the message has one, the length as group 2. */
-    matterjs?: RegExp;
-
-    /** The name chip's `LogMessage` prints, and whether the fields under it include a data length. */
-    chip?: { name: string; hasLength: boolean };
+    matterjs: RegExp;
 
     /**
-     * How the message appears in chip's own message dump, which carries every BDX message rather than
-     * only those `LogMessage` names.
+     * How the message appears in chip's own message dump, which carries every BDX message, where
+     * `BdxMessages.cpp`'s `LogMessage` names only some.
      */
-    chipDmg?: {
+    chipDmg: {
         /** BDX protocol opcode, which the dump's header line names (§ 11.22.5). */
         opcode: number;
 
@@ -279,7 +271,6 @@ const BLOCK_RECEIVED: BdxMessageKind = {
 
 const BLOCK_EOF_RECEIVED: BdxMessageKind = {
     matterjs: /for: BDX\/BlockAckEof cnt: (\d+) ackLen: (\d+)/,
-    chip: { name: "BlockEOF", hasLength: true },
     chipDmg: { opcode: 0x12, inbound: true, carriesData: true },
 };
 
@@ -290,12 +281,8 @@ const BLOCK_QUERY_SENT: BdxMessageKind = {
 
 const BLOCK_ACK_EOF_SENT: BdxMessageKind = {
     matterjs: /for: BDX\/BlockAckEof cnt: (\d+)/,
-    chip: { name: "BlockAckEOF", hasLength: false },
     chipDmg: { opcode: 0x14, inbound: false, carriesData: false },
 };
-
-const CHIP_BLOCK_COUNTER = /\[ATM\]\s+Block Counter: (\d+)\s*$/;
-const CHIP_DATA_LENGTH = /\[ATM\]\s+Data Length: (\d+)\s*$/;
 
 /** Fields of one message in chip's own dump: the counter it carries, and the payload it arrived in. */
 const CHIP_DMG_BLOCK_COUNTER = /\[DMG\]\s+BlockCounter = (\d+)\s*$/;
@@ -310,44 +297,21 @@ const CHIP_BDX_COUNTER_BYTES = 4;
 /** Lines the dump writes between a message's header and its fields, before the next message begins. */
 const CHIP_DMG_FIELD_WINDOW = 32;
 
-/** The lines chip's `LogMessage` writes for one message kind, in the order it writes them. */
-interface ChipMessageLines {
-    name: RegExp;
-    counter: RegExp;
-    length?: RegExp;
-}
-
-/**
- * A wait for one chip message and a later read of it both come from here, because a wait that
- * settles on the name alone can return before the fields behind it have reached the follower, and
- * the read would then find no message at all.
- */
-function chipLines(kind: BdxMessageKind): ChipMessageLines | undefined {
-    if (kind.chip === undefined) {
-        return undefined;
-    }
-    return {
-        name: new RegExp(`\\[ATM\\] ${kind.chip.name}\\s*$`),
-        counter: CHIP_BLOCK_COUNTER,
-        length: kind.chip.hasLength ? CHIP_DATA_LENGTH : undefined,
-    };
-}
-
-/** {@link chipLines} as the adjacent run {@link expectSequence} waits for. */
-function chipSequence(lines: ChipMessageLines | undefined) {
-    if (lines === undefined) {
-        return undefined;
-    }
-    const { name, counter, length } = lines;
-    return length === undefined ? [name, counter] : [name, counter, length];
+/** The line chip's dump opens one message of this kind with. */
+function chipDumpHeader({ opcode, inbound }: BdxMessageKind["chipDmg"]) {
+    return new RegExp(
+        `\\[DMG\\] ${inbound ? "<< from" : ">> to"} (?:UDP|TCP):.*\\[Bulk Data Exchange[^\\]]*\\(0x${opcode
+            .toString(16)
+            .padStart(2, "0")}\\)`,
+    );
 }
 
 /**
  * Every message of one kind the TH's log carries at or after `from`, in the order it logged them.
  *
  * This reads the buffer rather than waiting on it, which is only sound because the transfer is over:
- * {@link serveOtaTransfer} has already waited for the TH's own last line of it. Answers `undefined`
- * where the running flavor prints no such line at all.
+ * {@link serveOtaTransfer} has already waited for the lines the transfer's last message is read from.
+ * Answers `undefined` where the running flavor prints no such line at all.
  */
 function messagesIn(
     log: LogFollower,
@@ -359,9 +323,6 @@ function messagesIn(
 
     const family = flavorFamily(flavor);
     if (family === "matterjs") {
-        if (kind.matterjs === undefined) {
-            return undefined;
-        }
         const records = new Array<BdxMessageRecord>();
         for (const line of lines) {
             const match = kind.matterjs.exec(line.text);
@@ -381,15 +342,11 @@ function messagesIn(
     // LogMessage names only some of them — `TransferSession::HandleBlock` records a received Block and
     // returns, and `PrepareBlockQuery` likewise, so a receiver's whole account lives here.
     const dmg = kind.chipDmg;
-    if (family !== "chip" || dmg === undefined) {
+    if (family !== "chip") {
         return undefined;
     }
 
-    const header = new RegExp(
-        `\\[DMG\\] ${dmg.inbound ? "<< from" : ">> to"} (?:UDP|TCP):.*\\[Bulk Data Exchange[^\\]]*\\(0x${dmg.opcode
-            .toString(16)
-            .padStart(2, "0")}\\)`,
-    );
+    const header = chipDumpHeader(dmg);
 
     // chip dumps every datagram it receives, an MRP retransmission of a message it already has included, and
     // then drops the copy as a duplicate; counting the dump would count the message twice
@@ -485,17 +442,18 @@ export function blockQueriesSent(log: LogFollower, flavor: LogFlavor, from: numb
 const IMAGE_DOWNLOADED = /\[SWU\] OTA image downloaded to /;
 
 /**
- * What each flavor's TH writes for the last message of a transfer, derived from the same declaration
- * {@link blockAckEofSent} reads so the two cannot drift.
+ * The lines {@link blockAckEofSent} reads the last message of a transfer from, up to the last one it needs.
  *
- * Ordered, not adjacent: a line another module writes between these must not fail the precondition
- * every step of both cases rests on.
+ * chip also names the message in `[ATM]` lines, which it writes before the dump: a wait for those returns
+ * while the dump is still arriving.
+ *
+ * Ordered, not adjacent: the dump writes other lines between these two.
  */
 function endOfTransferLines() {
-    const chip = chipSequence(chipLines(BLOCK_ACK_EOF_SENT));
+    const { matterjs, chipDmg } = BLOCK_ACK_EOF_SENT;
     return {
-        matterjs: BLOCK_ACK_EOF_SENT.matterjs && [BLOCK_ACK_EOF_SENT.matterjs],
-        chip: chip && { ordered: chip },
+        matterjs: [matterjs],
+        chip: { ordered: [chipDumpHeader(chipDmg), CHIP_DMG_BLOCK_COUNTER] },
     };
 }
 
