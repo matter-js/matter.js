@@ -58,6 +58,7 @@ import {
     Time,
     Timer,
 } from "@matter/general";
+import { Matter, type MatterModel } from "@matter/model";
 import {
     GroupId,
     ReceivedStatusResponseError,
@@ -179,6 +180,12 @@ export interface ClientInteractionContext {
     exchangeProvider?: ExchangeProvider;
     address?: PeerAddress;
     network?: string;
+
+    /**
+     * The model that decodes the attributes and events the peer reports.  Defaults to the standard model; a
+     * {@link MatterModel} in {@link environment} is not used.
+     */
+    matter?: MatterModel;
 }
 
 export const DEFAULT_MIN_INTERVAL_FLOOR = Seconds(1);
@@ -251,13 +258,22 @@ export class ClientInteraction<
     readonly #sustainRetries: RetrySchedule;
     readonly #address?: PeerAddress;
     readonly #network?: string;
+    readonly #matter: MatterModel;
 
     // Command batching state
     readonly #batchLanes = new Map<string | undefined, BatchLane>();
     #nextCommandRef = 1;
     #closeReason?: Error;
 
-    constructor({ environment, abort, sustainRetries, exchangeProvider, address, network }: ClientInteractionContext) {
+    constructor({
+        environment,
+        abort,
+        sustainRetries,
+        exchangeProvider,
+        address,
+        network,
+        matter = Matter,
+    }: ClientInteractionContext) {
         this.#environment = environment;
         this.#exchangeProvider = exchangeProvider ?? environment.get(ExchangeProvider);
         if (environment.has(ClientSubscriptions)) {
@@ -270,6 +286,7 @@ export class ClientInteraction<
         );
         this.#address = address;
         this.#network = network;
+        this.#matter = matter;
 
         this.#lifetime = environment.join("interactions");
         Object.defineProperties(this.#lifetime.details, {
@@ -350,7 +367,7 @@ export class ClientInteraction<
         for await (const report of messenger.readDataReports({ abort })) {
             attributeReportCount += report.attributeReports?.length ?? 0;
             eventReportCount += report.eventReports?.length ?? 0;
-            yield InputChunk(report, leftOverData);
+            yield InputChunk(report, leftOverData, this.#matter);
             abort.throwIfAborted();
         }
 
@@ -1096,7 +1113,7 @@ export class ClientInteraction<
                     { abort },
                 ));
 
-                await this.#handleSubscriptionResponse(request, readChunks(messenger, abort));
+                await this.#handleSubscriptionResponse(request, readChunks(messenger, abort, this.#matter));
                 abort.throwIfAborted();
 
                 responseMessage = await messenger.nextMessage(MessageType.SubscribeResponse, { abort });
@@ -1126,6 +1143,7 @@ export class ClientInteraction<
                 abort,
                 maxPeerResponseTime: this.maximumPeerResponseTime(SUBSCRIPTION_PROCESSING_TIME),
                 compactPriming: primesCompactly(request, allDataVersionFiltersSent),
+                matter: this.#matter,
             });
             this.subscriptions.addPeer(subscription);
             this.#established.add(subscription);
@@ -1410,10 +1428,10 @@ export interface ClientProbeOptions {
     maxRetransmissions?: number;
 }
 
-async function* readChunks(messenger: InteractionClientMessenger, abort: Abort) {
+async function* readChunks(messenger: InteractionClientMessenger, abort: Abort, matter: MatterModel) {
     const leftOverData = new Array<TypeFromSchema<typeof TlvAttributeReport>>();
     for await (const report of messenger.readDataReports({ abort })) {
-        yield InputChunk(report, leftOverData);
+        yield InputChunk(report, leftOverData, matter);
         abort.throwIfAborted();
     }
 }

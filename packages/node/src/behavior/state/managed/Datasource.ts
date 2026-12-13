@@ -21,7 +21,6 @@ import {
 } from "@matter/general";
 import { AttributeModel, DataModelPath, Metatype, SecretRedaction, ValueModel } from "@matter/model";
 import { AccessControl, ExpiredReferenceError, hasRemoteActor, Val, ValidateError } from "@matter/protocol";
-import { encodedBitmapValue } from "@matter/types";
 import { RootSupervisor } from "../../supervision/RootSupervisor.js";
 import type { Supervision } from "../../supervision/Supervision.js";
 import { GlobalConfig, LocalConfig } from "../../supervision/SupervisionConfig.js";
@@ -457,6 +456,11 @@ export namespace Datasource {
          * The current version of the data.
          */
         version: number;
+
+        /**
+         * The encoded FeatureMap the remote node reported, including bits no model names.  Undefined if none is known.
+         */
+        readonly encodedFeatureMap?: number;
 
         /**
          * Forget the version so the next read requests the full data instead of only changes since that version.
@@ -982,19 +986,13 @@ class DatasourceImpl implements Datasource, Datasource.ExternallyMutableStore.Co
 
         let changes: Map<string, unknown> | undefined;
         let oldValues: Map<string, unknown> | undefined;
-        let updated: Map<string, unknown> | undefined;
 
         for (const [key, newValue] of potentialChanges) {
             const name = String(key);
             if (isMetadataKey(name)) {
                 continue;
             }
-            const difference = externalDifference(values[name], newValue);
-            if (difference === "none") {
-                continue;
-            }
-            (updated ??= new Map()).set(name, newValue);
-            if (difference === "encodedValueAdded") {
+            if (isDeepEqual(values[name], newValue)) {
                 continue;
             }
 
@@ -1009,16 +1007,14 @@ class DatasourceImpl implements Datasource, Datasource.ExternallyMutableStore.Co
 
         this.version = store.version;
 
-        if (updated) {
-            this.values = {
-                ...this.values,
-                ...Object.fromEntries(updated),
-            };
-        }
-
         if (!changes) {
             return;
         }
+
+        this.values = {
+            ...this.values,
+            ...Object.fromEntries(changes),
+        };
 
         const changedProps = Array.from(changes.keys());
 
@@ -1723,27 +1719,4 @@ class RootReference implements ValReference<Val.Struct>, Transaction.Participant
 function createReference(resource: Transaction.Resource, internals: DatasourceImpl, session: ValueSupervisor.Session) {
     const ref = new RootReference(resource, internals, session);
     return ref.initialize();
-}
-
-/**
- * How a reported value differs from the held one.  A bitmap with equal named fields differs only if both carry a
- * `BitmapEncodedValue` and the encoded values differ.  If only the reported one carries it, the report adds the encoded
- * value without changing what the bitmap says, so the held value stores it without an announcement.
- *
- * Only the value of the attribute itself is compared.  Managed state returns no encoded value for a bitmap inside a
- * struct or list, so no stale one can be read there.
- */
-function externalDifference(oldValue: unknown, newValue: unknown): "none" | "encodedValueAdded" | "changed" {
-    if (!isDeepEqual(oldValue, newValue)) {
-        return "changed";
-    }
-    const newEncoded = encodedBitmapValue(newValue);
-    if (newEncoded === undefined) {
-        return "none";
-    }
-    const oldEncoded = encodedBitmapValue(oldValue);
-    if (oldEncoded === undefined) {
-        return "encodedValueAdded";
-    }
-    return oldEncoded === newEncoded ? "none" : "changed";
 }

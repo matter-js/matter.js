@@ -26,10 +26,11 @@ The main work (all changes without a GitHub username in brackets in the below li
 - @matter/node
     - Breaking: `Transitions.cancel()` takes the owner behavior and optionally the properties whose transitions end, instead of one property name, and reports at the conclusion of the owner's transaction
     - Feature: `Transitions.Transition.onEnd` is called when a transition ends, and `Transitions.reportNow()` reports the held value of a property at once
-    - Feature: Managed state returns the encoded value of a decoded bitmap attribute, including bits the model does not name
-    - Feature: A client node stores the encoded FeatureMap of a peer cluster, so it is kept across a restart; a cluster stored without it is read again on the next subscription
-    - Fix: A client node with its own model enables a peer feature that model names but the standard model does not
-    - Adjustment: Reserved bitmap bits are refused only in a value a peer writes to the node, no longer in local values, initial state or a client write to a peer
+    - Feature: `endpoint.behaviors.encodedFeatureMapOf()` returns the encoded FeatureMap a peer reported for a cluster, including bits the model does not name
+    - Feature: A client node reads a stored peer cluster again on the next subscription when its definition in the model changed; this happens once for all clusters after the update
+    - Fix: A client node with its own model decodes the attributes and events a peer reports with that model instead of the standard model
+    - Fix: A restarted controller uses its `matter` model for stored peers from the start, not only after its first discovery or commissioning
+    - Adjustment: Reserved bitmap bits are refused only in a value a peer writes to the node, no longer in local values or initial state
     - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
     - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
     - Adjustment: The OTA requestor state `maxDownloadSize` (default 102,400,000 bytes) limits BDX and HTTPS downloads; a BDX download over it ends without a retry; vendors set it to what the device can store
@@ -96,6 +97,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
 
 - @matter/protocol
+    - Feature: `ClientInteraction`, `PeerSubscription` and `InputChunk()` accept a `matter` model that decodes the attributes and events a peer reports
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
     - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to transfer directions and files
     - Feature: `BdxSession.cancel()` ends a transfer and tells the peer with a StatusReport; a transfer whose last block is sent finishes

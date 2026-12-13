@@ -7,8 +7,7 @@
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import type { ClusterBehaviorType } from "#behavior/cluster/ClusterBehaviorType.js";
 import { Datasource } from "#behavior/state/managed/Datasource.js";
-import { memberValueOf } from "#behavior/state/managed/MemberKeys.js";
-import { memberKeyFor } from "#behavior/state/managed/MemberKeys.js";
+import { memberKeyFor, memberSlotOf, memberValueOf } from "#behavior/state/managed/MemberKeys.js";
 import type { ValReference } from "#behavior/state/managed/ValReference.js";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointType } from "#endpoint/type/EndpointType.js";
@@ -33,6 +32,7 @@ import {
     AttributeList,
     ClusterModel,
     ClusterRevision,
+    DecodedBitmap,
     DeviceClassification,
     EndpointComposition,
     FeatureMap,
@@ -46,6 +46,7 @@ import { Status } from "@matter/types";
 import { Descriptor } from "@matter/types/clusters/descriptor";
 import type { ClientEventEmitter } from "./ClientEventEmitter.js";
 import { ClientStructureEvents } from "./ClientStructureEvents.js";
+import { clusterDefinitionFingerprint } from "./clusterDefinitionFingerprint.js";
 import { PeerBehavior } from "./PeerBehavior.js";
 
 /** The endpoint the peer's root `PartsList` is read from (Matter Core § 9.2). */
@@ -91,20 +92,6 @@ function getStoreValue(values: Record<string | number, unknown> | undefined, id:
         return undefined;
     }
     return memberValueOf(values, id, name);
-}
-
-/**
- * The features of a cluster shape for a FeatureMap value.  The encoded value comes first because the FeatureMap was
- * decoded with the standard model, and the node's own model may name bits the standard model does not.
- */
-function shapeFeaturesOf(featureMap: unknown): FeatureBitmap | number | undefined {
-    const encoded = encodedBitmapValue(featureMap);
-    if (encoded !== undefined) {
-        return encoded;
-    }
-    if (typeof featureMap === "object" && featureMap !== null && !Array.isArray(featureMap)) {
-        return featureMap as FeatureBitmap;
-    }
 }
 
 /**
@@ -261,6 +248,7 @@ export class ClientStructure {
             // Load state for each behavior
             for (const id of knownBehaviors) {
                 const cluster = this.#clusterFor(endpoint, id);
+                this.#adaptCachedValues(cluster);
                 this.#checkUnlistedSeedValues(cluster);
                 this.#noteReportedLists(endpoint, cluster, cluster.store.currentValues ?? {});
                 this.#synchronizeCluster(endpoint, cluster, new Set());
@@ -569,6 +557,7 @@ export class ClientStructure {
 
                     this.#pruneUnlistedAttributes(cluster, values);
                     this.#invalidateOnDefinitionChange(cluster, values);
+                    this.#addCacheMetadata(cluster, values);
 
                     const { persistFailure } = await cluster.store.externalSet(values);
                     this.#noteReportedLists(endpoint, cluster, values);
@@ -727,6 +716,7 @@ export class ClientStructure {
 
         this.#pruneUnlistedAttributes(cluster, attrs.values);
         this.#invalidateOnDefinitionChange(cluster, attrs.values);
+        this.#addCacheMetadata(cluster, attrs.values);
 
         const { persistFailure } = await cluster.store.externalSet(attrs.values);
         this.#noteReportedLists(endpoint, cluster, attrs.values);
@@ -797,7 +787,7 @@ export class ClientStructure {
         if (
             attributeSetChanged ||
             (values.has(ClusterRevision.id) && cluster.revision !== values.get(ClusterRevision.id)) ||
-            (values.has(FeatureMap.id) && this.#featuresChanged(cluster, values.get(FeatureMap.id))) ||
+            (values.has(FeatureMap.id) && !isDeepEqual(cluster.features, values.get(FeatureMap.id))) ||
             (Array.isArray(acceptedCommands) &&
                 !isDeepEqual(
                     cluster.commands,
@@ -806,18 +796,6 @@ export class ClientStructure {
         ) {
             cluster.behavior = undefined;
         }
-    }
-
-    /**
-     * Whether a reported FeatureMap changes the features the node's model names for the cluster.  Bits the model does
-     * not name do not change the type, and the stored and reported FeatureMap may differ in form.
-     */
-    #featuresChanged(cluster: ClusterStructure, featureMap: unknown) {
-        const { matter } = this.#node;
-        return (
-            PeerBehavior.namedFeatureBitmap(cluster.id, cluster.features, matter) !==
-            PeerBehavior.namedFeatureBitmap(cluster.id, shapeFeaturesOf(featureMap), matter)
-        );
     }
 
     /**
@@ -866,6 +844,48 @@ export class ClientStructure {
         }
 
         return unlisted;
+    }
+
+    /**
+     * Add the metadata the cluster's cache stores with reported values.
+     *
+     * A FeatureMap without an encoded value sets undefined, which removes a stored value that no longer matches.  The
+     * definition is stored whenever the version is, because the version is only valid for values of that definition.
+     */
+    #addCacheMetadata(cluster: ClusterStructure, values: Val.StructMap) {
+        if (values.has(FeatureMap.id)) {
+            values.set(DatasourceCache.ENCODED_FEATURE_MAP_KEY, encodedBitmapValue(values.get(FeatureMap.id)));
+        }
+        if (values.has(DatasourceCache.VERSION_KEY)) {
+            values.set(DatasourceCache.DEFINITION_KEY, this.#definitionOf(cluster));
+        }
+    }
+
+    #definitionOf(cluster: ClusterStructure) {
+        return clusterDefinitionFingerprint(this.#node.matter.clusters(cluster.id));
+    }
+
+    /**
+     * Adapt cached values that another definition of the cluster decoded, or that were stored without a definition.
+     *
+     * The FeatureMap is decoded again from its encoded value.  Other values have no encoded form and keep their old one
+     * until the peer reports them.  Forgetting the version makes the next wildcard read fetch the whole cluster, because
+     * a peer whose data version is unchanged would never send it again.
+     */
+    #adaptCachedValues(cluster: ClusterStructure) {
+        const { initialValues: values, encodedFeatureMap } = cluster.store;
+        if (values === undefined || values[DatasourceCache.DEFINITION_KEY] === this.#definitionOf(cluster)) {
+            return;
+        }
+
+        cluster.store.invalidateVersion?.();
+
+        const key = memberSlotOf(values, FeatureMap.id, "featureMap");
+        if (key !== undefined && encodedFeatureMap !== undefined) {
+            const schema = this.#node.matter.clusters(cluster.id)?.featureMap;
+            values[key] =
+                schema === undefined ? {} : DecodedBitmap(schema, encodedFeatureMap, undefined, { complete: true });
+        }
     }
 
     /**
@@ -934,9 +954,8 @@ export class ClientStructure {
                     cluster.revision = clusterRevision;
                 }
 
-                const shapeFeatures = shapeFeaturesOf(features);
-                if (shapeFeatures !== undefined) {
-                    cluster.features = shapeFeatures;
+                if (typeof features === "object" && features !== null && !Array.isArray(features)) {
+                    cluster.features = features as FeatureBitmap;
                 }
 
                 const reportedList = Array.isArray(attributeList) && attributeList.length ? attributeList : undefined;

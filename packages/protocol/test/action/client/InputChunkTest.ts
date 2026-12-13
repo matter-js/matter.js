@@ -7,6 +7,16 @@
 import { InputChunk } from "#action/client/InputChunk.js";
 import { ReadResult } from "#action/response/ReadResult.js";
 import {
+    AttributeElement,
+    ClusterElement,
+    ClusterModel,
+    EventElement,
+    FieldElement,
+    FieldModel,
+    Matter,
+    type MatterModel,
+} from "@matter/model";
+import {
     AttributeId,
     ClusterId,
     DataReport,
@@ -19,9 +29,13 @@ import {
     TlvAttributeReport,
     TlvBoolean,
     TlvEventData,
+    TlvField,
     TlvInt32,
+    TlvObject,
     TlvOfModel,
+    TlvStream,
     TlvUInt32,
+    TlvUInt8,
     TlvVoid,
     TypeFromSchema,
 } from "@matter/types";
@@ -36,9 +50,13 @@ function buildReport(input: Partial<DataReport>): DataReport {
     };
 }
 
-async function collect(report: DataReport, leftover?: TypeFromSchema<typeof TlvAttributeReport>[]) {
+async function collect(
+    report: DataReport,
+    leftover?: TypeFromSchema<typeof TlvAttributeReport>[],
+    matter?: MatterModel,
+) {
     const out = new Array<ReadResult.Report>();
-    for await (const chunk of InputChunk(report, leftover)) out.push(chunk);
+    for await (const chunk of InputChunk(report, leftover, matter)) out.push(chunk);
     return out;
 }
 
@@ -919,6 +937,73 @@ describe("InputChunk", () => {
             const value = await featureMapOf(OnOff.id, 0b1 | (1 << 20));
             expect(value).deep.include({ lighting: true });
             expect(encodedBitmapValue(value)).equal(0b1 | (1 << 20));
+        });
+    });
+
+    describe("with a custom model", () => {
+        const vendorId = 0xfff1fc01;
+        const onOff = Matter.clusters(OnOff.id)!.clone();
+        onOff.featureMap.children.push(new FieldModel({ name: "VF", title: "VendorFeature", constraint: "20" }));
+        const vendorCluster = ClusterElement(
+            { id: vendorId, name: "VendorCluster" },
+            AttributeElement(
+                { id: 0, name: "Flags", type: "map8" },
+                FieldElement({ name: "First", constraint: "0" }),
+                FieldElement({ name: "Second", constraint: "1" }),
+            ),
+            AttributeElement(
+                { id: 1, name: "Info", type: "struct" },
+                FieldElement({ id: 0, name: "Count", type: "uint8" }),
+            ),
+            EventElement(
+                { id: 0, name: "Happened", priority: "info" },
+                FieldElement({ id: 0, name: "Count", type: "uint8" }),
+            ),
+        );
+        const matter = Matter.withClusters(onOff, new ClusterModel(vendorCluster));
+        const TlvCount = TlvObject({ count: TlvField(0, TlvUInt8) });
+
+        async function valueOf(clusterId: number, attributeId: number, data: TlvStream, model?: MatterModel) {
+            const path = {
+                endpointId: EndpointNumber(1),
+                clusterId: ClusterId(clusterId),
+                attributeId: AttributeId(attributeId),
+            };
+            const report = buildReport({ attributeReports: [{ attributeData: { path, dataVersion: 1, data } }] });
+            const [chunk] = await collect(report, undefined, model);
+            if (chunk?.kind !== "attr-value") expect.fail("Expected an attribute value");
+            return chunk.value;
+        }
+
+        it("names a FeatureMap bit only that model defines", async () => {
+            const data = TlvUInt32.encodeTlv(1 | (1 << 20));
+
+            expect(await valueOf(OnOff.id, 0xfffc, data, matter)).deep.include({ lighting: true, vendorFeature: true });
+            expect(await valueOf(OnOff.id, 0xfffc, data)).not.property("vendorFeature");
+        });
+
+        it("decodes a bitmap attribute of a cluster only that model defines", async () => {
+            expect(await valueOf(vendorId, 0, TlvUInt8.encodeTlv(2), matter)).deep.equal({
+                first: false,
+                second: true,
+            });
+        });
+
+        it("names the fields of a struct only that model defines", async () => {
+            expect(await valueOf(vendorId, 1, TlvCount.encodeTlv({ count: 3 }), matter)).deep.equal({ count: 3 });
+        });
+
+        it("names the fields of an event only that model defines", async () => {
+            const eventData = {
+                path: { endpointId: EndpointNumber(1), clusterId: ClusterId(vendorId), eventId: EventId(0) },
+                eventNumber: EventNumber(1),
+                priority: 1,
+                epochTimestamp: 1,
+                data: TlvCount.encodeTlv({ count: 3 }),
+            };
+            const [chunk] = await collect(buildReport({ eventReports: [{ eventData }] }), undefined, matter);
+            if (chunk?.kind !== "event-value") expect.fail("Expected an event value");
+            expect(chunk.value).deep.equal({ count: 3 });
         });
     });
 

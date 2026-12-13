@@ -610,8 +610,8 @@ describe("ValueValidator", () => {
             ).not.throws();
         });
 
-        it("still rejects a structurally invalid bitmap field even alongside reserved bits on a peer write", () => {
-            // multiA spans bits 0-2 (max 7); 99 is out of range.  A forwarded reserved-bit failure must not skip this.
+        it("rejects a bit field out of range alongside reserved bits on a client peer write", () => {
+            // multiA spans bits 0-2 (max 7); 99 is out of range.
             const value: Val.Struct = { multiA: 99, multiB: 0 };
             Object.defineProperty(value, BitmapEncodedValue, { value: 0b1000_0000 });
             expect(() => bitmapValidator(value, LocalActorContext.ReadOnly, toPeer(bitmapPath))).throws(

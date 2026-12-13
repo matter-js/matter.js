@@ -7,6 +7,7 @@
 import type { ReportInterruption } from "#interaction/InteractionMessenger.js";
 import { Subscription } from "#interaction/Subscription.js";
 import { Diagnostic, Duration, Millis, Seconds, Timestamp } from "@matter/general";
+import { Matter, type MatterModel } from "@matter/model";
 import type { SubscribeResponse } from "@matter/types";
 import { ClientSubscription } from "./ClientSubscription.js";
 
@@ -16,6 +17,10 @@ import { ClientSubscription } from "./ClientSubscription.js";
 export class PeerSubscription extends ClientSubscription {
     readonly interactionModelRevision: number | undefined;
     readonly maxInterval: number;
+
+    /** The model that decodes the reports of this subscription. */
+    readonly matter: MatterModel;
+
     readonly #maxPeerResponseTime: Duration;
     readonly #compactPriming: boolean;
     #reportsStarted = 0;
@@ -28,6 +33,7 @@ export class PeerSubscription extends ClientSubscription {
         const {
             maxPeerResponseTime,
             compactPriming = false,
+            matter = Matter,
             response: { subscriptionId, interactionModelRevision, maxInterval },
         } = config;
 
@@ -36,6 +42,7 @@ export class PeerSubscription extends ClientSubscription {
         this.subscriptionId = subscriptionId;
         this.interactionModelRevision = interactionModelRevision;
         this.maxInterval = maxInterval;
+        this.matter = matter;
         this.#maxPeerResponseTime = maxPeerResponseTime;
         this.#compactPriming = compactPriming;
     }
@@ -136,5 +143,10 @@ export namespace PeerSubscription {
          * in for the request that would replace the subscription.  Defaults to false.
          */
         compactPriming?: boolean;
+
+        /**
+         * The model that decodes the reports of this subscription.  Defaults to the standard model.
+         */
+        matter?: MatterModel;
     }
 }

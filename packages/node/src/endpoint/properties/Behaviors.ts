@@ -678,6 +678,27 @@ export class Behaviors {
     }
 
     /**
+     * Obtain the encoded FeatureMap a peer reported for a cluster, including bits the node's model does not name.  The
+     * `featureMap` state property names only the bits the model knows.
+     *
+     * Returns undefined for a local behavior, and for a stored cluster without an encoded FeatureMap until the peer
+     * reports the cluster again.  Throws if the endpoint does not support the behavior.  A change that affects only bits
+     * the model does not name emits no state change event.
+     */
+    encodedFeatureMapOf(type: Behavior.Type): number | undefined;
+
+    /**
+     * Obtain the encoded FeatureMap a peer reported for a cluster by its behavior ID.  Also returns undefined if the
+     * endpoint has no active behavior with that ID.
+     */
+    encodedFeatureMapOf(typeId: string): number | undefined;
+
+    encodedFeatureMapOf(type: Behavior.Type | string) {
+        const backing = typeof type === "string" ? this.#backings[type] : this.#backingFor(type);
+        return backing?.encodedFeatureMap;
+    }
+
+    /**
      * @throws ImplementationError if the behavior is not supported.
      */
     backingFor(type: Behavior.Type): BehaviorBacking {
