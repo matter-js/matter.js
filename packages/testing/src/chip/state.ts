@@ -33,6 +33,7 @@ import {
 } from "./config.js";
 import { ContainerCommandPipe } from "./container-command-pipe.js";
 import { acquireHarnessLock } from "./harness-lock.js";
+import { MdnsWithdrawal } from "./mdns-withdrawal.js";
 import { PicsFile, PicsUnavailableError } from "./pics/file.js";
 import { PicsSource } from "./pics/source.js";
 import { PythonTest } from "./python-test.js";
@@ -63,6 +64,7 @@ const Values = {
     commandPipe: undefined as ContainerCommandPipe | undefined,
     localControllerPort: undefined as number | undefined,
     restartFlagHostDir: undefined as string | undefined,
+    mdnsWithdrawal: new MdnsWithdrawal(),
 };
 
 /**
@@ -102,6 +104,11 @@ export const State = {
 
     subjectForApp(app: string): Subject.Factory | undefined {
         return Values.subjectsByApp.get(app);
+    },
+
+    /** Tells when the DNS-SD records of the subject deactivated last have expired. */
+    get mdnsWithdrawal() {
+        return Values.mdnsWithdrawal;
     },
 
     get pullBeforeTesting() {
@@ -398,6 +405,7 @@ export const State = {
             console.warn("Error deactivating test subject", e);
         } finally {
             Values.activeSubject = undefined;
+            Values.mdnsWithdrawal.deviceClosed();
         }
     },
 

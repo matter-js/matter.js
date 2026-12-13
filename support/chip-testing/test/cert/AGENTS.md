@@ -331,6 +331,13 @@ certTest("TC-XXX-0.0", { plan: "n/a" | "<plan doc id>", pics: [], app: "all-clus
   `devices: { th: options.app }`). Override via `certTest`'s `controllers`/`devices` options for
   multi-controller/multi-device TCs (e.g. `th_cr2`).
 
+## Time between two cases
+
+mDNS caches keep a withdrawn record for one more second (RFC 6762 § 10.1). Every primary TH advertises discriminator
+3840, so a case that starts within that second can find the TH of the case before. The harness therefore waits until
+`WITHDRAWN_RECORD_LIFETIME_MS` after the last TH closed before it starts the next one (`MdnsWithdrawal`). The wait does
+not cover records that were never withdrawn.
+
 ## Commission/decommission lifecycle
 
 Devices in this directory run in-process on the **shared host network** for the whole mocha process
