@@ -11,6 +11,21 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 ## __WORK IN PROGRESS__
 
+- @matter/node
+    - Feature: `endpoint.behaviors.encodedFeatureMapOf()` returns the encoded FeatureMap a peer reported for a cluster, including bits the model does not name
+    - Feature: A client node reads a stored peer cluster again on the next subscription when its definition in the model changed; this happens once for all clusters after the update
+    - Adjustment: Reserved bitmap bits are refused only in a value a peer writes to the node, no longer in local values or initial state
+    - Fix: A client node with its own model decodes the attributes and events a peer reports with that model instead of the standard model
+    - Fix: A restarted controller uses its `matter` model for stored peers from the start, not only after its first discovery or commissioning
+
+- @matter/protocol
+    - Feature: `ClientInteraction`, `PeerSubscription` and `InputChunk()` accept a `matter` model that decodes the attributes and events a peer reports
+
+- @matter/types
+    - Feature: `encodedBitmapValue()` returns the encoded value of a decoded bitmap, including bits the model does not name, such as every FeatureMap bit of a cluster outside the model
+
+## 0.18.2 (2026-12-13)
+
 - @matter/general
     - Feature: (@nagisa) The `json` log format (`MATTER_LOG_FORMAT=json`) writes each log message as one line of JSON with its dictionary entries and flags as `attributes`
     - Enhancement: `Diagnostic.flag` accepts a list of flag names; `Diagnostic.asFlags` passes its keys as such a list, so a key with a space stays one name
@@ -25,31 +40,27 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
 
 - @matter/node
-    - Breaking: `Transitions.cancel()` takes the owner behavior and optionally the properties whose transitions end, instead of one property name, and reports at the conclusion of the owner's transaction
     - Feature: `Transitions.Transition.onEnd` is called when a transition ends, and `Transitions.reportNow()` reports the held value of a property at once
-    - Feature: `endpoint.behaviors.encodedFeatureMapOf()` returns the encoded FeatureMap a peer reported for a cluster, including bits the model does not name
-    - Feature: A client node reads a stored peer cluster again on the next subscription when its definition in the model changed; this happens once for all clusters after the update
-    - Fix: A client node with its own model decodes the attributes and events a peer reports with that model instead of the standard model
-    - Fix: A restarted controller uses its `matter` model for stored peers from the start, not only after its first discovery or commissioning
-    - Adjustment: Reserved bitmap bits are refused only in a value a peer writes to the node, no longer in local values or initial state
+    - Adjustment: `ColorControlServer.stopColorTemperatureMovement()` stops a color temperature movement; MoveColorTemperature with MoveMode Stop uses it instead of `stopHueAndSaturationMovement()`
+    - Adjustment: While a color loop moves the enhanced hue (`ColorControlServer.colorLoopMovesHue`), a Move command with MoveMode Stop uses `stopMoveStepLogic()` instead of `stopHueAndSaturationMovement()`; an override of `stopMoveStepLogic()` must keep the enhanced hue moving then
+    - Adjustment: MoveColor with both rates 0 uses `ColorControlServer.stopMoveStepLogic()` instead of `stopAllColorMovement()`
+    - Adjustment: `ColorControlServer` calls `stopColorLoopLogic()` when a hue command or a color mode switch ends the movement of a color loop
+	- Adjustment: `Transitions.cancel()` takes the owner behavior and optionally the properties whose transitions end, instead of one property name, and reports at the conclusion of the owner's transaction
     - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
     - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
     - Adjustment: The OTA requestor state `maxDownloadSize` (default 102,400,000 bytes) limits BDX and HTTPS downloads; a BDX download over it ends without a retry; vendors set it to what the device can store
     - Adjustment: The `transitionTime` of the `LevelControlServer` and `ColorControlServer` `*Logic` methods is a `Duration` instead of a number in 1/10 s; an override that types it as `number` still compiles but receives milliseconds
+    - Adjustment: `LevelControlServer.couple()` no longer turns the On/Off cluster on; `transition()` does
+    - Adjustment: `LevelControlServer.handleOnOffChange()` is not called for an OnOff change that a "with On/Off" level command made
     - Fix: The `AccessControlEntryChanged` event for a removed ACL entry carries the removed entry of the writing fabric
     - Fix: `IdentifyServer` reports every `IdentifyTime` change that is not a countdown step at once, also one by a local `identify()` call
     - Fix: `IdentifyServer` applies TriggerEffect to a running Identify countdown as the CHIP SDK does: `FinishEffect` ends it at the next countdown step, `StopEffect` ends it at once, and any other effect ends it before the effect is triggered
     - Fix: `IdentifyServer` sets `IdentifyTime` to 0 at startup instead of keeping the stored value
-    - Adjustment: `ThermostatServer` suggestions use the host clock and ignore the UTCTime of a TimeSynchronization cluster
     - Fix: A change of UTCTime while a command holds the thermostat no longer fails the re-evaluation of the thermostat suggestions
     - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
     - Fix: Mode Select and the Mode Base derived servers replace a mode outside `supportedModes`, for example one stored before a firmware update, with a warning at startup instead of failing the node start
     - Fix: A group invoke leaves the request object passed in unchanged
     - Fix: `ColorControlServer` defaults `colorLoopDirection` to Decrement instead of Increment
-    - Feature: `ColorControlServer.stopColorTemperatureMovement()` stops a color temperature movement; MoveColorTemperature with MoveMode Stop uses it instead of `stopHueAndSaturationMovement()`
-    - Adjustment: While a color loop moves the enhanced hue (`ColorControlServer.colorLoopMovesHue`), a Move command with MoveMode Stop uses `stopMoveStepLogic()` instead of `stopHueAndSaturationMovement()`; an override of `stopMoveStepLogic()` must keep the enhanced hue moving then
-    - Adjustment: MoveColor with both rates 0 uses `ColorControlServer.stopMoveStepLogic()` instead of `stopAllColorMovement()`
-    - Adjustment: `ColorControlServer` calls `stopColorLoopLogic()` when a hue command or a color mode switch ends the movement of a color loop
     - Fix: `ColorControlServer` leaves the color mode unchanged on MoveHue, MoveSaturation, EnhancedMoveHue and MoveColorTemperature with MoveMode Stop
     - Fix: `ColorControlServer` keeps a moving color loop running on a Move command with MoveMode Stop and on MoveColor with both rates 0
     - Fix: `ColorControlServer` stops the color temperature instead of hue and saturation on MoveColorTemperature with MoveMode Stop
@@ -66,8 +77,6 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A running `LevelControlServer` "with On/Off" transition no longer turns the On/Off cluster on again after an Off command
     - Fix: The `LevelControlServer` "with On/Off" commands turn the On/Off cluster on and off through `OnOffServer.on()` and `off()`
     - Fix: A `LevelControlServer` "with On/Off" command that turns the device on starts from CurrentLevel instead of OnLevel
-    - Adjustment: `LevelControlServer.couple()` no longer turns the On/Off cluster on; `transition()` does
-    - Adjustment: `LevelControlServer.handleOnOffChange()` is not called for an OnOff change that a "with On/Off" level command made
     - Fix: `LevelControlServer` with the OnOff feature stops a running level transition when the OnOff attribute changes to off and no level command made that change
     - Fix: `ColorControlServer` starts MoveHue, EnhancedMoveHue and the color loop when the hue is at its minimum moving down or at its maximum moving up
     - Fix: `ColorControlServer` continues a hue transition from the highest hue to the lowest and back without skipping a value
@@ -96,9 +105,9 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A command invoked through `Endpoint.commands` returns a rejected promise where it throws, instead of throwing at the call, and a failing commit closes the transaction once
     - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
     - Fix: `LevelControlServer` scene recall stops a transition that moves away from the scene level
+    - Fix: A behavior can read and write its state in `[Symbol.asyncDispose]`, so `IdentifyServer` emits `stopIdentifying` when its endpoint closes while identifying
 
 - @matter/protocol
-    - Feature: `ClientInteraction`, `PeerSubscription` and `InputChunk()` accept a `matter` model that decodes the attributes and events a peer reports
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
     - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to transfer directions and files
     - Feature: `BdxSession.cancel()` ends a transfer and tells the peer with a StatusReport; a transfer whose last block is sent finishes
@@ -126,9 +135,6 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it
-
-- @matter/types
-    - Feature: `encodedBitmapValue()` returns the encoded value of a decoded bitmap, including bits the model does not name, such as every FeatureMap bit of a cluster outside the model
 
 ## 0.18.1 (2026-11-25)
 

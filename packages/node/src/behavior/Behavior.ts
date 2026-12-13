@@ -178,6 +178,17 @@ export abstract class Behavior {
     /**
      * Release resources.  This is the public API for releasing application resources held by behaviors in internal
      * state.
+     *
+     * Runs once after a successful {@link initialize}, when the reactors of the behavior are closed, in a transaction of
+     * its own.  Does not run for a behavior that mirrors a cluster of a peer.
+     *
+     * State is still available.  To write state, first await `this.context.transaction.lock(this)`, because another
+     * transaction may hold the lock.  The state commits when disposal succeeds and rolls back when it fails.  It stays
+     * locked until then, so do not wait for other work that needs the same lock.  A failure is logged and does not
+     * prevent the endpoint from closing.
+     *
+     * Another behavior of the endpoint may already be closed, and access to it then throws.  List it in
+     * {@link Behavior.dependencies} to use it here.
      */
     [Symbol.asyncDispose](): MaybePromise {}
 
