@@ -541,7 +541,7 @@ describe("LevelControl with hardware feedback", () => {
         await node.close();
     });
 
-    it("sends no step and reads no remaining time after feedback reaches the target before the writing transaction concludes", async () => {
+    it("sends no step and reads a remaining time of 0 while a $Changed observer of the feedback write of the target runs", async () => {
         const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight();
 
         await moveToLevel(128);
@@ -572,7 +572,7 @@ describe("LevelControl with hardware feedback", () => {
         await node.close();
     });
 
-    it("keeps a transition that a command starts before the feedback write that reached the target concludes", async () => {
+    it("keeps a transition that a command starts while a $Changed observer of the feedback write of the target runs", async () => {
         const { node, endpoint, moveToLevel, transitionOf } = await setupHardwareLight();
 
         await moveToLevel(128);
@@ -629,6 +629,419 @@ describe("LevelControl with hardware feedback", () => {
 
         await expect(endpoint.set({ levelControl: { currentLevel: 50 } })).rejectedWith(CouplingFailed);
         expect(endpoint.state.levelControl.currentLevel).equals(1);
+
+        await node.close();
+    });
+
+    it("keeps the target that feedback wrote while an earlier observer holds the change notification", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        let release = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        let holding = false;
+        endpoint.events.levelControl.currentLevel$Changed.on(level => {
+            if (level === 128) {
+                holding = true;
+                return held;
+            }
+        });
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                level: 128,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.advance(Millis(500));
+
+        const feedback = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !holding; i++) {
+            await MockTime.yield();
+        }
+        expect(holding).equals(true);
+        await MockTime.advance(Millis(300));
+
+        expect(endpoint.state.levelControl.currentLevel).equals(128);
+        expect(endpoint.behaviors.internalsOf(LevelControlBaseServer).transitions?.remainingTime).equals(0);
+
+        release();
+        await feedback;
+        expect(endpoint.behaviors.internalsOf(LevelControlBaseServer).transitions?.stateOf("currentLevel")).equals(
+            undefined,
+        );
+        expect(endpoint.state.levelControl.currentLevel).equals(128);
+
+        await node.close();
+    });
+
+    it("ends a transition that a command to the same target starts while feedback of the target is pending", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        const moveTo128 = () =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level: 128,
+                    transitionTime: 20,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+        await moveTo128();
+        await MockTime.advance(Millis(500));
+
+        let release = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        let pending = false;
+        endpoint.events.levelControl.currentLevel$Changing.on(level => {
+            if (level === 128 && !pending) {
+                pending = true;
+                return held;
+            }
+        });
+
+        const feedback = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !pending; i++) {
+            await MockTime.yield();
+        }
+        expect(pending).equals(true);
+        await moveTo128();
+        release();
+        await feedback;
+        await MockTime.advance(Millis(300));
+
+        expect(endpoint.state.levelControl.currentLevel).equals(128);
+        expect(endpoint.behaviors.internalsOf(LevelControlBaseServer).transitions?.stateOf("currentLevel")).equals(
+            undefined,
+        );
+
+        await node.close();
+    });
+
+    it("steps a transition that a command to another target starts while a $Changed observer of the feedback write of the old target runs", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        const moveToLevel = (level: number) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level,
+                    transitionTime: 20,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+        await moveToLevel(128);
+        await MockTime.advance(Millis(500));
+
+        let release = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        let holding = false;
+        endpoint.events.levelControl.currentLevel$Changed.on(level => {
+            if (level === 128 && !holding) {
+                holding = true;
+                return held;
+            }
+        });
+
+        const feedback = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !holding; i++) {
+            await MockTime.yield();
+        }
+        expect(holding).equals(true);
+        await moveToLevel(200);
+        await MockTime.advance(Millis(300));
+
+        expect(endpoint.state.levelControl.currentLevel).greaterThan(128);
+        expect(endpoint.state.levelControl.remainingTime).greaterThan(0);
+
+        release();
+        await feedback;
+
+        await node.close();
+    });
+
+    it("ends a transition that a command starts to the value of a pending feedback write of another target", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        const moveToLevel = (level: number) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level,
+                    transitionTime: 20,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+        await moveToLevel(100);
+        await MockTime.advance(Millis(500));
+
+        let release = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        let pending = false;
+        endpoint.events.levelControl.currentLevel$Changing.on(level => {
+            if (level === 128 && !pending) {
+                pending = true;
+                return held;
+            }
+        });
+
+        const feedback = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !pending; i++) {
+            await MockTime.yield();
+        }
+        expect(pending).equals(true);
+        await moveToLevel(128);
+        release();
+        await feedback;
+
+        expect(endpoint.behaviors.internalsOf(LevelControlBaseServer).transitions?.stateOf("currentLevel")).equals(
+            undefined,
+        );
+        await MockTime.advance(Millis(300));
+        expect(endpoint.state.levelControl.currentLevel).equals(128);
+
+        await node.close();
+    });
+
+    it("reports the remaining time of a command to the target of a pending feedback write that then fails", async () => {
+        class WriteFailed extends MatterError {}
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        const moveTo128 = (transitionTime: number) =>
+            node.online({ command: true }, async agent => {
+                await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                    level: 128,
+                    transitionTime,
+                    optionsMask: {},
+                    optionsOverride: {},
+                });
+            });
+        const remainingTimeReports = new Array<number>();
+        endpoint.events.levelControl.remainingTime$Changed.on(value => void remainingTimeReports.push(value));
+        await moveTo128(8);
+        await MockTime.advance(Millis(200));
+
+        let refuse = () => {};
+        const refused = new Promise<void>((_resolve, reject) => (refuse = () => reject(new WriteFailed("refused"))));
+        let pending = false;
+        endpoint.events.levelControl.currentLevel$Changing.on(level => {
+            if (level === 128 && !pending) {
+                pending = true;
+                return refused;
+            }
+        });
+
+        const feedback = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !pending; i++) {
+            await MockTime.yield();
+        }
+        expect(pending).equals(true);
+        const command = moveTo128(20);
+        for (let i = 0; i < 100; i++) {
+            await MockTime.yield();
+        }
+        refuse();
+        await expect(feedback).rejectedWith(WriteFailed);
+        await command;
+
+        expect(remainingTimeReports).length(1);
+        expect(remainingTimeReports[0]).greaterThan(10);
+
+        await node.close();
+    });
+
+    it("keeps the steps stopped while a second feedback of the target is pending after the first concludes", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                level: 128,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.advance(Millis(500));
+
+        let releaseFirst = () => {};
+        const firstHeld = new Promise<void>(resolve => (releaseFirst = resolve));
+        let releaseSecondNotification = () => {};
+        const secondNotificationHeld = new Promise<void>(resolve => (releaseSecondNotification = resolve));
+        let firstHolding = false;
+        let secondHolding = false;
+        endpoint.events.levelControl.currentLevel$Changed.on(level => {
+            if (level !== 128) {
+                return;
+            }
+            if (!firstHolding) {
+                firstHolding = true;
+                return firstHeld;
+            }
+            if (!secondHolding) {
+                secondHolding = true;
+                return secondNotificationHeld;
+            }
+        });
+        const first = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !firstHolding; i++) {
+            await MockTime.yield();
+        }
+        expect(firstHolding).equals(true);
+
+        await endpoint.set({ levelControl: { currentLevel: 127 } });
+
+        let releaseSecond = () => {};
+        const secondHeld = new Promise<void>(resolve => (releaseSecond = resolve));
+        let secondPending = false;
+        endpoint.events.levelControl.currentLevel$Changing.on(level => {
+            if (level === 128 && !secondPending) {
+                secondPending = true;
+                return secondHeld;
+            }
+        });
+        const second = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !secondPending; i++) {
+            await MockTime.yield();
+        }
+        expect(secondPending).equals(true);
+
+        releaseFirst();
+        await first;
+        releaseSecond();
+        for (let i = 0; i < 100 && !secondHolding; i++) {
+            await MockTime.yield();
+        }
+        expect(secondHolding).equals(true);
+        await MockTime.advance(Millis(300));
+
+        expect(endpoint.state.levelControl.currentLevel).equals(128);
+
+        releaseSecondNotification();
+        await second;
+        expect(endpoint.behaviors.internalsOf(LevelControlBaseServer).transitions?.stateOf("currentLevel")).equals(
+            undefined,
+        );
+
+        await node.close();
+    });
+
+    it("ends a transition that a command starts while a feedback write of its target is pending and no transition ran", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        const remainingTimeReports = new Array<number>();
+        endpoint.events.levelControl.remainingTime$Changed.on(value => void remainingTimeReports.push(value));
+
+        let release = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        let pending = false;
+        endpoint.events.levelControl.currentLevel$Changing.on(level => {
+            if (level === 128 && !pending) {
+                pending = true;
+                return held;
+            }
+        });
+        const feedback = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !pending; i++) {
+            await MockTime.yield();
+        }
+        expect(pending).equals(true);
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                level: 128,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        release();
+        await feedback;
+
+        const transitionOf = () =>
+            endpoint.behaviors.internalsOf(LevelControlBaseServer).transitions?.stateOf("currentLevel");
+        for (let i = 0; i < 30 && transitionOf() !== undefined; i++) {
+            await MockTime.advance(Millis(100));
+        }
+
+        expect(transitionOf()).equals(undefined);
+        expect(endpoint.state.levelControl.currentLevel).equals(128);
+        expect(remainingTimeReports).deep.equals([20, 0]);
+
+        await node.close();
+    });
+
+    it("steps on after a feedback write of the target fails", async () => {
+        class WriteFailed extends MatterError {}
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice, {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 1 },
+        });
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).levelControl.moveToLevel({
+                level: 128,
+                transitionTime: 20,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.advance(Millis(500));
+
+        let refuse = () => {};
+        const refused = new Promise<void>((_resolve, reject) => (refuse = () => reject(new WriteFailed("refused"))));
+        let pending = false;
+        endpoint.events.levelControl.currentLevel$Changing.on(level => {
+            if (level === 128) {
+                pending = true;
+                return refused;
+            }
+        });
+
+        const feedback = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !pending; i++) {
+            await MockTime.yield();
+        }
+        expect(pending).equals(true);
+        await MockTime.advance(Millis(300));
+        refuse();
+        await expect(feedback).rejectedWith(WriteFailed);
+
+        const levelAtFailure = endpoint.state.levelControl.currentLevel ?? 0;
+        for (let i = 0; i < 20 && endpoint.state.levelControl.currentLevel === levelAtFailure; i++) {
+            await MockTime.advance(Millis(100));
+        }
+
+        expect(endpoint.state.levelControl.currentLevel).greaterThan(levelAtFailure);
 
         await node.close();
     });

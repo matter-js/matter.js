@@ -228,6 +228,37 @@ class HardwareColorControlServer extends ColorControlServer.with(
 describe("ColorControl with hardware feedback", () => {
     before(MockTime.enable);
 
+    it("reports x and y before the remaining time where one feedback write sets both targets", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(ColorLightDevice, {
+            ...colorLightState(true),
+            colorControl: { ...colorLightState(true).colorControl, currentX: 10000, currentY: 10000 },
+        });
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).colorControl.moveToColor({
+                colorX: 20000,
+                colorY: 30000,
+                transitionTime: 50,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.advance(Millis(1500));
+
+        const reports = new Array<string>();
+        endpoint.events.colorControl.currentX$Changed!.online.on(value => void reports.push(`currentX=${value}`));
+        endpoint.events.colorControl.currentY$Changed!.online.on(value => void reports.push(`currentY=${value}`));
+        endpoint.events.colorControl.remainingTime$Changed!.online.on(
+            value => void reports.push(`remainingTime=${value}`),
+        );
+        await endpoint.set({ colorControl: { currentX: 20000, currentY: 30000 } });
+
+        expect(reports).deep.equals(["currentX=20000", "currentY=30000", "remainingTime=0"]);
+
+        await node.close();
+    });
+
     it("sends nothing more for a property that waits while another one still moves", async () => {
         const { node, invoke } = await setupHardwareColorLight();
 
