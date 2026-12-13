@@ -12,10 +12,10 @@ import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js
 import { Events } from "#behavior/Events.js";
 import { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
 import { Datasource } from "#behavior/state/managed/Datasource.js";
-import { ProtocolService } from "#node/integration/ProtocolService.js";
 import {
     BasicObservable,
     camelize,
+    createPromise,
     Construction,
     DetachedObservers,
     Diagnostic,
@@ -25,7 +25,6 @@ import {
     Lifecycle,
     Logger,
     MaybePromise,
-    Transaction,
     UnexpectedDataError,
 } from "@matter/general";
 import { ClusterModel, SecretRedaction } from "@matter/model";
@@ -56,8 +55,12 @@ export class Behaviors {
     #backings: Record<string, BehaviorBacking> = {};
     #events: Record<string, EventEmitter> = {};
     #options: Record<string, object | undefined>;
-    #protocol?: ProtocolService;
     #detachedObservers?: Record<string, Record<string, DetachedObservers>>;
+
+    /**
+     * The ongoing {@link close} and the IDs of the behaviors it already closed.
+     */
+    #closing?: { closed: Set<string>; done: Promise<void> };
 
     /**
      * The {@link SupportedBehaviors} of the {@link Endpoint}.
@@ -435,62 +438,55 @@ export class Behaviors {
 
     /**
      * Destroy all behaviors that are initialized (have backings present).  The object may be reused after close.
+     *
+     * A call while another close runs waits for that one.
      */
-    async close() {
-        const dispose = async (context: ActionContext) => {
-            const agent = this.#endpoint.agentFor(context);
+    close(): Promise<void> {
+        if (this.#closing === undefined) {
+            const { promise: done, resolver, rejecter } = createPromise<void>();
+            const closed = new Set<string>();
+            this.#closing = { closed, done };
+            this.#closeAll(closed)
+                .finally(() => {
+                    this.#closing = undefined;
+                })
+                .then(resolver, rejecter);
+        }
+        return this.#closing.done;
+    }
 
-            let destroyNow = new Set(Object.keys(this.#backings));
-            while (destroyNow.size) {
-                for (const key in this.#backings) {
-                    const dependencies = this.#backings[key].type.dependencies;
+    async #closeAll(closed: Set<string>) {
+        let destroyNow = new Set(Object.keys(this.#backings));
+        while (destroyNow.size) {
+            for (const key in this.#backings) {
+                const dependencies = this.#backings[key].type.dependencies;
 
-                    if (!dependencies) {
-                        continue;
-                    }
-
-                    for (const type of dependencies) {
-                        destroyNow.delete(type.id);
-                    }
-
-                    if (!destroyNow.size) {
-                        throw new ImplementationError("Cannot destroy behaviors due to circular dependency");
-                    }
+                if (!dependencies) {
+                    continue;
                 }
 
-                for (const id of destroyNow) {
-                    const backing = this.#backings[id];
-                    this.#protocol?.deleteCluster(backing);
-                    await this.#backings[id].close(agent);
-                    delete this.#backings[id];
+                for (const type of dependencies) {
+                    destroyNow.delete(type.id);
                 }
 
-                destroyNow = new Set(Object.keys(this.#backings));
+                if (!destroyNow.size) {
+                    throw new ImplementationError("Cannot destroy behaviors due to circular dependency");
+                }
             }
 
-            // Dispose cached event emitters so they cancel deferred-emit timers
-            for (const emitter of Object.values(this.#events)) {
-                emitter[Symbol.dispose]?.();
+            for (const id of destroyNow) {
+                await this.#backings[id]?.close();
+                delete this.#backings[id];
+                closed.add(id);
             }
 
-            // Commit any state changes that occurred during destruction
-            const transaction = agent.context.transaction;
-            if (transaction.status === Transaction.Status.Exclusive) {
-                await transaction.commit();
-            }
-        };
+            destroyNow = new Set(Object.keys(this.#backings));
+        }
 
-        await LocalActorContext.act(
-            `close<${this.#endpoint}>`,
-            dispose,
-
-            {
-                lifetime: this.#endpoint.construction,
-
-                // Note - do not close in an activity because this can cause deadlock
-                // activity: this.#endpoint.env.get(NodeActivity),
-            },
-        );
+        // Dispose cached event emitters so they cancel deferred-emit timers
+        for (const emitter of Object.values(this.#events)) {
+            emitter[Symbol.dispose]?.();
+        }
     }
 
     /**
@@ -541,7 +537,7 @@ export class Behaviors {
      * Drop support for a behavior.
      *
      * This is intended for synchronization with peers and should not be used for servers as Matter does not allow an
-     * endpoint to change its set of supported clusters.
+     * endpoint to change its set of supported clusters.  An active behavior closes as it does in {@link close}.
      */
     drop(id: string): MaybePromise<void> {
         const supported = this.#supported[id];
@@ -786,6 +782,12 @@ export class Behaviors {
             throw new BehaviorInitializationError(`Initializing ${this.#endpoint}.${type.id}: Unsupported behavior`);
         }
 
+        if (this.#closing?.closed.has(myType.id)) {
+            throw new ImplementationError(
+                `Cannot access ${this.#endpoint}.${myType.id} because it is already closed; a behavior that uses it while closing must list it in its dependencies`,
+            );
+        }
+
         const backing = this.#endpoint.env.get(EndpointInitializer).createBacking(this.#endpoint, myType);
         this.#backings[backing.type.id] = backing;
 
@@ -795,9 +797,6 @@ export class Behaviors {
             this.#supported[backing.type.id] = backing.type;
         }
 
-        if (!this.#protocol) {
-            this.#protocol = this.#endpoint.env.get(ProtocolService);
-        }
         backing.initializeDataSource();
         backing.construction.start(agent);
         return backing;

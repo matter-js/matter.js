@@ -629,6 +629,8 @@ function defineCertTest(
                 this.skip();
             }
 
+            await State.mdnsWithdrawal.recordsExpired();
+
             // The primary role starts first and #buildContext starts the other roles after it
             if (flavor === "chip-local") {
                 await clearChipLocalPlatformState();
