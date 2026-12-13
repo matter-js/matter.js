@@ -3529,23 +3529,20 @@ likewise against the `ReceiveInit`'s payload prefix. That is what makes "exactly
 chosen" a real check: a transfer control naming two modes is a different byte. chip's TH gets the
 structured `[ATM]` decode instead, whose values are computed from the same record.
 
-**chip's BDX receiver logs a `BlockEOF` and nothing for a `Block`.** `TransferSession::HandleBlock`
-records the block and returns; `HandleBlockEOF` beside it calls `LogMessage`, and so do the
-`ReceiveInit`, `ReceiveAccept` and `BlockAckEOF` paths (`BdxMessages.cpp`). So on a chip leg
-TC-BDX-2.1's steps 1 and 2 carry a device-log check that is `unverified` with an `accepted` reason
-naming that source, while step 3 and the whole of TC-BDX-1.4 are fully evidenced. Do not reach for
-`flavors: ["matterjs"]` there: the response checks are the DUT's own account and run on every leg, and
-a step restricted to one flavor would drop them too. Every chip pattern in this block is derived from
-`connectedhomeip`'s source rather than from a run — `ChipLogAutomation` prints under the module short
-name `ATM`, `%X` renders a byte without padding (`0x0`, not `0x00`), and `ChipLogFormatX64` is sixteen
-zero-padded uppercase digits — so a chip leg is what would confirm them.
+**chip's `[ATM]` lines name only some BDX messages; its `[DMG]` dump has all of them.**
+`TransferSession::HandleBlock` records a received `Block` and returns; `HandleBlockEOF` beside it calls
+`LogMessage`, and so do the `ReceiveInit`, `ReceiveAccept` and `BlockAckEOF` paths (`BdxMessages.cpp`).
+The message readers in `tc-bdx-support.ts` therefore read the dump, and a chip leg evidences every step of
+TC-BDX-2.1. In the `[ATM]` lines, `%X` renders a byte without padding (`0x0`, not `0x00`) and
+`ChipLogFormatX64` is sixteen zero-padded uppercase digits.
 
 **One transfer, read by every step.** Both cases run their transfer in a precondition step `0` and
 hand the later steps the TH log cursor taken before it, because the whole exchange is over by the time
-step 1 runs. Step 0 also waits for the TH's own last line of the transfer (`BlockAckEOF`), which is
+step 1 runs. Step 0 also waits for the lines the last message (`BlockAckEOF`) is read from, which is
 what lets the numbered steps scan the buffer instead of waiting on it — a scan of a log that is still
-arriving is the mistake that rule exists to prevent. A step taking its own `mark()` would search a
-window every line it wants is already behind.
+arriving is the mistake that rule exists to prevent. On chip those lines are the `[DMG]` dump, up to its
+`BlockCounter`. chip writes its `[ATM] BlockAckEOF` lines before the dump, so a wait for `[ATM]` is too
+early. A step taking its own `mark()` would search a window every line it wants is already behind.
 
 **`npm run --workspace support/chip-testing test-cert -- --spec "…"` runs the whole cert suite.** The
 `test-cert` script already carries `--spec=test/cert/**/*.test.ts`, and a second `--spec` adds to it
