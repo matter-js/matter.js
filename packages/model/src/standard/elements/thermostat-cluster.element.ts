@@ -388,14 +388,7 @@ export const Thermostat = Cluster(
             name: "AtomicRequest", id: 0xfe, access: "O", conformance: "PRES | MSCH", direction: "request",
             response: "AtomicResponse"
         },
-
-        Field(
-            { name: "RequestType", id: 0x0, type: "enum8", conformance: "M" },
-            Field({ name: "BeginWrite", id: 0x0 }),
-            Field({ name: "CommitWrite", id: 0x1 }),
-            Field({ name: "RollbackWrite", id: 0x2 })
-        ),
-
+        Field({ name: "RequestType", id: 0x0, type: "AtomicRequestTypeEnum", conformance: "M" }),
         Field(
             { name: "AttributeRequests", id: 0x1, type: "list", conformance: "M" },
             Field({ name: "entry", type: "attrib-id" })
@@ -406,16 +399,10 @@ export const Thermostat = Cluster(
     Command(
         { name: "AtomicResponse", id: 0xfd, direction: "response" },
         Field({ name: "StatusCode", id: 0x0, type: "status", conformance: "M" }),
-
         Field(
             { name: "AttributeStatus", id: 0x1, type: "list", conformance: "M" },
-            Field(
-                { name: "entry", type: "struct" },
-                Field({ name: "AttributeId", id: 0x0, type: "attrib-id", conformance: "M" }),
-                Field({ name: "StatusCode", id: 0x1, type: "status", conformance: "M" })
-            )
+            Field({ name: "entry", type: "AtomicAttributeStatusStruct" })
         ),
-
         Field({ name: "Timeout", id: 0x2, type: "uint16", conformance: "O" })
     ),
 

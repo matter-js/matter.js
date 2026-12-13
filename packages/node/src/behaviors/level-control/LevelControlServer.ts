@@ -872,13 +872,9 @@ export class LevelControlBaseServer extends LevelControlBase {
     /** Apply Scene values when requested from ScenesManagement cluster */
     #applySceneValues(values: Val.Struct, transitionTimeMs: number): MaybePromise {
         const level = values.currentLevel;
-        // If no number (including null), or already current level or outside our range, ignore
+        // If no number (including null) or outside our range, ignore
         // This is the only supported sceneable attribute in Level Control, so ignore all others for now
-        if (
-            typeof level !== "number" ||
-            this.state.currentLevel === level ||
-            cropValueRange(level, this.minLevel, this.maxLevel) !== level
-        ) {
+        if (typeof level !== "number" || cropValueRange(level, this.minLevel, this.maxLevel) !== level) {
             return;
         }
         return this.moveToLevelLogic(level, Millis(transitionTimeMs), false, { executeIfOff: true });

@@ -10,7 +10,7 @@ import { ClientNode } from "#node/ClientNode.js";
 import { Bytes } from "@matter/general";
 import { MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
 import { Write } from "@matter/protocol";
-import { EndpointNumber, Status, StatusResponseError } from "@matter/types";
+import { AtomicRequestType, EndpointNumber, Status, StatusResponseError } from "@matter/types";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { newPreset, PRESETS_ATTRIBUTE } from "./preset-helpers.js";
 import {
@@ -44,7 +44,7 @@ async function commissioned<E extends Endpoint>(deviceEp: E) {
 function beginWrite(ep1: Endpoint) {
     return MockTime.resolve(
         ep1.commandsOf(ThermostatClient).atomicRequest({
-            requestType: Thermostat.RequestType.BeginWrite,
+            requestType: AtomicRequestType.BeginWrite,
             attributeRequests: [SCHEDULES_ATTRIBUTE],
             timeout: 5000,
         }),
@@ -54,7 +54,7 @@ function beginWrite(ep1: Endpoint) {
 function commitWrite(ep1: Endpoint) {
     return MockTime.resolve(
         ep1.commandsOf(ThermostatClient).atomicRequest({
-            requestType: Thermostat.RequestType.CommitWrite,
+            requestType: AtomicRequestType.CommitWrite,
             attributeRequests: [SCHEDULES_ATTRIBUTE],
         }),
     );
@@ -313,7 +313,7 @@ describe("Schedules atomic write", () => {
         expect(
             await MockTime.resolve(
                 ep1.commandsOf(ThermostatClient).atomicRequest({
-                    requestType: Thermostat.RequestType.RollbackWrite,
+                    requestType: AtomicRequestType.RollbackWrite,
                     attributeRequests: [SCHEDULES_ATTRIBUTE],
                 }),
             ),
@@ -466,12 +466,12 @@ describe("Schedules atomic write", () => {
             return newSchedule({ scheduleHandle: SCHEDULE_HANDLE, transitions: [newScheduleTransition()] });
         }
 
-        function atomicRequest(ep1: Endpoint, requestType: Thermostat.RequestType) {
+        function atomicRequest(ep1: Endpoint, requestType: AtomicRequestType) {
             return MockTime.resolve(
                 ep1.commandsOf(ThermostatClient).atomicRequest({
                     requestType,
                     attributeRequests: attributes,
-                    timeout: requestType === Thermostat.RequestType.BeginWrite ? 5000 : undefined,
+                    timeout: requestType === AtomicRequestType.BeginWrite ? 5000 : undefined,
                 }),
             );
         }
@@ -496,11 +496,11 @@ describe("Schedules atomic write", () => {
             await using ctx = await commissioned(presetSchedulingEndpoint());
             const { deviceEp, peer1, ep1 } = ctx;
 
-            await atomicRequest(ep1, Thermostat.RequestType.BeginWrite);
+            await atomicRequest(ep1, AtomicRequestType.BeginWrite);
             await writePresetsUnchecked(peer1, []);
             await writeSchedulesUnchecked(peer1, [usingSetpoints()]);
 
-            expect(await atomicRequest(ep1, Thermostat.RequestType.CommitWrite)).deep.equals({
+            expect(await atomicRequest(ep1, AtomicRequestType.CommitWrite)).deep.equals({
                 statusCode: Status.Success,
                 attributeStatus: [
                     { attributeId: PRESETS_ATTRIBUTE, statusCode: Status.Success },
@@ -515,11 +515,11 @@ describe("Schedules atomic write", () => {
             await using ctx = await commissioned(presetSchedulingEndpoint());
             const { deviceEp, peer1, ep1 } = ctx;
 
-            await atomicRequest(ep1, Thermostat.RequestType.BeginWrite);
+            await atomicRequest(ep1, AtomicRequestType.BeginWrite);
             expect(await writeSchedulesUnchecked(peer1, [usingPreset()])).deep.equals([Status.Success, Status.Success]);
             expect(await writePresetsUnchecked(peer1, [])).deep.equals([Status.Success]);
 
-            expect(await atomicRequest(ep1, Thermostat.RequestType.CommitWrite)).deep.equals({
+            expect(await atomicRequest(ep1, AtomicRequestType.CommitWrite)).deep.equals({
                 statusCode: Status.Failure,
                 attributeStatus: [
                     { attributeId: Thermostat.attributes.presets.id, statusCode: Status.InvalidInState },
@@ -536,7 +536,7 @@ describe("Schedules atomic write", () => {
             await using ctx = await commissioned(presetSchedulingEndpoint());
             const { deviceEp, peer1, ep1 } = ctx;
 
-            await atomicRequest(ep1, Thermostat.RequestType.BeginWrite);
+            await atomicRequest(ep1, AtomicRequestType.BeginWrite);
             await writePresetsUnchecked(peer1, []);
 
             // The schedule is unchanged, but its preset no longer exists once the pending Presets apply
@@ -545,7 +545,7 @@ describe("Schedules atomic write", () => {
                 Status.ConstraintError,
             ]);
 
-            await atomicRequest(ep1, Thermostat.RequestType.RollbackWrite);
+            await atomicRequest(ep1, AtomicRequestType.RollbackWrite);
             expect(deviceEp.state.thermostat.persistedPresets?.length).equals(1);
         });
 
@@ -553,7 +553,7 @@ describe("Schedules atomic write", () => {
             await using ctx = await commissioned(presetSchedulingEndpoint());
             const { peer1, ep1 } = ctx;
 
-            await atomicRequest(ep1, Thermostat.RequestType.BeginWrite);
+            await atomicRequest(ep1, AtomicRequestType.BeginWrite);
             await writePresetsUnchecked(peer1, []);
 
             expect(
@@ -566,7 +566,7 @@ describe("Schedules atomic write", () => {
                 ]),
             ).deep.equals([Status.Success, Status.ConstraintError]);
 
-            await atomicRequest(ep1, Thermostat.RequestType.RollbackWrite);
+            await atomicRequest(ep1, AtomicRequestType.RollbackWrite);
         });
     });
 });
