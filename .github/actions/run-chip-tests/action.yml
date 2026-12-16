@@ -17,7 +17,6 @@ inputs:
   artifact-name:
     description: 'Name of the uploaded chip image artifact, when image-source is "artifact"'
     required: false
-    default: 'chip-image'
 
   test-group:
     description: 'Name of the test group to run'
