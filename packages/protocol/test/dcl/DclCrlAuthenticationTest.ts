@@ -891,6 +891,43 @@ describe("DclCertificateService CRL authentication (Matter Core §6.2.4.1)", () 
             expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older }])).true;
         });
 
+        it("downloads the CRL again after an hour although it is looked up every 30 minutes", async () => {
+            MockTime.reset(Date.now());
+            const url = "https://example.com/0.crl";
+            const dcl = await serve(paa.skid, [
+                { signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner, { thisUpdate: daysAgo(2) }, []) },
+            ]);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+            fetchMock.addResponse(url, await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) }), { binary: true });
+
+            const answers = new Array<boolean>();
+            for (let step = 0; step < 3; step++) {
+                await MockTime.advance(30 * 60_000);
+                answers.push(await dcl.isRevoked(hexOf(paa.skid), REVOKED));
+            }
+            expect(answers).deep.equals([false, true, true]);
+        });
+
+        it("answers from the cached lookup when the lookup made after an hour fails", async () => {
+            MockTime.reset(Date.now());
+            const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner) }]);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            fetchMock.addResponse(`/dcl/pki/revocation-points/${hexOf(paa.skid)}`, "unavailable", { status: 503 });
+            await MockTime.advance(30 * 60_000);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            const pointLookups = () =>
+                fetchMock.getCallLog().filter(call => call.url.includes("/dcl/pki/revocation-points/")).length;
+            const before = pointLookups();
+            await MockTime.advance(40 * 60_000);
+            expect(await Promise.all([1, 2].map(() => dcl.isRevoked(hexOf(paa.skid), REVOKED)))).deep.equals([
+                true,
+                true,
+            ]);
+            expect(pointLookups()).greaterThan(before);
+            await MockTime.advance(10 * 60_000);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+        });
+
         it("runs one certificate update for concurrent update calls", async () => {
             const dcl = await serve(paa.skid, []);
             const listings = () =>

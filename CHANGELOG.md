@@ -21,6 +21,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Enhancement: (@MikeMoulder) `DclCertificateService` logs a notice once per CRL that is past its next update, states none, or is dated in the future
     - Enhancement: `DclCertificateService` logs a distribution point whose CRL it cannot use as a notice once, then at debug level, instead of a warning on every lookup
     - Enhancement: A certificate whose validity time is not in an RFC 5280 form fails to parse
+    - Fix: `DclCertificateService` downloads the CRLs of an issuer again an hour after it loaded them, also while they are looked up more often than hourly
     - Fix: (@MikeMoulder) `DclCertificateService` ignores a CRL without `thisUpdate` or with a time not in an RFC 5280 form
 
 ## 0.18.2 (2026-12-13)

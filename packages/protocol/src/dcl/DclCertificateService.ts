@@ -34,6 +34,7 @@ import {
     StorageManager,
     StorageService,
     Time,
+    Timestamp,
     Timer,
 } from "@matter/general";
 import {
@@ -163,10 +164,15 @@ function issuingDistributionPointUriOf(extension: DerNode): string | undefined {
     return Bytes.toString(uri._bytes);
 }
 
+/** How long a revocation lookup is used before its CRLs are downloaded again. */
+const REVOCATION_LIFETIME = Hours(1);
+
 /** The DCL revocations of one issuer; incomplete when a distribution point failed transiently. */
 interface RevocationLookup {
     entries: DclCertificateService.RevocationEntry[];
     complete: boolean;
+    /** When the lookup was made, on the {@link Time.nowUs} clock */
+    loadedAt: Timestamp;
 }
 
 /** How long the CRLs of an issuer stay stored after its last revocation lookup. */
@@ -331,6 +337,10 @@ export class DclCertificateService {
      * {@link StoredCrls.lookedUpAt}; {@link #removeUnusedCrls} stores it from here.
      */
     #crlLookups = new Map<string, number>();
+    /** The last complete revocation lookup of each issuer AKID, which answers while a new lookup fails */
+    #lastRevocations = new Map<string, RevocationLookup>();
+    /** Tail of the CRL storage changes {@link #changeStoredCrls} runs one after another */
+    #crlStorageChanges: Promise<void> = Promise.resolve();
     /** Keys of the CRL conditions {@link #reportOnce} reported already */
     #reportedCrls = new Set<string>();
     #certificateIndex = new Map<string, DclCertificateService.CertificateMetadata>();
@@ -391,7 +401,7 @@ export class DclCertificateService {
             "CRL revocation",
             this.#construction,
             (akid: string) => this.#fetchAndValidateRevocation(akid),
-            Hours(1),
+            REVOCATION_LIFETIME,
         );
     }
 
@@ -766,7 +776,7 @@ export class DclCertificateService {
         let lookup: RevocationLookup;
         try {
             this.#crlLookups.set(akid, Time.nowMs);
-            lookup = await this.#revocationCache.get(akid);
+            lookup = await this.#currentRevocations(akid);
         } catch {
             // A failed fetch already logged its cause; an unreachable CRL counts as not revoked
             return false;
@@ -778,6 +788,33 @@ export class DclCertificateService {
         }
 
         return matchRevocation(lookup.entries, serialHex, issuerDnDerHex);
+    }
+
+    /**
+     * The cached revocation lookup of an issuer, made again once it is {@link REVOCATION_LIFETIME} old.  The cache
+     * keeps an entry while it is used, so without this a CRL looked up at least hourly is never downloaded again.
+     * While lookups fail, the last complete lookup of the issuer answers; throws only if there is none.
+     */
+    async #currentRevocations(akid: string) {
+        let lookup: RevocationLookup;
+        try {
+            lookup = await this.#revocationCache.get(akid);
+            if (Timestamp.delta(lookup.loadedAt, Time.nowUs) >= REVOCATION_LIFETIME) {
+                await this.#revocationCache.delete(akid);
+                lookup = await this.#revocationCache.get(akid);
+            }
+        } catch (error) {
+            const last = this.#lastRevocations.get(akid);
+            if (last === undefined) {
+                throw error;
+            }
+            // The failed lookup logged its cause
+            return last;
+        }
+        if (lookup.complete || !this.#lastRevocations.has(akid)) {
+            this.#lastRevocations.set(akid, lookup);
+        }
+        return lookup;
     }
 
     /**
@@ -842,7 +879,11 @@ export class DclCertificateService {
 
         // Delete from storage
         await this.#storage!.delete(normalizedId);
-        await this.#crlStorage?.delete(normalizedId);
+        this.#crlLookups.delete(normalizedId);
+        this.#lastRevocations.delete(normalizedId);
+        await this.#changeStoredCrls(async storage => {
+            await storage.delete(normalizedId);
+        });
 
         // Remove from index
         this.#certificateIndex.delete(normalizedId);
@@ -1583,7 +1624,7 @@ export class DclCertificateService {
      * usable, so the result is NOT cached and the next call retries.
      */
     async #fetchAndValidateRevocation(akid: string): Promise<RevocationLookup> {
-        const empty: RevocationLookup = { entries: [], complete: true };
+        const empty: RevocationLookup = { entries: [], complete: true, loadedAt: Time.nowUs };
         const revocationTimeout = Seconds(3);
 
         const config = this.#options.dclConfig ?? DclConfig.production;
@@ -1670,7 +1711,7 @@ export class DclCertificateService {
         if (entries.length === 0 && transientFailures > 0) {
             throw new MatterDclError(`All CRL downloads failed for AKID ${akid}`);
         }
-        return { entries, complete: transientFailures === 0 };
+        return { entries, complete: transientFailures === 0, loadedAt: Time.nowUs };
     }
 
     /**
@@ -1845,39 +1886,59 @@ export class DclCertificateService {
             return;
         }
         try {
-            if (Object.keys(crls).length === 0) {
-                await this.#crlStorage?.delete(akid);
-            } else {
-                await this.#crlStorage?.set(akid, { lookedUpAt: Time.nowMs, crls } satisfies StoredCrls);
-            }
+            await this.#changeStoredCrls(async storage => {
+                if (Object.keys(crls).length === 0) {
+                    await storage.delete(akid);
+                } else {
+                    await storage.set(akid, { lookedUpAt: Time.nowMs, crls } satisfies StoredCrls);
+                }
+            });
         } catch (error) {
             logger.warn(`Cannot store the CRLs of AKID ${akid}:`, Diagnostic.errorMessage(asError(error)));
         }
     }
 
     /**
-     * Remove the stored CRLs of issuers whose revocation was not looked up for {@link CRL_RETENTION}, and store the
-     * time of lookups this process answered from the cache.
+     * Remove the stored CRLs and the last lookups of issuers whose revocation was not looked up for
+     * {@link CRL_RETENTION}, and store the time of lookups this process answered from the cache.
      */
     async #removeUnusedCrls() {
-        const storage = this.#crlStorage;
-        if (storage === undefined) {
-            return;
-        }
         const oldest = Time.nowMs - CRL_RETENTION;
-        try {
-            for (const akid of await storage.keys()) {
-                const record = await storage.get<StoredCrls>(akid);
-                const lookedUpAt = Math.max(record.lookedUpAt, this.#crlLookups.get(akid) ?? 0);
-                if (!(lookedUpAt >= oldest)) {
-                    await storage.delete(akid);
-                } else if (lookedUpAt !== record.lookedUpAt) {
-                    await storage.set(akid, { ...record, lookedUpAt } satisfies StoredCrls);
-                }
+        for (const [akid, lookedUpAt] of this.#crlLookups) {
+            if (lookedUpAt < oldest) {
+                this.#crlLookups.delete(akid);
+                this.#lastRevocations.delete(akid);
             }
+        }
+        try {
+            await this.#changeStoredCrls(async storage => {
+                for (const akid of await storage.keys()) {
+                    const record = await storage.get<StoredCrls>(akid);
+                    const lookedUpAt = Math.max(record.lookedUpAt, this.#crlLookups.get(akid) ?? 0);
+                    if (!(lookedUpAt >= oldest)) {
+                        await storage.delete(akid);
+                    } else if (lookedUpAt !== record.lookedUpAt) {
+                        await storage.set(akid, { ...record, lookedUpAt } satisfies StoredCrls);
+                    }
+                }
+            });
         } catch (error) {
             logger.warn("Cannot remove unused stored CRLs:", Diagnostic.errorMessage(asError(error)));
         }
+    }
+
+    /**
+     * Run `change` on the CRL storage after every change started before it ended, so a read-modify-write cannot write
+     * back CRLs another change replaced meanwhile.  Rejects with the error of `change`.
+     */
+    #changeStoredCrls(change: (storage: StorageContext) => Promise<void>) {
+        const storage = this.#crlStorage;
+        if (storage === undefined) {
+            return Promise.resolve();
+        }
+        const run = this.#crlStorageChanges.then(() => change(storage));
+        this.#crlStorageChanges = run.catch(() => {});
+        return run;
     }
 
     /** Matter Core §6.2.4.1 steps 7-10 for a downloaded CRL. */
