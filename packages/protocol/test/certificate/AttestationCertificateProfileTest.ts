@@ -344,6 +344,15 @@ describe("Attestation certificate profile", () => {
             expect(omitted.encoding?.extensions.find(({ name }) => name === "keyUsage")?.critical).false;
         });
 
+        it("refuses a validity time that is not in an RFC 5280 form", () => {
+            // notBefore UTCTime with its closing "Z" rewritten in place to "+", which RFC 5280 §4.1.2.5.1 does not allow
+            const utcTime = /170d([0-9a-f]{24})5a/;
+            expect(VALID_DAC.match(utcTime)).not.null;
+            expect(() =>
+                Certificate.parseAsn1Certificate(Bytes.fromHex(VALID_DAC.replace(utcTime, "170d$12b"))),
+            ).throws(CertificateError, /Invalid certificate validity date/);
+        });
+
         it("reads an explicit critical FALSE as not critical", () => {
             // keyUsage (2.5.29.15) with critical TRUE, rewritten in place to an explicit FALSE
             const criticalKeyUsage = "0603551d0f0101ff";
