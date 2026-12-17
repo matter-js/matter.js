@@ -44,9 +44,9 @@ CHIP's build under QEMU emulation is prohibitively slow, so `ghcr.io/matter-js/c
 as a multi-arch (amd64+arm64) manifest assembled from two natively-built, single-architecture
 images rather than from one cross-compiling `buildx` invocation: CI builds each architecture on a
 runner native to it (`ubuntu-latest` for amd64, `ubuntu-24.04-arm` for arm64), tests the images and
-keeps them as workflow artifacts. A run on main whose image is not in the registry yet builds both
-images itself, tests them, pushes each under an arch-suffixed tag with
-[publish-arch](./bin/publish-arch), combines those tags with
+keeps them as workflow artifacts. A run on main whose image is not in the registry yet loads the
+artifact of an earlier run with the same content or builds both images, tests them, pushes each
+under an arch-suffixed tag with [publish-arch](./bin/publish-arch), combines those tags with
 [publish-manifest](./bin/publish-manifest) and points the "latest" and CHIP-commit tags to the result
 with [publish-latest](./bin/publish-latest) — see
 [build-test.chip.yml](../../.github/workflows/build-test.chip.yml).
