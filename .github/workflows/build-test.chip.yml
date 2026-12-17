@@ -440,6 +440,8 @@ jobs:
   publish-image:
     name: Publish docker image
     runs-on: ubuntu-latest
+    # Holds the registry token. The environment accepts only main, so branch workflows cannot use the token.
+    environment: chip-publish
     needs: [
       workflow-conditions,
       chip-image-amd64,
