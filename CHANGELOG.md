@@ -16,12 +16,12 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `DerCodec` encodes a date as UTCTime only for the UTC years 1950 to 2049, independent of the local time zone
 
 - @matter/protocol
-    - Enhancement: `DclCertificateService` stores the newest CRL of each distribution point and uses it when a later download fails, is rejected or is older
+    - Enhancement: (@MikeMoulder) `DclCertificateService` stores the newest CRL of each distribution point and uses it when a later download fails, is rejected or is older
     - Enhancement: `DclCertificateService` removes the stored CRLs of an issuer after 180 days without a lookup, or when its certificate is deleted
-    - Enhancement: `DclCertificateService` logs a notice once per CRL that is past its next update, states none, or is dated in the future
+    - Enhancement: (@MikeMoulder) `DclCertificateService` logs a notice once per CRL that is past its next update, states none, or is dated in the future
     - Enhancement: `DclCertificateService` logs a distribution point whose CRL it cannot use as a notice once, then at debug level, instead of a warning on every lookup
     - Enhancement: A certificate whose validity time is not in an RFC 5280 form fails to parse
-    - Fix: `DclCertificateService` ignores a CRL without `thisUpdate` or with a time not in an RFC 5280 form
+    - Fix: (@MikeMoulder) `DclCertificateService` ignores a CRL without `thisUpdate` or with a time not in an RFC 5280 form
 
 ## 0.18.2 (2026-12-13)
 

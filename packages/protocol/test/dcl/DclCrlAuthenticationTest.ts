@@ -876,6 +876,30 @@ describe("DclCertificateService CRL authentication (Matter Core §6.2.4.1)", () 
             });
         }
 
+        it("keeps the CRLs of an issuer looked up from the cache for 181 days", async () => {
+            MockTime.reset(Date.now());
+            const newer = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1), nextUpdate: daysAgo(-400) });
+            const older = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(30), nextUpdate: daysAgo(-400) }, []);
+            const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl: newer }]);
+            for (let hour = 0; hour < 181 * 24; hour += 30 / 60) {
+                expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+                await MockTime.advance(30 * 60_000);
+            }
+            await dcl.update();
+            await restart();
+
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older }])).true;
+        });
+
+        it("runs one certificate update for concurrent update calls", async () => {
+            const dcl = await serve(paa.skid, []);
+            const listings = () =>
+                fetchMock.getCallLog().filter(call => call.url.includes("/dcl/pki/root-certificates")).length;
+            const before = listings();
+            await Promise.all([dcl.update(true), dcl.update(true)]);
+            expect(listings() - before).equals(1);
+        });
+
         it("removes the CRLs of an issuer together with its certificate", async () => {
             const newer = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) });
             const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl: newer }]);

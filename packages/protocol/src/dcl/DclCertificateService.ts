@@ -326,6 +326,11 @@ export class DclCertificateService {
     #storage?: StorageContext;
     /** {@link StoredCrls} of each issuer, by its normalized AKID */
     #crlStorage?: StorageContext;
+    /**
+     * Time of the last revocation lookup of each issuer AKID in this process.  A cache hit does not store
+     * {@link StoredCrls.lookedUpAt}; {@link #removeUnusedCrls} stores it from here.
+     */
+    #crlLookups = new Map<string, number>();
     /** Keys of the CRL conditions {@link #reportOnce} reported already */
     #reportedCrls = new Set<string>();
     #certificateIndex = new Map<string, DclCertificateService.CertificateMetadata>();
@@ -760,6 +765,7 @@ export class DclCertificateService {
 
         let lookup: RevocationLookup;
         try {
+            this.#crlLookups.set(akid, Time.nowMs);
             lookup = await this.#revocationCache.get(akid);
         } catch {
             // A failed fetch already logged its cause; an unreachable CRL counts as not revoked
@@ -1097,7 +1103,6 @@ export class DclCertificateService {
         }
 
         logger.debug(`Update certificates${force ? " (force mode)" : ""}`);
-        await this.#removeUnusedCrls();
         try {
             this.#fetchPromise = this.#fetchCertificates(this.#storage, force).finally(() => {
                 this.#fetchPromise = undefined;
@@ -1117,6 +1122,7 @@ export class DclCertificateService {
         if (this.#closed) {
             return;
         }
+        await this.#removeUnusedCrls();
 
         const initialSize = this.#certificateIndex.size;
         this.#githubRateLimited = false;
@@ -1849,7 +1855,10 @@ export class DclCertificateService {
         }
     }
 
-    /** Remove the stored CRLs of issuers whose revocation was not looked up for {@link CRL_RETENTION}. */
+    /**
+     * Remove the stored CRLs of issuers whose revocation was not looked up for {@link CRL_RETENTION}, and store the
+     * time of lookups this process answered from the cache.
+     */
     async #removeUnusedCrls() {
         const storage = this.#crlStorage;
         if (storage === undefined) {
@@ -1858,9 +1867,12 @@ export class DclCertificateService {
         const oldest = Time.nowMs - CRL_RETENTION;
         try {
             for (const akid of await storage.keys()) {
-                const { lookedUpAt } = await storage.get<StoredCrls>(akid);
+                const record = await storage.get<StoredCrls>(akid);
+                const lookedUpAt = Math.max(record.lookedUpAt, this.#crlLookups.get(akid) ?? 0);
                 if (!(lookedUpAt >= oldest)) {
                     await storage.delete(akid);
+                } else if (lookedUpAt !== record.lookedUpAt) {
+                    await storage.set(akid, { ...record, lookedUpAt } satisfies StoredCrls);
                 }
             }
         } catch (error) {
