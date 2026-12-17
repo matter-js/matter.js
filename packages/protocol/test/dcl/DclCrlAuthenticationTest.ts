@@ -928,6 +928,44 @@ describe("DclCertificateService CRL authentication (Matter Core §6.2.4.1)", () 
             expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
         });
 
+        it("answers from the newest partial lookup when a later lookup fails", async () => {
+            const A = "https://example.com/a.crl";
+            const B = "https://example.com/b.crl";
+            const dcl = await serve(paa.skid, [
+                {
+                    signer: paa,
+                    isPAA: true,
+                    dataUrl: A,
+                    crl: await crlBy(paa.crlSigner, { distributionPoint: A, thisUpdate: daysAgo(2) }, []),
+                },
+                {
+                    signer: paa,
+                    isPAA: true,
+                    dataUrl: B,
+                    crl: await crlBy(paa.crlSigner, { distributionPoint: B }, [OTHER_REVOKED]),
+                },
+            ]);
+            fetchMock.addResponse(B, "unavailable", { status: 503 });
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+
+            fetchMock.addResponse(
+                A,
+                await crlBy(paa.crlSigner, { distributionPoint: A, thisUpdate: daysAgo(1) }, [REVOKED]),
+                { binary: true },
+            );
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+
+            fetchMock.addResponse(`/dcl/pki/revocation-points/${hexOf(paa.skid)}`, "unavailable", { status: 503 });
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+        });
+
+        it("does not warn on the first lookup of an issuer", async () => {
+            const logs = await captureLogs(async () => {
+                expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner) }])).true;
+            });
+            expect(logs.filter(({ level }) => level >= LogLevel.WARN).map(({ message }) => message)).deep.equals([]);
+        });
+
         it("runs one certificate update for concurrent update calls", async () => {
             const dcl = await serve(paa.skid, []);
             const listings = () =>

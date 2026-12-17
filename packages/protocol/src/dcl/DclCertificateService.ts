@@ -337,7 +337,10 @@ export class DclCertificateService {
      * {@link StoredCrls.lookedUpAt}; {@link #removeUnusedCrls} stores it from here.
      */
     #crlLookups = new Map<string, number>();
-    /** The last complete revocation lookup of each issuer AKID, which answers while a new lookup fails */
+    /**
+     * The last revocation lookup of each issuer AKID, which answers while a new lookup fails.  The newest lookup is
+     * kept even if incomplete: it already holds the stored CRL of each point whose download failed.
+     */
     #lastRevocations = new Map<string, RevocationLookup>();
     /** Tail of the CRL storage changes {@link #changeStoredCrls} runs one after another */
     #crlStorageChanges: Promise<void> = Promise.resolve();
@@ -793,7 +796,7 @@ export class DclCertificateService {
     /**
      * The cached revocation lookup of an issuer, made again once it is {@link REVOCATION_LIFETIME} old.  The cache
      * keeps an entry while it is used, so without this a CRL looked up at least hourly is never downloaded again.
-     * While lookups fail, the last complete lookup of the issuer answers; throws only if there is none.
+     * While lookups fail, the last lookup of the issuer answers; throws only if there is none.
      */
     async #currentRevocations(akid: string) {
         let lookup: RevocationLookup;
@@ -811,9 +814,7 @@ export class DclCertificateService {
             // The failed lookup logged its cause
             return last;
         }
-        if (lookup.complete || !this.#lastRevocations.has(akid)) {
-            this.#lastRevocations.set(akid, lookup);
-        }
+        this.#lastRevocations.set(akid, lookup);
         return lookup;
     }
 
@@ -1873,7 +1874,7 @@ export class DclCertificateService {
     /** The CRLs {@link #storeCrls} last stored for an issuer, by distribution point. */
     async #loadStoredCrls(akid: string): Promise<Record<string, Bytes>> {
         try {
-            return (await this.#crlStorage?.get<StoredCrls>(akid))?.crls ?? {};
+            return (await this.#crlStorage?.get<StoredCrls>(akid, { lookedUpAt: 0, crls: {} }))?.crls ?? {};
         } catch (error) {
             logger.warn(`Cannot read the stored CRLs of AKID ${akid}:`, Diagnostic.errorMessage(asError(error)));
             return {};
