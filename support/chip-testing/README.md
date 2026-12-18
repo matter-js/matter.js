@@ -9,7 +9,7 @@ The Available Tests in Chip tool are listed in the [Chip tool test catalog](http
 
 In order to execute the tests you need to have used the connectedhomeip repository and have build a "chip-tool" binary. This binary and a lot more from the matter SDK is needed to execute the tests. This is because we use the same Python based test runner and framework.
 
-Currently the tests are designed to work with a chip-tool and test framework compiled from the "master" of the connectedhomeip repository. This is needed because only this version includes all needed features and fixes. But this also means that the YAML files and PICS file used in master branch is not compliant with matter.js for now (unless we update to Matter 1.2+).
+Currently the tests are designed to work with a chip-tool and test framework compiled from the connectedhomeip commit in `support/chip/sha.txt`, a recent commit of its "master" branch. This is needed because only this version includes all needed features and fixes. But this also means that the YAML files and PICS file used in master branch is not compliant with matter.js for now (unless we update to Matter 1.2+).
 
 Please follow these steps to setup all this locally:
 
@@ -55,13 +55,14 @@ These tests are executed against the main branch of matter.js at the following c
 
 -   every night by schedule
 -   can also be triggered on the main branch by using the "Chip Tool tests" workflow on GitHub.
--   When files are changed in some relevant folders (clusters, tlv) or in the chip-testing directory itself
+-   when a change affects the tests: source code or build configuration of most packages, `support/chip-testing`, `support/chip/sha.txt` or the test workflow itself
 
 Additionally, the tests can be triggered when the commit contains special keywords in the commit message. The following keywords are supported:
 
 -   `[execute-chiptests]` to execute the tests on the current branch
 -   `[execute-chiptests-long]` to execute the tests on the current branch including the long running tests
--   `[rebuild-chip]` to rebuild the chip-tool executable from the connectedhomeip repository used by the CI (Attention: this needs morre time!) The chip binaries are cached and only built once a day.
+
+The CI uses the CHIP commit in `support/chip/sha.txt`. It caches the CHIP binaries and the Python environment, and builds them again only when that commit or the build steps in `.github/actions/prepare-chip-testing` change.
 
 ## Choosing a CHIP binary source
 

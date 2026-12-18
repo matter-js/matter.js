@@ -6,7 +6,7 @@ name: Matter.js Controller vs Chip Device Tests
 
 on:
   schedule:
-    - cron: 30 4 * * * # Every day at 04:30 (chip-tool-test should have finished by then and rebuild is done)
+    - cron: 30 4 * * * # Every day at 04:30
   workflow_dispatch: # Manually on demand
   push:
     branches: [ "main" ]
@@ -60,13 +60,22 @@ jobs:
     if: ${{ github.repository == 'matter-js/matter.js' && needs.tests-needed.outputs.controller-tests-required == 'true' }}
     runs-on: ubuntu-24.04
     steps:
+      - name: Maximize build space
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 4096
+          temp-reserve-mb: 3096
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+
       - name: Check out matter.js
         uses: actions/checkout@v7
 
-      - name: Prepare chip tests and rebuild chip-tool if needed
+      - name: Prepare chip tests and build the CHIP apps if needed
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
+          binaries: apps
           build-matter-js: "false"
           python-venv: "false"
 
@@ -81,7 +90,7 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: 'false'
+          binaries: apps
           python-venv: "false"
 
       - name: Patch Matter Yaml Files and PICS values
