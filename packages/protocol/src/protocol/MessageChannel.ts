@@ -37,6 +37,7 @@ export class MessageChannel implements Channel<Message> {
     #networkAddressChanged = Observable<[ServerAddressIp]>();
     #isIpNetworkChannel = false;
     #channelAddressObserver?: (networkAddress: ServerAddressIp) => void;
+    #releaseChannel?: () => void;
     public closed = false;
     #onClose?: () => MaybePromise<void>;
     // When the session is supporting MRP and the channel is not reliable, use MRP handling
@@ -47,6 +48,7 @@ export class MessageChannel implements Channel<Message> {
         onClose?: () => MaybePromise<void>,
     ) {
         this.#channel = channel;
+        this.#releaseChannel = channel.retain?.();
         if (isIpNetworkChannel(channel)) {
             this.#isIpNetworkChannel = true;
             this.#observeChannelAddress(channel);
@@ -167,8 +169,12 @@ export class MessageChannel implements Channel<Message> {
         // Resubscribe address observer before replacing, so we detach from the old channel
         this.#observeChannelAddress(channel);
 
-        // Always replace the underlying channel so references stay fresh, even when addresses match
+        // Always replace the underlying channel so references stay fresh, even when addresses match.  Retain the new
+        // channel before releasing the old one, so a socket both channels use stays open.
+        const releasePrevious = this.#releaseChannel;
+        this.#releaseChannel = channel.retain?.();
         this.#channel = channel;
+        releasePrevious?.();
 
         if (addressChanged) {
             logger.debug(`Updated address of channel to`, this.name);
@@ -193,6 +199,8 @@ export class MessageChannel implements Channel<Message> {
         this.closed = true;
 
         this.#unobserveChannelAddress();
+        this.#releaseChannel?.();
+        this.#releaseChannel = undefined;
 
         // TCP connections are 1:1 with sessions — lifecycle managed by ExchangeManager
         // (session eviction on disconnect, channel close on session close). UDP/BLE
@@ -215,6 +223,8 @@ export class MessageChannel implements Channel<Message> {
         this.closed = true;
 
         this.#unobserveChannelAddress();
+        this.#releaseChannel?.();
+        this.#releaseChannel = undefined;
 
         if (!wasAlreadyClosed) {
             await this.#onClose?.();
