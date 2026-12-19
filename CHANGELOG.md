@@ -9,6 +9,16 @@ The main work (all changes without a GitHub username in brackets in the below li
 	## __WORK IN PROGRESS__
 -->
 
+## __WORK IN PROGRESS__
+
+- @matter/node
+    - Fix: (@cwedgwood) StartUp delivered on a session registered no later than the newest accepted OTA query's session no longer clears an active update
+    - Enhancement: (@cwedgwood) `Endpoint.ActOptions` and `ActionContext` carry weak, local-only `eventSourceSession` provenance without granting remote actor authority
+
+- @matter/protocol
+    - Enhancement: (@cwedgwood) Event read results carry `eventSourceSession`, a weak reference to the session that delivered the event
+    - Enhancement: (@cwedgwood) `SessionManager.registrationPositionOf()` exposes a session's registration order, retained after the session closes
+
 ## 0.18.2 (2026-12-13)
 
 - @matter/general
