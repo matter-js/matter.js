@@ -11,6 +11,7 @@ import { MessageExchange } from "#protocol/MessageExchange.js";
 import { ProtocolHandler } from "#protocol/ProtocolHandler.js";
 import { SecureSession } from "#session/SecureSession.js";
 import { AbortedError, causedBy, Diagnostic, InternalError, Logger } from "@matter/general";
+import type { MatterModel } from "@matter/model";
 import { DataReport, INTERACTION_PROTOCOL_ID, TlvAttributeReport, TypeFromSchema } from "@matter/types";
 import { InputChunk } from "../InputChunk.js";
 import { ClientSubscriptions } from "./ClientSubscriptions.js";
@@ -130,7 +131,9 @@ export class ClientSubscriptionHandler implements ProtocolHandler {
                 }
             } else {
                 if (subscription.request.updated) {
-                    await subscription.request.updated(processReports(initialReport, reports, messenger));
+                    await subscription.request.updated(
+                        processReports(initialReport, reports, messenger, subscription.matter),
+                    );
                 } else {
                     // It doesn't make sense to have the callback undefined, but we allow it in the type because they may
                     // be handled by intermediate interactables.  So we handle the case here too, but just iterate and throw
@@ -171,10 +174,11 @@ async function* processReports(
     initialReport: DataReport,
     otherReports: AsyncIterable<DataReport>,
     messenger: IncomingInteractionClientMessenger,
+    matter: MatterModel,
 ): ReadResult {
     const leftOverData = new Array<TypeFromSchema<typeof TlvAttributeReport>>();
 
-    yield InputChunk(initialReport, leftOverData);
+    yield InputChunk(initialReport, leftOverData, matter);
 
     const { subscriptionId } = initialReport;
 
@@ -198,6 +202,6 @@ async function* processReports(
             return;
         }
 
-        yield InputChunk(report, leftOverData);
+        yield InputChunk(report, leftOverData, matter);
     }
 }

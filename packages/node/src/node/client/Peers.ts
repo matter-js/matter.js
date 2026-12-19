@@ -8,6 +8,7 @@ import { type ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
 import { CommissioningClient } from "#behavior/system/commissioning/CommissioningClient.js";
 import { RemoteDescriptor } from "#behavior/system/commissioning/RemoteDescriptor.js";
+import { ControllerBehavior } from "#behavior/system/controller/ControllerBehavior.js";
 import { CommissioningDiscovery } from "#behavior/system/controller/discovery/CommissioningDiscovery.js";
 import { ContinuousDiscovery } from "#behavior/system/controller/discovery/ContinuousDiscovery.js";
 import { Discovery } from "#behavior/system/controller/discovery/Discovery.js";
@@ -47,6 +48,7 @@ import {
     Timestamp,
     UninitializedDependencyError,
 } from "@matter/general";
+import { MatterModel } from "@matter/model";
 import {
     ClientInteraction,
     ClientSubscriptionHandler,
@@ -147,6 +149,8 @@ export class Peers extends EndpointContainer<ClientNode> {
             );
         }
 
+        this.#publishModel();
+
         // Group nodes have an in-memory only store, so all nodes restored here are ClientNode
         for (const id of clientStores.knownIds) {
             const node = factory.create({
@@ -164,6 +168,24 @@ export class Peers extends EndpointContainer<ClientNode> {
             }
 
             this.add(node);
+        }
+    }
+
+    /**
+     * Put the model configured for {@link ControllerBehavior} in the environment, where a {@link ClientNode} reads it.
+     *
+     * {@link ControllerBehavior} does the same, but it initializes on first use, which may be long after the stored
+     * peers load.
+     */
+    #publishModel() {
+        const { behaviors, env } = this.owner;
+        const type = behaviors.supported[ControllerBehavior.id];
+        if (type === undefined) {
+            return;
+        }
+        const { matter } = { ...type.defaults, ...behaviors.defaultsFor(type) };
+        if (matter instanceof MatterModel) {
+            env.set(MatterModel, matter);
         }
     }
 

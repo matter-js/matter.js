@@ -44,6 +44,43 @@ function fabricMerge() {
     return { seen, merges };
 }
 
+describe("DatasourceCache encoded FeatureMap", () => {
+    const { ENCODED_FEATURE_MAP_KEY } = DatasourceCache;
+
+    it("holds and persists a reported value", async () => {
+        const localWriter = trackingWriter();
+        const cache = createCache({ localWriter });
+
+        await cache.externalSet(attrs({ "65532": {}, [ENCODED_FEATURE_MAP_KEY]: 0b1011 }));
+
+        expect(cache.encodedFeatureMap).equals(0b1011);
+        expect(localWriter.persisted).deep.equals([{ "65532": {}, [ENCODED_FEATURE_MAP_KEY]: 0b1011 }]);
+    });
+
+    it("keeps the value when a report does not carry it", async () => {
+        const cache = createCache();
+        await cache.externalSet(attrs({ [ENCODED_FEATURE_MAP_KEY]: 5 }));
+        await cache.externalSet(attrs({ "1": "reported" }));
+
+        expect(cache.encodedFeatureMap).equals(5);
+    });
+
+    it("flushes a buffered value, also one that became undefined", async () => {
+        const localWriter = trackingWriter();
+        const buffer = { markDirty: () => {} } as unknown as ClientCacheBuffer;
+        const cache = createCache({ localWriter, buffer });
+
+        await cache.externalSet(attrs({ [ENCODED_FEATURE_MAP_KEY]: 5 }));
+        await cache.flush();
+        await cache.externalSet(attrs({ [ENCODED_FEATURE_MAP_KEY]: undefined }));
+        await cache.flush();
+
+        expect(cache.encodedFeatureMap).undefined;
+        expect(localWriter.persisted.map(values => values[ENCODED_FEATURE_MAP_KEY])).deep.equals([5, undefined]);
+        expect(localWriter.persisted.every(values => ENCODED_FEATURE_MAP_KEY in values)).true;
+    });
+});
+
 describe("DatasourceCache settlement order", () => {
     it("does not let a write answered later override one accepted since it was queued", async () => {
         const cache = createCache();

@@ -9,6 +9,21 @@ The main work (all changes without a GitHub username in brackets in the below li
 	## __WORK IN PROGRESS__
 -->
 
+## __WORK IN PROGRESS__
+
+- @matter/node
+    - Feature: `endpoint.behaviors.encodedFeatureMapOf()` returns the encoded FeatureMap a peer reported for a cluster, including bits the model does not name
+    - Feature: A client node reads a stored peer cluster again on the next subscription when its definition in the model changed; this happens once for all clusters after the update
+    - Adjustment: Reserved bitmap bits are refused only in a value a peer writes to the node, no longer in local values or initial state
+    - Fix: A client node with its own model decodes the attributes and events a peer reports with that model instead of the standard model
+    - Fix: A restarted controller uses its `matter` model for stored peers from the start, not only after its first discovery or commissioning
+
+- @matter/protocol
+    - Feature: `ClientInteraction`, `PeerSubscription` and `InputChunk()` accept a `matter` model that decodes the attributes and events a peer reports
+
+- @matter/types
+    - Feature: `encodedBitmapValue()` returns the encoded value of a decoded bitmap, including bits the model does not name, such as every FeatureMap bit of a cluster outside the model
+
 ## 0.18.2 (2026-12-13)
 
 - @matter/general

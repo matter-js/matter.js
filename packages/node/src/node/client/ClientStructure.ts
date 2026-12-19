@@ -7,8 +7,7 @@
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import type { ClusterBehaviorType } from "#behavior/cluster/ClusterBehaviorType.js";
 import { Datasource } from "#behavior/state/managed/Datasource.js";
-import { memberValueOf } from "#behavior/state/managed/MemberKeys.js";
-import { memberKeyFor } from "#behavior/state/managed/MemberKeys.js";
+import { memberKeyFor, memberSlotOf, memberValueOf } from "#behavior/state/managed/MemberKeys.js";
 import type { ValReference } from "#behavior/state/managed/ValReference.js";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointType } from "#endpoint/type/EndpointType.js";
@@ -33,6 +32,7 @@ import {
     AttributeList,
     ClusterModel,
     ClusterRevision,
+    DecodedBitmap,
     DeviceClassification,
     EndpointComposition,
     FeatureMap,
@@ -40,12 +40,13 @@ import {
     type FeatureBitmap,
 } from "@matter/model";
 import { ReadScope, Val, type Read, type ReadResult } from "@matter/protocol";
-import { AttributeId, EndpointNumber } from "@matter/types";
+import { AttributeId, encodedBitmapValue, EndpointNumber } from "@matter/types";
 import type { ClusterId, CommandId, DataVersionFilter, EventNumber } from "@matter/types";
 import { Status } from "@matter/types";
 import { Descriptor } from "@matter/types/clusters/descriptor";
 import type { ClientEventEmitter } from "./ClientEventEmitter.js";
 import { ClientStructureEvents } from "./ClientStructureEvents.js";
+import { clusterDefinitionFingerprint } from "./clusterDefinitionFingerprint.js";
 import { PeerBehavior } from "./PeerBehavior.js";
 
 /** The endpoint the peer's root `PartsList` is read from (Matter Core § 9.2). */
@@ -247,6 +248,7 @@ export class ClientStructure {
             // Load state for each behavior
             for (const id of knownBehaviors) {
                 const cluster = this.#clusterFor(endpoint, id);
+                this.#adaptCachedValues(cluster);
                 this.#checkUnlistedSeedValues(cluster);
                 this.#noteReportedLists(endpoint, cluster, cluster.store.currentValues ?? {});
                 this.#synchronizeCluster(endpoint, cluster, new Set());
@@ -555,6 +557,7 @@ export class ClientStructure {
 
                     this.#pruneUnlistedAttributes(cluster, values);
                     this.#invalidateOnDefinitionChange(cluster, values);
+                    this.#addCacheMetadata(cluster, values);
 
                     const { persistFailure } = await cluster.store.externalSet(values);
                     this.#noteReportedLists(endpoint, cluster, values);
@@ -713,6 +716,7 @@ export class ClientStructure {
 
         this.#pruneUnlistedAttributes(cluster, attrs.values);
         this.#invalidateOnDefinitionChange(cluster, attrs.values);
+        this.#addCacheMetadata(cluster, attrs.values);
 
         const { persistFailure } = await cluster.store.externalSet(attrs.values);
         this.#noteReportedLists(endpoint, cluster, attrs.values);
@@ -840,6 +844,48 @@ export class ClientStructure {
         }
 
         return unlisted;
+    }
+
+    /**
+     * Add the metadata the cluster's cache stores with reported values.
+     *
+     * A FeatureMap without an encoded value sets undefined, which removes a stored value that no longer matches.  The
+     * definition is stored whenever the version is, because the version is only valid for values of that definition.
+     */
+    #addCacheMetadata(cluster: ClusterStructure, values: Val.StructMap) {
+        if (values.has(FeatureMap.id)) {
+            values.set(DatasourceCache.ENCODED_FEATURE_MAP_KEY, encodedBitmapValue(values.get(FeatureMap.id)));
+        }
+        if (values.has(DatasourceCache.VERSION_KEY)) {
+            values.set(DatasourceCache.DEFINITION_KEY, this.#definitionOf(cluster));
+        }
+    }
+
+    #definitionOf(cluster: ClusterStructure) {
+        return clusterDefinitionFingerprint(this.#node.matter.clusters(cluster.id));
+    }
+
+    /**
+     * Adapt cached values that another definition of the cluster decoded, or that were stored without a definition.
+     *
+     * The FeatureMap is decoded again from its encoded value.  Other values have no encoded form and keep their old one
+     * until the peer reports them.  Forgetting the version makes the next wildcard read fetch the whole cluster, because
+     * a peer whose data version is unchanged would never send it again.
+     */
+    #adaptCachedValues(cluster: ClusterStructure) {
+        const { initialValues: values, encodedFeatureMap } = cluster.store;
+        if (values === undefined || values[DatasourceCache.DEFINITION_KEY] === this.#definitionOf(cluster)) {
+            return;
+        }
+
+        cluster.store.invalidateVersion?.();
+
+        const key = memberSlotOf(values, FeatureMap.id, "featureMap");
+        if (key !== undefined && encodedFeatureMap !== undefined) {
+            const schema = this.#node.matter.clusters(cluster.id)?.featureMap;
+            values[key] =
+                schema === undefined ? {} : DecodedBitmap(schema, encodedFeatureMap, undefined, { complete: true });
+        }
     }
 
     /**
