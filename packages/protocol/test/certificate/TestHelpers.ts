@@ -17,6 +17,10 @@ import {
     DerCodec,
     DerObject,
     DerType,
+    Diagnostic,
+    LogFormat,
+    Logger,
+    LogLevel,
     MlDsa,
     MockFetch,
     Pem,
@@ -170,7 +174,7 @@ export function chipTestPaaCrlSigner(): TestCrlSigner {
 }
 
 /**
- * Build a CRL as Matter Core §6.2.6.1 accepts it: signed by the signer, with an Authority Key Identifier naming it,
+ * Build a CRL as Matter Core §6.2.4.1 accepts it: signed by the signer, with an Authority Key Identifier naming it,
  * and with a critical Issuing Distribution Point when `distributionPoint` is given.
  */
 export async function buildSignedTestCrl(
@@ -193,6 +197,10 @@ export async function buildSignedTestCrl(
         extensions?: Record<string, any>;
         /** CRL entry extensions, keyed by any name: for every revoked entry, or per entry in order */
         entryExtensions?: Record<string, any> | Array<Record<string, any> | undefined>;
+        /** thisUpdate; null omits it */
+        thisUpdate?: Date | null;
+        /** nextUpdate; null omits it */
+        nextUpdate?: Date | null;
     } = {},
 ): Promise<Uint8Array> {
     const { key } = signer;
@@ -222,6 +230,7 @@ export async function buildSignedTestCrl(
         options.tbsSignatureAlgorithm ?? signatureAlgorithm,
         extensions,
         options.entryExtensions,
+        { thisUpdate: options.thisUpdate, nextUpdate: options.nextUpdate },
     );
     const tbsDer = DerCodec.encode(tbsCertList);
     const signature = options.withoutSignature
@@ -253,6 +262,7 @@ function crlTbs(
     signatureAlgorithm: DerObject,
     extensions?: Record<string, any>,
     entryExtensions?: Record<string, any> | Array<Record<string, any> | undefined>,
+    dates: { thisUpdate?: Date | null; nextUpdate?: Date | null } = {},
 ) {
     const revokedEntries: Record<string, any> = {};
     for (let i = 0; i < revokedSerialHexes.length; i++) {
@@ -276,15 +286,14 @@ function crlTbs(
         },
         signature: signatureAlgorithm,
         issuer: issuerDnDer !== undefined ? DerCodec.decode(issuerDnDer) : { cn: ["Test Issuer"] },
-        thisUpdate: {
-            _tag: DerType.UtcDate,
-            _bytes: Bytes.fromString("250101000000Z"),
-        },
-        nextUpdate: {
-            _tag: DerType.UtcDate,
-            _bytes: Bytes.fromString("260101000000Z"),
-        },
     };
+    const { thisUpdate = new Date("2025-01-01Z"), nextUpdate = new Date("2026-01-01Z") } = dates;
+    if (thisUpdate !== null) {
+        tbsCertList.thisUpdate = thisUpdate;
+    }
+    if (nextUpdate !== null) {
+        tbsCertList.nextUpdate = nextUpdate;
+    }
 
     if (revokedSerialHexes.length > 0) {
         tbsCertList.revokedCertificates = revokedEntries;
@@ -294,4 +303,22 @@ function crlTbs(
     }
 
     return tbsCertList;
+}
+
+/** Run `fn` and return what it logged, formatted as plain text. */
+export async function captureLogs(fn: () => Promise<unknown>) {
+    const dest = Logger.destinations.default;
+    const { format, write } = dest;
+    const captured = new Array<{ level: LogLevel; message: string }>();
+    try {
+        dest.format = LogFormat.formats.plain;
+        dest.write = (message: string, { level }: Diagnostic.Message) => {
+            captured.push({ level, message });
+        };
+        await fn();
+        return captured;
+    } finally {
+        dest.format = format;
+        dest.write = write;
+    }
 }
