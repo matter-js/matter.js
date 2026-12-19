@@ -100,6 +100,12 @@ jobs:
           sed -i 's/^TSTAT\.S\.A0057=1$/TSTAT.S.A0057=0/' connectedhomeip/src/app/tests/suites/certification/ci-pics-values
           sed -i 's/^TSTAT\.S\.A0058=1$/TSTAT.S.A0058=0/' connectedhomeip/src/app/tests/suites/certification/ci-pics-values
 
+      - name: Use a RAM disk for /tmp
+        shell: bash
+        run: |
+          # A CHIP app syncs /tmp/chip_kvs to disk when it stores an attribute. A slow disk blocks the app meanwhile.
+          sudo mount -t tmpfs -o rw,exec,nosuid,nodev,mode=1777 tmpfs /tmp
+
       - name: Chip-Apps execution with matter.js controller
         id: test-execution-matterjs-chip
         shell: bash
