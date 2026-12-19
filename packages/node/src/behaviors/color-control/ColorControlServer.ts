@@ -88,6 +88,22 @@ function changePerS(distance: number, transitionTime: Duration) {
     return distance / Seconds.fractionalOf(transitionTime);
 }
 
+/**
+ * The EnhancedColorMode value that equals a ColorMode value.
+ *
+ * @see {@link MatterSpecification.v161.Cluster} §3.2.7.13
+ */
+function enhancedColorModeOf(mode: ColorControl.ColorMode) {
+    switch (mode) {
+        case ColorControl.ColorMode.CurrentHueAndCurrentSaturation:
+            return ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation;
+        case ColorControl.ColorMode.CurrentXAndCurrentY:
+            return ColorControl.EnhancedColorMode.CurrentXAndCurrentY;
+        case ColorControl.ColorMode.ColorTemperatureMireds:
+            return ColorControl.EnhancedColorMode.ColorTemperatureMireds;
+    }
+}
+
 type LinearColorProperty = "currentSaturation" | "currentX" | "currentY" | "colorTemperatureMireds";
 
 type XyProperty = "currentX" | "currentY";
@@ -409,6 +425,8 @@ export class ColorControlBaseServer extends ColorControlBase {
         // Sync the colorCapabilities with the features for convenience
         this.state.colorCapabilities = this.features;
 
+        this.#alignEnhancedColorMode();
+
         // Configure Color Temperature Feature
         if (this.features.colorTemperature) {
             this.initializeColorTemperature();
@@ -418,9 +436,36 @@ export class ColorControlBaseServer extends ColorControlBase {
     }
 
     /**
+     * Sets EnhancedColorMode to the value of ColorMode where the two disagree.  EnhancedCurrentHueAndCurrentSaturation
+     * agrees with ColorMode CurrentHueAndCurrentSaturation.
+     *
+     * ColorMode has no default, so the application sets it, while EnhancedColorMode defaults to CurrentXAndCurrentY.
+     * An application that sets only ColorMode would otherwise start with modes that disagree.  ColorMode wins, as it
+     * does where ColorMode changes: the specification copies the new value to EnhancedColorMode.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §3.2.7.13
+     */
+    #alignEnhancedColorMode() {
+        const { colorMode, enhancedColorMode } = this.state;
+        if (colorMode === undefined) {
+            return;
+        }
+        const enhancedHue =
+            colorMode === ColorControl.ColorMode.CurrentHueAndCurrentSaturation &&
+            enhancedColorMode === ColorControl.EnhancedColorMode.EnhancedCurrentHueAndCurrentSaturation;
+        if (!enhancedHue && enhancedColorMode !== enhancedColorModeOf(colorMode)) {
+            this.state.enhancedColorMode = enhancedColorModeOf(colorMode);
+        }
+    }
+
+    /**
      * Initialize Color Temperature features.
      *
-     * This only applies if the Color Control cluster has the "CT" feature enabled.
+     * This only applies if the Color Control cluster has the "CT" feature enabled.  A StartUpColorTemperatureMireds
+     * value outside the physical range counts as null and leaves the color temperature and the color modes unchanged,
+     * as the CHIP SDK does; the specification does not say how to handle such a value.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §3.2.7.23
      */
     protected initializeColorTemperature() {
         // Handle startup color Temperature when the color Temperature feature is supported
@@ -430,14 +475,10 @@ export class ColorControlBaseServer extends ColorControlBase {
             !this.endpoint.ownerOfType(AggregatorEndpoint)
         ) {
             const startUpMiredsValue = this.state.startUpColorTemperatureMireds ?? null;
-            if (startUpMiredsValue !== null) {
-                const currentMiredsValue = this.#cropColorTemperature(this.state.colorTemperatureMireds);
-                const targetMiredsValue = this.#cropColorTemperature(startUpMiredsValue);
-                if (targetMiredsValue !== currentMiredsValue) {
-                    this.state.colorMode = ColorControl.ColorMode.ColorTemperatureMireds;
-                    this.state.enhancedColorMode = ColorControl.EnhancedColorMode.ColorTemperatureMireds;
-                    this.state.colorTemperatureMireds = targetMiredsValue;
-                }
+            if (startUpMiredsValue !== null && this.#cropColorTemperature(startUpMiredsValue) === startUpMiredsValue) {
+                this.state.colorMode = ColorControl.ColorMode.ColorTemperatureMireds;
+                this.state.enhancedColorMode = ColorControl.EnhancedColorMode.ColorTemperatureMireds;
+                this.state.colorTemperatureMireds = startUpMiredsValue;
             }
         }
     }
@@ -481,17 +522,13 @@ export class ColorControlBaseServer extends ColorControlBase {
         transitionTime: Duration,
         isEnhancedHue = false,
     ): MaybePromise {
-        const currentHue = isEnhancedHue ? this.state.enhancedCurrentHue : this.state.currentHue;
         const maxHue = isEnhancedHue ? MAX_ENHANCED_HUE_VALUE : MAX_HUE_VALUE;
 
-        const effectiveRate = changePerS(
-            this.#getHueDistanceByDirection(currentHue, targetHue, direction, maxHue),
-            transitionTime,
-        );
         return this.#startTransition({
             name: isEnhancedHue ? "enhancedCurrentHue" : "currentHue",
             owner: this,
-            changePerS: effectiveRate,
+            changePerS: startHue =>
+                changePerS(this.#getHueDistanceByDirection(startHue, targetHue, direction, maxHue), transitionTime),
             targetValue: targetHue,
         });
     }
@@ -629,15 +666,15 @@ export class ColorControlBaseServer extends ColorControlBase {
         const currentHue = isEnhancedHue ? this.state.enhancedCurrentHue : this.state.currentHue;
         const maxHue = isEnhancedHue ? MAX_ENHANCED_HUE_VALUE : MAX_HUE_VALUE;
 
-        const direction = stepMode === ColorControl.StepMode.Up ? 1 : -1;
-        const effectiveRate = changePerS(stepSize * direction, transitionTime);
-
-        const targetValue = addValueWithOverflow(currentHue, stepSize * direction, MIN_HUE_VALUE, maxHue);
+        const up = stepMode === ColorControl.StepMode.Up;
+        const direction = up ? ColorControl.Direction.Up : ColorControl.Direction.Down;
+        const targetValue = addValueWithOverflow(currentHue, up ? stepSize : -stepSize, MIN_HUE_VALUE, maxHue);
 
         return this.#startTransition({
             name: isEnhancedHue ? "enhancedCurrentHue" : "currentHue",
             owner: this,
-            changePerS: effectiveRate,
+            changePerS: startHue =>
+                changePerS(this.#getHueDistanceByDirection(startHue, targetValue, direction, maxHue), transitionTime),
             targetValue,
         });
     }
@@ -1507,7 +1544,7 @@ export class ColorControlBaseServer extends ColorControlBase {
     #switchColorModeTo(mode: ColorControl.ColorMode) {
         return MaybePromise.then(this.switchColorMode(this.state.colorMode, mode), () => {
             this.state.colorMode = mode;
-            this.state.enhancedColorMode = mode as unknown as ColorControl.EnhancedColorMode; // Enhanced just has additional values
+            this.state.enhancedColorMode = enhancedColorModeOf(mode);
         });
     }
 
@@ -1819,12 +1856,12 @@ export class ColorControlBaseServer extends ColorControlBase {
         return this.#startTransition({
             name,
             owner: this,
-            changePerS: changePerS(target - this.state[name], transitionTime),
+            changePerS: startValue => changePerS(target - startValue, transitionTime),
             targetValue: target,
         });
     }
 
-    #startTransition(transition: Transitions.Transition<ColorControlBaseServer>): MaybePromise {
+    #startTransition(transition: Transitions.Request<ColorControlBaseServer>): MaybePromise {
         const { name } = transition;
 
         // When we start a Hue transition make sure both potential relevant are stopped

@@ -9,6 +9,23 @@ The main work (all changes without a GitHub username in brackets in the below li
 	## __WORK IN PROGRESS__
 -->
 
+## __WORK IN PROGRESS__
+
+- @matter/node
+    - Enhancement: `Transitions.start()` accepts a `Transitions.Request` whose rate is a function of the start value
+    - Adjustment: The rate function passed to the protected `LevelControlServer.transition()` receives the start value, which may be fractional, instead of CurrentLevel
+    - Adjustment: An error in `Transitions.Transition.onStep` fails a write of the property from outside the transition timer
+    - Adjustment: `LevelControlServer` and `ColorControlServer` pass a rate function to `Transitions.start()` for MoveTo and Step commands, so an override of `start()` receives a function as `changePerS`
+    - Fix: Managed transitions keep stepping while commands for the same property arrive faster than the step interval, instead of holding the value until the commands stop
+    - Fix: The `Transitions` step timer steps only transitions that the default `transitionGradually()` started, so it no longer writes simulated values for a transition that an override runs natively
+    - Fix: `Transitions.remainingTime` counts from the last step, so it also decreases between steps and for a transition that the device runs natively
+    - Fix: `Transitions.start()` continues a replaced transition from the position and time of its last step where the state still shows that position, so `LevelControlServer` and `ColorControlServer` commands that repeat faster than one step of the value still move it
+    - Fix: The `Transitions` timer no longer steps a transition whose target value the committed state holds from a write outside the timer, such as hardware feedback, so a step no longer overwrites that value while another `$Changed` observer of the write runs
+    - Fix: `Transitions.Transition.onStep` also runs before the commit of a write from outside the transition timer, such as hardware feedback, so a "with On/Off" level command to the minimum turns OnOff off when the feedback reaches it
+    - Fix: `ColorControlServer` sets ColorMode and EnhancedColorMode to color temperature at startup whenever StartUpColorTemperatureMireds applies, also where the color temperature already has that value
+    - Fix: `ColorControlServer` ignores a StartUpColorTemperatureMireds outside the physical range at startup, as the CHIP SDK does, instead of limiting it to that range
+    - Fix: `ColorControlServer` sets EnhancedColorMode to the value of ColorMode at startup where only ColorMode is given or the two disagree
+
 ## 0.18.2 (2026-12-13)
 
 - @matter/general
