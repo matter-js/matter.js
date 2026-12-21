@@ -65,7 +65,7 @@
         "yargs": "^18.2.1"
     },
     "devDependencies": {
-        "typescript": "~7.0.2",
+        "typescript": "~7.1.2",
         "@types/dockerode": "^4.0.2",
         "@types/chai": "^5.2.3",
         "@types/chai-as-promised": "^8.0.2",
