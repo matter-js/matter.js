@@ -89,7 +89,7 @@
         "c8": "^12.0.0",
         "oxfmt": "^0.83.0",
         "oxlint": "^1.97.0",
-        "oxlint-tsgolint": "^7.0.2009",
+        "oxlint-tsgolint": "^7.1.2000",
         "semver": "^7.8.6",
         "typescript": "~7.0.2"
     },
