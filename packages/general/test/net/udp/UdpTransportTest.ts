@@ -277,7 +277,7 @@ describe("UdpTransport", () => {
         expect(network.openSockets).equals(1);
     });
 
-    it("closes a socket that finishes opening after the transport closed", async () => {
+    it("waits for a socket that is still opening when the transport closes", async () => {
         await using env = await setup();
         const { network } = env;
 
@@ -288,11 +288,17 @@ describe("UdpTransport", () => {
         );
 
         const opening = transport.openChannel({ type: "udp", ip: PEER_IP, port: PEER_PORT }, { exclusive: true });
-        const closing = transport.close();
+        let socketsWhenClosed = -1;
+        const closing = transport.close().then(() => (socketsWhenClosed = network.openSockets));
+
+        await Time.macrotask;
+        expect(socketsWhenClosed).equals(-1);
+
         finishOpening(await network.createUdpSocket({ type: "udp6" }));
 
         await expect(opening).rejectedWith(TransportClosedError);
         await closing;
+        expect(socketsWhenClosed).equals(1);
         expect(transport.exclusiveSocketCount).equals(0);
         expect(network.openSockets).equals(1);
     });
