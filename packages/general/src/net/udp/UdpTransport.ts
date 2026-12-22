@@ -24,7 +24,8 @@ import { UdpSocket } from "./UdpSocket.js";
  * | The channel that {@link openChannel} returns | when it is opened         | {@link UdpChannel.close}           |
  * | Any holder of a channel on the socket        | {@link UdpChannel.retain} | the function that `retain` returns |
  *
- * {@link close} closes the remaining exclusive sockets regardless of their users.
+ * {@link close} closes the remaining exclusive sockets regardless of their users and waits until a socket that is
+ * still opening is closed too.
  */
 export class UdpTransport implements Transport {
     /**
@@ -38,8 +39,8 @@ export class UdpTransport implements Transport {
     readonly #maxExclusiveSockets: number;
     readonly #listeners = new Set<(channel: Channel<Bytes>, messageBytes: Bytes) => void>();
     readonly #exclusiveSockets = new Set<ExclusiveSocket>();
+    readonly #exclusiveOpens = new Set<Promise<void>>();
     readonly #socketsClosing = new BasicMultiplex();
-    #pendingExclusiveSockets = 0;
     #isClosed = false;
 
     static async create(network: Network, type: "udp4" | "udp6", port?: number, host?: string, netInterface?: string) {
@@ -98,7 +99,7 @@ export class UdpTransport implements Transport {
         if (
             !options?.exclusive ||
             this.#openExclusiveSocket === undefined ||
-            this.#exclusiveSockets.size + this.#pendingExclusiveSockets >= this.#maxExclusiveSockets
+            this.#exclusiveSockets.size + this.#exclusiveOpens.size >= this.#maxExclusiveSockets
         ) {
             return new UdpChannel(this.#server, ip, port);
         }
@@ -109,36 +110,40 @@ export class UdpTransport implements Transport {
             throw new AbortedError(`Opening a UDP channel to ${ip}:${port} was aborted`);
         }
 
-        let udpSocket;
-        this.#pendingExclusiveSockets++;
+        // Tracked so close() waits for the cleanup of a socket that binds only after it starts
+        let openFinished!: () => void;
+        const opening = new Promise<void>(resolve => (openFinished = resolve));
+        this.#exclusiveOpens.add(opening);
+
         try {
-            udpSocket = await this.#openExclusiveSocket();
+            const udpSocket = await this.#openExclusiveSocket();
+
+            if (this.#isClosed || options.abort?.aborted) {
+                this.#socketsClosing.add(udpSocket.close(), "closing an exclusive UDP socket");
+                if (this.#isClosed) {
+                    throw new TransportClosedError(`UDP transport closed while opening a channel to ${ip}:${port}`);
+                }
+                throw new AbortedError(`Opening a UDP channel to ${ip}:${port} was aborted`);
+            }
+
+            const socket = new ExclusiveSocket(udpSocket, () => {
+                this.#exclusiveSockets.delete(socket);
+                this.#socketsClosing.add(udpSocket.close(), "closing an exclusive UDP socket");
+            });
+            this.#exclusiveSockets.add(socket);
+
+            // The peer replies to the port we send from, so this socket feeds the same listeners as the shared one
+            udpSocket.onData((_netInterface, peerHost, peerPort, data) => {
+                for (const listener of this.#listeners) {
+                    listener(new UdpChannel(udpSocket, peerHost, peerPort, socket), data);
+                }
+            });
+
+            return new UdpChannel(udpSocket, ip, port, socket, true);
         } finally {
-            this.#pendingExclusiveSockets--;
+            this.#exclusiveOpens.delete(opening);
+            openFinished();
         }
-
-        if (this.#isClosed || options.abort?.aborted) {
-            this.#socketsClosing.add(udpSocket.close(), "closing an exclusive UDP socket");
-            if (this.#isClosed) {
-                throw new TransportClosedError(`UDP transport closed while opening a channel to ${ip}:${port}`);
-            }
-            throw new AbortedError(`Opening a UDP channel to ${ip}:${port} was aborted`);
-        }
-
-        const socket = new ExclusiveSocket(udpSocket, () => {
-            this.#exclusiveSockets.delete(socket);
-            this.#socketsClosing.add(udpSocket.close(), "closing an exclusive UDP socket");
-        });
-        this.#exclusiveSockets.add(socket);
-
-        // The peer replies to the port we send from, so this socket feeds the same listeners as the shared one
-        udpSocket.onData((_netInterface, peerHost, peerPort, data) => {
-            for (const listener of this.#listeners) {
-                listener(new UdpChannel(udpSocket, peerHost, peerPort, socket), data);
-            }
-        });
-
-        return new UdpChannel(udpSocket, ip, port, socket, true);
     }
 
     onData(listener: (channel: Channel<Bytes>, messageBytes: Bytes) => void): Transport.Listener {
@@ -162,6 +167,9 @@ export class UdpTransport implements Transport {
         this.#isClosed = true;
         for (const socket of [...this.#exclusiveSockets]) {
             socket.close();
+        }
+        while (this.#exclusiveOpens.size) {
+            await Promise.all([...this.#exclusiveOpens]);
         }
         await this.#socketsClosing;
         await this.#server.close();
