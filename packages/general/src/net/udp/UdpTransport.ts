@@ -85,6 +85,8 @@ export class UdpTransport implements Transport {
      * An exclusive channel uses the shared socket when the transport cannot open sockets, or when it has as many
      * exclusive sockets open or opening as the limit it was constructed with.
      *
+     * An already-aborted request fails without opening a socket.
+     *
      * @throws TransportClosedError when the transport closes before an exclusive socket is open
      * @throws AbortedError when {@link Transport.OpenChannelOptions.abort} fires before an exclusive socket is open
      */
@@ -102,6 +104,9 @@ export class UdpTransport implements Transport {
         }
         if (this.#isClosed) {
             throw new TransportClosedError(`UDP transport is closed, cannot open a channel to ${ip}:${port}`);
+        }
+        if (options.abort?.aborted) {
+            throw new AbortedError(`Opening a UDP channel to ${ip}:${port} was aborted`);
         }
 
         let udpSocket;
