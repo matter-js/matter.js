@@ -10,6 +10,7 @@ import {
     Channel,
     isIpNetworkChannel,
     MockNetwork,
+    NetworkError,
     NetworkSimulator,
     Time,
     TransportClosedError,
@@ -153,16 +154,55 @@ describe("UdpTransport", () => {
 
     it("opens no exclusive socket for an aborted open", async () => {
         await using env = await setup();
-        const { network, transport } = env;
+        const { network } = env;
 
-        const abort = new AbortController();
-        abort.abort();
-        await expect(
-            transport.openChannel(
+        let openings = 0;
+        const transport = new UdpTransport(await network.createUdpSocket({ type: "udp6" }), async () => {
+            openings++;
+            throw new NetworkError("bind failed");
+        });
+
+        try {
+            const abort = new AbortController();
+            abort.abort();
+            await expect(
+                transport.openChannel(
+                    { type: "udp", ip: PEER_IP, port: PEER_PORT },
+                    { exclusive: true, abort: abort.signal },
+                ),
+            ).rejectedWith(AbortedError);
+            expect(openings).equals(0);
+        } finally {
+            await transport.close();
+        }
+        expect(network.openSockets).equals(1);
+    });
+
+    it("closes a socket that finishes opening after the abort of its open", async () => {
+        await using env = await setup();
+        const { network } = env;
+
+        let finishOpening!: (socket: UdpSocket) => void;
+        const transport = new UdpTransport(
+            await network.createUdpSocket({ type: "udp6" }),
+            () => new Promise<UdpSocket>(resolve => (finishOpening = resolve)),
+        );
+
+        try {
+            const abort = new AbortController();
+            const opening = transport.openChannel(
                 { type: "udp", ip: PEER_IP, port: PEER_PORT },
                 { exclusive: true, abort: abort.signal },
-            ),
-        ).rejectedWith(AbortedError);
+            );
+            abort.abort();
+            finishOpening(await network.createUdpSocket({ type: "udp6" }));
+
+            await expect(opening).rejectedWith(AbortedError);
+            expect(transport.exclusiveSocketCount).equals(0);
+            expect(network.openSockets).equals(2);
+        } finally {
+            await transport.close();
+        }
         expect(network.openSockets).equals(1);
     });
 
