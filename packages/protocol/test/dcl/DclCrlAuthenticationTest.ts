@@ -22,6 +22,7 @@ import {
     MockStorageService,
     PrivateKey,
     StandardCrypto,
+    StorageService,
     Time,
     X509,
     X520,
@@ -964,6 +965,74 @@ describe("DclCertificateService CRL authentication (Matter Core §6.2.4.1)", () 
                 expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner) }])).true;
             });
             expect(logs.filter(({ level }) => level >= LogLevel.WARN).map(({ message }) => message)).deep.equals([]);
+        });
+
+        /** Record every write to the CRL storage contexts, as "set crls" or "delete crlLookups". */
+        function recordCrlWrites() {
+            const storage = environment.get(StorageService);
+            if (!(storage instanceof MockStorageService)) {
+                expect.fail("the test environment has no MockStorageService");
+            }
+            const driver = storage.store("certificates");
+            const writes = new Array<string>();
+            const record = (op: string, contexts: string[]) => {
+                const context = contexts.at(-1);
+                if (context === "crls" || context === "crlLookups") {
+                    writes.push(`${op} ${context}`);
+                }
+            };
+            const { set, delete: remove } = driver;
+            driver.set = (contexts, ...rest) => {
+                record("set", contexts);
+                return set.call(driver, contexts, ...rest);
+            };
+            driver.delete = (contexts, key) => {
+                record("delete", contexts);
+                return remove.call(driver, contexts, key);
+            };
+            return writes;
+        }
+
+        it("writes the CRLs of an issuer only when they changed", async () => {
+            const writes = recordCrlWrites();
+            MockTime.reset(Date.now());
+            const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner) }]);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            await MockTime.advance(2 * 3_600_000);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+
+            expect(writes).deep.equals(["set crlLookups", "set crls"]);
+            await MockTime.advance(24 * 3_600_000);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            expect(writes).deep.equals(["set crlLookups", "set crls", "set crlLookups"]);
+
+            await dcl.deleteCertificate(paa.skid);
+            expect(writes.slice(3)).deep.equals(["delete crls", "delete crlLookups"]);
+        });
+
+        it("stores a newer CRL from the same distribution point", async () => {
+            const url = "https://example.com/0.crl";
+            const older = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(30) }, []);
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older }])).false;
+            await restart();
+            const dcl = await serve(paa.skid, [
+                { signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) }) },
+            ]);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            await restart();
+
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, dataUrl: url, crl: older }])).true;
+        });
+
+        it("writes nothing for an issuer without CRLs", async () => {
+            const writes = recordCrlWrites();
+            MockTime.reset(Date.now());
+            const dcl = await serve(paa.skid, []);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+            await MockTime.advance(2 * 3_600_000);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+
+            expect(writes).deep.equals([]);
         });
 
         it("runs one certificate update for concurrent update calls", async () => {

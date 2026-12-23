@@ -154,6 +154,20 @@ situation, not how alarming the error looks:
 - Format durations with `Duration.format()`. Never hand-roll `/ 1000` arithmetic for display.
 - Encode Matter payloads through the TLV schemas; validate all external input against a schema.
 
+## Storage
+
+On Node.js the default storage driver is `file`: each `set()` rewrites the whole value of the key in
+its own file. The `wal` driver, the default of `StorageService` elsewhere, appends one JSON line per
+`set()` with the whole value and one per `delete()`, even when nothing changes, and its snapshots
+rewrite the whole store. `Bytes` are stored as hex. Before adding data to storage, decide how often
+each part changes:
+
+- Keep large values (certificates, CRLs, blobs) apart from small values that change often, such as
+  timestamps or counters, so updating the small value does not write the large one again.
+- Write a value only when it changed, and delete a key only when it exists.
+- Store times only as precisely as their use needs.
+- Give stored data a removal rule (age, owner deleted), so it does not stay forever.
+
 ## Monorepo
 
 - Always run `npm install` from the repository root, never from a package directory — installing

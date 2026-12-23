@@ -178,8 +178,41 @@ interface RevocationLookup {
 /** How long the CRLs of an issuer stay stored after its last revocation lookup. */
 const CRL_RETENTION = Days(180);
 
-/** The CRLs stored for one issuer, by distribution point URL, and when they were last looked up (Unix epoch ms). */
-type StoredCrls = { lookedUpAt: number; crls: Record<string, Bytes> };
+/** The CRLs stored for one issuer, by distribution point URL. */
+type StoredCrls = Record<string, Bytes>;
+
+/**
+ * The storage contexts of the CRLs, both keyed by issuer AKID.  The time of the last lookup (Unix epoch ms) is kept
+ * apart from the CRLs, so a lookup that changes no CRL writes only that time.
+ */
+interface CrlStorage {
+    crls: StorageContext;
+    lookups: StorageContext;
+}
+
+/** Precision of a stored lookup time; finer only adds writes, as CRLs are removed after {@link CRL_RETENTION}. */
+const LOOKUP_TIME_PRECISION = Days(1);
+
+/** Store the lookup time of an issuer unless the stored one is less than {@link LOOKUP_TIME_PRECISION} older. */
+async function storeLookupTime(lookups: StorageContext, akid: string, lookedUpAt: number) {
+    if (lookedUpAt - (await lookups.get<number>(akid, 0)) >= LOOKUP_TIME_PRECISION) {
+        await lookups.set(akid, lookedUpAt);
+    }
+}
+
+async function deleteIfStored(context: StorageContext, key: string) {
+    if (await context.has(key)) {
+        await context.delete(key);
+    }
+}
+
+function sameCrls(a: StoredCrls, b: StoredCrls) {
+    const urls = Object.keys(a);
+    return (
+        urls.length === Object.keys(b).length &&
+        urls.every(url => b[url] !== undefined && Bytes.areEqual(a[url], b[url]))
+    );
+}
 
 /** A CRL that passed Matter Core §6.2.4.1, with what decides which of two CRLs is newer and whether it is current. */
 interface AcceptedCrl {
@@ -322,19 +355,19 @@ function canonicalSerial(serial: Bytes | string) {
  * as from a GitHub repository for development certificates.
  *
  * The "certificates" storage holds the trusted certificates and, in its "crls" context, the newest CRL of each
- * revocation distribution point (see {@link isRevoked}).  CRLs of an issuer not looked up for 180 days are removed
- * at the next {@link update}.
+ * revocation distribution point (see {@link isRevoked}).  The "crlLookups" context holds the time of each issuer's
+ * last lookup, to the day, so a lookup that changes no CRL does not write the CRLs again.  CRLs of an issuer not looked up for
+ * 180 days are removed at the next {@link update}.
  */
 export class DclCertificateService {
     readonly #construction: Construction<DclCertificateService>;
     readonly #crypto: Crypto;
     #storageManager?: StorageManager;
     #storage?: StorageContext;
-    /** {@link StoredCrls} of each issuer, by its normalized AKID */
-    #crlStorage?: StorageContext;
+    #crlStorage?: CrlStorage;
     /**
-     * Time of the last revocation lookup of each issuer AKID in this process.  A cache hit does not store
-     * {@link StoredCrls.lookedUpAt}; {@link #removeUnusedCrls} stores it from here.
+     * Time of the last revocation lookup of each issuer AKID in this process.  A cache hit does not store the lookup
+     * time; {@link #removeUnusedCrls} stores it from here.
      */
     #crlLookups = new Map<string, number>();
     /**
@@ -380,7 +413,10 @@ export class DclCertificateService {
         this.#construction = Construction(this, async () => {
             this.#storageManager = await environment.get(StorageService).open("certificates");
             this.#storage = this.#storageManager.createContext("root");
-            this.#crlStorage = this.#storageManager.createContext("crls");
+            this.#crlStorage = {
+                crls: this.#storageManager.createContext("crls"),
+                lookups: this.#storageManager.createContext("crlLookups"),
+            };
             await this.#loadIndex(this.#storage);
             if (options.seed?.paaRoots) {
                 await this.#consumeCertSeed(options.seed.paaRoots, "PAA");
@@ -882,8 +918,9 @@ export class DclCertificateService {
         await this.#storage!.delete(normalizedId);
         this.#crlLookups.delete(normalizedId);
         this.#lastRevocations.delete(normalizedId);
-        await this.#changeStoredCrls(async storage => {
-            await storage.delete(normalizedId);
+        await this.#changeStoredCrls(async ({ crls, lookups }) => {
+            await deleteIfStored(crls, normalizedId);
+            await deleteIfStored(lookups, normalizedId);
         });
 
         // Remove from index
@@ -1874,24 +1911,32 @@ export class DclCertificateService {
     /** The CRLs {@link #storeCrls} last stored for an issuer, by distribution point. */
     async #loadStoredCrls(akid: string): Promise<Record<string, Bytes>> {
         try {
-            return (await this.#crlStorage?.get<StoredCrls>(akid, { lookedUpAt: 0, crls: {} }))?.crls ?? {};
+            return (await this.#crlStorage?.crls.get<StoredCrls>(akid, {})) ?? {};
         } catch (error) {
             logger.warn(`Cannot read the stored CRLs of AKID ${akid}:`, Diagnostic.errorMessage(asError(error)));
             return {};
         }
     }
 
-    /** Store the CRLs accepted for an issuer at a lookup, replacing those stored before. */
-    async #storeCrls(akid: string, crls: Record<string, Bytes>) {
+    /**
+     * Store the CRLs accepted for an issuer at a lookup, replacing those stored before, and the time of the lookup.
+     * The CRLs are written only if they differ from those stored.
+     */
+    async #storeCrls(akid: string, accepted: StoredCrls) {
         if (this.#closed) {
             return;
         }
         try {
-            await this.#changeStoredCrls(async storage => {
-                if (Object.keys(crls).length === 0) {
-                    await storage.delete(akid);
-                } else {
-                    await storage.set(akid, { lookedUpAt: Time.nowMs, crls } satisfies StoredCrls);
+            await this.#changeStoredCrls(async ({ crls, lookups }) => {
+                if (Object.keys(accepted).length === 0) {
+                    await deleteIfStored(crls, akid);
+                    await deleteIfStored(lookups, akid);
+                    return;
+                }
+                // The lookup time first: CRLs without one would be removed as unused
+                await storeLookupTime(lookups, akid, Time.nowMs);
+                if (!sameCrls(await crls.get<StoredCrls>(akid, {}), accepted)) {
+                    await crls.set(akid, accepted);
                 }
             });
         } catch (error) {
@@ -1912,14 +1957,14 @@ export class DclCertificateService {
             }
         }
         try {
-            await this.#changeStoredCrls(async storage => {
-                for (const akid of await storage.keys()) {
-                    const record = await storage.get<StoredCrls>(akid);
-                    const lookedUpAt = Math.max(record.lookedUpAt, this.#crlLookups.get(akid) ?? 0);
-                    if (!(lookedUpAt >= oldest)) {
-                        await storage.delete(akid);
-                    } else if (lookedUpAt !== record.lookedUpAt) {
-                        await storage.set(akid, { ...record, lookedUpAt } satisfies StoredCrls);
+            await this.#changeStoredCrls(async ({ crls, lookups }) => {
+                for (const akid of new Set([...(await crls.keys()), ...(await lookups.keys())])) {
+                    const lookedUpAt = Math.max(await lookups.get<number>(akid, 0), this.#crlLookups.get(akid) ?? 0);
+                    if (lookedUpAt >= oldest) {
+                        await storeLookupTime(lookups, akid, lookedUpAt);
+                    } else {
+                        await deleteIfStored(crls, akid);
+                        await deleteIfStored(lookups, akid);
                     }
                 }
             });
@@ -1932,7 +1977,7 @@ export class DclCertificateService {
      * Run `change` on the CRL storage after every change started before it ended, so a read-modify-write cannot write
      * back CRLs another change replaced meanwhile.  Rejects with the error of `change`.
      */
-    #changeStoredCrls(change: (storage: StorageContext) => Promise<void>) {
+    #changeStoredCrls(change: (storage: CrlStorage) => Promise<void>) {
         const storage = this.#crlStorage;
         if (storage === undefined) {
             return Promise.resolve();
