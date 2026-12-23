@@ -64,6 +64,35 @@ Additionally, the tests can be triggered when the commit contains special keywor
 
 The CI uses the CHIP commit in `support/chip/sha.txt`. It caches the CHIP binaries and the Python environment, and builds them again only when that commit or the build steps in `.github/actions/prepare-chip-testing` change.
 
+## Device test evidence
+
+The python and YAML tests that run against matter.js devices keep per-test evidence when `MATTER_TEST_EVIDENCE_DIR`
+names a folder. The CI workflows set it to `build/device-test-evidence` and upload the folder as
+`device-test-evidence-<job>` artifacts on scheduled, push and release runs, and on pull request runs only when a job
+fails. Certification tests keep their own evidence, see [Evidence](#evidence).
+
+Each test gets `<dir>/<group>/<test>/` with:
+
+-   `device.log`: the lines of the matter.js device. With the in-process matter.js controller
+    (`MATTER_LOCAL_CONTROLLER`) it also holds the controller's lines: most components log through a shared logger,
+    so a line does not say which of the two nodes wrote it.
+-   `chip.log`: the lines of the test side: the CHIP test script, commissioning and the runner
+-   `result.json`: verdict, error, the steps the script announced, the skipped steps (python: by id, YAML: as a
+    count), app, matter.js commit (`GITHUB_SHA`) and CHIP commit
+
+`<dir>/<group>/summary.json` lists every test with its verdict and step counts. A test the harness skips before it
+starts, because it names an app that matter.js does not provide, has no evidence. Both logs carry the same step banner
+where a step starts, so a step can be found in either log by the same text.
+
+-   **matter-test harness** (`npm run test-*` in this package): the group is `MATTER_TEST_EVIDENCE_GROUP`, by default
+    `chip`. Example: `MATTER_TEST_EVIDENCE_DIR=/tmp/ev npm test -- --spec=test/core/BINFO.test.ts esm`.
+-   **CHIP's `run_test_suite.py`**: run it through `.github/scripts/chip-suite-evidence.sh <group> <debug|info>
+    <command...>` with `--log-level debug`; at `info` the runner drops the stdout of the app and of the test script.
+    The script keeps the whole output as `<group>/run_test_suite.log` and splits it per test afterwards. Its second
+    argument sets the level the console shows.
+
+The python REPL tests (`run_python_test.py`) have no evidence yet.
+
 ## Choosing a CHIP binary source
 
 By default, every CHIP binary a test run touches — the `chip-tool` the classic yaml/python tests

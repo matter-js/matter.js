@@ -24,6 +24,9 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `DclCertificateService` downloads the CRLs of an issuer again an hour after it loaded them, also while they are looked up more often than hourly
     - Fix: (@MikeMoulder) `DclCertificateService` ignores a CRL without `thisUpdate` or with a time not in an RFC 5280 form
 
+- @matter/testing
+    - Feature: With `MATTER_TEST_EVIDENCE_DIR` set, the CHIP python and YAML tests write per-test device and test-side logs with step banners, and a JSON record of their steps and verdict
+
 ## 0.18.2 (2026-12-13)
 
 - @matter/general
