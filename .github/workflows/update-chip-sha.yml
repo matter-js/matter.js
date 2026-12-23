@@ -8,7 +8,7 @@
 #
 #   * Mergify merges the PR when all checks pass (.mergify.yml)
 #
-#   * The run of build-test.chip.yml on main builds the image again, tests it and publishes it
+#   * The run of build-test.chip.yml on main tests the image of the PR once more and publishes it
 
 name: Update CHIP SHA
 

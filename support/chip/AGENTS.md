@@ -40,15 +40,18 @@ time.
 
 `.github/scripts/chip-image.sh content` hashes `sha.txt` and all other files here except `*.md`. The hash
 is part of the artifact name and of the `content-<hash>` registry tag. `workflow-conditions` uses it to
-find an image that is already published or, in PR runs, that an earlier run built, so the SHA PR and its
-update from main build only once. A branch run can upload any content under any artifact name, and runs on
-main publish what they load, so a run on main never loads an artifact of another run: it builds the image
-again after a merge.
+find an image that is already published or that an earlier run built, so the SHA PR, its update from main
+and the run on main after the merge build only once.
+
+Runs on main publish what they load, and a run on the `chip-image` branch can upload any content under any
+artifact name. Someone with write access can therefore get an image published through that branch. This
+is accepted: the repository secrets `PR_TOKEN` and `APPROVE_TOKEN` already let them open and approve a
+SHA PR, and building again on main would cost about two hours per SHA update.
 
 Each run on main checks whether the image for the current content is published, not whether the push
 changed it. A cancelled push run therefore needs no repair: the next push or the nightly run publishes.
 
-Reuse also applies to a defective image: in a PR run, "Re-run all jobs" loads the same artifact again. Run
+Reuse also applies to a defective image: "Re-run all jobs" loads the same artifact again. Run
 the workflow manually on the branch to force a new build.
 
 ## The bake `app` target matrix was dead code, now removed

@@ -47,8 +47,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       chip-changes: ${{ steps.changes.outputs.src }}
-      chip-tests-required: ${{ steps.check-trigger.outputs.chip-tests-required || steps.check-rebuild.outputs.chip-tests-required || steps.check-long-tests.outputs.chip-tests-required  }}
-      chip-tool-rebuild: ${{ steps.check-rebuild.outputs.chip-tool-rebuild }}
+      chip-tests-required: ${{ steps.check-trigger.outputs.chip-tests-required || steps.check-long-tests.outputs.chip-tests-required  }}
       chip-app-tests-required: ${{ steps.check-long-tests.outputs.chip-app-tests-required }}
       chip-long-tests-required: ${{ steps.check-long-tests.outputs.chip-long-tests-required }}
       chip-slowapp-tests-required: ${{ steps.check-long-tests.outputs.chip-slowapp-tests-required || steps.check-slowapp-tests.outputs.chip-slowapp-tests-required }}
@@ -61,17 +60,17 @@ jobs:
         with:
           filters: |
             src:
-              - "chip-testing/**"
+              # A file matches if one pattern matches, so a separate "!" pattern would match almost every file
+              - "support/chip-testing/**"
+              - "support/chip/sha.txt"
+              - ".github/actions/prepare-chip-testing/**"
               - ".github/workflows/chip-tool-tests.yml"
               - "package.json"
-              - "packages/**/package.json"
-              - "packages/**/src/**"
-              - "!packages/node/src/behaviors/"
-              - "!packages/react-native/**"
-              - "!packages/nodejs-ble/**"
-              - "!packages/nodejs-shell/**"
-              - "!examples/**"
-              - "!packages/tools/**"
+              - "package-lock.json"
+              - "tsconfig.json"
+              - "tsc/**"
+              - "packages/!(react-native|nodejs-ble|nodejs-shell)/{package,tsconfig}.json"
+              - "packages/!(react-native|nodejs-ble|nodejs-shell)/src/**"
             app-tests:
               - "packages/node/src/behaviors/"
             slowapp-tests:
@@ -112,13 +111,6 @@ jobs:
           echo "chip-app-tests-required=true" >> $GITHUB_OUTPUT
           echo "chip-slowapp-tests-required=true" >> $GITHUB_OUTPUT
 
-      - if: ${{ contains(github.event.head_commit.message, '[rebuild-chip]') == true }}
-        name: Chip Tool rebuild required?
-        id: check-rebuild
-        run: |
-          echo "chip-tests-required=true" >> $GITHUB_OUTPUT
-          echo "chip-tool-rebuild=true" >> $GITHUB_OUTPUT
-
       - name: Get Day of the week
         run: echo "DOW=$(date +%u)" >> $GITHUB_ENV
 
@@ -134,7 +126,7 @@ jobs:
   # If we need to do anything make sure that chip binaries are build and environment can be set up
   prepare-chip-build:
     needs: [chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Maximize build space
@@ -149,16 +141,15 @@ jobs:
       - name: Check out matter.js
         uses: actions/checkout@v7
 
-      - name: Prepare chip tests and rebuild chip-tool if needed
+      - name: Prepare chip tests and build chip-tool if needed
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: ${{ needs.chip-tests-needed.outputs.chip-tool-rebuild }}
           build-matter-js: "false"
 
   # Execute the core cluster tests
   chip-tests-core:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -167,7 +158,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -208,7 +198,7 @@ jobs:
 
   matterjs-tests-core:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -217,7 +207,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -259,7 +248,7 @@ jobs:
   # Execute core tests with TCP preferred to verify TCP transport
   matterjs-tests-core-tcp:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -268,7 +257,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -297,7 +285,7 @@ jobs:
   # Execute the fast application cluster tests
   chip-tests-app-fast:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-app-tests-required == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-app-tests-required == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -306,7 +294,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -332,7 +319,7 @@ jobs:
 
   matterjs-tests-app-fast:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-app-tests-required == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-app-tests-required == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -341,7 +328,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -370,7 +356,7 @@ jobs:
   # Execute the slower (because simulated) application cluster tests
   chip-tests-app-slow:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-slowapp-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-long-tests-required == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-slowapp-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-long-tests-required == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -379,7 +365,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -415,7 +400,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: 'false'
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -447,7 +431,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: 'false'
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -471,7 +454,7 @@ jobs:
 
   python-repl-tests-core:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-long-tests-required == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-long-tests-required == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -480,7 +463,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: 'false'
           patch-test-yaml: "true"
 
       - name: Generate an argument environment file
@@ -533,8 +515,7 @@ jobs:
           scripts/run_in_python_env.sh out/venv './scripts/tests/run_python_test.py --load-from-env /tmp/test_env.yaml --script src/python_testing/TC_OPCREDS_3_8.py'
           scripts/run_in_python_env.sh out/venv './scripts/tests/run_python_test.py --load-from-env /tmp/test_env.yaml --script src/python_testing/TC_SC_3_6.py'
           scripts/run_in_python_env.sh out/venv './scripts/tests/run_python_test.py --load-from-env /tmp/test_env.yaml --script src/python_testing/TC_SC_7_1.py'
-          # ICD tests present on chip master but not yet in our pinned docker image; they run against the lit-icd app
-          # (LIT_ICD_APP above) via the master checkout the python-repl path uses.
+          # These tests run against the lit-icd app (LIT_ICD_APP above)
           scripts/run_in_python_env.sh out/venv './scripts/tests/run_python_test.py --load-from-env /tmp/test_env.yaml --script src/python_testing/TC_ICDB_2_1_2_2.py'
           scripts/run_in_python_env.sh out/venv './scripts/tests/run_python_test.py --load-from-env /tmp/test_env.yaml --script src/python_testing/TC_ICDB_2_3.py'
           # TC_ICDB_2_4 disabled on this python-repl path: its post-subscription-shutdown wait (one active-idle-active

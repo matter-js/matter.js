@@ -11,11 +11,12 @@
 #   chip-image.sh content        Prints a hash of the staged files of support/chip, without the documentation. It covers
 #                                sha.txt and the build files. Runs with the same hash can use each other's image.
 #
-#   chip-image.sh find <name>    Prints the ID of the newest run that holds the named artifact, or nothing. Any run
-#                                can upload any content under any name. Runs on main publish what they load, so on main
-#                                this prints nothing. Elsewhere it considers only runs on main, on the branch of the
-#                                automated CHIP SHA PR and on the PR branch of the current run, never runs of forks.
-#                                Needs GH_TOKEN with "actions: read".
+#   chip-image.sh find <name>    Prints the ID of the newest run that holds the named artifact, or nothing. Considers
+#                                only runs on main, on the branch of the automated CHIP SHA PR and on the PR branch of
+#                                the current run. Never considers runs of forks, because a fork can upload any content
+#                                under any name. Runs on main publish what they load, so someone with write access
+#                                can get an image published through the branch of the CHIP SHA PR. Needs GH_TOKEN with
+#                                "actions: read".
 
 set -euo pipefail
 
@@ -25,7 +26,6 @@ case "${1:-}" in
         ;;
 
     find)
-        [ "$GITHUB_REF" != refs/heads/main ] || exit 0
         gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=${2:?artifact name required}&per_page=100" --jq '
             [
                 .artifacts[]

@@ -13,10 +13,8 @@
 #
 #     * It is run manually
 #
-#     * It runs on main and the image for the content of support/chip is not published yet
-#
-#     * A PR changes files under support/chip and there is no image for its content yet, neither published nor as an
-#       artifact of an earlier run
+#     * A PR changes files under support/chip, or it runs on main, and there is no image for the content of support/chip
+#       yet, neither published nor as an artifact of an earlier run
 #
 #   * It runs CHIP tests against that image.  A PR that does not change support/chip tests the latest published image
 #
@@ -115,8 +113,8 @@ jobs:
           cd support/chip
           echo chip-sha=$(cat sha.txt) >> $GITHUB_OUTPUT
 
-      # Building takes much longer than testing, so a PR run uses the image of an earlier run with the same content, for
-      # example the automated CHIP SHA PR after its update from main. Runs on main build the image unless it is published.
+      # Building takes much longer than testing, so a run uses the image of an earlier run with the same content, for
+      # example main after the merge of the automated CHIP SHA PR.
       - name: Select or plan image
         id: image
         env:

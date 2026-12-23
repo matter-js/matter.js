@@ -2,14 +2,10 @@ name: 'Chip Tool Tests'
 description: 'prepares and executes Chip Tool and Certification tests'
 author: 'Apollon77'
 inputs:
-  connectedhomeip-tag:
-    description: 'Tag of the connectedhomeip repo to use'
+  binaries:
+    description: 'CHIP binaries to provide in ./bin: "chip-tool", or "apps" for the device apps a controller is tested against'
     required: true
-    default: 'master' # 'v1.5-branch'
-  rebuild-chip-tool:
-    description: 'Rebuild the chip-tool'
-    required: true
-    default: "false"
+    default: 'chip-tool'
   runner-os:
     description: 'Runner Operating system'
     required: true
@@ -44,11 +40,19 @@ runs:
       run: |
         mkdir bin
 
-    - name: Get current date and OS release
-      id: date
+    - name: Get CHIP commit and OS release
+      id: versions
       shell: bash
       run: |
-        echo "DATE=$(date +'%Y-%m-%d')" >> $GITHUB_ENV
+        # The commit the CHIP image is built from. An automated PR updates the file.
+        sha="$(cat support/chip/sha.txt)"
+        if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::support/chip/sha.txt does not contain a commit SHA: '$sha'"
+          exit 1
+        fi
+        echo "CHIP_SHA=$sha" >> $GITHUB_ENV
+        # Part of the cache keys, so a change of the build steps below does not restore the result of the old steps
+        echo "BUILD_STEPS_HASH=${{ hashFiles('.github/actions/prepare-chip-testing/action.yml') }}" >> $GITHUB_ENV
         # Host-built binaries and the Python environment in the caches work only on the OS release that built them
         echo "OS_RELEASE=$(. /etc/os-release && echo "$ID$VERSION_ID")" >> $GITHUB_ENV
         # Same sanitizer as the CHIP CI Linux test jobs. Part of the bin cache key, so binaries of another variant are
@@ -62,14 +66,17 @@ runs:
         cache-name: chip-bin
       with:
         path: ./bin
-        key: ${{ inputs.runner-os }}-${{ env.OS_RELEASE }}-build-yaml-${{ env.cache-name }}-${{ env.CHIP_BUILD_VARIANT }}-${{ inputs.connectedhomeip-tag }}-${{ env.DATE }}
+        key: ${{ inputs.runner-os }}-${{ env.OS_RELEASE }}-build-yaml-${{ env.cache-name }}-${{ inputs.binaries }}-${{ env.CHIP_BUILD_VARIANT }}-${{ env.CHIP_SHA }}-${{ env.BUILD_STEPS_HASH }}
 
     - name: Checkout Matter SDK
       id: checkout-sdk
       shell: bash
       run: |
-        git clone https://github.com/project-chip/connectedhomeip.git --depth=1 --branch=${{ inputs.connectedhomeip-tag }}
+        git init --quiet connectedhomeip
         cd connectedhomeip
+        git remote add origin https://github.com/project-chip/connectedhomeip.git
+        git fetch --depth=1 origin "$CHIP_SHA"
+        git checkout --quiet FETCH_HEAD
         scripts/checkout_submodules.py --shallow --platform linux
 
     - name: Cache Python Environments files
@@ -79,7 +86,7 @@ runs:
         cache-name: chip-env
       with:
         path: ./connectedhomeip/.environment
-        key: ${{ inputs.runner-os }}-${{ env.OS_RELEASE }}-env-${{ env.cache-name }}-${{ inputs.connectedhomeip-tag }}-${{ env.DATE }}
+        key: ${{ inputs.runner-os }}-${{ env.OS_RELEASE }}-env-${{ env.cache-name }}-${{ env.CHIP_SHA }}-${{ env.BUILD_STEPS_HASH }}
 
     # Later steps use only the Python environment from out/. The app build directories stay out of the cache because
     # the cache archive is written to and read from the root disk, which has little free space in the release jobs.
@@ -91,10 +98,9 @@ runs:
         cache-name: chip-venv
       with:
         path: ./connectedhomeip/out/venv
-        key: ${{ inputs.runner-os }}-${{ env.OS_RELEASE }}-venv-${{ env.cache-name }}-${{ inputs.connectedhomeip-tag }}-${{ env.DATE }}
+        key: ${{ inputs.runner-os }}-${{ env.OS_RELEASE }}-venv-${{ env.cache-name }}-${{ env.CHIP_SHA }}-${{ env.BUILD_STEPS_HASH }}
 
-    # Only build if cache is not hit or if the commit message contains '[rebuild-chip]'
-    - if: ${{ inputs.python-venv == 'true' && (steps.cache-env.outputs.cache-hit != 'true' || steps.cache-venv.outputs.cache-hit != 'true' || inputs.rebuild-chip-tool == 'true') }}
+    - if: ${{ inputs.python-venv == 'true' && (steps.cache-env.outputs.cache-hit != 'true' || steps.cache-venv.outputs.cache-hit != 'true') }}
       name: Build python framework
       id: build-python
       shell: bash
@@ -104,16 +110,15 @@ runs:
         # The wheels are installed into out/venv, the build tree is not needed afterwards
         rm -rf out/python_lib
 
-    # Only build if cache is not hit or if the commit message contains '[rebuild-chip]'
     # One target at a time, deleting its build directory after copying the binary, like the CHIP CI REPL build: the
     # disk then holds one build tree instead of all of them.
-    - if: ${{ steps.cache-bin.outputs.cache-hit != 'true' || inputs.rebuild-chip-tool == 'true' }}
+    - if: ${{ steps.cache-bin.outputs.cache-hit != 'true' }}
       name: Build executables
       id: build-executables
       env:
+        BINARIES: ${{ inputs.binaries }}
         # <build_examples.py app name>:<binary name>
-        CHIP_APPS: >-
-          chip-tool:chip-tool
+        DEVICE_APPS: >-
           all-clusters:chip-all-clusters-app
           all-devices:all-devices-app
           lock:chip-lock-app
@@ -126,10 +131,15 @@ runs:
           evse:chip-evse-app
       shell: bash
       run: |
+        case "$BINARIES" in
+          chip-tool) export CHIP_TARGETS="chip-tool:chip-tool" ;;
+          apps) export CHIP_TARGETS="$DEVICE_APPS" ;;
+          *) echo "::error::Unknown value for input binaries: '$BINARIES'"; exit 1 ;;
+        esac
         cd connectedhomeip
         ./scripts/run_in_build_env.sh '
           set -e
-          for app in $CHIP_APPS; do
+          for app in $CHIP_TARGETS; do
             target="linux-x64-${app%%:*}-${CHIP_BUILD_VARIANT}"
             ./scripts/build/build_examples.py --target "$target" build
             cp "out/$target/${app#*:}" ../bin/
@@ -140,7 +150,7 @@ runs:
     - name: Display used binaries
       shell: bash
       run: |
-        echo "Connected IP Branch: ${{ inputs.connectedhomeip-tag }}"
+        echo "CHIP commit: $CHIP_SHA"
         ls -la bin
         df -h / .
 
@@ -155,7 +165,6 @@ runs:
       shell: bash
       run: |
         cp -r support/chip-testing/patched-test-files/* connectedhomeip/src/app/tests/suites/
-      # needed as long as we are still on Matter 1.1 but use tests from master branch from SDK
 
     - name: Tweak security settings to prevent errors on Ubuntu containers
       shell: bash
