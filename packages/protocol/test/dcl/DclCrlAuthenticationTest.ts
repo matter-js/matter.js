@@ -13,13 +13,16 @@ import {
     Crypto,
     DerCodec,
     DerObject,
+    DerError,
     DerType,
     Environment,
+    LogLevel,
     MlDsa,
     MockFetch,
     MockStorageService,
     PrivateKey,
     StandardCrypto,
+    StorageService,
     Time,
     X509,
     X520,
@@ -27,7 +30,7 @@ import {
 } from "@matter/general";
 import { Specification } from "@matter/model";
 import { VendorId } from "@matter/types";
-import { buildSignedTestCrl, pemEncode, type TestCrlSigner } from "../certificate/TestHelpers.js";
+import { buildSignedTestCrl, captureLogs, pemEncode, type TestCrlSigner } from "../certificate/TestHelpers.js";
 
 const crypto = new StandardCrypto();
 const REVOKED = "01AB";
@@ -143,7 +146,7 @@ interface Point {
     crl: Bytes;
 }
 
-describe("DclCertificateService CRL authentication (Matter Core §6.2.6.1)", () => {
+describe("DclCertificateService CRL authentication (Matter Core §6.2.4.1)", () => {
     let fetchMock: MockFetch;
     let environment: Environment;
     let service: DclCertificateService | undefined;
@@ -716,6 +719,445 @@ describe("DclCertificateService CRL authentication (Matter Core §6.2.6.1)", () 
 
             expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
             expect(await dcl.isRevoked(hexOf(paa.skid), OTHER_REVOKED)).true;
+        });
+    });
+
+    describe("issue dates", () => {
+        afterEach(() => MockTime.disable());
+
+        const crlDownloads = () =>
+            fetchMock.getCallLog().filter(call => call.url.startsWith("https://example.com/")).length;
+        const daysAgo = (days: number) => new Date(Time.nowMs - days * DAY_MS);
+
+        /** Close the service and start another on the same storage, as a restart does. */
+        async function restart() {
+            await service?.close();
+            service = undefined;
+            fetchMock.uninstall();
+        }
+
+        for (const [field, utcTime] of [
+            ["thisUpdate", "250101000000"],
+            ["nextUpdate", "260101000000"],
+        ]) {
+            it(`does not parse a CRL whose ${field} is not in an RFC 5280 form`, async () => {
+                const crl = Bytes.toHex(await crlBy(paa.crlSigner, {}, []));
+                const valid = `170d${Bytes.toHex(Bytes.fromString(utcTime))}5a`;
+                expect(crl.split(valid)).length(2);
+                // The closing "Z" rewritten in place to "+"
+                const malformed = Bytes.fromHex(crl.replace(valid, `${valid.slice(0, -2)}2b`));
+                expect(() => DclCertificateService.parseCrl(malformed)).throws(DerError, /Invalid DER time/);
+            });
+        }
+
+        it("ignores a CRL without thisUpdate (RFC 5280 §5.1.2.4)", async () => {
+            const crl = await crlBy(paa.crlSigner, { thisUpdate: null, nextUpdate: null });
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl }])).false;
+        });
+
+        it("keeps the CRL accepted before when an older one is downloaded later", async () => {
+            const newer = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) });
+            const older = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(30) }, []);
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: newer }])).true;
+            await restart();
+
+            const logs = await captureLogs(async () => {
+                expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older }])).true;
+            });
+            const reports = logs.filter(({ message }) => message.includes("before the one accepted from there"));
+            expect(reports.map(({ level }) => level)).deep.equals([LogLevel.NOTICE]);
+        });
+
+        it("uses a downloaded CRL issued before one accepted earlier that is dated in the future", async () => {
+            const future = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(-10), nextUpdate: daysAgo(-40) }, []);
+            const current = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) });
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: future }])).false;
+            await restart();
+
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: current }])).true;
+        });
+
+        it("uses the CRL accepted before when the download is rejected", async () => {
+            const crl = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) });
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl }])).true;
+            await restart();
+
+            const older = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(30) }, []);
+            const logs = await captureLogs(async () => {
+                expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older, dataDigest: "AAAA" }])).true;
+            });
+            const reports = logs.filter(({ message }) => message.includes("Using the CRL accepted before"));
+            expect(reports.map(({ level }) => level)).deep.equals([LogLevel.NOTICE]);
+            expect(reports[0].message).contains("digest mismatch");
+        });
+
+        for (const [description, listNone] of [
+            ["lists no distribution point", () => serve(paa.skid, [])],
+            [
+                "answers not found",
+                async () => {
+                    const dcl = await serve(paa.skid, []);
+                    fetchMock.addResponse(
+                        `/dcl/pki/revocation-points/${hexOf(paa.skid)}`,
+                        { code: 5, message: "rpc error: not found", details: [] },
+                        { status: 404 },
+                    );
+                    return dcl;
+                },
+            ],
+        ] as const) {
+            it(`forgets the CRLs of an issuer once the DCL ${description}`, async () => {
+                const crl = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) });
+                expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl }])).true;
+                await restart();
+                expect(await (await listNone()).isRevoked(hexOf(paa.skid), REVOKED)).false;
+                await restart();
+
+                const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl }]);
+                fetchMock.addResponse("https://example.com/0.crl", "unavailable", { status: 503 });
+                expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+            });
+        }
+
+        it("keeps the CRL accepted before while the signer of its distribution point is refused", async () => {
+            const crl = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) });
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl }])).true;
+            await restart();
+            const untrusted = await issue("Untrusted PAA", { ca: true });
+            expect(await revoked(paa.skid, [{ signer: untrusted, isPAA: true, crl }])).false;
+            await restart();
+
+            const older = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(30) }, []);
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older }])).true;
+        });
+
+        it("uses the CRL accepted before while its distribution point is unreachable", async () => {
+            const url = "https://example.com/0.crl";
+            const newer = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) });
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: newer }])).true;
+            await restart();
+            const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl: newer }]);
+            fetchMock.addResponse(url, "unavailable", { status: 503 });
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            await restart();
+
+            const older = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(30) }, []);
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older }])).true;
+        });
+
+        it("uses a downloaded CRL issued at the same time as the one accepted before", async () => {
+            const issued = daysAgo(1);
+            expect(
+                await revoked(paa.skid, [
+                    { signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner, { thisUpdate: issued }, []) },
+                ]),
+            ).false;
+            await restart();
+
+            expect(
+                await revoked(paa.skid, [
+                    { signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner, { thisUpdate: issued }) },
+                ]),
+            ).true;
+        });
+
+        for (const [days, kept] of [
+            [179, true],
+            [181, false],
+        ] as const) {
+            it(`${kept ? "keeps" : "removes"} the CRLs of an issuer not looked up for ${days} days`, async () => {
+                MockTime.reset(Date.now());
+                const newer = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1), nextUpdate: daysAgo(-400) });
+                const older = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(30), nextUpdate: daysAgo(-400) }, []);
+                expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: newer }])).true;
+                await restart();
+                MockTime.reset(Time.nowMs + days * DAY_MS);
+
+                expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older }])).equals(kept);
+            });
+        }
+
+        it("keeps the CRLs of an issuer looked up from the cache for 181 days", async () => {
+            MockTime.reset(Date.now());
+            const newer = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1), nextUpdate: daysAgo(-400) });
+            const older = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(30), nextUpdate: daysAgo(-400) }, []);
+            const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl: newer }]);
+            for (let hour = 0; hour < 181 * 24; hour += 30 / 60) {
+                expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+                await MockTime.advance(30 * 60_000);
+            }
+            await dcl.update();
+            await restart();
+
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older }])).true;
+        });
+
+        it("downloads the CRL again after an hour although it is looked up every 30 minutes", async () => {
+            MockTime.reset(Date.now());
+            const url = "https://example.com/0.crl";
+            const dcl = await serve(paa.skid, [
+                { signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner, { thisUpdate: daysAgo(2) }, []) },
+            ]);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+            fetchMock.addResponse(url, await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) }), { binary: true });
+
+            const answers = new Array<boolean>();
+            for (let step = 0; step < 3; step++) {
+                await MockTime.advance(30 * 60_000);
+                answers.push(await dcl.isRevoked(hexOf(paa.skid), REVOKED));
+            }
+            expect(answers).deep.equals([false, true, true]);
+        });
+
+        it("answers from the cached lookup when the lookup made after an hour fails", async () => {
+            MockTime.reset(Date.now());
+            const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner) }]);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            fetchMock.addResponse(`/dcl/pki/revocation-points/${hexOf(paa.skid)}`, "unavailable", { status: 503 });
+            await MockTime.advance(30 * 60_000);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            const pointLookups = () =>
+                fetchMock.getCallLog().filter(call => call.url.includes("/dcl/pki/revocation-points/")).length;
+            const before = pointLookups();
+            await MockTime.advance(40 * 60_000);
+            expect(await Promise.all([1, 2].map(() => dcl.isRevoked(hexOf(paa.skid), REVOKED)))).deep.equals([
+                true,
+                true,
+            ]);
+            expect(pointLookups()).greaterThan(before);
+            await MockTime.advance(10 * 60_000);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+        });
+
+        it("answers from the newest partial lookup when a later lookup fails", async () => {
+            const A = "https://example.com/a.crl";
+            const B = "https://example.com/b.crl";
+            const dcl = await serve(paa.skid, [
+                {
+                    signer: paa,
+                    isPAA: true,
+                    dataUrl: A,
+                    crl: await crlBy(paa.crlSigner, { distributionPoint: A, thisUpdate: daysAgo(2) }, []),
+                },
+                {
+                    signer: paa,
+                    isPAA: true,
+                    dataUrl: B,
+                    crl: await crlBy(paa.crlSigner, { distributionPoint: B }, [OTHER_REVOKED]),
+                },
+            ]);
+            fetchMock.addResponse(B, "unavailable", { status: 503 });
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+
+            fetchMock.addResponse(
+                A,
+                await crlBy(paa.crlSigner, { distributionPoint: A, thisUpdate: daysAgo(1) }, [REVOKED]),
+                { binary: true },
+            );
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+
+            fetchMock.addResponse(`/dcl/pki/revocation-points/${hexOf(paa.skid)}`, "unavailable", { status: 503 });
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+        });
+
+        it("does not warn on the first lookup of an issuer", async () => {
+            const logs = await captureLogs(async () => {
+                expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner) }])).true;
+            });
+            expect(logs.filter(({ level }) => level >= LogLevel.WARN).map(({ message }) => message)).deep.equals([]);
+        });
+
+        /** Record every write to the CRL storage contexts, as "set crls" or "delete crlLookups". */
+        function recordCrlWrites() {
+            const storage = environment.get(StorageService);
+            if (!(storage instanceof MockStorageService)) {
+                expect.fail("the test environment has no MockStorageService");
+            }
+            const driver = storage.store("certificates");
+            const writes = new Array<string>();
+            const record = (op: string, contexts: string[]) => {
+                const context = contexts.at(-1);
+                if (context === "crls" || context === "crlLookups") {
+                    writes.push(`${op} ${context}`);
+                }
+            };
+            const { set, delete: remove } = driver;
+            driver.set = (contexts, ...rest) => {
+                record("set", contexts);
+                return set.call(driver, contexts, ...rest);
+            };
+            driver.delete = (contexts, key) => {
+                record("delete", contexts);
+                return remove.call(driver, contexts, key);
+            };
+            return writes;
+        }
+
+        it("writes the CRLs of an issuer only when they changed", async () => {
+            const writes = recordCrlWrites();
+            MockTime.reset(Date.now());
+            const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner) }]);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            await MockTime.advance(2 * 3_600_000);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+
+            expect(writes).deep.equals(["set crlLookups", "set crls"]);
+            await MockTime.advance(24 * 3_600_000);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            expect(writes).deep.equals(["set crlLookups", "set crls", "set crlLookups"]);
+
+            await dcl.deleteCertificate(paa.skid);
+            expect(writes.slice(3)).deep.equals(["delete crls", "delete crlLookups"]);
+        });
+
+        it("stores a newer CRL from the same distribution point", async () => {
+            const url = "https://example.com/0.crl";
+            const older = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(30) }, []);
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older }])).false;
+            await restart();
+            const dcl = await serve(paa.skid, [
+                { signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) }) },
+            ]);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            await restart();
+
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, dataUrl: url, crl: older }])).true;
+        });
+
+        it("writes nothing for an issuer without CRLs", async () => {
+            const writes = recordCrlWrites();
+            MockTime.reset(Date.now());
+            const dcl = await serve(paa.skid, []);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+            await MockTime.advance(2 * 3_600_000);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+
+            expect(writes).deep.equals([]);
+        });
+
+        it("runs one certificate update for concurrent update calls", async () => {
+            const dcl = await serve(paa.skid, []);
+            const listings = () =>
+                fetchMock.getCallLog().filter(call => call.url.includes("/dcl/pki/root-certificates")).length;
+            const before = listings();
+            await Promise.all([dcl.update(true), dcl.update(true)]);
+            expect(listings() - before).equals(1);
+        });
+
+        it("removes the CRLs of an issuer together with its certificate", async () => {
+            const newer = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) });
+            const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl: newer }]);
+            expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+            await dcl.deleteCertificate(paa.skid);
+            await restart();
+
+            const older = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(30) }, []);
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older }])).false;
+        });
+
+        it("uses a downloaded CRL issued after the one accepted before", async () => {
+            const older = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(30) }, []);
+            const newer = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) });
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: older }])).false;
+            await restart();
+
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl: newer }])).true;
+        });
+
+        it("uses the downloaded CRL when the one accepted before no longer passes the checks", async () => {
+            const A = "https://example.com/a.crl";
+            const B = "https://example.com/b.crl";
+            const single = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) }, []);
+            expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, dataUrl: A, crl: single }])).false;
+            await restart();
+
+            // Now one of two partitions, so the stored CRL lacks the Issuing Distribution Point step 7.2 requires
+            const partition = (url: string, serials: string[]) =>
+                crlBy(paa.crlSigner, { distributionPoint: url, thisUpdate: daysAgo(30) }, serials);
+            expect(
+                await revoked(paa.skid, [
+                    { signer: paa, isPAA: true, dataUrl: A, crl: await partition(A, [REVOKED]) },
+                    { signer: paa, isPAA: true, dataUrl: B, crl: await partition(B, []) },
+                ]),
+            ).true;
+        });
+
+        for (const [description, dates, expected] of [
+            ["whose next update is past", () => ({ thisUpdate: daysAgo(60), nextUpdate: daysAgo(30) }), "was due"],
+            ["without nextUpdate", () => ({ thisUpdate: daysAgo(1), nextUpdate: null }), "states no next update"],
+            ["issued in the future", () => ({ thisUpdate: daysAgo(-1), nextUpdate: daysAgo(-30) }), "in the future"],
+        ] as const) {
+            it(`reports a CRL ${description} as a notice once`, async () => {
+                MockTime.reset(Date.now());
+                const crl = await crlBy(paa.crlSigner, dates());
+                const logs = await captureLogs(async () => {
+                    const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl }]);
+                    expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+                    // Past the revocation cache's hour, so the CRL is downloaded again
+                    await MockTime.advance(2 * 3_600_000);
+                    expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+                });
+                expect(crlDownloads()).equals(2);
+                const notices = logs.filter(({ message }) => message.includes("may not list recent revocations"));
+                expect(notices.map(({ level }) => level)).deep.equals([LogLevel.NOTICE, LogLevel.DEBUG]);
+                expect(notices[0].message).contains(expected);
+            });
+        }
+
+        it("reports a rejected distribution point as a notice once", async () => {
+            MockTime.reset(Date.now());
+            const crl = await crlBy(paa.crlSigner, { withoutSignature: true });
+            const logs = await captureLogs(async () => {
+                const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl }]);
+                expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+                await MockTime.advance(2 * 3_600_000);
+                expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+            });
+            expect(crlDownloads()).equals(2);
+            const reports = logs.filter(({ message }) => message.includes("Ignoring revocation point"));
+            expect(reports.map(({ level }) => level)).deep.equals([LogLevel.NOTICE, LogLevel.DEBUG]);
+        });
+
+        it("reports an unreachable distribution point as a notice once", async () => {
+            const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl: await crlBy(paa.crlSigner) }]);
+            fetchMock.addResponse("https://example.com/0.crl", "unavailable", { status: 503 });
+            const logs = await captureLogs(async () => {
+                expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+                expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).false;
+            });
+            const reports = logs.filter(({ message }) => message.includes("Failed to process revocation point"));
+            expect(reports.map(({ level }) => level)).deep.equals([LogLevel.NOTICE, LogLevel.DEBUG]);
+            expect(reports[0].message).contains("503");
+        });
+
+        it("reports the use of the CRL accepted before again after a download succeeded in between", async () => {
+            MockTime.reset(Date.now());
+            const url = "https://example.com/0.crl";
+            const crl = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1) });
+            const dcl = await serve(paa.skid, [{ signer: paa, isPAA: true, crl }]);
+            const expire = () => MockTime.advance(2 * 3_600_000);
+            const logs = await captureLogs(async () => {
+                expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+                for (const available of [false, false, true, false]) {
+                    await expire();
+                    if (available) {
+                        fetchMock.addResponse(url, crl, { binary: true });
+                    } else {
+                        fetchMock.addResponse(url, "unavailable", { status: 503 });
+                    }
+                    expect(await dcl.isRevoked(hexOf(paa.skid), REVOKED)).true;
+                }
+            });
+            const reports = logs.filter(({ message }) => message.includes("Using the CRL accepted before"));
+            expect(reports.map(({ level }) => level)).deep.equals([LogLevel.NOTICE, LogLevel.DEBUG, LogLevel.NOTICE]);
+        });
+
+        it("does not report a current CRL", async () => {
+            const crl = await crlBy(paa.crlSigner, { thisUpdate: daysAgo(1), nextUpdate: daysAgo(-30) });
+            const logs = await captureLogs(async () => {
+                expect(await revoked(paa.skid, [{ signer: paa, isPAA: true, crl }])).true;
+            });
+            expect(logs.filter(({ message }) => message.includes("may not list recent revocations"))).length(0);
         });
     });
 

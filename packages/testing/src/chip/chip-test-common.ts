@@ -6,21 +6,42 @@
 
 import colors from "ansi-colors";
 
+// `\S+`, not `\d+`: MatterBaseTest.print_step (matter_testing.py) accepts any step identifier, and
+// named-step TCs (e.g. TC-SC-3.5's "1a"/"1b"/"1c") print alphanumeric ones, not just plain numbers.
+const STEP_LINE = /^(.*\s\*{5})\s+(Test Step (\S+))\s+:(?:\s+(\S.*)|\S.*)$/;
+
+/**
+ * The step a line of a CHIP python or YAML test starts, from the `***** Test Step <id> : <title>` line both print.
+ */
+export function stepOf(line: string) {
+    const match = line.match(STEP_LINE);
+    if (match) {
+        return { id: match[3], title: match[4] ?? "" };
+    }
+}
+
 /**
  * Parses the step marker common to both CHIP test types.
  *
  * Adds coloring to improve visibility and updates the runner's state.
  */
 export function parseStep(line: string, step: (name: string) => void) {
-    // `\S+`, not `\d+`: MatterBaseTest.print_step (matter_testing.py) accepts any step identifier, and
-    // named-step TCs (e.g. TC-SC-3.5's "1a"/"1b"/"1c") print alphanumeric ones, not just plain numbers.
-    const stepMatch = line.match(/^(.*\s\*{5})\s+(Test Step \S+)\s+:(?:\s+(\S.*)|\S.*)$/);
+    const stepMatch = line.match(STEP_LINE);
     if (stepMatch) {
-        const [, prefix, stepNum, stepName] = stepMatch;
+        const [, prefix, stepNum, , stepName] = stepMatch;
         step(stepName);
         return `${prefix} ${colors.reset.greenBright(`${colors.bold(stepNum)} : ${stepName}`)}`;
     }
     return line;
+}
+
+/**
+ * How many steps a CHIP YAML test skipped, from the line the YAML runner closes a test with (`Run finished in <t> with
+ * <n> steps runned and <m> steps skipped.`).
+ */
+export function skippedStepCountOf(line: string) {
+    const count = line.match(/Run finished in \d+ms with \d+ steps runned and (\d+) steps skipped/)?.[1];
+    return count === undefined ? undefined : Number.parseInt(count, 10);
 }
 
 /**

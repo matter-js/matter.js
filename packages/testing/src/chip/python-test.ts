@@ -22,6 +22,7 @@ import {
 import { Constants, ContainerPaths } from "./config.js";
 import { PicsSource } from "./pics/source.js";
 import { RestartFlagMonitor } from "./restart-flag-monitor.js";
+import { TestEvidenceWriter } from "./test-evidence.js";
 
 /**
  * The seconds a python test script allows its own test body, from the `default_timeout` property mobly
@@ -71,6 +72,7 @@ export class PythonTest extends BaseTest {
      *     connectedhomeip/src/python_testing/matter/testing/matter_testing.py
      */
     async initializeSubject(subject: Subject) {
+        const evidence = TestEvidenceWriter.current;
         const { kind, passcode, discriminator, network } = subject.commissioning;
 
         const command = [
@@ -132,6 +134,7 @@ export class PythonTest extends BaseTest {
 
         try {
             for await (const line of terminal) {
+                evidence?.chipLine(line);
                 MockLogger.injectExternalMessage("PAIR", spiffy(line));
             }
         } catch (e) {
@@ -172,6 +175,7 @@ export class PythonTest extends BaseTest {
     }
 
     async #runPythonTest(subject: Subject, step: (title: string) => void, args: string[], uncommissioned: boolean) {
+        const evidence = TestEvidenceWriter.current;
         const terminal = await this.container.exec(
             await createCommand(this.descriptor, this.container, subject, args, uncommissioned),
             Terminal.Line,
@@ -184,6 +188,8 @@ export class PythonTest extends BaseTest {
         const skippedSteps = new Set<string>();
         try {
             for await (let line of terminal) {
+                evidence?.testScriptLine(line);
+
                 line = parseStep(line, step);
                 const skipped = skippedStepOf(line);
                 if (skipped !== undefined) {

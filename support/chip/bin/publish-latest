@@ -1,0 +1,23 @@
+#!/bin/bash
+
+# @license
+# Copyright 2022-2026 Matter.js Authors
+# SPDX-License-Identifier: Apache-2.0
+
+# Points the "latest" and CHIP-commit tags to a multi-arch image that publish-manifest already pushed.
+#
+# Usage: publish-latest <tag>
+
+source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
+
+if [ "$#" -ne 1 ]; then
+    echo "Usage: publish-latest <tag>" >&2
+    exit 1
+fi
+
+CHIP_COMMIT="$(cat "$CHIP_DIR/sha.txt")"
+
+docker buildx imagetools create \
+    -t ghcr.io/matter-js/chip:latest \
+    -t "ghcr.io/matter-js/chip:${CHIP_COMMIT}" \
+    "ghcr.io/matter-js/chip:$1"
