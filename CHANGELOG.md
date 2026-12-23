@@ -9,6 +9,11 @@ The main work (all changes without a GitHub username in brackets in the below li
 	## __WORK IN PROGRESS__
 -->
 
+## __WORK IN PROGRESS__
+
+- @matter/testing
+    - Feature: With `MATTER_TEST_EVIDENCE_DIR` set, the CHIP python and YAML tests write per-test device and test-side logs with step banners, and a JSON record of their steps and verdict
+
 ## 0.18.2 (2026-12-13)
 
 - @matter/general

@@ -223,11 +223,18 @@ export async function runMocha(mocha: Mocha, options?: { skipBeforeHooks?: boole
     });
 
     if (!options?.skipAfterHooks) {
-        await onlyLogFailure(async () => {
-            for (const hook of afterRunHooks) {
-                await hook();
+        // Each hook cleans up something of its own, so one that fails must not skip the others
+        let failure: unknown;
+        for (const hook of afterRunHooks) {
+            try {
+                await onlyLogFailure(hook);
+            } catch (e) {
+                failure ??= e;
             }
-        });
+        }
+        if (failure !== undefined) {
+            throw failure;
+        }
     }
 
     wtf.dump();

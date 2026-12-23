@@ -65,6 +65,16 @@ runs:
       shell: bash
       env:
         MATTER_LOCAL_CONTROLLER: ${{ inputs.use-local-controller == 'true' && '1' || '' }}
+        MATTER_TEST_EVIDENCE_DIR: ${{ github.workspace }}/build/device-test-evidence
+        MATTER_TEST_EVIDENCE_GROUP: ${{ inputs.test-group }}-${{ inputs.use-local-controller == 'true' && 'matterjs' || 'chiptool' }}-${{ runner.arch }}
       run: |
         cd support/chip-testing
         npm run test-${{inputs.test-group}} -- --no-pull --report
+
+    - name: Upload device test evidence
+      if: ${{ always() && (github.event_name != 'pull_request' || failure()) }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: device-test-evidence-${{ inputs.test-group }}-${{ inputs.use-local-controller == 'true' && 'matterjs' || 'chiptool' }}-${{ runner.arch }}
+        path: build/device-test-evidence/**
+        if-no-files-found: ignore

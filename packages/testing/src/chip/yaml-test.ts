@@ -14,6 +14,7 @@ import { deansify } from "../util/text.js";
 import { ChipTestNoVerdictError, parseStep } from "./chip-test-common.js";
 import { Constants, ContainerPaths } from "./config.js";
 import { PicsSource } from "./pics/source.js";
+import { TestEvidenceWriter } from "./test-evidence.js";
 
 export class YamlTest extends BaseTest {
     #localControllerPort?: number;
@@ -63,8 +64,10 @@ export class YamlTest extends BaseTest {
 
         const terminal = await this.container.exec(command, Terminal.Line);
 
+        const evidence = TestEvidenceWriter.current;
         try {
             for await (const line of terminal) {
+                evidence?.chipLine(line);
                 MockLogger.injectExternalMessage("PAIR", line);
             }
         } catch (e) {
@@ -93,8 +96,10 @@ export class YamlTest extends BaseTest {
             Terminal.Line,
         );
 
+        const evidence = TestEvidenceWriter.current;
         try {
             for await (const line of terminal) {
+                evidence?.chipLine(line);
                 MockLogger.injectExternalMessage("PAIR", line);
             }
         } catch (e) {
@@ -120,9 +125,12 @@ export class YamlTest extends BaseTest {
         );
 
         let passed = false;
+        const evidence = TestEvidenceWriter.current;
 
         for await (let line of terminal) {
             line = line.replaceAll("\r\n", "\n").replaceAll("\t", "  ");
+
+            evidence?.testScriptLine(line);
 
             line = parseStep(line, step);
 

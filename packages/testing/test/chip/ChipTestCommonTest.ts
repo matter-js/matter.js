@@ -10,10 +10,43 @@ import {
     ChipTestNoVerdictError,
     PythonTestOutcome,
     skippedStepOf,
+    skippedStepCountOf,
+    stepOf,
 } from "../../src/chip/chip-test-common.js";
 import { TestDescriptor } from "../../src/test-descriptor.js";
 
 describe("chip-test-common", () => {
+    describe("stepOf", () => {
+        it("returns the id and title of a python step line", () => {
+            expect(stepOf("[MatterTest] 11-12 18:08:25.373 INFO ***** Test Step 2b : TH reads OnOff")).deep.equals({
+                id: "2b",
+                title: "TH reads OnOff",
+            });
+        });
+
+        it("returns the id and title of a YAML step line", () => {
+            expect(stepOf("      ***** Test Step 0 : Wait for the commissioned device to be retrieved")).deep.equals({
+                id: "0",
+                title: "Wait for the commissioned device to be retrieved",
+            });
+        });
+
+        it("ignores other lines", () => {
+            expect(stepOf("**** Skipping: 2b")).undefined;
+            expect(stepOf("Test Step 1 : no marker")).undefined;
+        });
+    });
+
+    describe("skippedStepCountOf", () => {
+        it("returns the skipped count of the YAML runner's closing line", () => {
+            expect(skippedStepCountOf("Run finished in 676ms with 4 steps runned and 2 steps skipped.")).equals(2);
+        });
+
+        it("ignores other lines", () => {
+            expect(skippedStepCountOf("Run finished in 676ms")).undefined;
+        });
+    });
+
     describe("skippedStepOf", () => {
         it("returns the step of the line a python test logs for a skipped step", () => {
             expect(skippedStepOf("[MatterTest] 11-12 18:08:25.373 INFO **** Skipping: 2b")).equals("2b");
