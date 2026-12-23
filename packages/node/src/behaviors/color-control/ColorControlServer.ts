@@ -2141,8 +2141,8 @@ export namespace ColorControlBaseServer {
         managedTransitionTimeHandling = false;
 
         /**
-         * If transition management is disabled you may specify this as the "end time" for transitions.  The remaining
-         * time attribute will then report correctly.
+         * If transition management is disabled you may specify this as the "end time" for transitions, in wall-clock
+         * time as {@link Time.nowMs}.  The remaining time attribute will then report correctly.
          */
         transitionEndTime?: Timestamp;
 

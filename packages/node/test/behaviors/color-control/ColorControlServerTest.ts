@@ -1486,7 +1486,7 @@ describe("ColorControl with a native transition", () => {
         await invoke(cc => cc.moveToSaturation({ saturation: 100, transitionTime: 20, ...options }));
         expect(
             endpoint.behaviors.internalsOf(ColorControlServer).transitions?.stateOf("currentSaturation")?.prevStepAt,
-        ).equals(Time.nowMs);
+        ).equals(Time.nowUs);
 
         await node.close();
     });

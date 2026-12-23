@@ -1341,6 +1341,17 @@ class JumpingTransitions<B extends Behavior> extends Transitions<B> {
     }
 }
 
+/** Holds each step after its writes until {@link HeldStepTransitions.held} resolves. */
+class HeldStepTransitions<B extends Behavior> extends Transitions<B> {
+    static held?: Promise<void>;
+
+    protected override async applyUpdates(behavior: B, changes: Partial<Transitions.StateOf<B>>) {
+        const applied = await super.applyUpdates(behavior, changes);
+        await HeldStepTransitions.held;
+        return applied;
+    }
+}
+
 /** Runs transitions natively: matter.js tracks them, but no timer steps the state. */
 class NativeTransitions<B extends Behavior> extends Transitions<B> {
     protected override transitionGradually() {}
@@ -1611,7 +1622,7 @@ describe("LevelControl continuing a replaced transition", () => {
         await moveToLevel(60, 10);
 
         expect(transitionOf()?.currentValue).equals(50);
-        expect(transitionOf()?.prevStepAt).equals(Time.nowMs);
+        expect(transitionOf()?.prevStepAt).equals(Time.nowUs);
         expect(transitionOf()?.changePerMs).closeTo(10 / 1000, 1e-9);
 
         await node.close();
@@ -1670,7 +1681,7 @@ describe("LevelControl continuing a replaced transition", () => {
         await moveToLevel(150, 10);
 
         expect(transitionOf()?.currentValue).equals(100);
-        expect(transitionOf()?.prevStepAt).equals(Time.nowMs);
+        expect(transitionOf()?.prevStepAt).equals(Time.nowUs);
 
         await node.close();
     });
@@ -1784,23 +1795,48 @@ describe("LevelControl continuing a replaced transition", () => {
         await node.close();
     });
 
-    it("takes over at most one step interval from a replaced transition where the clock stepped since its last step", async () => {
-        const { node, endpoint, moveToLevel } = await light(100);
+    it("takes over at most one step interval from a replaced transition whose ticks fell behind", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await light(100, HeldStepTransitions);
+        let release = () => {};
+        try {
+            await moveToLevel(200, 1000);
+            await advance(150);
 
-        await moveToLevel(200, 100);
-        await advance(150);
-        expect(endpoint.state.levelControl.currentLevel).equals(101);
+            HeldStepTransitions.held = new Promise<void>(resolve => (release = resolve));
+            await advance(100);
+            const stepAt = transitionOf()?.prevStepAt ?? 0;
+            await advance(1000);
+            expect(transitionOf()?.prevStepAt).equals(stepAt);
+            await moveToLevel(105, 5);
+            HeldStepTransitions.held = undefined;
+            release();
+            await advance(100);
 
-        MockTime.stepWallClock(1000);
-        await moveToLevel(105, 5);
-        await advance(100);
-
-        const level = endpoint.state.levelControl.currentLevel ?? 0;
-        expect(level).greaterThan(101);
-        expect(level).lessThan(105);
+            expect(endpoint.state.levelControl.currentLevel).equals(102);
+        } finally {
+            HeldStepTransitions.held = undefined;
+            release();
+        }
 
         await node.close();
     });
+
+    for (const offset of [-10_000, 10_000]) {
+        it(`keeps a transition moving at its rate where the wall clock steps by ${offset} ms`, async () => {
+            const { node, endpoint, moveToLevel } = await light(100);
+
+            await moveToLevel(200, 100);
+            await advance(150);
+            expect(endpoint.state.levelControl.currentLevel).equals(101);
+
+            MockTime.stepWallClock(offset);
+            await advance(100);
+
+            expect(endpoint.state.levelControl.currentLevel).equals(102);
+
+            await node.close();
+        });
+    }
 
     it("continues a transition whose hardware feedback shows the position of the last step", async () => {
         const { node, endpoint, moveToLevel, transitionOf } = await light(1, HardwareTransitions);
@@ -1834,7 +1870,7 @@ describe("LevelControl continuing a replaced transition", () => {
         });
 
         expect(transitionOf()?.currentValue).equals(128);
-        expect(transitionOf()?.prevStepAt).equals(Time.nowMs);
+        expect(transitionOf()?.prevStepAt).equals(Time.nowUs);
 
         await node.close();
     });
@@ -1849,7 +1885,7 @@ describe("LevelControl continuing a replaced transition", () => {
         await moveToLevel(200, 20);
 
         expect(transitionOf()?.currentValue).equals(1);
-        expect(transitionOf()?.prevStepAt).equals(Time.nowMs);
+        expect(transitionOf()?.prevStepAt).equals(Time.nowUs);
 
         await node.close();
     });

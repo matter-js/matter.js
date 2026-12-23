@@ -242,10 +242,10 @@ export class Transitions<B extends Behavior> {
         ) {
             return {
                 value: replaced.currentValue,
-                at: Timestamp(Math.max(replaced.prevStepAt, Time.nowMs - this.#stepInterval)),
+                at: Timestamp(Math.max(replaced.prevStepAt, Time.nowUs - this.#stepInterval)),
             };
         }
-        return { value: stateValue, at: Time.nowMs };
+        return { value: stateValue, at: Time.nowUs };
     }
 
     /**
@@ -512,7 +512,7 @@ export class Transitions<B extends Behavior> {
         // Restarting a timer that is due sooner would delay the steps of the transitions already running.  A transition
         // that continues an older position may be due at once
         const delay = Millis(Math.min(this.#nextStepDelay(), Math.max(this.#untilTarget(attr) ?? Infinity, 0)));
-        if (this.#timer === undefined || this.#nextStepAt > Time.nowMs + delay) {
+        if (this.#timer === undefined || this.#nextStepAt > Time.nowUs + delay) {
             this.#scheduleStep(delay);
         }
     }
@@ -525,7 +525,7 @@ export class Transitions<B extends Behavior> {
      */
     #scheduleStep(delay = this.#nextStepDelay()) {
         this.#stopTimer();
-        this.#nextStepAt = Time.nowMs + delay;
+        this.#nextStepAt = Time.nowUs + delay;
         this.#timer = Time.getTimer(
             `transition-${this.#endpoint}-${this.#config.type.name}`,
             delay,
@@ -539,7 +539,7 @@ export class Transitions<B extends Behavior> {
     }
 
     #nextStepDelay() {
-        const now = Time.nowMs;
+        const now = Time.nowUs;
         let delay = this.#stepInterval;
         for (const state of this) {
             const untilTarget = this.#untilTarget(state, now);
@@ -554,7 +554,7 @@ export class Transitions<B extends Behavior> {
      * The milliseconds until a transition reaches its target value, below zero where it is overdue, or undefined where
      * it has no target value.
      */
-    #untilTarget(state: Transitions.PropertyState<B>, now = Time.nowMs) {
+    #untilTarget(state: Transitions.PropertyState<B>, now = Time.nowUs) {
         const distanceLeft = this.#determineDistanceLeft(state);
         if (distanceLeft === undefined) {
             return undefined;
@@ -828,7 +828,7 @@ export class Transitions<B extends Behavior> {
      * transition.
      */
     protected async step(behavior: B) {
-        const now = Time.nowMs;
+        const now = Time.nowUs;
         this.#stepContexts.add(behavior.context);
 
         // Compute updated values for all transitioning attributes
@@ -1258,7 +1258,7 @@ export namespace Transitions {
         readonly stepInterval?: Duration;
 
         /**
-         * The end time for a transition if transition management is disabled.
+         * The end time for a transition if transition management is disabled, in wall-clock time as {@link Time.nowMs}.
          */
         readonly transitionEndTime?: Timestamp;
 
@@ -1435,7 +1435,8 @@ export namespace Transitions {
 
         /**
          * The time the transition held {@link currentValue}: its start, its last step, or the time the transition it
-         * started from held that value.
+         * started from held that value.  The time is on the monotonic clock, {@link Time.nowUs}, so a step of the wall
+         * clock does not move the transition.
          */
         prevStepAt: Timestamp;
 

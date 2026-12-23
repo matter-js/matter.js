@@ -19,10 +19,12 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Enhancement: `Transitions.start()` accepts a `Transitions.Request` whose rate is a function of the start value
     - Adjustment: The rate function passed to the protected `LevelControlServer.transition()` receives the start value, which may be fractional, instead of CurrentLevel
     - Adjustment: `LevelControlServer` and `ColorControlServer` pass a rate function as `changePerS` to `Transitions.start()` for MoveTo and Step commands
+    - Adjustment: `Transitions.PropertyState.prevStepAt` is on the monotonic clock (`Time.nowUs`) instead of the wall clock; a `step()` override that reads it must use `Time.nowUs`
     - Adjustment: `Transitions.Transition.onStep` also runs before the commit of a write of the property from outside the transition timer, and an error in it fails that write; for `LevelControlServer` such a write also waits for the locks of the coupled On/Off and Color Control clusters
     - Fix: Managed transitions keep stepping while commands for the same property arrive faster than the step interval
     - Fix: The `Transitions` step timer steps only transitions that the default `transitionGradually()` started
     - Fix: `Transitions.remainingTime` counts from the last step
+    - Fix: `Transitions` measures the time of a transition on the monotonic clock, so a step of the wall clock no longer moves a running transition back or to its target
     - Fix: `Transitions.start()` continues a replaced transition from the position and time of its last step, at most one step interval back, where the state still shows that position
     - Fix: A "with On/Off" level command to the minimum turns OnOff off when hardware feedback reaches it
     - Fix: A `Transitions` timer step no longer overwrites a target value that a write from outside the timer committed
