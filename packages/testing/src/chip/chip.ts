@@ -312,6 +312,7 @@ function createBuilder(initial: {
         // append after the test is defined
         let runArgs = new Array<string>();
         let evidence: TestEvidenceWriter | undefined;
+        let setupFailure: string | undefined;
 
         const mochaTest = myIt(descriptor.name, async function () {
             this.timeout(descriptor.timeoutMs ?? chip.defaultTimeoutMs);
@@ -364,14 +365,21 @@ function createBuilder(initial: {
             }
 
             evidence = await openTestEvidence(mochaTest.fullTitle(), descriptor);
+            setupFailure = undefined;
 
-            await State.activateSubject(
-                factory,
-                startCommissioned ?? !descriptor.startUncommissioned,
-                test,
-                (subject, test) => runBeforeHooks(beforeStartHooks, subject, test),
-                appArgs,
-            );
+            try {
+                await State.activateSubject(
+                    factory,
+                    startCommissioned ?? !descriptor.startUncommissioned,
+                    test,
+                    (subject, test) => runBeforeHooks(beforeStartHooks, subject, test),
+                    appArgs,
+                );
+            } catch (e) {
+                // Mocha attaches a hook's error to the hook, not to the test the evidence describes
+                setupFailure = `the device could not be started: ${e instanceof Error ? e.message : String(e)}`;
+                throw e;
+            }
         });
 
         mochaTest.descriptor = test.descriptor;
@@ -383,7 +391,7 @@ function createBuilder(initial: {
             try {
                 await State.deactivateSubject();
             } finally {
-                await closeTestEvidence(writer, this.currentTest);
+                await closeTestEvidence(writer, this.currentTest, setupFailure);
             }
         });
     }
@@ -443,7 +451,11 @@ async function openTestEvidence(test: string, descriptor: TestDescriptor) {
  * Closes the evidence a test opened.  A writer whose test never reached its after hook is closed by the next test
  * that opens evidence, or at the end of the run before the summary is written.
  */
-async function closeTestEvidence(writer: TestEvidenceWriter | undefined, test: Mocha.Test | undefined) {
+async function closeTestEvidence(
+    writer: TestEvidenceWriter | undefined,
+    test: Mocha.Test | undefined,
+    setupFailure?: string,
+) {
     if (writer === undefined || writer.closed) {
         return;
     }
@@ -451,13 +463,12 @@ async function closeTestEvidence(writer: TestEvidenceWriter | undefined, test: M
         TestEvidenceWriter.current = undefined;
     }
 
-    evidenceEntries.push(
-        await writer.close({
-            verdict: test?.state === "passed" ? "pass" : test?.state === "pending" ? "skip" : "fail",
-            error: test?.err?.message ?? (test?.state === undefined ? "the test ended without a verdict" : undefined),
-            durationMs: test?.duration,
-        }),
-    );
+    const verdict = test?.state === "passed" ? "pass" : test?.state === "pending" ? "skip" : "fail";
+    const error =
+        verdict === "fail"
+            ? (test?.err?.message ?? setupFailure ?? "the test ended without a verdict")
+            : test?.err?.message;
+    evidenceEntries.push(await writer.close({ verdict, error, durationMs: test?.duration }));
 }
 
 function parseAppArgs(descriptor: TestDescriptor): string[] | undefined {
