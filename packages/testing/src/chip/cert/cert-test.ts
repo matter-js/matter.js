@@ -12,6 +12,7 @@ import { TestDescriptor, TestFileDescriptor } from "../../test-descriptor.js";
 import { delay } from "../../util/async.js";
 import { PicsExpression } from "../pics/expression.js";
 import { PicsUnavailableError, type PicsFile } from "../pics/file.js";
+import { STEP_BANNER_RULE, stepBannerTitle } from "../test-evidence.js";
 import { picsWithOverrides } from "./cert-app-pics.js";
 import {
     CertDevice,
@@ -790,8 +791,6 @@ function picsAnswer(expression: string, picsFile: PicsFile | undefined): boolean
     return parsed.evaluate(picsFile);
 }
 
-const STEP_BANNER_RULE = "-".repeat(70);
-
 /**
  * Injects a step-boundary banner (chip python/yaml style) into every device's and controller's log
  * buffer, so a step's start/end is visible in the written evidence `.log` files at the
@@ -810,7 +809,7 @@ function announceStep(cx: CertStepContext, lines: string[]): void {
 }
 
 function announceStepStart(cx: CertStepContext, tc: string, stepDef: CertStepDefinition): void {
-    announceStep(cx, [STEP_BANNER_RULE, `${tc} — Test Step ${stepDef.number}: ${stepDef.text}`, STEP_BANNER_RULE]);
+    announceStep(cx, [STEP_BANNER_RULE, stepBannerTitle(tc, stepDef.number, stepDef.text), STEP_BANNER_RULE]);
 }
 
 /**
@@ -979,7 +978,7 @@ function announceStepEnd(
     );
     announceStep(cx, [
         STEP_BANNER_RULE,
-        `${tc} — Test Step ${stepDef.number}: ${verdict.toUpperCase()}`,
+        stepBannerTitle(tc, stepDef.number, verdict.toUpperCase()),
         ...checkLines,
         STEP_BANNER_RULE,
     ]);

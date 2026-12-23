@@ -37,6 +37,7 @@ import { MdnsWithdrawal } from "./mdns-withdrawal.js";
 import { PicsFile, PicsUnavailableError } from "./pics/file.js";
 import { PicsSource } from "./pics/source.js";
 import { PythonTest } from "./python-test.js";
+import { TestEvidenceWriter } from "./test-evidence.js";
 import { YamlTest } from "./yaml-test.js";
 
 /**
@@ -64,6 +65,7 @@ const Values = {
     commandPipe: undefined as ContainerCommandPipe | undefined,
     localControllerPort: undefined as number | undefined,
     restartFlagHostDir: undefined as string | undefined,
+    chipRef: undefined as string | undefined,
     mdnsWithdrawal: new MdnsWithdrawal(),
 };
 
@@ -162,6 +164,11 @@ export const State = {
         return Values.isInitialized;
     },
 
+    /** The CHIP commit of the image the tests run in, once the containers are initialized. */
+    get chipRef() {
+        return Values.chipRef;
+    },
+
     /**
      * Setup.
      */
@@ -179,7 +186,8 @@ export const State = {
             const image = await State.container.image;
             const info = await image.inspect();
             const labels = info.Config?.Labels;
-            const chipCommit = formatSha(labels?.["org.opencontainers.image.revision"] ?? "(unknown)");
+            Values.chipRef = labels?.["org.opencontainers.image.revision"];
+            const chipCommit = formatSha(Values.chipRef ?? "(unknown)");
             const imageVersion = labels?.["org.opencontainers.image.version"] ?? "(unknown)";
             const arch = info.Architecture || "(unknown)";
 
@@ -246,6 +254,7 @@ export const State = {
 
         try {
             Values.test = test;
+            TestEvidenceWriter.current?.setApp(subject.app);
             await beforeTest(subject, test);
             await test.invoke(subject, reporter.beginStep.bind(reporter), args, Values.singleUseSubject);
         } finally {
