@@ -9,6 +9,11 @@ The main work (all changes without a GitHub username in brackets in the below li
 	## __WORK IN PROGRESS__
 -->
 
+## __WORK IN PROGRESS__
+
+- @matter/protocol
+    - Feature: (@cwedgwood) `ClientSubscriptions.reportReceived` observes pushed report messages, message emptiness, exchange starts, and consumed values, including unknown subscription IDs
+
 ## 0.18.2 (2026-12-13)
 
 - @matter/general
