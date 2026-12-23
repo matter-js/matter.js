@@ -297,6 +297,7 @@ Object.defineProperties(Lifetime, {
 });
 
 Boot.init(() => {
+    DiagnosticSource.delete(process);
     process = new LifetimeImplementation(["process"]);
     DiagnosticSource.add(process);
 }, "state");
