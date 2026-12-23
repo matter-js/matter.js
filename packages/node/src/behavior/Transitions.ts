@@ -174,7 +174,7 @@ export class Transitions<B extends Behavior> {
      * its own hook takes over the end instead.
      *
      * A transition starts from the position of the transition it replaces and the time that transition held it, its
-     * last step or its start, where all of these hold:
+     * last step or its start, but at most one step interval ago, where all of these hold:
      *
      * - the latest tick ran the default {@link step}, or the default {@link transitionGradually} started the replaced
      *   transition and no tick ran since
@@ -187,10 +187,11 @@ export class Transitions<B extends Behavior> {
      * |----------------------------------------------------------------|---------------------------------------------|
      * | The time since the last step counts for the new transition, so | That the new transition takes its full time |
      * | commands that repeat faster than the state changes move it     | from the command: it ends earlier by the    |
-     * |                                                                | time since the last step                    |
+     * |                                                                | time since the last step, at most one step  |
+     * |                                                                | interval                                    |
      * | The start value rounds to the state a client sees              |                                             |
-     * | A write that changes the state makes the transition start from | Telling apart a write of the same value     |
-     * | the state                                                      |                                             |
+     * | A write that changes the state makes the transition start from | That a write of the value the state already |
+     * | the state                                                      | shows does so                               |
      *
      * Where the new transition fails to start, the replaced transition ends as on a replacement without a gradual
      * transition, and `start()` rethrows the error.
@@ -213,7 +214,7 @@ export class Transitions<B extends Behavior> {
             result = stateValue === transition.targetValue ? undefined : this.#begin(transition, start);
         } catch (error) {
             delete this.#propertyStates[name];
-            if (!this.#timerHasSteps()) {
+            if (!this.#timerNeeded()) {
                 this.#stopTimer();
             }
             this.#endReplaced(request, replaced);
@@ -239,7 +240,10 @@ export class Transitions<B extends Behavior> {
             !replaced.awaitingFeedback &&
             this.#roundedValue(replaced.name, replaced.currentValue) === stateValue
         ) {
-            return { value: replaced.currentValue, at: replaced.prevStepAt };
+            return {
+                value: replaced.currentValue,
+                at: Timestamp(Math.max(replaced.prevStepAt, Time.nowMs - this.#stepInterval)),
+            };
         }
         return { value: stateValue, at: Time.nowMs };
     }
@@ -324,7 +328,7 @@ export class Transitions<B extends Behavior> {
         if (this.#anyTimeRuns()) {
             this.#updateRemainingTime(undefined, true);
         }
-        this.#reportEndIfNoStepsLeft();
+        this.#afterEnd();
     }
 
     /**
@@ -530,9 +534,13 @@ export class Transitions<B extends Behavior> {
         this.#timer.start();
     }
 
+    get #stepInterval() {
+        return Millis(this.#config.stepInterval ?? Transitions.DEFAULT_STEP_INTERVAL);
+    }
+
     #nextStepDelay() {
         const now = Time.nowMs;
-        let delay = Millis(this.#config.stepInterval ?? Transitions.DEFAULT_STEP_INTERVAL);
+        let delay = this.#stepInterval;
         for (const state of this) {
             const untilTarget = this.#untilTarget(state, now);
             if (untilTarget !== undefined && untilTarget > 0) {
@@ -584,7 +592,7 @@ export class Transitions<B extends Behavior> {
             delete this.#propertyStates[name];
         }
 
-        if (!this.#timerHasSteps()) {
+        if (!this.#timerNeeded()) {
             this.#stopTimer();
         }
     }
@@ -617,14 +625,14 @@ export class Transitions<B extends Behavior> {
      * default runs its transitions itself.
      */
     #timerSteps(state: Transitions.PropertyState<B>) {
-        return this.#timerDrives(state) && !this.#holdsTargetAhead(state);
+        return this.#timerTicksFor(state) && !this.#holdsTargetAhead(state);
     }
 
     /**
      * Whether the timer ticks for a transition: to step it, or to end it where the committed state holds its target
-     * value ahead of its current value.
+     * value ahead of its current value.  The timer runs while this holds for any transition.
      */
-    #timerDrives(state: Transitions.PropertyState<B>) {
+    #timerTicksFor(state: Transitions.PropertyState<B>) {
         return this.#timerDriven.has(state) && !state.awaitingFeedback;
     }
 
@@ -632,8 +640,8 @@ export class Transitions<B extends Behavior> {
         return Object.values(this.#propertyStates).some(state => this.#timeRuns(state));
     }
 
-    #timerHasSteps() {
-        return Object.values(this.#propertyStates).some(state => this.#timerDrives(state));
+    #timerNeeded() {
+        return Object.values(this.#propertyStates).some(state => this.#timerTicksFor(state));
     }
 
     #stopTimer() {
@@ -644,12 +652,12 @@ export class Transitions<B extends Behavior> {
     }
 
     /**
-     * Stop the timer once no transition is left that the timer drives and that does not await feedback, and report a
-     * remaining time of zero once no transition time runs, which {@link #updateRemainingTime} skips when the last
-     * reported value is zero.
+     * Update the timer and the remaining time after transitions ended: stop the timer once it ticks for no transition,
+     * and report a remaining time of zero once no transition time runs, which {@link #updateRemainingTime} skips when
+     * the last reported value is zero.
      */
-    #reportEndIfNoStepsLeft() {
-        if (!this.#timerHasSteps()) {
+    #afterEnd() {
+        if (!this.#timerNeeded()) {
             this.#stopTimer();
         }
         if (!this.#anyTimeRuns()) {
@@ -664,7 +672,7 @@ export class Transitions<B extends Behavior> {
         this.#finish(
             typeof name === "string" ? [this.#propertyStates[name]].filter(state => state !== undefined) : [...this],
         );
-        this.#reportEndIfNoStepsLeft();
+        this.#afterEnd();
     }
 
     /**
@@ -672,13 +680,14 @@ export class Transitions<B extends Behavior> {
      * together are finished, so the remaining time never reaches a client before the value of one of them.
      */
     #finish(states: Transitions.PropertyState<B>[]) {
-        for (const state of states) {
-            const { name } = state;
+        // All end before the first hook runs, so a hook that ends or replaces another of them affects no other end
+        for (const { name } of states) {
             logger.debug(this.#logPrefix, "Transition of", Diagnostic.strong(name), "finished");
-
             this.#remove(name);
+        }
+        for (const { name, configuration } of states) {
             this.#emitQuieterNow(name);
-            state.configuration.onEnd?.();
+            configuration.onEnd?.();
         }
     }
 
@@ -823,14 +832,16 @@ export class Transitions<B extends Behavior> {
         this.#stepContexts.add(behavior.context);
 
         // Compute updated values for all transitioning attributes
+        const stepped = new Array<Transitions.PropertyState<B>>();
         for (const prop of this) {
-            if (this.#timerDrives(prop) && this.#holdsTargetAhead(prop)) {
+            if (!this.#timerTicksFor(prop)) {
+                continue;
+            }
+            if (this.#holdsTargetAhead(prop)) {
                 this.#reachedTargets.push(prop);
                 continue;
             }
-            if (!this.#timerSteps(prop)) {
-                continue;
-            }
+            stepped.push(prop);
             const { currentValue, name, changePerMs } = prop;
             if (typeof currentValue !== "number") {
                 this.#stepError(prop.name, "value is not numeric");
@@ -910,10 +921,8 @@ export class Transitions<B extends Behavior> {
             prop.prevStepAt = now;
         }
 
-        for (const prop of this) {
-            if (this.#timerSteps(prop)) {
-                this.#trackedPositions.add(prop);
-            }
+        for (const prop of stepped) {
+            this.#trackedPositions.add(prop);
         }
 
         const applyPromise = this.applyUpdates(behavior, this.determineUpdates(behavior));
@@ -985,7 +994,7 @@ export class Transitions<B extends Behavior> {
     }
 
     #step() {
-        if (!this.#timerHasSteps()) {
+        if (!this.#timerNeeded()) {
             this.#stopTimer();
             return;
         }
@@ -1041,7 +1050,7 @@ export class Transitions<B extends Behavior> {
 
             this.#finish(finished);
             if (settled) {
-                this.#reportEndIfNoStepsLeft();
+                this.#afterEnd();
             }
         };
 
@@ -1114,9 +1123,9 @@ export class Transitions<B extends Behavior> {
      *
      * | Event       | Effect while a transition of the property runs                                        |
      * |-------------|---------------------------------------------------------------------------------------|
-     * | `$Changing` | {@link Transitions.Transition.onStep} in the writer's transaction, before it commits; |
-     * |             | at the conclusion of the writer's transaction, ends the transition where the          |
-     * |             | committed state holds the target value                                                |
+     * | `$Changing` | {@link Transitions.Transition.onStep} in the writer's transaction, before it commits  |
+     * | `$Changed`  | at the conclusion of the writer's transaction, ends the transitions of the written    |
+     * |             | properties where the committed state holds their target values                        |
      *
      * A timer step reads the committed state under its lock.  It writes nothing for a transition whose target value
      * that state holds while the current value of the transition does not round to it, and ends that transition after
@@ -1152,16 +1161,27 @@ export class Transitions<B extends Behavior> {
                 return;
             }
 
-            this.#noteOutsideWrite(context.transaction, name);
-
             return state.configuration.onStep?.call(this.#endpoint.agentFor(context).get(this.#config.type), newValue);
+        });
+
+        const changed = this.#changedEvent(name);
+        if (changed === undefined) {
+            return;
+        }
+
+        this.#observers.on(changed, (_newValue, _oldValue, context) => {
+            if (context === undefined || this.#stepContexts.has(context) || !(name in this.#propertyStates)) {
+                return;
+            }
+            this.#noteOutsideWrite(context.transaction, name);
         });
     }
 
     /**
-     * Note a write of a running transition's property from outside the timer.  At the conclusion of the writing
-     * transaction, the transitions then running for the written properties end where the committed state holds their
-     * target values, before the next tick would end them.
+     * Note a committed write of a running transition's property from outside the timer.  At the conclusion of the
+     * writing transaction, the transitions then running for the written properties end where the committed state holds
+     * their target values, before the next tick would end them.  A transition that starts while the write is pending
+     * ends too, also one that the device runs natively.
      */
     #noteOutsideWrite(transaction: Transaction, name: Transitions.PropertyOf<B>) {
         let written = this.#outsideWritesOf.get(transaction);
@@ -1183,7 +1203,7 @@ export class Transitions<B extends Behavior> {
                     }
                     if (reached.length) {
                         this.#finish(reached);
-                        this.#reportEndIfNoStepsLeft();
+                        this.#afterEnd();
                     }
                 },
             });

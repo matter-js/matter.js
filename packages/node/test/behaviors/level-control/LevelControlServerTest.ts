@@ -1334,6 +1334,13 @@ class ExtendedStepTransitions<B extends Behavior> extends Transitions<B> {
     }
 }
 
+/** Writes the target value of a level transition at its first step, as hardware that moves at once would report it. */
+class JumpingTransitions<B extends Behavior> extends Transitions<B> {
+    protected override applyUpdates(behavior: B, changes: Partial<Transitions.StateOf<B>>) {
+        return super.applyUpdates(behavior, { ...changes, currentLevel: 200 });
+    }
+}
+
 /** Runs transitions natively: matter.js tracks them, but no timer steps the state. */
 class NativeTransitions<B extends Behavior> extends Transitions<B> {
     protected override transitionGradually() {}
@@ -1664,6 +1671,133 @@ describe("LevelControl continuing a replaced transition", () => {
 
         expect(transitionOf()?.currentValue).equals(100);
         expect(transitionOf()?.prevStepAt).equals(Time.nowMs);
+
+        await node.close();
+    });
+
+    for (const previous of [false, true]) {
+        it(`ends a native transition that starts while a feedback write of its target is pending ${previous ? "after an earlier one ended" : "as the first one"}`, async () => {
+            const { node, endpoint, moveToLevel, transitionOf } = await light(100, NativeTransitions);
+            if (previous) {
+                await moveToLevel(150, 10);
+                await endpoint.set({ levelControl: { currentLevel: 150 } });
+                expect(transitionOf()).equals(undefined);
+            }
+            const remainingTimeReports = new Array<number>();
+            endpoint.events.levelControl.remainingTime$Changed.on(value => void remainingTimeReports.push(value));
+
+            let release = () => {};
+            const held = new Promise<void>(resolve => (release = resolve));
+            let pending = false;
+            endpoint.events.levelControl.currentLevel$Changing.on(level => {
+                if (level === 128 && !pending) {
+                    pending = true;
+                    return held;
+                }
+            });
+            const feedback = endpoint.set({ levelControl: { currentLevel: 128 } });
+            for (let i = 0; i < 100 && !pending; i++) {
+                await MockTime.yield();
+            }
+            expect(pending).equals(true);
+
+            await moveToLevel(128, 20);
+            expect(transitionOf()).not.equals(undefined);
+            release();
+            await feedback;
+
+            expect(transitionOf()).equals(undefined);
+            expect(remainingTimeReports).deep.equals([20, 0]);
+
+            await node.close();
+        });
+    }
+
+    it("keeps a native transition to the value of a feedback write that a later write replaced before its notification", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await light(100, NativeTransitions);
+
+        let release = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        let notified = false;
+        endpoint.events.levelControl.currentLevel$Changed.on(level => {
+            if (level === 128 && !notified) {
+                notified = true;
+                return held;
+            }
+        });
+        await moveToLevel(150, 10);
+        await endpoint.set({ levelControl: { currentLevel: 150 } });
+        expect(transitionOf()).equals(undefined);
+
+        const feedback = endpoint.set({ levelControl: { currentLevel: 128 } });
+        for (let i = 0; i < 100 && !notified; i++) {
+            await MockTime.yield();
+        }
+        expect(notified).equals(true);
+        await endpoint.set({ levelControl: { currentLevel: 100 } });
+
+        await moveToLevel(128, 20);
+        release();
+        await feedback;
+
+        expect(transitionOf()?.configuration.targetValue).equals(128);
+
+        await node.close();
+    });
+
+    it("ends a transition at the next tick where a step override wrote its target value early", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await light(100, JumpingTransitions);
+
+        await moveToLevel(200, 20);
+        await advance(250);
+
+        expect(endpoint.state.levelControl.currentLevel).equals(200);
+        expect(transitionOf()).equals(undefined);
+
+        await node.close();
+    });
+
+    it("keeps a native transition that starts while a feedback write of another value is pending", async () => {
+        const { node, endpoint, moveToLevel, transitionOf } = await light(100, NativeTransitions);
+
+        let release = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        let pending = false;
+        endpoint.events.levelControl.currentLevel$Changing.on(level => {
+            if (level === 120 && !pending) {
+                pending = true;
+                return held;
+            }
+        });
+        const feedback = endpoint.set({ levelControl: { currentLevel: 120 } });
+        for (let i = 0; i < 100 && !pending; i++) {
+            await MockTime.yield();
+        }
+        expect(pending).equals(true);
+
+        await moveToLevel(128, 20);
+        release();
+        await feedback;
+
+        expect(transitionOf()?.configuration.targetValue).equals(128);
+
+        await node.close();
+    });
+
+    it("takes over at most one step interval from a replaced transition where the clock stepped since its last step", async () => {
+        const { node, endpoint, moveToLevel } = await light(100);
+
+        await moveToLevel(200, 100);
+        await advance(150);
+        expect(endpoint.state.levelControl.currentLevel).equals(101);
+
+        MockTime.stepWallClock(1000);
+        await moveToLevel(105, 5);
+        await advance(100);
+
+        const level = endpoint.state.levelControl.currentLevel ?? 0;
+        expect(level).greaterThan(101);
+        expect(level).lessThan(105);
 
         await node.close();
     });

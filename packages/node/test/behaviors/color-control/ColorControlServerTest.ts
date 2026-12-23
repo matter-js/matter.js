@@ -259,6 +259,66 @@ describe("ColorControl with hardware feedback", () => {
         await node.close();
     });
 
+    it("runs the onEnd hook of a transition once where the onEnd hook of another one in the same end ends it", async () => {
+        const ends = new Array<string>();
+
+        /** Ends the transition of currentY from the onEnd hook of the transition of currentX. */
+        class EndingYTransitions<B extends Behavior> extends Transitions<B> {
+            #names = new Map<string, Transitions.PropertyOf<B>>();
+
+            override start(request: Transitions.Request<B>) {
+                const { name, onEnd } = request;
+                this.#names.set(name, name);
+                return super.start({
+                    ...request,
+                    onEnd: () => {
+                        ends.push(name);
+                        onEnd?.();
+                        const y = this.#names.get("currentY");
+                        if (name === this.#names.get("currentX") && y !== undefined) {
+                            this.finish(y);
+                        }
+                    },
+                });
+            }
+        }
+
+        class EndingYColorControlServer extends ColorControlServer.with(
+            "HueSaturation",
+            "EnhancedHue",
+            "ColorLoop",
+            "Xy",
+            "ColorTemperature",
+        ) {
+            override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+                return new EndingYTransitions(this.endpoint, config);
+            }
+        }
+
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(ExtendedColorLightDevice.with(EndingYColorControlServer), {
+            ...colorLightState(true),
+            colorControl: { ...colorLightState(true).colorControl, currentX: 10000, currentY: 10000 },
+        });
+        await node.online({ command: true }, async agent => {
+            await endpoint.agentFor(agent.context).colorControl.moveToColor({
+                colorX: 20000,
+                colorY: 30000,
+                transitionTime: 50,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+        });
+        await MockTime.advance(Millis(1500));
+
+        await endpoint.set({ colorControl: { currentX: 20000, currentY: 30000 } });
+
+        expect(ends.sort()).deep.equals(["currentX", "currentY"]);
+
+        await node.close();
+    });
+
     it("sends nothing more for a property that waits while another one still moves", async () => {
         const { node, invoke } = await setupHardwareColorLight();
 

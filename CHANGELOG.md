@@ -18,17 +18,18 @@ The main work (all changes without a GitHub username in brackets in the below li
 - @matter/node
     - Enhancement: `Transitions.start()` accepts a `Transitions.Request` whose rate is a function of the start value
     - Adjustment: The rate function passed to the protected `LevelControlServer.transition()` receives the start value, which may be fractional, instead of CurrentLevel
-    - Adjustment: An error in `Transitions.Transition.onStep` fails a write of the property from outside the transition timer
-    - Adjustment: `LevelControlServer` and `ColorControlServer` pass a rate function to `Transitions.start()` for MoveTo and Step commands, so an override of `start()` receives a function as `changePerS`
-    - Fix: Managed transitions keep stepping while commands for the same property arrive faster than the step interval, instead of holding the value until the commands stop
-    - Fix: The `Transitions` step timer steps only transitions that the default `transitionGradually()` started, so it no longer writes simulated values for a transition that an override runs natively
-    - Fix: `Transitions.remainingTime` counts from the last step, so it also decreases between steps and for a transition that the device runs natively
-    - Fix: `Transitions.start()` continues a replaced transition from the position and time of its last step where the state still shows that position, so `LevelControlServer` and `ColorControlServer` commands that repeat faster than one step of the value still move it
-    - Fix: The `Transitions` timer no longer steps a transition whose target value the committed state holds from a write outside the timer, such as hardware feedback, so a step no longer overwrites that value while another `$Changed` observer of the write runs
-    - Fix: `Transitions.Transition.onStep` also runs before the commit of a write from outside the transition timer, such as hardware feedback, so a "with On/Off" level command to the minimum turns OnOff off when the feedback reaches it
-    - Fix: `ColorControlServer` sets ColorMode and EnhancedColorMode to color temperature at startup whenever StartUpColorTemperatureMireds applies, also where the color temperature already has that value
-    - Fix: `ColorControlServer` ignores a StartUpColorTemperatureMireds outside the physical range at startup, as the CHIP SDK does, instead of limiting it to that range
-    - Fix: `ColorControlServer` sets EnhancedColorMode to the value of ColorMode at startup where only ColorMode is given or the two disagree
+    - Adjustment: `LevelControlServer` and `ColorControlServer` pass a rate function as `changePerS` to `Transitions.start()` for MoveTo and Step commands
+    - Adjustment: `Transitions.Transition.onStep` also runs before the commit of a write of the property from outside the transition timer, and an error in it fails that write; for `LevelControlServer` such a write also waits for the locks of the coupled On/Off and Color Control clusters
+    - Fix: Managed transitions keep stepping while commands for the same property arrive faster than the step interval
+    - Fix: The `Transitions` step timer steps only transitions that the default `transitionGradually()` started
+    - Fix: `Transitions.remainingTime` counts from the last step
+    - Fix: `Transitions.start()` continues a replaced transition from the position and time of its last step, at most one step interval back, where the state still shows that position
+    - Fix: A "with On/Off" level command to the minimum turns OnOff off when hardware feedback reaches it
+    - Fix: A `Transitions` timer step no longer overwrites a target value that a write from outside the timer committed
+    - Fix: Transitions that end together run the `onEnd` hook of each transition once, also where an earlier hook ends or replaces another of them
+    - Fix: `ColorControlServer` sets ColorMode and EnhancedColorMode to color temperature at startup whenever StartUpColorTemperatureMireds applies
+    - Fix: `ColorControlServer` ignores a StartUpColorTemperatureMireds outside the physical range at startup, as the CHIP SDK does
+    - Fix: `ColorControlServer` sets EnhancedColorMode to the value of ColorMode at startup where the two disagree
 
 - @matter/protocol
     - Enhancement: (@MikeMoulder) `DclCertificateService` stores the newest CRL of each distribution point and uses it when a later download fails, is rejected or is older
