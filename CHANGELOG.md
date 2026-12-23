@@ -9,6 +9,18 @@ The main work (all changes without a GitHub username in brackets in the below li
 	## __WORK IN PROGRESS__
 -->
 
+## __WORK IN PROGRESS__
+
+- @matter/general
+    - Feature: `Transport.OpenChannelOptions.exclusive` opens a UDP channel on a socket of its own, on a new local port; `UdpTransport` closes that socket when the opening channel and every holder registered with the new `Channel.retain()` have released it, and opens at most 32 of them at the same time
+
+- @matter/node
+    - Feature: `network.timing.maxFreshSigma1Sockets` configures `PeerTimingParameters.maxFreshSigma1Sockets`
+
+- @matter/protocol
+    - Feature: With `PeerTimingParameters.maxFreshSigma1Sockets` above 0, fresh Sigma1 messages for an unacknowledged Sigma1 go out from new local UDP ports, so a border router or other device that drops the flow of the shared port no longer blocks the connection until restart; disabled by default
+    - Adjustment: A session holds a reference to the transport channel it uses (`Channel.retain()`)
+
 ## 0.18.2 (2026-12-13)
 
 - @matter/general
