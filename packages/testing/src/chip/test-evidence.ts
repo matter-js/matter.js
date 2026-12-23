@@ -6,7 +6,7 @@
 
 import { createWriteStream, mkdirSync, type WriteStream } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { deansify } from "../util/text.js";
 import { skippedStepCountOf, skippedStepOf, stepOf } from "./chip-test-common.js";
 
@@ -160,7 +160,8 @@ export class TestEvidenceWriter {
         if (started !== undefined) {
             this.beginStep(started.id, started.title);
         }
-        const skipped = skippedStepOf(line);
+        // A YAML script's "**** Skipping:" line names a PICS expression, not a step
+        const skipped = this.#record.kind === "python" ? skippedStepOf(line) : undefined;
         if (skipped !== undefined) {
             this.skippedStep(skipped);
         }
@@ -270,7 +271,7 @@ export async function writeEvidenceSummary(root: string, group: string, entries:
         group,
         total: entries.length,
         verdicts,
-        tests: entries.map(entry => ({ ...entry, dir: relativeTo(groupDir, entry.dir) })),
+        tests: entries.map(entry => ({ ...entry, dir: relative(groupDir, entry.dir) })),
     };
     await writeFile(join(groupDir, "summary.json"), JSON.stringify(summary, null, 4));
 }
@@ -295,10 +296,6 @@ function createUniqueDir(parent: string, name: string) {
             }
         }
     }
-}
-
-function relativeTo(parent: string, dir: string) {
-    return dir.startsWith(`${parent}/`) ? dir.slice(parent.length + 1) : dir;
 }
 
 function endStream(stream: WriteStream) {

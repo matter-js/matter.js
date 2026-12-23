@@ -141,12 +141,12 @@ describe("splitChipSuiteLog", () => {
     it("fails a cancelled test with its duration", async () => {
         await split([
             "2026-12-20 01:09:48.635 INFO    [W0] TestCancelled: Starting test",
-            "2026-12-20 01:09:50.000 ERROR   [W0] TestCancelled: ✗ Cancelled after 1.37 seconds",
+            "2026-12-20 01:09:50.000 ERROR   [W0] TestCancelled: ! Cancelled after 1.37 seconds",
         ]);
 
         expect(JSON.parse(await read("TestCancelled", "result.json"))).deep.include({
             verdict: "fail",
-            error: "✗ Cancelled after 1.37 seconds",
+            error: "! Cancelled after 1.37 seconds",
             durationMs: 1370,
         });
     });

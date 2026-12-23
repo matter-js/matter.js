@@ -25,7 +25,7 @@ const TEST_LINE = /^(\S+) (\S+) +[A-Z]+ +\[W\d+(?:\/(\w+) +STD(?:OUT|ERR)|\/[^\]
 const LOGGER_LINE = /^\d{4}-\d\d-\d\d \S+ +[A-Z]+ /;
 
 const RESULT_PASS = /^✓ Completed in ([\d.]+) seconds/;
-const RESULT_FAIL = /^(?:✗ )?(?:Failed in|Cancelled after) ([\d.]+) seconds/;
+const RESULT_FAIL = /^(?:[✗!] )?(?:Failed in|Cancelled after) ([\d.]+) seconds/;
 const TARGET = /^Executing [\w.-]+::([\w.-]+)$/;
 
 /**

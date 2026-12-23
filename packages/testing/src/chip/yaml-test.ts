@@ -33,6 +33,7 @@ export class YamlTest extends BaseTest {
     }
 
     async #initializeSubjectViaChipTool(subject: Subject) {
+        const evidence = TestEvidenceWriter.current;
         const command = ["chip-tool", "pairing"];
 
         const { kind, passcode, discriminator, network } = subject.commissioning;
@@ -64,7 +65,6 @@ export class YamlTest extends BaseTest {
 
         const terminal = await this.container.exec(command, Terminal.Line);
 
-        const evidence = TestEvidenceWriter.current;
         try {
             for await (const line of terminal) {
                 evidence?.chipLine(line);
@@ -80,6 +80,7 @@ export class YamlTest extends BaseTest {
      * host-side controller, which handles the `pairing code <nodeId> <qrCode>` text command.
      */
     async #initializeSubjectViaWebSocket(subject: Subject) {
+        const evidence = TestEvidenceWriter.current;
         const { qrPairingCode } = subject.commissioning;
 
         const terminal = await this.container.exec(
@@ -96,7 +97,6 @@ export class YamlTest extends BaseTest {
             Terminal.Line,
         );
 
-        const evidence = TestEvidenceWriter.current;
         try {
             for await (const line of terminal) {
                 evidence?.chipLine(line);
@@ -108,6 +108,7 @@ export class YamlTest extends BaseTest {
     }
 
     async invoke(subject: Subject, step: (title: string) => void, args: string[]) {
+        const evidence = TestEvidenceWriter.current;
         if (!args.includes("--PICS")) {
             args.push("--PICS", await PicsSource.install(this.container, subject.pics));
         }
@@ -125,7 +126,6 @@ export class YamlTest extends BaseTest {
         );
 
         let passed = false;
-        const evidence = TestEvidenceWriter.current;
 
         for await (let line of terminal) {
             line = line.replaceAll("\r\n", "\n").replaceAll("\t", "  ");

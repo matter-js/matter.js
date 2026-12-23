@@ -40,7 +40,7 @@ export function parseStep(line: string, step: (name: string) => void) {
  * <n> steps runned and <m> steps skipped.`).
  */
 export function skippedStepCountOf(line: string) {
-    const count = line.match(/Run finished in .* and (\d+) steps skipped/)?.[1];
+    const count = line.match(/Run finished in \d+ms with \d+ steps runned and (\d+) steps skipped/)?.[1];
     return count === undefined ? undefined : Number.parseInt(count, 10);
 }
 

@@ -166,6 +166,16 @@ describe("TestEvidenceWriter", () => {
         expect(entry.evidenceError).match(/^(device|chip)\.log could not be written: ENOENT/);
     });
 
+    it("takes a YAML skip line for a PICS expression, not a step", async () => {
+        const writer = TestEvidenceWriter.open(root, "core", "Test_TC_OO_2_1", { kind: "yaml", runner: "matter-test" });
+        writer.testScriptLine("\t\t**** Skipping: OO.S == false");
+        writer.testScriptLine("\t\t**** Skipping: OO.S == false");
+        writer.testScriptLine("Run finished in 12ms with 5 steps runned and 2 steps skipped.");
+        const entry = await writer.close({ verdict: "pass" });
+
+        expect(entry.skipped).equals(2);
+    });
+
     it("records steps and skips from the lines of a test script", async () => {
         const writer = open();
         writer.testScriptLine(
