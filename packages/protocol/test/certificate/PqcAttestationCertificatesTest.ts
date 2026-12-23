@@ -32,8 +32,6 @@ import {
     EcdsaSignature,
     Environment,
     ImplementationError,
-    LogFormat,
-    Logger,
     LogLevel,
     MlDsa,
     MockFetch,
@@ -50,6 +48,7 @@ import {
 import { Specification } from "@matter/model";
 import { VendorId } from "@matter/types";
 import { AnnexHCertificates } from "./PqcAnnexHCertificates.js";
+import { captureLogs } from "./TestHelpers.js";
 
 const crypto = new StandardCrypto();
 
@@ -780,23 +779,6 @@ describe("PQC Phase 1 attestation certificates while forward Matter features are
 const PAA_MLDSA65_SKID = "0CE26FC8F0E9CC09DE243E2C1E1D41E47BB2A7A9";
 const NOT_SUPPORTED = /ML-DSA attestation certificates are not supported/;
 const PAA_NOVID_SKID = "785CE705B86B8F4E6FC793AA60CB43EA696882D5";
-
-async function captureLogs(fn: () => Promise<unknown>) {
-    const dest = Logger.destinations.default;
-    const { format, write } = dest;
-    const captured = new Array<{ level: LogLevel; message: string }>();
-    try {
-        dest.format = LogFormat.formats.plain;
-        dest.write = (message, { level }) => {
-            captured.push({ level, message });
-        };
-        await fn();
-        return captured;
-    } finally {
-        dest.format = format;
-        dest.write = write;
-    }
-}
 
 /** Serve a GitHub git tree that holds only {@link content} as {@link filename} below {@link path}. */
 function mockGithubTree(fetchMock: MockFetch, path: string[], filename: string, content: Bytes) {

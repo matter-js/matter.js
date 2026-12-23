@@ -599,34 +599,12 @@ export namespace Certificate {
      * Parse a date from ASN.1 DER format (UTCTime or GeneralizedTime).
      */
     function parseDate(node: DerNode): number {
-        const dateBytes = node._bytes;
-        const dateString = Bytes.toString(dateBytes);
-        const tag = node._tag;
-
-        let year: number, month: number, day: number, hour: number, minute: number, second: number;
-
-        if (tag === DerType.UtcDate) {
-            // UTCTime format: YYMMDDHHMMSSZ
-            year = parseInt(dateString.substring(0, 2));
-            year += year >= 50 ? 1900 : 2000;
-            month = parseInt(dateString.substring(2, 4));
-            day = parseInt(dateString.substring(4, 6));
-            hour = parseInt(dateString.substring(6, 8));
-            minute = parseInt(dateString.substring(8, 10));
-            second = parseInt(dateString.substring(10, 12));
-        } else if (tag === DerType.GeneralizedTime) {
-            // GeneralizedTime format: YYYYMMDDHHMMSSZ
-            year = parseInt(dateString.substring(0, 4));
-            month = parseInt(dateString.substring(4, 6));
-            day = parseInt(dateString.substring(6, 8));
-            hour = parseInt(dateString.substring(8, 10));
-            minute = parseInt(dateString.substring(10, 12));
-            second = parseInt(dateString.substring(12, 14));
-        } else {
-            throw new CertificateError(`Unsupported date type: ${tag}`);
+        let date: Date;
+        try {
+            date = DerCodec.decodeDate(node);
+        } catch (cause) {
+            throw new CertificateError("Invalid certificate validity date", { cause });
         }
-
-        const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
 
         // Check if this is the special NON_WELL_DEFINED_DATE (9999-12-31 23:59:59Z)
         // which should be represented as 0 in Matter epoch
