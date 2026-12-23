@@ -8,6 +8,7 @@ import { Diagnostic } from "#log/Diagnostic.js";
 import { DiagnosticSource } from "#log/DiagnosticSource.js";
 import { LogFormat } from "#log/LogFormat.js";
 import { Boot } from "#util/Boot.js";
+import { Lifetime } from "#util/Lifetime.js";
 
 describe("Boot", () => {
     const calls = { platform: 0, state: 0 };
@@ -38,7 +39,9 @@ describe("Boot", () => {
 
         it("shows the timers and lifetimes once after either reboot", () => {
             for (const kind of ["state", "platform"] as const) {
+                Lifetime.process.join("before reboot")[Symbol.dispose]();
                 Boot.reboot(kind);
+                Lifetime.process.join("after reboot")[Symbol.dispose]();
 
                 expect(occurrences("Timers"), kind).equal(1);
                 expect(occurrences("Lifetimes"), kind).equal(1);
