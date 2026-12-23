@@ -7,10 +7,10 @@
 import { isClientBehavior } from "#behavior/cluster/cluster-behavior-utils.js";
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import { Endpoint } from "#endpoint/Endpoint.js";
-import { ClientGroup } from "#node/ClientGroup.js";
+import type { ClientGroup } from "#node/ClientGroup.js";
 import { ClientNode } from "#node/ClientNode.js";
 import { Node } from "#node/Node.js";
-import { ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import { BasicMultiplex, Diagnostic, Environment, Environmental, InternalError, Logger } from "@matter/general";
 import { Matter } from "@matter/model";
 import { Fabric, FabricManager, PeerAddress, PeerSet } from "@matter/protocol";
@@ -78,7 +78,7 @@ export class BindingManager {
     }
 
     #captureRefs(node: Node): void {
-        if (!(node instanceof ServerNode)) {
+        if (!isServerNode(node)) {
             throw new InternalError("BindingManager requires a ServerNode environment");
         }
         this.#cachedNode = node;
@@ -447,7 +447,7 @@ export class BindingManager {
             logger.warn("Group binding peer registration failed", Diagnostic.dict({ entry }), error);
             return;
         }
-        if (!(group instanceof ClientGroup)) {
+        if (!isClientGroup(group)) {
             logger.warn("Group binding did not resolve to a ClientGroup", Diagnostic.dict({ entry }));
             return;
         }
@@ -717,4 +717,12 @@ function ignoredEntryReason(sourceEp: Endpoint, filterCluster: number | undefine
     }
     const name = Matter.clusters(filterCluster)?.name ?? `0x${filterCluster.toString(16)}`;
     return `Ignoring binding entry for cluster ${name}: endpoint ${sourceEp.number} has no client for this cluster declared`;
+}
+
+function isClientGroup(node: ClientNode): node is ClientGroup {
+    return node.nodeType === "group";
+}
+
+function isServerNode(node: Node): node is ServerNode {
+    return node.nodeType === "server";
 }
