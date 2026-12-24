@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Abort, AppAddress, asJson, Bytes, HttpEndpoint, HttpService, Mutex, Stream } from "@matter/general";
+import { Abort, AppAddress, asJson, Bytes, type HttpEndpoint, HttpService, Mutex, Stream } from "@matter/general";
 import { StatusResponse, StatusResponseError } from "@matter/types";
 import { Api } from "../remote/api/Api.js";
 import { ApiPath } from "../remote/api/ApiPath.js";
-import { LocalResponse } from "../remote/api/LocalResponse.js";
+import type { LocalResponse } from "../remote/api/LocalResponse.js";
 import { RemoteRequest } from "../remote/api/RemoteRequest.js";
 import { RemoteResponse } from "../remote/api/RemoteResponse.js";
 import { RemoteInterface } from "../remote/RemoteInterface.js";

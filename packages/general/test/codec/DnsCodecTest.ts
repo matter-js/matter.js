@@ -8,7 +8,7 @@ import {
     AAAARecord,
     ARecord,
     DnsCodec,
-    DnsMessage,
+    type DnsMessage,
     DnsMessageType,
     PtrRecord,
     SrvRecord,

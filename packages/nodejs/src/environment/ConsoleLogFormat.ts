@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, LogFormat, Logger } from "@matter/general";
+import { type Environment, LogFormat, Logger } from "@matter/general";
 
 export interface ConsoleStreams {
     stdout?: { isTTY?: boolean };

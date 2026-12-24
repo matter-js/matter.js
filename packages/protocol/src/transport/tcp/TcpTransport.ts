@@ -5,20 +5,20 @@
  */
 
 import {
-    Bytes,
-    Channel,
+    type Bytes,
+    type Channel,
     ChannelType,
-    ConnectionOrientedTransport,
+    type ConnectionOrientedTransport,
     DEFAULT_MAX_TCP_MESSAGE_SIZE,
     Logger,
-    Network,
+    type Network,
     NetworkError,
     Seconds,
     ServerAddress,
-    ServerAddressIp,
-    TcpListener,
+    type ServerAddressIp,
+    type TcpListener,
     Time,
-    Transport,
+    type Transport,
 } from "@matter/general";
 import { TcpChannel } from "./TcpChannel.js";
 

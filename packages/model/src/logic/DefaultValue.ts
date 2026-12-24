@@ -10,7 +10,7 @@ import type { ValueModel } from "../models/ValueModel.js";
 import { BitmapMembers } from "./BitmapMembers.js";
 import { DecodedBitmap } from "./DecodedBitmap.js";
 import { EncodedValue } from "./EncodedValue.js";
-import { Scope } from "./Scope.js";
+import type { Scope } from "./Scope.js";
 
 /**
  * Obtain a native JS default value for a ValueModel.

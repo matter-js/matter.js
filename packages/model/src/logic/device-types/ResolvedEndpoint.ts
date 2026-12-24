@@ -8,7 +8,14 @@ import { DeviceClassification } from "../../common/DeviceClassification.js";
 import { ElementTag } from "../../common/ElementTag.js";
 import { EndpointComposition } from "../../common/EndpointComposition.js";
 import { ClusterElement } from "../../elements/ClusterElement.js";
-import { AttributeModel, ClusterModel, CommandModel, DeviceTypeModel, EventModel, Model } from "../../models/index.js";
+import {
+    AttributeModel,
+    type ClusterModel,
+    CommandModel,
+    type DeviceTypeModel,
+    EventModel,
+    type Model,
+} from "../../models/index.js";
 import { Scope } from "../Scope.js";
 import type { DeviceTypeValidationPass } from "./DeviceTypeValidationPass.js";
 import { lookupsFor } from "./ModelLookups.js";

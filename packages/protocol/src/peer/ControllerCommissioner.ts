@@ -7,39 +7,44 @@
 import { ClientInteraction } from "#action/client/ClientInteraction.js";
 import { BleChannel, BleChannelClosedError } from "#ble/Ble.js";
 import { CertificateAuthority } from "#certificate/CertificateAuthority.js";
-import { DeviceAttestationValidator } from "#certificate/DeviceAttestationValidator.js";
-import { CommissionableDevice, DiscoveryData, DiscoveryDataDiagnostics, ScannerSet } from "#common/Scanner.js";
-import { Fabric } from "#fabric/Fabric.js";
+import type { DeviceAttestationValidator } from "#certificate/DeviceAttestationValidator.js";
+import {
+    type CommissionableDevice,
+    type DiscoveryData,
+    DiscoveryDataDiagnostics,
+    ScannerSet,
+} from "#common/Scanner.js";
+import type { Fabric } from "#fabric/Fabric.js";
 import { CommissioningConnection } from "#peer/CommissioningConnection.js";
 import { CommissioningError, PairRetransmissionLimitReachedError } from "#peer/CommissioningError.js";
 import {
     ControllerCommissioningFlow,
-    ControllerCommissioningFlowOptions,
+    type ControllerCommissioningFlowOptions,
     NodeIdConflictError,
 } from "#peer/ControllerCommissioningFlow.js";
 import { ExchangeManager } from "#protocol/ExchangeManager.js";
 import { DedicatedChannelExchangeProvider } from "#protocol/ExchangeProvider.js";
 import { ChannelStatusResponseError } from "#securechannel/SecureChannelMessenger.js";
-import { NodeSession } from "#session/NodeSession.js";
+import type { NodeSession } from "#session/NodeSession.js";
 import { PaseClient } from "#session/pase/PaseClient.js";
-import { Session } from "#session/Session.js";
+import type { Session } from "#session/Session.js";
 import { SessionManager } from "#session/SessionManager.js";
-import { SessionParameters } from "#session/SessionParameters.js";
+import type { SessionParameters } from "#session/SessionParameters.js";
 import {
     Abort,
     asError,
-    Bytes,
+    type Bytes,
     causedBy,
-    Channel,
+    type Channel,
     ChannelType,
-    ClassExtends,
+    type ClassExtends,
     Duration,
-    Environment,
+    type Environment,
     Environmental,
     ImplementationError,
     isIPv6,
     Logger,
-    MaybePromise,
+    type MaybePromise,
     Millis,
     NoResponseTimeoutError,
     Seconds,
@@ -51,10 +56,10 @@ import { FabricIndex, NodeId, SECURE_CHANNEL_PROTOCOL_ID, SecureChannelStatusCod
 import { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";
 import { DclCertificateService } from "../dcl/DclCertificateService.js";
 import { OperationalCertificateUpdate } from "./OperationalCertificateUpdate.js";
-import { PeerAddress } from "./PeerAddress.js";
+import type { PeerAddress } from "./PeerAddress.js";
 import { CommissioningTransitionError, PeerCommunicationError } from "./PeerCommunicationError.js";
 import { PeerSet } from "./PeerSet.js";
-import { PeerTimingParameters } from "./PeerTimingParameters.js";
+import type { PeerTimingParameters } from "./PeerTimingParameters.js";
 
 const logger = Logger.get("ControllerCommissioner");
 
@@ -150,8 +155,13 @@ export interface LocatedNodeCommissioningOptions extends CommissioningOptions {
     timeout?: Duration;
 
     /**
-     * Abort signal for cancellation.  When fired during PASE establishment, cancels the attempt.
-     * In parallel commissioning scenarios this is used to cancel other candidates once one wins.
+     * Cancels the commissioning: PASE establishment, the commissioning steps and the operational CASE connection,
+     * until the flow starts sending CommissioningComplete (see {@link ControllerCommissioningFlowOptions.abort}).
+     * A cancel after PASE rejects with the abort reason once the flow has tried to expire the fail-safe and the PASE
+     * session is closed.  A cancel during PASE rejects with the abort reason too, or with the connection error once an
+     * address has failed.  A {@link finalizeCommissioning} callback does not receive the signal.  A cancel before it
+     * starts stops the commissioning; once it returned, the commissioning counts as complete; a throw after a cancel
+     * rejects with the abort reason.
      */
     abort?: AbortSignal;
 
@@ -163,9 +173,9 @@ export interface LocatedNodeCommissioningOptions extends CommissioningOptions {
      * closed and commissioning is skipped.
      *
      * This is the hook used by {@link CommissioningDiscovery} for multi-candidate parallel flows: the first
-     * candidate to establish PASE claims and returns its node ID (and signals the others via {@link abort} to
-     * stop).  Any candidate that establishes PASE after another has already won returns `undefined` here and
-     * cleans up.  In the single-device located-node path this callback is unnecessary; provide {@link nodeId}
+     * candidate to establish PASE claims and returns its node ID (and aborts the others through their own
+     * {@link abort} signals).  Any candidate that establishes PASE after another has already won returns `undefined`
+     * here and cleans up.  In the single-device located-node path this callback is unnecessary; provide {@link nodeId}
      * (or leave it undefined for an automatically assigned ID) instead.
      */
     claimNodeIdAfterPase?: () => MaybePromise<NodeId | undefined>;
@@ -571,8 +581,8 @@ export class ControllerCommissioner {
     }
 
     #validateCommissioningOptions(options: CommissioningOptions) {
-        // Nothing else bounds the post-PASE flow, and the device's failsafe expires regardless, so an unbounded budget
-        // could only wait for a commissioning the device has already rolled back.
+        // The device's failsafe expires regardless, so an unbounded budget could only wait for a commissioning the
+        // device has already rolled back.
         const { caseConnectionTimeout } = options;
         if (caseConnectionTimeout !== undefined && !Number.isFinite(caseConnectionTimeout)) {
             throw new ImplementationError(
@@ -735,6 +745,7 @@ export class ControllerCommissioner {
                 }
 
                 if (performCaseCommissioning !== undefined) {
+                    options.abort?.throwIfAborted();
                     await performCaseCommissioning(address, discoveryData, ephemeralSession.reportedParameters);
                     return;
                 }
@@ -745,6 +756,7 @@ export class ControllerCommissioner {
                 // transport decision (e.g. the TCP spec-version gate) has the device's spec version available.
                 peer.descriptor.reportedSessionParameters = ephemeralSession.reportedParameters;
                 await peer.connect({
+                    abort: options.abort,
                     connectionTimeout: caseConnectionTimeout,
                     timing: caseConnectionTiming,
 

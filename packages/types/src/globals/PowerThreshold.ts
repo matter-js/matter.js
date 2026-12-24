@@ -8,9 +8,9 @@
 
 import { TlvOptionalField, TlvField, TlvObject } from "../tlv/TlvObject.js";
 import { TlvInt64, TlvEnum } from "../tlv/TlvNumber.js";
-import { PowerThresholdSource } from "./PowerThresholdSource.js";
+import type { PowerThresholdSource } from "./PowerThresholdSource.js";
 import { TlvNullable } from "../tlv/TlvNullable.js";
-import { TypeFromSchema } from "../tlv/TlvSchema.js";
+import type { TypeFromSchema } from "../tlv/TlvSchema.js";
 
 /**
  * This struct represents information about a power threshold.

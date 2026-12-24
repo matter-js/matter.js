@@ -10,8 +10,8 @@ import {
     Observable,
     Seconds,
     ServerAddress,
-    ServerAddressIp,
-    ServerAddressUdp,
+    type ServerAddressIp,
+    type ServerAddressUdp,
     Time,
     Timestamp,
 } from "@matter/general";

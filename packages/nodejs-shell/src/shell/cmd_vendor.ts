@@ -6,7 +6,7 @@
 
 import { Diagnostic } from "@matter/general";
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 
 export default function commands(theNode: MatterNode) {
     return {

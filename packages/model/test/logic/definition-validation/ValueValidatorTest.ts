@@ -27,7 +27,7 @@ import {
     uint64,
     ValidateModel,
 } from "#index.js";
-import { AttributeModel, ClusterModel, DatatypeModel, FieldModel, MatterModel, Model } from "#models/index.js";
+import { AttributeModel, ClusterModel, DatatypeModel, FieldModel, MatterModel, type Model } from "#models/index.js";
 import { Seconds } from "@matter/general";
 
 const CODES = new Set([

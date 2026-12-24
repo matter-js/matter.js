@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ReadResult } from "#action/response/ReadResult.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
 import { decodeAttributeValueWithSchema, decodeUnknownAttributeValue } from "#interaction/AttributeDataDecoder.js";
 import { decodeUnknownEventValue } from "#interaction/EventDataDecoder.js";
 import { Diagnostic, Logger, UnexpectedDataError } from "@matter/general";
 import {
     AcceptedCommandList,
     AttributeList,
-    ClusterModel,
+    type ClusterModel,
     ClusterRevision,
     EventList,
     FeatureMap,
@@ -19,23 +19,23 @@ import {
     Matter,
 } from "@matter/model";
 import {
-    AttributeId,
-    ClusterId,
-    DataReport,
-    EndpointNumber,
-    NodeId,
+    type AttributeId,
+    type ClusterId,
+    type DataReport,
+    type EndpointNumber,
+    type NodeId,
     Status,
     TlvAny,
-    TlvAttributeData,
-    TlvAttributeReport,
-    TlvAttributeStatus,
-    TlvDecodingOptions,
-    TlvEventData,
-    TlvEventStatus,
+    type TlvAttributeData,
+    type TlvAttributeReport,
+    type TlvAttributeStatus,
+    type TlvDecodingOptions,
+    type TlvEventData,
+    type TlvEventStatus,
     TlvOfModel,
-    TlvSchema,
+    type TlvSchema,
     TlvType,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 
 const logger = Logger.get("InputChunk");
@@ -162,6 +162,9 @@ interface AttributeDataGroup {
  * Tag compression resolves against the last fully-qualified path per §10.6.2.1. When the report ends mid-chunked-array
  * and `moreChunkedMessages` is set, the trailing entries are stashed in `leftoverAttributeReports` for the next
  * report. See #3785 for event-order semantics.
+ *
+ * An AttributeStatusIB with status SUCCESS carries neither data nor an error, so it is dropped. Matter uses SUCCESS
+ * there only for write results, which do not pass through here.
  */
 export async function* InputChunk(
     input: DataReport,
@@ -217,6 +220,12 @@ function* emitAttributes(
                 const resolved = resolvePath(statusSrc.path, lastPath);
                 if (!statusSrc.path.enableTagCompression) {
                     lastPath = { ...resolved, dataVersion: lastPath?.dataVersion };
+                }
+                if (statusSrc.status.status === Status.Success) {
+                    logger.debug(
+                        `Ignoring SUCCESS status in report for ${resolved.endpointId}/${Diagnostic.hex(resolved.clusterId)}/${Diagnostic.hex(resolved.attributeId)}`,
+                    );
+                    continue;
                 }
                 if (group !== undefined) {
                     yield* flushDataGroup(group);

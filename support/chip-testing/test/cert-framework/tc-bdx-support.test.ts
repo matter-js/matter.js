@@ -40,7 +40,7 @@ import { fakeCertNode } from "./fake-cert-node.js";
  * A follower over lines that are all already present.
  *
  * The BDX readers scan the buffer rather than waiting on it, so a test's lines have to be ingested
- * before it reads them — which is what the transfer's own completion guarantees in a real run.
+ * before it reads them — which is what the wait in {@link serveOtaTransfer} guarantees in a real run.
  */
 async function follower(lines: string[]): Promise<LogFollowerType> {
     const source = new LineQueue();
@@ -317,10 +317,17 @@ describe("tc-bdx-support", () => {
 });
 
 describe("serveOtaTransfer", () => {
-    const CHIP_ACK_EOF = [
+    /** The message as chip's `LogMessage` names it, which chip writes ahead of its dump of the same message. */
+    const CHIP_ACK_EOF_NAMED = [
         "[1789855480.294] [4500:4500] [ATM] BlockAckEOF",
         "[1789855480.294] [4500:4500] [ATM]   Block Counter: 3",
     ];
+    const CHIP_ACK_EOF_DUMP_START = [
+        `${CHIP_DMG}>> to UDP:[fe80::1%eth0]:44141 | 151936890 | [Bulk Data Exchange  (2) / Block Ack End Of File (0x14) / Session = 58888 / Exchange = 53116]`,
+        `${CHIP_DMG}Decrypted Payload (4 bytes) =`,
+    ];
+    const CHIP_ACK_EOF_DUMP_COUNTER = `${CHIP_DMG}    BlockCounter = 3`;
+    const CHIP_ACK_EOF = [...CHIP_ACK_EOF_NAMED, ...CHIP_ACK_EOF_DUMP_START, CHIP_ACK_EOF_DUMP_COUNTER];
     const CHIP_DOWNLOADED = "[1789855480.301] [4500:4500] [SWU] OTA image downloaded to /tmp/chip_ota_image.bin";
     const MATTERJS_ACK_EOF =
         "2026-09-19 11:35:14.017 DEBUG MessageChannel Message » for: BDX/BlockAckEof cnt: 2 ackLen: 103 id: @1:5bfb•bd type: 0x14/0x14";
@@ -351,13 +358,16 @@ describe("serveOtaTransfer", () => {
 
     /**
      * Runs the precondition against a receiver that writes `receiverLines` while the sender serves, and returns what
-     * it recorded, what it asked the sender for, and the error it ended with.
+     * it recorded, what it asked the sender for, the BlockAckEOFs a step reading the log right after it finds, and
+     * the error it ended with.
+     *
+     * The receiver writes `lateLine` after the precondition has had time to act on every line before it.
      */
     async function run(
         flavor: DeviceFlavor,
         receiverLines: string[],
         transfer: OtaBdxTransfer,
-        roles: { expectApply?: boolean; timeoutMs?: number } = {},
+        { lateLine, ...roles }: { expectApply?: boolean; timeoutMs?: number; lateLine?: string } = {},
     ) {
         const source = new LineQueue();
         const log = new LogFollower(source.follow(), "receiver");
@@ -381,6 +391,7 @@ describe("serveOtaTransfer", () => {
         };
 
         const served = new Array<ServeOtaUpdateOptions>();
+        let late: Promise<void> | undefined;
         const sender: ControllerAdapter = {
             id: "sender",
             log: new LogFollower(new LineQueue().follow(), "sender"),
@@ -405,7 +416,12 @@ describe("serveOtaTransfer", () => {
                         for (const line of receiverLines) {
                             source.push(line);
                         }
-                        source.close();
+                        late = log.settled().then(() => {
+                            if (lateLine !== undefined) {
+                                source.push(lateLine);
+                            }
+                            source.close();
+                        });
                         return transfer;
                     },
                 }),
@@ -440,7 +456,9 @@ describe("serveOtaTransfer", () => {
         } catch (e) {
             error = e;
         }
-        return { checks, served, error };
+        const acksRead = blockAckEofSent(log, flavor, 0)?.map(({ counter }) => counter);
+        await late;
+        return { checks, served, error, acksRead };
     }
 
     it("takes a chip receiver's download line as the end of an update it was not asked to apply", async () => {
@@ -453,6 +471,18 @@ describe("serveOtaTransfer", () => {
         expect(checks.map(check => check.verdict)).deep.equal(["pass", "pass", "pass"]);
         expect(checks[2]).deep.include({ type: "device-log", pattern: "the DUT ended the update at the download" });
         expect(checks[2].matched).contain("OTA image downloaded to /tmp/chip_ota_image.bin");
+    });
+
+    it("waits for a BlockAckEOF dump that arrives late, so a read that follows finds the message", async () => {
+        const { error, acksRead } = await run(
+            "chip-local",
+            [...CHIP_DUMP, CHIP_DOWNLOADED, ...CHIP_ACK_EOF_NAMED, ...CHIP_ACK_EOF_DUMP_START],
+            transferWith(),
+            { lateLine: CHIP_ACK_EOF_DUMP_COUNTER },
+        );
+
+        expect(error).equal(undefined);
+        expect(acksRead).deep.equal([3]);
     });
 
     it("fails a chip receiver that never wrote its download line", async () => {
@@ -494,7 +524,9 @@ describe("serveOtaTransfer", () => {
 
         expect(error).equal(undefined);
         expect(checks[2].verdict).equal("unverified");
-        expect(checks[2].accepted).contain("the DUT had not asked to apply the image when the TH stopped waiting");
+        expect(checks[2].accepted).contain(
+            "the TH did not allow an apply: the DUT had not asked before the TH stopped waiting",
+        );
     });
 
     it("hands the sender its budget, the shorter default or the case's own", async () => {

@@ -6,13 +6,13 @@
 
 import { FileDesignator } from "#bdx/FileDesignator.js";
 import { ImplementationError, InternalError, Logger, UINT16_MAX } from "@matter/general";
-import { BdxStatusCode, TypeFromPartialBitSchema } from "@matter/types";
+import { BdxStatusCode, type TypeFromPartialBitSchema } from "@matter/types";
 import { BdxError } from "./BdxError.js";
 import { BdxMessenger } from "./BdxMessenger.js";
-import { BdxSessionConfiguration } from "./BdxSessionConfiguration.js";
+import type { BdxSessionConfiguration } from "./BdxSessionConfiguration.js";
 import { Flow } from "./flow/Flow.js";
-import { BdxReceiveAccept, BdxSendAccept } from "./schema/BdxAcceptMessagesSchema.js";
-import { BDX_VERSION, BdxInit, BdxTransferControlBitmap } from "./schema/BdxInitMessagesSchema.js";
+import type { BdxReceiveAccept, BdxSendAccept } from "./schema/BdxAcceptMessagesSchema.js";
+import { BDX_VERSION, type BdxInit, type BdxTransferControlBitmap } from "./schema/BdxInitMessagesSchema.js";
 
 const logger = Logger.get("bdxSessionInitiator");
 
@@ -36,6 +36,7 @@ export async function bdxSessionInitiator(messenger: BdxMessenger, config: BdxSe
             // We are Sender and Initiator
             const initMessage = await buildInitMessage();
             const acceptMessage = await messenger.sendSendInit(initMessage);
+            assertAcceptMatchesProposal(acceptMessage, initMessage);
             return collectAcceptParameters(
                 acceptMessage,
                 // We define the data, so we know it are numbers
@@ -45,7 +46,9 @@ export async function bdxSessionInitiator(messenger: BdxMessenger, config: BdxSe
         }
 
         // We are Receiver and Initiator
-        const acceptMessage = await messenger.sendReceiveInit(await buildInitMessage());
+        const initMessage = await buildInitMessage();
+        const acceptMessage = await messenger.sendReceiveInit(initMessage);
+        assertAcceptMatchesProposal(acceptMessage, initMessage);
         return collectAcceptParameters(acceptMessage);
     }
 
@@ -80,14 +83,18 @@ export async function bdxSessionInitiator(messenger: BdxMessenger, config: BdxSe
 
         const acceptMessage = await determineAcceptParameters(initMessage);
 
-        const length =
-            "length" in acceptMessage && typeof acceptMessage.length === "number" ? acceptMessage.length : undefined;
+        const { length } = acceptMessage;
 
-        // If we received an Init message with a maxLength and we are the sender, we need to check if the
-        // available blob size is enough to send the requested maxLength.
         const blobToRead = await config.fileDesignator.openBlob();
 
-        if (length !== undefined && length > 0) {
+        if (startOffset !== undefined && startOffset > 0 && startOffset >= blobToRead.size) {
+            throw new BdxError(
+                `Start offset ${startOffset} is not below the size ${blobToRead.size} of blob ${config.fileDesignator.text}`,
+                BdxStatusCode.StartOffsetNotSupported,
+            );
+        }
+
+        if (length !== undefined) {
             const availableSize = blobToRead.size - (startOffset ?? 0);
             if (length > availableSize) {
                 throw new BdxError(
@@ -103,12 +110,10 @@ export async function bdxSessionInitiator(messenger: BdxMessenger, config: BdxSe
     }
 
     // We are Receiver and Responder
-    const acceptMessage = {
-        ...(await determineAcceptParameters(initMessage)),
-        length: undefined, // Length is not included in SendAccept, so take out to not confuse in logs
-    };
+    const { length, ...acceptMessage } = await determineAcceptParameters(initMessage);
+    const transferParameters = collectAcceptParameters(acceptMessage, 0, length);
     await messenger.sendSendAccept(acceptMessage);
-    return collectAcceptParameters(acceptMessage);
+    return transferParameters;
 
     /** These are the proposed data that we send out to the peer device which include anything we can support */
     async function buildInitMessage(): Promise<BdxInit> {
@@ -179,7 +184,7 @@ export async function bdxSessionInitiator(messenger: BdxMessenger, config: BdxSe
     }
 
     /** Determine *Accept response parameters from an *Init message */
-    async function determineAcceptParameters(initMessage: BdxInit): Promise<BdxReceiveAccept | BdxSendAccept> {
+    async function determineAcceptParameters(initMessage: BdxInit): Promise<BdxSendAccept & { length?: number }> {
         const { transferProtocol, maxLength: initMaxLength = 0 } = initMessage;
         let { maxBlockSize } = initMessage;
 
@@ -218,6 +223,34 @@ export async function bdxSessionInitiator(messenger: BdxMessenger, config: BdxSe
     }
 
     /**
+     * Throws when a received *Accept does not choose one of the proposed transfer modes or raises the proposed max
+     * block size.  The schema already ensures that the *Accept sets exactly one mode.
+     *
+     * @see {@link MatterSpecification.v161.Core} § 11.22.5.4.1
+     * @see {@link MatterSpecification.v161.Core} § 11.22.5.4.3
+     */
+    function assertAcceptMatchesProposal(acceptMessage: BdxSendAccept, proposal: BdxInit) {
+        const { senderDrive, receiverDrive, asynchronousTransfer } = acceptMessage.transferControl;
+        const { transferProtocol: proposed } = proposal;
+        if (
+            (senderDrive && !proposed.senderDrive) ||
+            (receiverDrive && !proposed.receiverDrive) ||
+            (asynchronousTransfer && !proposed.asynchronousTransfer)
+        ) {
+            throw new BdxError(
+                "Accepted transfer mode was not proposed in the Init message",
+                BdxStatusCode.TransferMethodNotSupported,
+            );
+        }
+        if (acceptMessage.maxBlockSize > proposal.maxBlockSize) {
+            throw new BdxError(
+                `Accepted max block size ${acceptMessage.maxBlockSize} exceeds the proposed ${proposal.maxBlockSize}`,
+                BdxStatusCode.BadMessageContent,
+            );
+        }
+    }
+
+    /**
      * Collects the negotiated details from the *Accept message into the Transfer parameters.
      * Also determines by the response if we are the driver or the peer.
      */
@@ -227,18 +260,9 @@ export async function bdxSessionInitiator(messenger: BdxMessenger, config: BdxSe
         maxLength?: number,
     ): Flow.TransferOptions {
         const {
-            transferControl: { senderDrive, asynchronousTransfer },
+            transferControl: { senderDrive },
+            maxBlockSize,
         } = acceptMessage;
-        let { maxBlockSize } = acceptMessage;
-        if (asynchronousTransfer) {
-            // Async is not supported by matter SDK and such, so always decline this for now
-            throw new BdxError(
-                "Asynchronous transfer is not supported in this implementation",
-                BdxStatusCode.TransferMethodNotSupported,
-            );
-        }
-
-        maxBlockSize = capBlockSizeToTransport(messenger, maxBlockSize);
 
         const dataLength =
             "length" in acceptMessage && acceptMessage.length !== undefined
@@ -249,6 +273,19 @@ export async function bdxSessionInitiator(messenger: BdxMessenger, config: BdxSe
                   )
                 : maxLength;
 
+        const { maxTransferSize } = config.transferConfig;
+        if (
+            !config.isSender &&
+            dataLength !== undefined &&
+            maxTransferSize !== undefined &&
+            dataLength > maxTransferSize
+        ) {
+            throw new BdxError(
+                `Transfer length ${dataLength}bytes exceeds the maximum transfer size of ${maxTransferSize}bytes`,
+                BdxStatusCode.LengthTooLarge,
+            );
+        }
+
         const transferParameters: Flow.TransferOptions = {
             transferMode: senderDrive ? Flow.DriverMode.SenderDrive : Flow.DriverMode.ReceiverDrive,
             asynchronousTransfer: false, // always false for now
@@ -257,6 +294,7 @@ export async function bdxSessionInitiator(messenger: BdxMessenger, config: BdxSe
             blockSize: maxBlockSize,
             isDriver: (config.isSender && senderDrive) || (!config.isSender && !senderDrive),
             fileDesignator: config.fileDesignator,
+            maxTransferSize,
         };
 
         logger.debug(

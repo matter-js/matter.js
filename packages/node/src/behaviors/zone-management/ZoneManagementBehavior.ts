@@ -8,7 +8,7 @@
 
 import { ZoneManagement } from "@matter/types/clusters/zone-management";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ZoneManagementBehavior is the base class for objects that support interaction with {@link ZoneManagement.Cluster}.

@@ -7,11 +7,11 @@
 import { GroupKeyManagementServer } from "#behaviors/group-key-management";
 import { IdentifyBehavior } from "#behaviors/identify";
 import { ScenesManagementServer } from "#behaviors/scenes-management";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { RootEndpoint } from "#endpoints/root";
-import { InternalError, Logger } from "@matter/general";
-import { assertRemoteActor, Fabric } from "@matter/protocol";
-import { FabricIndex, Status, StatusResponseError } from "@matter/types";
+import { Bytes, InternalError, Logger } from "@matter/general";
+import { assertRemoteActor, type Fabric } from "@matter/protocol";
+import { type FabricIndex, Status, StatusResponseError } from "@matter/types";
 import { Groups } from "@matter/types/clusters/groups";
 import { GroupsBehavior } from "./GroupsBehavior.js";
 
@@ -98,7 +98,7 @@ export class GroupsServer extends GroupsBase {
         if (groupId < 1) {
             return { status: Status.ConstraintError, groupId };
         }
-        if (groupName.length > 16) {
+        if (Bytes.utf8Length(groupName) > 16) {
             return { status: Status.ConstraintError, groupId };
         }
 

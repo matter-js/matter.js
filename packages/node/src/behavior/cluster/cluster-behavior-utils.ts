@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
+import type { Behavior } from "#behavior/Behavior.js";
 
 /**
  * Create a non-functional instance of a {@link Behavior} for introspection purposes.

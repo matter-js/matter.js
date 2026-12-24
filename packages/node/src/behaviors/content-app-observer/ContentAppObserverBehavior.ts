@@ -8,7 +8,7 @@
 
 import { ContentAppObserver } from "@matter/types/clusters/content-app-observer";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ContentAppObserverBehavior is the base class for objects that support interaction with

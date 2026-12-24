@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { LogDestination, Logger, LogLevel } from "@matter/general";
+import { LogDestination, Logger, type LogLevel } from "@matter/general";
 import { Readable, Writable } from "node:stream";
-import WebSocket, { Data, WebSocketServer } from "ws";
-import { MatterNode } from "./MatterNode.js";
+import WebSocket, { type Data, WebSocketServer } from "ws";
+import type { MatterNode } from "./MatterNode.js";
 import { Shell } from "./shell/Shell.js";
 
 import fs from "fs";
-import http, { Server } from "node:http";
+import http, { type Server } from "node:http";
 import path from "path";
 
 // Store active WebSocket

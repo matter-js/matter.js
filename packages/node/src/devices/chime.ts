@@ -10,7 +10,7 @@ import { ChimeServer as BaseChimeServer } from "../behaviors/chime/ChimeServer.j
 import { IdentifyServer as BaseIdentifyServer } from "../behaviors/identify/IdentifyServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Chime device is a device which can play from a range of pre installed sounds and is typically used with a Doorbell,

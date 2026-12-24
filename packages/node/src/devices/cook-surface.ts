@@ -15,7 +15,7 @@ import {
 } from "../behaviors/temperature-measurement/TemperatureMeasurementServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Cook Surface device type represents a heating object on a cooktop or other similar device. It shall only be used

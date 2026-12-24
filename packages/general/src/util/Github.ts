@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration } from "#time/index.js";
+import type { Duration } from "#time/index.js";
 import { MatterError } from "../MatterError.js";
-import { Bytes } from "./Bytes.js";
+import type { Bytes } from "./Bytes.js";
 
 type Entry = {
     path: string;

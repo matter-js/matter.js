@@ -7,7 +7,7 @@
 import { ClusterId } from "#datatype/ClusterId.js";
 import { CommandId } from "#datatype/CommandId.js";
 import { EndpointNumber } from "#datatype/EndpointNumber.js";
-import { InvokeRequest, TlvInvokeRequest } from "#protocol/messages/TlvInvokeRequest.js";
+import { type InvokeRequest, TlvInvokeRequest } from "#protocol/messages/TlvInvokeRequest.js";
 import { TlvCommandData } from "#protocol/types/TlvCommandData.js";
 import { TlvDelayReportData } from "#protocol/types/TlvDelayReportData.js";
 import { TlvArray } from "#tlv/TlvArray.js";
@@ -39,6 +39,17 @@ describe("TlvInvokeRequest", () => {
         expect(Bytes.toHex(TlvDelayReportData.encode({ delayMinMs: 200, delayJitterWindowMs: 500 }))).equals(
             "152400c82501f40118",
         );
+    });
+
+    it("decodes a group request that leaves out SuppressResponse and TimedRequest", () => {
+        // An AddGroup group invoke as the CHIP SDK sends it, starting directly with InvokeRequests
+        const decoded = TlvInvokeRequest.decode(
+            Bytes.fromHex("153602153700240104240200183501250001012c010018181824ff0e18"),
+        );
+
+        expect(decoded.suppressResponse).undefined;
+        expect(decoded.timedRequest).undefined;
+        expect(decoded.invokeRequests.length).equals(1);
     });
 
     it("round-trips DelayReportData in context tag 3", () => {

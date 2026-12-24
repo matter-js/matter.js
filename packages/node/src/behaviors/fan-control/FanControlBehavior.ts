@@ -8,7 +8,7 @@
 
 import { FanControl } from "@matter/types/clusters/fan-control";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * FanControlBehavior is the base class for objects that support interaction with {@link FanControl.Cluster}.

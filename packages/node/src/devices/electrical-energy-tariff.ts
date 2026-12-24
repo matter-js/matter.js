@@ -14,7 +14,7 @@ import {
 import { CommodityTariffServer as BaseCommodityTariffServer } from "../behaviors/commodity-tariff/CommodityTariffServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Electrical Energy Tariff is a device that defines a tariff for the consumption or production of electrical energy.

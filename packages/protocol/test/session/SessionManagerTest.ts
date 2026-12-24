@@ -11,7 +11,7 @@ import { PeerAddress } from "#peer/PeerAddress.js";
 import { SessionClosedError } from "#protocol/errors.js";
 import type { MessageExchange } from "#protocol/MessageExchange.js";
 import { DuplicateMessageError } from "#protocol/MessageReceptionState.js";
-import { NodeSession } from "#session/NodeSession.js";
+import type { NodeSession } from "#session/NodeSession.js";
 import { SessionManager } from "#session/SessionManager.js";
 import {
     b$,
@@ -27,12 +27,12 @@ import {
     MemoryStorageDriver,
     Millis,
     NetworkError,
-    PrivateKey,
+    type PrivateKey,
     Seconds,
     StandardCrypto,
     StorageContext,
     StorageManager,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
     Time,
     Timestamp,
 } from "@matter/general";

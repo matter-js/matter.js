@@ -5,7 +5,7 @@
  */
 
 import { SessionsBehavior } from "@matter/node";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 
 export default function commands(theNode: MatterNode) {
     return {

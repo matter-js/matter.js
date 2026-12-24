@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { OnlineEvent } from "#behavior/Events.js";
-import { NodeLifecycle } from "#node/NodeLifecycle.js";
-import { Diagnostic, ImplementationError, Logger, MaybePromise } from "@matter/general";
-import { AttributeModel, EventModel, Schema, Specification } from "@matter/model";
-import { Fabric, FabricManager } from "@matter/protocol";
+import type { NodeLifecycle } from "#node/NodeLifecycle.js";
+import { Diagnostic, ImplementationError, Logger, type MaybePromise } from "@matter/general";
+import { AttributeModel, EventModel, type Schema, Specification } from "@matter/model";
+import { type Fabric, FabricManager } from "@matter/protocol";
 import { DEFAULT_MAX_PATHS_PER_INVOKE, VendorId } from "@matter/types";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 import { validateBasicInfoAttributes } from "./basic-information-validators.js";

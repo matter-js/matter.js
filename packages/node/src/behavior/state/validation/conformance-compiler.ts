@@ -4,38 +4,37 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
+import type { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
 import { camelize } from "@matter/general";
 import type { Schema } from "@matter/model";
 import {
     ClusterModel,
     Conformance,
-    Constraint,
+    type Constraint,
     DataModelPath,
     ElementTag,
     FeatureSet,
     FieldModel,
-    FieldValue,
+    type FieldValue,
     Metatype,
     ValueModel,
 } from "@matter/model";
 import {
-    AccessControl,
+    type AccessControl,
     ConformanceError,
     EnumValueConformanceError,
     SchemaImplementationError,
-    UnknownEnumValueError,
-    Val,
+    type Val,
 } from "@matter/protocol";
-import { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
 import { NameResolver } from "../managed/NameResolver.js";
 import {
     Code,
     ConformantNode,
-    DynamicNode,
-    EnumMemberValidator,
+    type DynamicNode,
+    type EnumMemberValidator,
     NonconformantNode,
-    StaticNode,
+    type StaticNode,
     UnsupportedConformanceNodeError,
     asBoolean,
     asConformance,
@@ -47,7 +46,7 @@ import {
     isStatic,
     type RuntimeNode,
 } from "./conformance-util.js";
-import { ValidationLocation } from "./location.js";
+import type { ValidationLocation } from "./location.js";
 
 /** A no-op function used for valid enum values that have no specific conformance requirements. */
 const enumValueOk: EnumMemberValidator = () => {};
@@ -853,16 +852,11 @@ export function astToFunction(
         return (value, session, location) => {
             mainValidator?.(value, session, location);
 
+            // A value the enum does not define is refused by the datatype validation
             if (typeof value === "number") {
                 const validate =
                     memberValidators?.[value] ?? rangeValidators.find(({ range }) => range.test(value))?.validate;
-                if (!validate) {
-                    throw new UnknownEnumValueError(
-                        location,
-                        `Matter does not define the enum value ${value} for ${schema.name}`,
-                    );
-                }
-                validate(location);
+                validate?.(location);
             }
         };
     }

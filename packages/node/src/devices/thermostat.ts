@@ -30,7 +30,7 @@ import {
 } from "../behaviors/ambient-context-sensing/AmbientContextSensingClient.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Thermostat device is capable of having either built-in or separate sensors for temperature, humidity or occupancy.

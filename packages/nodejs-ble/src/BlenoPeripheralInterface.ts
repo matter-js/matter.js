@@ -4,9 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Channel, ChannelType, Duration, ImplementationError, Transport } from "@matter/general";
-import { BlePeripheralInterface } from "@matter/protocol";
-import { BlenoBleServer } from "./BlenoBleServer.js";
+import {
+    type Bytes,
+    type Channel,
+    ChannelType,
+    type Duration,
+    ImplementationError,
+    type Transport,
+} from "@matter/general";
+import type { BlePeripheralInterface } from "@matter/protocol";
+import type { BlenoBleServer } from "./BlenoBleServer.js";
 
 export class BlenoPeripheralInterface implements BlePeripheralInterface {
     constructor(private readonly blenoServer: BlenoBleServer) {}

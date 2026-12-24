@@ -8,7 +8,7 @@
 
 import { ContentControl } from "@matter/types/clusters/content-control";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ContentControlClientConstructor = ClientBehavior(ContentControl);
 export interface ContentControlClient extends InstanceType<typeof ContentControlClientConstructor> {}

@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
+import type { Behavior } from "#behavior/Behavior.js";
 import { limitEndpointAttributeDataToAllowedFabrics } from "#behavior/cluster/FabricScopedDataHandler.js";
-import { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
+import type { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
 import { ServerBehaviorBacking } from "#behavior/internal/ServerBehaviorBacking.js";
 import { IndexBehavior } from "#behavior/system/index/IndexBehavior.js";
 import type { Agent } from "#endpoint/Agent.js";
@@ -15,7 +15,7 @@ import { EndpointVariableService } from "#endpoint/EndpointVariableService.js";
 import { EndpointInitializer } from "#endpoint/properties/EndpointInitializer.js";
 import { RootEndpoint } from "#endpoints/root";
 import { ServerNodeStore } from "#storage/server/ServerNodeStore.js";
-import { Environment, InternalError, Logger, MaybePromise } from "@matter/general";
+import { type Environment, InternalError, Logger, type MaybePromise } from "@matter/general";
 import { FabricManager } from "@matter/protocol";
 import { DescriptorServer } from "../../behaviors/descriptor/DescriptorServer.js";
 import { DeviceTypeConformanceService } from "./DeviceTypeConformanceService.js";

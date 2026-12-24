@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BlePeripheralInterface } from "#ble/Ble.js";
-import { Bytes, Duration, ImplementationError, Lifetime, Millis } from "@matter/general";
+import type { BlePeripheralInterface } from "#ble/Ble.js";
+import { type Bytes, type Duration, ImplementationError, type Lifetime, Millis } from "@matter/general";
 import { DatatypeModel, FieldElement } from "@matter/model";
 import { MAXIMUM_COMMISSIONING_TIMEOUT } from "@matter/types";
-import { Advertisement } from "../Advertisement.js";
+import type { Advertisement } from "../Advertisement.js";
 import { Advertiser } from "../Advertiser.js";
 import { CommissioningMode } from "../CommissioningMode.js";
-import { ServiceDescription } from "../ServiceDescription.js";
+import type { ServiceDescription } from "../ServiceDescription.js";
 import { BleAdvertisement } from "./BleAdvertisement.js";
 
 export class BleAdvertiser extends Advertiser {

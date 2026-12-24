@@ -5,7 +5,7 @@
  */
 
 import { InternalError } from "#general";
-import { MatterModel, ValueModel } from "#model";
+import { type MatterModel, ValueModel } from "#model";
 import { hasNumberTlvMapping } from "@matter/types";
 
 /**

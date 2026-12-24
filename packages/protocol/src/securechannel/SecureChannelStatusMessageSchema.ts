@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ProtocolStatusMessage, ProtocolStatusMessageSchema } from "#protocol/ProtocolStatusMessage.js";
-import { SECURE_CHANNEL_PROTOCOL_ID, SecureChannelStatusCode } from "@matter/types";
+import { type ProtocolStatusMessage, ProtocolStatusMessageSchema } from "#protocol/ProtocolStatusMessage.js";
+import { SECURE_CHANNEL_PROTOCOL_ID, type SecureChannelStatusCode } from "@matter/types";
 
 export type SecureChannelStatus = ProtocolStatusMessage<SecureChannelStatusCode>;
 

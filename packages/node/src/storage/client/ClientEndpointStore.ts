@@ -6,7 +6,7 @@
 
 import { EndpointStore } from "#storage/EndpointStore.js";
 import { DatasourceStore } from "#storage/server/DatasourceStore.js";
-import { StorageContext } from "@matter/general";
+import type { StorageContext } from "@matter/general";
 import type { EndpointNumber } from "@matter/types";
 import type { ClientNodeStore } from "./ClientNodeStore.js";
 import { DatasourceCache } from "./DatasourceCache.js";

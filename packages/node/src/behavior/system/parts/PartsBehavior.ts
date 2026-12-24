@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Agent } from "#endpoint/Agent.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
-import { MutableSet } from "@matter/general";
+import type { Agent } from "#endpoint/Agent.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
+import type { MutableSet } from "@matter/general";
 import { Behavior } from "../../Behavior.js";
 
 /**

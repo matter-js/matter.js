@@ -16,7 +16,7 @@ export class DrivenSendingFlow extends OutboundFlow {
         const { asynchronousTransfer } = this.transferParameters;
         const { iterator } = this.stream;
 
-        const blockCounter = this.nextMessageCounter;
+        const blockCounter = this.advanceBlockCounter();
         // Read the next data chunk from the storage
         const { data, done } = await this.readDataChunk(iterator);
 

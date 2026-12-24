@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode, ClusterBehavior, Endpoint } from "@matter/node";
-import { Read, ReadResult } from "@matter/protocol";
-import { AttributePath, ClusterId, EventPath, Status } from "@matter/types";
-import { MatterNode } from "../MatterNode.js";
+import type { ClientNode, ClusterBehavior, Endpoint } from "@matter/node";
+import { Read, type ReadResult } from "@matter/protocol";
+import { type AttributePath, ClusterId, type EventPath, Status } from "@matter/types";
+import type { MatterNode } from "../MatterNode.js";
 import { awaitSeeded } from "./awaitSeeded.js";
 
 export interface ResolvedClusterEndpoint {

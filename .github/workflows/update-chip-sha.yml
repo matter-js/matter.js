@@ -1,0 +1,64 @@
+# @license
+# Copyright 2022-2026 Matter.js Authors
+# SPDX-License-Identifier: Apache-2.0
+
+# This workflow opens a PR that moves support/chip/sha.txt to the current CHIP master commit.
+#
+#   * The PR builds and tests the CHIP image for the new commit (build-test.chip.yml) and runs all other PR checks
+#
+#   * Mergify merges the PR when all checks pass (.mergify.yml)
+#
+#   * The run of build-test.chip.yml on main tests the image of the PR once more and publishes it
+
+name: Update CHIP SHA
+
+on:
+  schedule:
+    - cron: 0 1 * * * # Every day at 01:00
+  workflow_dispatch: # Manually on demand
+
+concurrency:
+  group: update-chip-sha
+  cancel-in-progress: false
+
+jobs:
+  update-chip-sha:
+    if: github.repository == 'matter-js/matter.js' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out matter.js
+        uses: actions/checkout@v7
+
+      - name: Get current CHIP master SHA
+        id: chip
+        run: |
+          ./support/chip/bin/update-version
+          sha="$(cat support/chip/sha.txt)"
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not read the CHIP master SHA, got '$sha'"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      # Opens no PR if main already has this SHA. Moves an open PR to the new SHA.
+      - name: PR new CHIP SHA
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ secrets.PR_TOKEN }}
+          commit-message: "[CHIP BUILD] ${{ steps.chip.outputs.sha }}"
+          committer: Automator77 <github-automation@fischer-ka.de>
+          author: Automator77 <github-automation@fischer-ka.de>
+          signoff: false
+          branch: chip-image
+          delete-branch: true
+          title: "[CHIP BUILD] ${{ steps.chip.outputs.sha }}"
+          body: |
+            New CHIP SHA. The image for it is published after this PR is merged.
+
+            The nightly job resets the branch of this PR, so commits added to it are lost.
+          labels: |
+            automated-chip-image-release
+          assignees: Automator77
+          draft: false

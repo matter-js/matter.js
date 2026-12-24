@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ServerNode } from "#node/ServerNode.js";
-import { asError, Crypto, MatterError, MockCrypto, Seconds } from "@matter/general";
+import type { ServerNode } from "#node/ServerNode.js";
+import { asError, Crypto, MatterError, type MockCrypto, Seconds } from "@matter/general";
 import { MockSite } from "@matter/node/testing";
-import { ControllerCommissioningFlow, NodeSession, SessionManager } from "@matter/protocol";
+import { ControllerCommissioningFlow, type NodeSession, SessionManager } from "@matter/protocol";
 
 class FlowConstructionFailed extends MatterError {}
 

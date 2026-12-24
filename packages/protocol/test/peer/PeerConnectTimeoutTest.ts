@@ -6,7 +6,7 @@
 
 import type { Peer } from "#peer/Peer.js";
 import { PeerTimingParameters } from "#peer/PeerTimingParameters.js";
-import { Duration, Forever, Instant, Millis } from "@matter/general";
+import { type Duration, Forever, Instant, Millis } from "@matter/general";
 
 /**
  * Regression tests for the timeout semantics in {@link Peer.connect}.

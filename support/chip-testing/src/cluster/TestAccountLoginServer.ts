@@ -5,7 +5,7 @@
  */
 
 import { AccountLoginServer } from "@matter/main/behaviors/account-login";
-import { AccountLogin } from "@matter/main/clusters/account-login";
+import type { AccountLogin } from "@matter/main/clusters/account-login";
 import { StatusResponse } from "@matter/main/types";
 
 /** The Setup PIN chip's tv-app returns and accepts for every account (`AccountLoginManager`'s default constructor). */

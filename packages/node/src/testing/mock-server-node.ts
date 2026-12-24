@@ -7,8 +7,8 @@
 import { RemoteActorContext } from "#behavior/context/server/RemoteActorContext.js";
 import { ControllerBehavior } from "#behavior/system/controller/ControllerBehavior.js";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { Agent } from "#endpoint/Agent.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Agent } from "#endpoint/Agent.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { Node } from "#node/Node.js";
 import { ServerNode } from "#node/ServerNode.js";
 import {
@@ -17,12 +17,12 @@ import {
     Entropy,
     Environment,
     hex,
-    Identity,
+    type Identity,
     ImplementationError,
     Lifecycle,
     Logger,
     MatterAggregateError,
-    MaybePromise,
+    type MaybePromise,
     MockCrypto,
     MockStorageService,
     Network,
@@ -30,13 +30,13 @@ import {
     StorageService,
     nextEmitOf,
 } from "@matter/general";
-import { AccessLevel, MatterModel } from "@matter/model";
+import { AccessLevel, type MatterModel } from "@matter/model";
 import {
     ExchangeManager,
     FabricManager,
-    PeerAddress,
+    type PeerAddress,
     ProtocolMocks,
-    Session,
+    type Session,
     SessionManager,
     TestFabric,
 } from "@matter/protocol";

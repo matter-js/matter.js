@@ -6,7 +6,7 @@
 
 import { SemanticNamespaceElement, SemanticTagElement } from "#model";
 import { addDocumentation } from "./add-documentation.js";
-import { SpecReference } from "./spec-types.js";
+import type { SpecReference } from "./spec-types.js";
 import { Alias, Optional, translateTable } from "./translate-table.js";
 import { Identifier, Integer, Str, StrWithSuperscripts } from "./translators.js";
 

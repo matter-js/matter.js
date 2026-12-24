@@ -5,7 +5,7 @@
  */
 
 import { decamelize, Logger } from "#general";
-import { ClusterModel, ClusterVariance } from "#model";
+import type { ClusterModel, ClusterVariance } from "#model";
 import { TsFile } from "../util/TsFile.js";
 
 const logger = Logger.get("BehaviorFile");
@@ -63,7 +63,7 @@ export class BehaviorFile extends TsFile {
         );
 
         // Export the constructor
-        this.file.addImport("@matter/general", "Identity");
+        this.file.addImport("@matter/general", "type Identity");
         this.undefine(constructorName);
         this.atom(`export interface ${constructorName} extends Identity<typeof ${constructorName}> {}`);
         this.atom(`export const ${this.definitionName}: ${constructorName} = ${constructorName}`);

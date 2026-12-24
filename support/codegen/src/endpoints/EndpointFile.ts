@@ -5,10 +5,10 @@
  */
 
 import { decamelize, Logger } from "#general";
-import { DeviceClassification, DeviceTypeModel } from "#model";
+import { DeviceClassification, type DeviceTypeModel } from "#model";
 import { clean } from "../util/file.js";
 import { describeList, serialize } from "../util/string.js";
-import { Block, TsFile } from "../util/TsFile.js";
+import { type Block, TsFile } from "../util/TsFile.js";
 import { assertAllKindsHandled } from "./requirement-coverage.js";
 import { RequirementGenerator } from "./RequirementGenerator.js";
 
@@ -134,7 +134,7 @@ export class EndpointFile extends TsFile {
             }
         }
 
-        this.addImport("@matter/general", "Identity");
+        this.addImport("@matter/general", "type Identity");
         const intf = this.interfaceLocation.atom(
             `export interface ${this.definitionName} extends Identity<typeof ${this.definitionName}Definition> {}`,
         );

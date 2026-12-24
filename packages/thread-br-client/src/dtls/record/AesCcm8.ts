@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Crypto, InternalError } from "@matter/general";
+import { Bytes, type Crypto, InternalError } from "@matter/general";
 import { DtlsError } from "../channel/DtlsChannel.js";
 
 const KEY_LEN = 16;

@@ -42,7 +42,7 @@
         "@matter/protocol": "*"
     },
     "devDependencies": {
-        "@nacho-iot/js-tools": "^0.2.0",
+        "@nacho-iot/js-tools": "^0.3.1",
         "@matter/testing": "*"
     },
     "files": [
@@ -173,5 +173,12 @@
     },
     "publishConfig": {
         "access": "public"
+    },
+    "nacho": {
+        "loadCheck": {
+            "exclude": [
+                "testing/**"
+            ]
+        }
     }
 }

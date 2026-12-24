@@ -13,7 +13,7 @@ import { MRP } from "#protocol/MRP.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
 import { EXPECTED_CRYPTO_PROCESSING_TIME } from "#securechannel/SecureChannelMessenger.js";
 import { SessionParameters } from "#session/SessionParameters.js";
-import { Bytes, InternalError, Millis, Seconds, Time, Timestamp } from "@matter/general";
+import { Bytes, InternalError, Millis, Seconds, Time, type Timestamp } from "@matter/general";
 import { SECURE_CHANNEL_PROTOCOL_ID, SecureMessageType } from "@matter/types";
 
 const timing = PeerTimingParameters();

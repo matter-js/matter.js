@@ -17,7 +17,7 @@ import {
 } from "../behaviors/commodity-metering/CommodityMeteringServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * An Electrical Meter device meters the electrical energy being imported and/or exported for billing purposes.

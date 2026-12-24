@@ -8,14 +8,14 @@ import { Noc } from "#certificate/kinds/Noc.js";
 import { Mark } from "#common/Mark.js";
 import { PeerUnresponsiveError, TransientPeerCommunicationError } from "#peer/PeerCommunicationError.js";
 import { NodeSession } from "#session/NodeSession.js";
-import { SessionParametersWithDurations } from "#session/pase/PaseMessages.js";
-import { ResumptionRecord, SessionManager, ShutdownError } from "#session/SessionManager.js";
+import type { SessionParametersWithDurations } from "#session/pase/PaseMessages.js";
+import { type ResumptionRecord, type SessionManager, ShutdownError } from "#session/SessionManager.js";
 import {
     asError,
     Bytes,
     causedBy,
-    Channel,
-    Crypto,
+    type Channel,
+    type Crypto,
     CryptoDecryptError,
     Diagnostic,
     EcdsaSignature,
@@ -24,13 +24,13 @@ import {
     UnexpectedDataError,
 } from "@matter/general";
 import { SECURE_CHANNEL_PROTOCOL_ID, SecureChannelStatusCode } from "@matter/types";
-import { FabricManager, FabricNotFoundError } from "../../fabric/FabricManager.js";
+import { type FabricManager, FabricNotFoundError } from "../../fabric/FabricManager.js";
 import { SessionClosedError } from "../../protocol/errors.js";
-import { MessageExchange } from "../../protocol/MessageExchange.js";
-import { ProtocolHandler } from "../../protocol/ProtocolHandler.js";
+import type { MessageExchange } from "../../protocol/MessageExchange.js";
+import type { ProtocolHandler } from "../../protocol/ProtocolHandler.js";
 import { ChannelStatusResponseError } from "../../securechannel/SecureChannelMessenger.js";
 import {
-    CaseSigma1,
+    type CaseSigma1,
     KDFSR1_KEY_INFO,
     KDFSR2_INFO,
     KDFSR2_KEY_INFO,
@@ -119,11 +119,6 @@ export class CaseServer implements ProtocolHandler {
 
         const context = new Sigma1Context(this.#fabrics.crypto, messenger, sigma1Bytes, sigma1, resumptionRecord);
 
-        // Update the session timing parameters with the just received ones to optimize the session establishment
-        if (sigma1.initiatorSessionParams !== undefined) {
-            messenger.channel.session.timingParameters = sigma1.initiatorSessionParams;
-        }
-
         // Attempt resumption
         if (await this.#resume(context, messenger.channel.transportChannel)) {
             return;
@@ -145,6 +140,18 @@ export class CaseServer implements ProtocolHandler {
         );
 
         throw new UnexpectedDataError("Invalid resumption ID or resume MIC.");
+    }
+
+    /**
+     * Use the initiator's session parameters for the MRP timing of the rest of the handshake.
+     *
+     * Call this only once Sigma1 names a local fabric or its resume MIC verified, so the error report for a rejected
+     * Sigma1 uses the default timing.
+     */
+    #adoptPeerTimingParameters(cx: Sigma1Context) {
+        if (cx.peerSessionParams !== undefined) {
+            cx.messenger.channel.session.timingParameters = cx.peerSessionParams;
+        }
     }
 
     async #resume(cx: Sigma1Context, channel: Channel<Bytes>) {
@@ -170,6 +177,8 @@ export class CaseServer implements ProtocolHandler {
 
             return false;
         }
+
+        this.#adoptPeerTimingParameters(cx);
 
         // Create a secure session
         const responderSessionId = await this.#sessions.getNextAvailableSessionId();
@@ -235,6 +244,7 @@ export class CaseServer implements ProtocolHandler {
 
         // TODO: Pass through a group id?
         const fabric = await this.#fabrics.findFabricFromDestinationId(cx.destinationId, cx.peerRandom);
+        this.#adoptPeerTimingParameters(cx);
         const { operationalCert: nodeOpCert, intermediateCACert, operationalIdentityProtectionKey } = fabric;
         const key = await crypto.createKeyPair();
         const responderEcdhPublicKey = key.publicBits;

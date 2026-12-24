@@ -5,7 +5,7 @@
  */
 
 import { ElementTag } from "#common/ElementTag.js";
-import { AnyElement, BaseElement } from "#elements/index.js";
+import type { AnyElement, BaseElement } from "#elements/index.js";
 import { camelize, ImplementationError } from "@matter/general";
 import type { Model } from "./Model.js";
 import type { ModelTreePosition } from "./ModelTreePosition.js";

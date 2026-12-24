@@ -7,7 +7,13 @@
 import { Conformance } from "../../aspects/Conformance.js";
 import { DeviceClassification } from "../../common/DeviceClassification.js";
 import { RequirementElement } from "../../elements/RequirementElement.js";
-import { DeviceTypeModel, MatterModel, Model, RequirementModel, ValueModel } from "../../models/index.js";
+import {
+    type DeviceTypeModel,
+    type MatterModel,
+    type Model,
+    type RequirementModel,
+    ValueModel,
+} from "../../models/index.js";
 import { requirementApplicability } from "../RequirementApplicability.js";
 import { ConditionAssertions } from "./ConditionAssertions.js";
 import type { DeviceTypeValidationPass } from "./DeviceTypeValidationPass.js";

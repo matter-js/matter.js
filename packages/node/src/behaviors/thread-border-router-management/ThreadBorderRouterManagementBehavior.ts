@@ -8,7 +8,7 @@
 
 import { ThreadBorderRouterManagement } from "@matter/types/clusters/thread-border-router-management";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ThreadBorderRouterManagementBehavior is the base class for objects that support interaction with

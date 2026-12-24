@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Directory } from "../fs/Directory.js";
+import type { Directory } from "../fs/Directory.js";
 import type { MaybePromise } from "../util/Promises.js";
 import { DataNamespace } from "./DataNamespace.js";
 

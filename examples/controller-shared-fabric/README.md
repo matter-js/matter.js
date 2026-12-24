@@ -1,5 +1,8 @@
 # Multi-Controller with External Certificates
 
+> [!WARNING]
+> This example uses the legacy controller API (`CommissioningController` and `PairedNode` of `@project-chip/matter.js`). That API is deprecated and will be removed in matter.js 0.19. New controllers should use the controller API of `@matter/node`: a controller `ServerNode` whose commissioned devices are `ClientNode`s in `peers`. See the [control-onoff example](https://github.com/matter-js/matter.js/blob/main/examples/control-onoff) for that API and the [controller migration guide](https://github.com/matter-js/matter.js/blob/main/docs/MIGRATION_CONTROLLER_018.md) for how to move existing code.
+
 This example demonstrates how to set up a **multi-controller scenario** where two controllers share the same fabric and can control the same device **without re-commissioning**.
 
 The controller provides a simple CLI to send OnOff commands (`toggle`, `on`, `off`, `read`) to a commissioned Matter device.

@@ -6,7 +6,7 @@
 
 import { NodeActivity } from "#behavior/context/NodeActivity.js";
 import { SubscriptionsServer } from "#behavior/system/subscriptions/SubscriptionsServer.js";
-import { NodeLifecycle } from "#node/NodeLifecycle.js";
+import type { NodeLifecycle } from "#node/NodeLifecycle.js";
 import {
     Bytes,
     ChannelType,
@@ -27,11 +27,11 @@ import {
     DeviceAdvertiser,
     DoublingCheckInBackOff,
     ExchangeManager,
-    Fabric,
+    type Fabric,
     FabricManager,
     hasRemoteActor,
-    IcdAdvertisement,
-    IcdCheckInBackOff,
+    type IcdAdvertisement,
+    type IcdCheckInBackOff,
     IcdCheckInSender,
     IcdCounter,
     isMonitoredSubjectCovered,
@@ -39,7 +39,7 @@ import {
     PeerSet,
     SessionManager,
 } from "@matter/protocol";
-import { FabricIndex, NodeId, SECURE_CHANNEL_PROTOCOL_ID, Status, StatusResponseError } from "@matter/types";
+import { type FabricIndex, type NodeId, SECURE_CHANNEL_PROTOCOL_ID, Status, StatusResponseError } from "@matter/types";
 import { IcdManagement } from "@matter/types/clusters/icd-management";
 import { IcdManagementBehavior } from "./IcdManagementBehavior.js";
 import { IcdModeState } from "./IcdMode.js";

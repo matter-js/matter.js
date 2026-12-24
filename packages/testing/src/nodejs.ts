@@ -20,7 +20,7 @@ import { listSupportFiles } from "./util/files.js";
 import { FailureDetail } from "./failure-detail.js";
 import "./global-definitions.js";
 import { Boot } from "./mocks/boot.js";
-import { TestDescriptor, TestSuiteDescriptor } from "./test-descriptor.js";
+import { TestDescriptor, type TestSuiteDescriptor } from "./test-descriptor.js";
 
 extendApi(Mocha);
 

@@ -25,7 +25,7 @@ import { AccountLoginClient as BaseAccountLoginClient } from "../behaviors/accou
 import { ContentControlClient as BaseContentControlClient } from "../behaviors/content-control/ContentControlClient.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * This defines conformance to the Video Remote Control device type.

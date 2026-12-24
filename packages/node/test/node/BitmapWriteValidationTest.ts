@@ -6,10 +6,10 @@
 
 import { WindowCoveringServer } from "#behaviors/window-covering";
 import { WindowCoveringDevice } from "#devices/window-covering";
-import { EndpointType } from "#endpoint/type/EndpointType.js";
+import type { EndpointType } from "#endpoint/type/EndpointType.js";
 import { MockServerNode } from "@matter/node/testing";
-import { AttributeWriteResponse, Write } from "@matter/protocol";
-import { AttributeId, ClusterId, EndpointNumber, Status, TlvUInt8, WriteRequest } from "@matter/types";
+import { AttributeWriteResponse, type Write } from "@matter/protocol";
+import { AttributeId, ClusterId, EndpointNumber, Status, TlvUInt8, type WriteRequest } from "@matter/types";
 import { WindowCovering } from "@matter/types/clusters/window-covering";
 
 const TestWindowCoveringDevice = WindowCoveringDevice.with(

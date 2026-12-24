@@ -7,7 +7,7 @@
 import { ImplementationError, ObserverGroup } from "@matter/general";
 import { NetworkClient } from "@matter/node";
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 
 const watchers = new Map<string, ObserverGroup>();
 

@@ -5,10 +5,10 @@
  */
 
 import { Subject } from "#action/server/Subject.js";
-import { BasicMap, Bytes, DataWriter, ipv6BytesToString } from "@matter/general";
-import { EndpointNumber, FabricId, GroupId } from "@matter/types";
+import { BasicMap, type Bytes, DataWriter, ipv6BytesToString } from "@matter/general";
+import { type EndpointNumber, type FabricId, GroupId } from "@matter/types";
 import { GroupKeySetMissingError } from "./errors.js";
-import { KeySets, OperationalKeySet } from "./KeySets.js";
+import type { KeySets, OperationalKeySet } from "./KeySets.js";
 
 /** Multicast address policy for a group. IanaAddr uses the shared FF05::FA address; PerGroupId derives from GroupId. */
 export type GroupMulticastPolicy = "ianaAddr" | "perGroupId";

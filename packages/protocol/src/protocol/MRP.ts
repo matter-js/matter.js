@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { SessionParameters } from "#session/SessionParameters.js";
-import { ChannelType, Duration, MatterFlowError, Millis, Seconds } from "@matter/general";
+import type { SessionParameters } from "#session/SessionParameters.js";
+import { ChannelType, type Duration, MatterFlowError, Millis, Seconds } from "@matter/general";
 import { BDX_PROTOCOL_ID } from "@matter/types";
 
 export namespace MRP {

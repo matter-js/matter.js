@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ServiceProvider } from "#environment/ServiceProvider.js";
+import type { ServiceProvider } from "#environment/ServiceProvider.js";
 import { SharedEnvironmentServices } from "#environment/SharedEnvironmentServices.js";
 import { SharedServicesManager } from "#environment/SharedServicesManager.js";
 import { Diagnostic } from "#log/Diagnostic.js";
@@ -18,7 +18,7 @@ import { DiagnosticSource } from "../log/DiagnosticSource.js";
 import { Logger } from "../log/Logger.js";
 import "../polyfills/disposable.js";
 import { Time } from "../time/Time.js";
-import { Destructable, UnsupportedDependencyError } from "../util/Lifecycle.js";
+import { type Destructable, UnsupportedDependencyError } from "../util/Lifecycle.js";
 import { Observable } from "../util/Observable.js";
 import { Environmental } from "./Environmental.js";
 import { RuntimeService } from "./RuntimeService.js";

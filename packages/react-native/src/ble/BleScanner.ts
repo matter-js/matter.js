@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BleScanner as BaseBleScanner, DiscoveredBleDevice } from "@matter/protocol";
-import { ReactNativeBleClient, ReactNativeBlePeripheral } from "./ReactNativeBleClient.js";
+import { BleScanner as BaseBleScanner, type DiscoveredBleDevice } from "@matter/protocol";
+import type { ReactNativeBleClient, ReactNativeBlePeripheral } from "./ReactNativeBleClient.js";
 
 export type { DiscoveredBleDevice } from "@matter/protocol";
 

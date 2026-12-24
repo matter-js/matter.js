@@ -11,36 +11,29 @@ import { LevelControl } from "@matter/types/clusters/level-control";
 describe("LevelControl on/off coupling", () => {
     before(MockTime.enable);
 
-    it("lifts the on/off coupling block when its transaction rolls back", async () => {
+    it("applies OnLevel to an OnOff change that follows a rolled back level command in the same transaction", async () => {
         const { node, endpoint } = await coupledLight();
 
-        // Moving toward on with an onLevel configured blocks the on/off reaction that would otherwise move the level a
-        // second time
-        await expect(
-            node.online({ command: true }, async agent => {
-                await endpoint.agentFor(agent.context).levelControl.moveToLevelWithOnOff({
-                    level: 50,
-                    transitionTime: null,
-                    optionsMask: {},
-                    optionsOverride: {},
-                });
+        await node.online({ command: true }, async agent => {
+            const { levelControl, onOff } = endpoint.agentFor(agent.context);
+            await levelControl.moveToLevelWithOnOff({
+                level: 50,
+                transitionTime: null,
+                optionsMask: {},
+                optionsOverride: {},
+            });
+            await agent.context.transaction.rollback();
 
-                throw new Error("abandon the level change");
-            }),
-        ).rejected;
+            await onOff.on();
+        });
 
-        expect(endpoint.state.onOff.onOff).equals(false);
-
-        await endpoint.set({ onOff: { onOff: true } });
-
+        expect(endpoint.state.onOff.onOff).equals(true);
         expect(endpoint.state.levelControl.currentLevel).equals(100);
 
         await node.close();
     });
 
-    // Characterization: on this path the on/off reaction clears the block itself, so the hook's effect is not
-    // observable here.  It guards against clearing the block any earlier, which moves the level twice
-    it("holds the on/off coupling block through a committed level change", async () => {
+    it("keeps the commanded level when MoveToLevelWithOnOff turns the device on with an OnLevel", async () => {
         const { node, endpoint } = await coupledLight();
 
         await node.online({ command: true }, async agent => {
@@ -52,7 +45,6 @@ describe("LevelControl on/off coupling", () => {
             });
         });
 
-        // The block exists so the on/off reaction does not move the level a second time, to onLevel
         expect(endpoint.state.onOff.onOff).equals(true);
         expect(endpoint.state.levelControl.currentLevel).equals(50);
 

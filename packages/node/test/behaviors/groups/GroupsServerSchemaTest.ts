@@ -14,11 +14,11 @@ import {
     Status,
     TlvEnum,
     TlvField,
-    TlvInvokeResponseData,
+    type TlvInvokeResponseData,
     TlvObject,
     TlvString,
     TlvUInt16,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { Groups } from "@matter/types/clusters/groups";
 
@@ -85,6 +85,13 @@ describe("GroupsServer schema relaxation", () => {
         const { status, groupId } = TlvAddGroupResponse.decodeTlv(response!.command!.commandFields!);
         expect(status).equals(Status.ConstraintError);
         expect(groupId).equals(1);
+    });
+
+    it("refuses a GroupName of 9 two-byte characters, which is 18 bytes", async () => {
+        const response = await invokeAddGroup({ groupId: 1, groupName: "é".repeat(9) });
+
+        const { status } = TlvAddGroupResponse.decodeTlv(response!.command!.commandFields!);
+        expect(status).equals(Status.ConstraintError);
     });
 
     it("accepts an out-of-range GroupId and returns a command response from the handler", async () => {

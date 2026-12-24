@@ -51,6 +51,8 @@ export {
 /** @internal Test seam — not API. The wired test a `certTest()` declaration registered. */
 export { createRegisteredCertTest } from "./cert/cert-test.js";
 export { ChipDockerSubject, ChipLocalSubject } from "./cert/chip-app-subject.js";
+/** @internal Test seam — not API. What a chip-local test case runs before its first device starts. */
+export { ChipPlatformStateError, clearChipLocalPlatformState } from "./cert/chip-app-subject.js";
 /** @internal Test seam — not API. `ChipDockerDevice`'s own constructor, and its Docker collaborator types. */
 export { ChipDockerDevice, HARNESS_DBUS_CONTAINER } from "./cert/chip-app-subject.js";
 /** @internal Test seam — not API. */
@@ -139,9 +141,9 @@ export type {
     SubscribeOptions,
     TimedInteractionOptions,
     WebRtcIceCandidate,
+    WebRtcOfferRequest,
     WebRtcRequestorApi,
     WebRtcSessionRecord,
-    WebRtcSessionSpec,
     WebRtcSignalRecord,
 } from "./cert/controller-adapter.js";
 export { CertConfigError, resolveControllerImplementation, resolveDeviceFlavor } from "./cert/device-config.js";
@@ -159,6 +161,21 @@ export type {
     LogLine,
 } from "./cert/log-follower.js";
 export { registerMatterJsCertSubject } from "./cert/matterjs-subject-registry.js";
+export {
+    ChipCertTestSkippedError,
+    ChipCertTestUndrivenError,
+    ChipTestNoVerdictError,
+    skippedStepCountOf,
+    stepOf,
+} from "./chip-test-common.js";
+export { STEP_BANNER_RULE, testEvidenceRoot, TestEvidenceWriter, writeEvidenceSummary } from "./test-evidence.js";
+export type {
+    TestEvidenceMeta,
+    TestEvidenceOutcome,
+    TestEvidenceRecord,
+    TestEvidenceStep,
+    TestEvidenceSummaryEntry,
+} from "./test-evidence.js";
 export { PromptDrivenPythonTest } from "./cert/prompt-driven-python-test.js";
 export type { PromptHandler } from "./cert/prompt-driven-python-test.js";
 export {

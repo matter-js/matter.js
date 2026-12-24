@@ -6,7 +6,7 @@
 
 import { Bytes, InternalError } from "@matter/general";
 import { AntiReplayWindow } from "./AntiReplayWindow.js";
-import { ContentType } from "./ContentType.js";
+import type { ContentType } from "./ContentType.js";
 import { DTLS_1_2_VERSION, type DtlsRecordCipherState } from "./DtlsRecord.js";
 
 /**

@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ElementTag, Metatype } from "../common/index.js";
-import { BaseElement } from "./BaseElement.js";
+import { ElementTag, type Metatype } from "../common/index.js";
+import type { BaseElement } from "./BaseElement.js";
 import { FieldElement } from "./FieldElement.js";
 import { ValueElement } from "./ValueElement.js";
 

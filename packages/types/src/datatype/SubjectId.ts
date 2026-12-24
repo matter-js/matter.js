@@ -7,8 +7,8 @@
 import { TlvUInt64 } from "#tlv/TlvNumber.js";
 import { TlvWrapper } from "#tlv/TlvWrapper.js";
 import { hex } from "@matter/general";
-import { GroupId } from "./GroupId.js";
-import { NodeId } from "./NodeId.js";
+import type { GroupId } from "./GroupId.js";
+import type { NodeId } from "./NodeId.js";
 
 /**
  * The meaning of a "Subject" is primarily that of describing the source for an action, using a given

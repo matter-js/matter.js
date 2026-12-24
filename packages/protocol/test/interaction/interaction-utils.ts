@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message, SessionType } from "#codec/MessageCodec.js";
+import { type Message, SessionType } from "#codec/MessageCodec.js";
 import { Fabric } from "#fabric/Fabric.js";
-import { ExchangeSendOptions, MATTER_MESSAGE_OVERHEAD, MessageExchange } from "#protocol/MessageExchange.js";
+import { type ExchangeSendOptions, MATTER_MESSAGE_OVERHEAD, type MessageExchange } from "#protocol/MessageExchange.js";
 import { NodeSession } from "#session/NodeSession.js";
-import { SecureSession } from "#session/SecureSession.js";
+import type { SecureSession } from "#session/SecureSession.js";
 import { Bytes, DataReadQueue, MAX_UDP_MESSAGE_SIZE, PrivateKey, Seconds, StandardCrypto } from "@matter/general";
 import { FabricId, FabricIndex, GlobalFabricId, NodeId, VendorId } from "@matter/types";
 

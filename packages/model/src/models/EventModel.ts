@@ -5,7 +5,7 @@
  */
 
 import { EventElement } from "../elements/index.js";
-import { Model } from "./Model.js";
+import type { Model } from "./Model.js";
 import { ValueModel } from "./ValueModel.js";
 
 export class EventModel extends ValueModel<EventElement> implements EventElement {

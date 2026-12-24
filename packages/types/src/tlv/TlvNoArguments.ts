@@ -5,9 +5,9 @@
  */
 
 import { UnexpectedDataError } from "@matter/general";
-import { TlvTag } from "./TlvCodec.js";
+import type { TlvTag } from "./TlvCodec.js";
 import { TlvObject } from "./TlvObject.js";
-import { TlvWriter } from "./TlvSchema.js";
+import type { TlvWriter } from "./TlvSchema.js";
 import { VoidSchema } from "./TlvVoid.js";
 
 const TlvEmptyObject = TlvObject({});

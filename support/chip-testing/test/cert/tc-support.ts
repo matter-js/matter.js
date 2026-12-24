@@ -42,6 +42,7 @@ import {
     forFlavor,
     UnsupportedByControllerError,
 } from "@matter/testing";
+import { findCertCluster } from "../../src/cert/custom-clusters.js";
 
 /**
  * The log family the DUT controller's own output is written in, for a check that reads that log. matterjs-server is a
@@ -332,8 +333,9 @@ export class CommissionedRefs<Role extends string = "dut"> {
  * carrying an extra `Attribute =` line where the request's wildcard block has none, possibly still
  * in flight from an earlier step — the follower pumps the device stream asynchronously, so a
  * previous step's response can surface after this step's `mark()`). Such a candidate is skipped and
- * the search resumes at the next one; genuine absence of the block surfaces as
- * `log.expectPattern`'s own timeout error. The whole search shares one `timeout` budget.
+ * the search resumes at the next one. When no candidate completes before `timeout`, the
+ * {@link CertLogTimeoutError} names the last rejected candidate, so a block that arrived with a wrong
+ * value reads as that mismatch rather than as a missing log. The whole search shares one `timeout` budget.
  */
 export async function expectAdjacentLines(
     log: LogFollower,
@@ -349,29 +351,50 @@ export async function expectAdjacentLines(
     return { verdict: "pass", last: await adjacentRun(log, sequence, from, timeout) };
 }
 
+const ANY_LINE = /(?:)/;
+
+/**
+ * The run of consecutive lines `sequence` describes, at or after `from`; see {@link expectAdjacentLines}.
+ *
+ * Throws {@link CertLogTimeoutError} naming the pattern it was waiting for when the budget ran out, the
+ * lines from `from`, and the last candidate it rejected, if any.  A closed log throws as
+ * {@link LogFollower.expectPattern} does.
+ */
 async function adjacentRun(log: LogFollower, sequence: RegExp[], from: number, timeout: Duration): Promise<LogLine> {
     const deadline = Time.nowUs + timeout;
     const remaining = () => Millis(Math.max(1, deadline - Time.nowUs));
 
     let cursor = from;
-    for (;;) {
-        const anchor = await log.expectPattern(sequence[0], { timeoutMs: remaining(), from: cursor });
+    let awaited = sequence[0];
+    let nearMiss: string | undefined;
+    try {
+        for (;;) {
+            awaited = sequence[0];
+            const anchor = await log.expectPattern(awaited, { timeoutMs: remaining(), from: cursor });
 
-        let last = anchor;
-        let interleaved = false;
-        for (const pattern of sequence.slice(1)) {
-            const matched = await log.expectPattern(pattern, { timeoutMs: remaining(), from: last.index + 1 });
-            if (matched.index !== last.index + 1) {
-                interleaved = true;
-                break;
+            let last = anchor;
+            let rejected: string | undefined;
+            for (const pattern of sequence.slice(1)) {
+                awaited = pattern;
+                const next = await log.expectPattern(ANY_LINE, { timeoutMs: remaining(), from: last.index + 1 });
+                if (next.index !== last.index + 1 || log.lastMatchBefore(pattern, next.index + 1, 1)?.line !== next) {
+                    rejected = `line ${next.index} after the match at line ${anchor.index} is not ${pattern}: ${next.text}`;
+                    break;
+                }
+                last = next;
             }
-            last = matched;
-        }
 
-        if (!interleaved) {
-            return last;
+            if (rejected === undefined) {
+                return last;
+            }
+            nearMiss = rejected;
+            cursor = anchor.index + 1;
         }
-        cursor = anchor.index + 1;
+    } catch (e) {
+        if (e instanceof CertLogTimeoutError) {
+            throw new CertLogTimeoutError(String(awaited), from, log.window(from, Number.MAX_SAFE_INTEGER), nearMiss);
+        }
+        throw e;
     }
 }
 
@@ -401,13 +424,13 @@ async function orderedRun(log: LogFollower, sequence: RegExp[], from: number, ti
 // inbound StatusResponse every time it receives the DUT's per-chunk ack — verified against a real
 // chip-all-clusters-app's log for a >1-MTU wildcard read (repeated ReportDataMessage/StatusResponse
 // pairs).
-export const REPORT_DATA_MESSAGE = /\[DMG\] ReportDataMessage =\s*$/;
+const REPORT_DATA_MESSAGE = /\[DMG\] ReportDataMessage =\s*$/;
 
 // A subscription's own reports and its SubscribeResponse both carry the id the TH minted for it,
 // printed as the block's first field in chip's own unpadded lowercase hex — captured verbatim in
 // Test_TC_IDM_4_4.yaml. Correlating on it is what attributes a report to one subscription when
 // several are live at once.
-export const SUBSCRIBE_RESPONSE_MESSAGE = /\[DMG\] SubscribeResponseMessage =\s*$/;
+const SUBSCRIBE_RESPONSE_MESSAGE = /\[DMG\] SubscribeResponseMessage =\s*$/;
 
 /**
  * What a report carries, on the line chip prints right after the subscription id.
@@ -419,8 +442,8 @@ export const SUBSCRIBE_RESPONSE_MESSAGE = /\[DMG\] SubscribeResponseMessage =\s*
  * this line is the caller's choice (`expectReportAck`'s `carriesData`) rather than always on. A
  * chip-local TC-IDM-4.1 run's device log holds six of the first kind.
  */
-export const REPORT_DATA_IBS = /(?:Attribute|Event)ReportIBs =\s*$/;
-export const SUBSCRIPTION_ID_LINE = /SubscriptionId = 0x([0-9a-f]+),\s*$/;
+const REPORT_DATA_IBS = /(?:Attribute|Event)ReportIBs =\s*$/;
+const SUBSCRIPTION_ID_LINE = /SubscriptionId = 0x([0-9a-f]+),\s*$/;
 
 /**
  * matter.js names the subscription it just minted on the response that carries it (capture 1), and the
@@ -466,11 +489,11 @@ function matterjsReportAckPattern(session: string, exchange: string, counter: st
     );
 }
 
-function escapeRegExp(text: string): string {
+export function escapeRegExp(text: string): string {
     return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function subscriptionIdPattern(subscriptionId: number): RegExp {
+function subscriptionIdPattern(subscriptionId: number): RegExp {
     return new RegExp(`SubscriptionId = 0x${subscriptionId.toString(16)},\\s*$`);
 }
 
@@ -481,7 +504,7 @@ export function subscriptionIdPattern(subscriptionId: number): RegExp {
 export const READ_REQUEST_MESSAGE = /\[DMG\] ReadRequestMessage =\s*$/;
 export const WRITE_REQUEST_MESSAGE = /\[DMG\] WriteRequestMessage =\s*$/;
 export const INVOKE_REQUEST_MESSAGE = /\[DMG\] InvokeRequestMessage =\s*$/;
-export const SUBSCRIBE_REQUEST_MESSAGE = /\[DMG\] SubscribeRequestMessage =\s*$/;
+const SUBSCRIBE_REQUEST_MESSAGE = /\[DMG\] SubscribeRequestMessage =\s*$/;
 
 /**
  * chip's decode dump of a `keepSubscriptions` subscribe request up to its interval bounds, as
@@ -693,7 +716,7 @@ function matterjsPath(fields: AttributePathSpec): string {
     // matter.js resolves a name off the addressed endpoint's own cluster, so a path wildcarding
     // either the endpoint or the cluster names nothing at all, whatever the model knows.
     const resolvable = fields.endpoint !== undefined && fields.cluster !== undefined;
-    const cluster = fields.cluster === undefined ? undefined : Matter.clusters(fields.cluster);
+    const cluster = fields.cluster === undefined ? undefined : findCertCluster(fields.cluster);
 
     const elements = [
         fields.endpoint === undefined ? "\\*" : `${fields.endpoint}`,
@@ -816,7 +839,7 @@ export function matterjsSubscribePaths(paths: AttributePathSpec[], ...flags: str
  */
 function matterjsEventPath(fields: EventPathSpec): string {
     const resolvable = fields.endpoint !== undefined && fields.cluster !== undefined;
-    const cluster = fields.cluster === undefined ? undefined : Matter.clusters(fields.cluster);
+    const cluster = fields.cluster === undefined ? undefined : findCertCluster(fields.cluster);
 
     const elements = [
         fields.endpoint === undefined ? "\\*" : `${fields.endpoint}`,
@@ -900,7 +923,7 @@ function matterjsInvokePath(endpoint: number, cluster: number, command: number):
  * its own line around it.
  */
 export function matterjsCommandPath(endpoint: number, cluster: number, command: number): string {
-    const model = Matter.clusters(cluster);
+    const model = findCertCluster(cluster);
     const path = [
         `${endpoint}`,
         matterjsElement(model?.name, cluster),
@@ -934,7 +957,7 @@ function matterjsFieldValue(value: CommandFieldValue["value"]): string {
  * numbering it: `<name>: <value>`, in payload order, on the line that names the command.
  */
 function matterjsCommandFields(cluster: number, command: number, fields: CommandFieldValue[]): RegExp {
-    const model = Matter.clusters(cluster)?.commands(command);
+    const model = findCertCluster(cluster)?.commands(command);
     const named = fields.map(({ id, value }) => {
         const name = model?.fields(id)?.name;
         if (name === undefined) {
@@ -1305,7 +1328,7 @@ function chipGroupId(group: number) {
 
 /** A group command's path as matter.js renders it: no endpoint, then cluster and command by name or hex id. */
 function matterjsGroupCommandPath(cluster: number, command: number) {
-    const model = Matter.clusters(cluster);
+    const model = findCertCluster(cluster);
     return (
         `\\*\\.${matterjsElement(model?.name, cluster)}\\.` +
         `${matterjsElement(model?.commands(command)?.name, command)}${MATTERJS_PATH_END}`
@@ -1341,7 +1364,7 @@ const MATTERJS_GROUP_EXCHANGE = "[0-9a-f]+⇵[0-9a-f]+";
  * matter.js's line for a group message it received carrying `command`, naming the group the message was sent to
  * (`group` absent: any group). Capture 1 is the message's exchange.
  */
-export function matterjsGroupCommandReceipt(cluster: number, command: number, group?: number): RegExp {
+function matterjsGroupCommandReceipt(cluster: number, command: number, group?: number): RegExp {
     return new RegExp(
         `InteractionServer Invoke « •group#(${MATTERJS_GROUP_EXCHANGE}) .*?group: ` +
             `${group === undefined ? "\\d+" : `${group}(?!\\d)`} invokes: .*?${matterjsGroupCommandPath(cluster, command)}`,
@@ -1368,7 +1391,7 @@ export function groupCommandDispatch(
     fields: CommandFieldValue[] = [],
     exchange?: string,
 ) {
-    const model = Matter.clusters(cluster);
+    const model = findCertCluster(cluster);
     const commandModel = model?.commands(command);
     const named = fields.map(({ id, value }) => {
         const name = commandModel?.fields(id)?.name;
@@ -2545,6 +2568,7 @@ const CHUNKED_TRANSFER_DIALECTS: { chip: ChunkedTransferDialect; matterjs: Chunk
             line: MATTERJS_REPORT_CHUNK,
             exchangeOf: (_log, line) => MATTERJS_REPORT_CHUNK.exec(line.text)?.[1],
             attribution: String(MATTERJS_REPORT_CHUNK),
+            // Never reached: `line` selects only report lines that carry an exchange id
             unattributed: "No exchange id on the report line",
         },
         finality: (_log, chunk) =>

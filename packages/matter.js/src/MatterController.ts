@@ -14,21 +14,21 @@ import { ClusterClient } from "#cluster/client/ClusterClient.js";
 import {
     InteractionClientProvider,
     NodeDiscoveryType,
-    PeerConnectionOptions,
+    type PeerConnectionOptions,
 } from "#cluster/client/InteractionClient.js";
 import type { NodeCommissioningOptions } from "#CommissioningController.js";
-import { ControllerStore, ControllerStoreInterface } from "#ControllerStore.js";
-import { DeviceInformationData } from "#device/DeviceInformation.js";
+import { ControllerStore, type ControllerStoreInterface } from "#ControllerStore.js";
+import type { DeviceInformationData } from "#device/DeviceInformation.js";
 import {
     BasicMultiplex,
     Bytes,
     causedBy,
     ChannelType,
-    ClassExtends,
+    type ClassExtends,
     Construction,
     Crypto,
     Diagnostic,
-    Duration,
+    type Duration,
     Environment,
     ImplementationError,
     InternalError,
@@ -41,22 +41,22 @@ import {
     MockStorageService,
     ObserverGroup,
     ServerAddress,
-    StorageManager,
+    type StorageManager,
     StorageService,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
     Time,
     TransportSet,
     UnexpectedDataError,
 } from "@matter/general";
 import {
-    ClientNode,
+    type ClientNode,
     ClientNodePhysicalProperties,
     CommissioningClient,
     ControllerBehavior,
     Endpoint,
     NetworkClient,
     NodePhysicalProperties,
-    Peers,
+    type Peers,
     RemoteDescriptor,
     ServerNode,
     ServerNodeStore,
@@ -67,36 +67,36 @@ import {
     CertificateAuthority,
     CommissioningError,
     ControllerCommissioner,
-    ControllerCommissioningFlow,
-    DiscoveryData,
+    type ControllerCommissioningFlow,
+    type DiscoveryData,
     Fabric,
     FabricAuthority,
     FabricManager,
     OperationalAddress,
     PasscodeMismatchError,
-    PeerAddress,
+    type PeerAddress,
     PeerCommunicationError,
-    PeerDescriptor,
+    type PeerDescriptor,
     PeerSet,
-    PhysicalDeviceProperties,
+    type PhysicalDeviceProperties,
     RetransmissionLimitReachedError,
     ScannerSet,
     SecureSession,
     SessionManager,
-    SessionParameters,
+    type SessionParameters,
 } from "@matter/protocol";
 import {
-    CaseAuthenticatedTag,
-    DiscoveryCapabilitiesBitmap,
+    type CaseAuthenticatedTag,
+    type DiscoveryCapabilitiesBitmap,
     EndpointNumber,
     EventNumber,
-    FabricId,
+    type FabricId,
     FabricIndex,
-    NodeId,
-    TypeFromPartialBitSchema,
-    VendorId,
+    type NodeId,
+    type TypeFromPartialBitSchema,
+    type VendorId,
 } from "@matter/types";
-import { BasicInformation } from "@matter/types/clusters/basic-information";
+import type { BasicInformation } from "@matter/types/clusters/basic-information";
 import { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";
 
 /**
@@ -559,6 +559,7 @@ export class MatterController {
                 regulatoryLocation: options.commissioning.regulatoryLocation,
                 regulatoryCountryCode: options.commissioning.regulatoryCountryCode,
                 nodeId: options.commissioning.nodeId,
+                abort: options.commissioning.abort,
                 finalizeCommissioning,
             });
         } else {

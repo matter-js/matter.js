@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AttributeElement } from "./AttributeElement.js";
-import { CommandElement } from "./CommandElement.js";
-import { DatatypeElement } from "./DatatypeElement.js";
-import { EventElement } from "./EventElement.js";
-import { FieldElement } from "./FieldElement.js";
+import type { AttributeElement } from "./AttributeElement.js";
+import type { CommandElement } from "./CommandElement.js";
+import type { DatatypeElement } from "./DatatypeElement.js";
+import type { EventElement } from "./EventElement.js";
+import type { FieldElement } from "./FieldElement.js";
 
 /**
  * All Matter data elements.

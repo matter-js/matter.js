@@ -8,12 +8,12 @@ import { collectDotSegments, Conformance } from "../aspects/Conformance.js";
 import { DeviceClassification, ElementTag } from "../common/index.js";
 import { RequirementElement } from "../elements/index.js";
 import {
-    ClusterModel,
+    type ClusterModel,
     ConditionModel,
     DeviceTypeModel,
-    FieldModel,
+    type FieldModel,
     MatterModel,
-    Model,
+    type Model,
     RequirementModel,
 } from "../models/index.js";
 import { ModelTraversal } from "./ModelTraversal.js";

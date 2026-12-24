@@ -5,7 +5,7 @@
  */
 
 import { NodeElement } from "../../elements/index.js";
-import { EndpointModel, NodeModel } from "../../models/index.js";
+import { EndpointModel, type NodeModel } from "../../models/index.js";
 import { ModelValidator } from "./ModelValidator.js";
 
 ModelValidator.validators[NodeElement.Tag] = class NodeValidator extends ModelValidator<NodeModel> {

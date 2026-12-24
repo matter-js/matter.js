@@ -5,21 +5,21 @@
  */
 
 import {
-    BinaryKeyPair,
+    type BinaryKeyPair,
     Bytes,
-    Crypto,
+    type Crypto,
     ImplementationError,
     InternalError,
     Logger,
     PrivateKey,
-    StorageContext,
+    type StorageContext,
     Time,
     toHex,
 } from "@matter/general";
-import { CaseAuthenticatedTag, FabricId, NodeId } from "@matter/types";
+import type { CaseAuthenticatedTag, FabricId, NodeId } from "@matter/types";
 import type { CertificateAuthority } from "./CertificateAuthority.js";
 import { jsToMatterDate } from "./kinds/definitions/asn.js";
-import { OperationalCertificate } from "./kinds/definitions/operational.js";
+import type { OperationalCertificate } from "./kinds/definitions/operational.js";
 import { Icac } from "./kinds/Icac.js";
 import { Noc } from "./kinds/Noc.js";
 import { Rcac } from "./kinds/Rcac.js";

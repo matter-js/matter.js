@@ -17,7 +17,7 @@ import {
     Observable,
     Seconds,
     Time,
-    Timer,
+    type Timer,
 } from "@matter/general";
 import { BasicTlv, MeshCopTlvType } from "@matter/protocol";
 import type { CoapClient } from "../coap/CoapClient.js";

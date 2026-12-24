@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { VendorId } from "../datatype/VendorId.js";
-import { DclCertificateType } from "./operational-certificate.js";
+import type { VendorId } from "../datatype/VendorId.js";
+import type { DclCertificateType } from "./operational-certificate.js";
 
 /**
  * Grant Schema, one approval or rejection of a PAA certificate.

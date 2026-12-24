@@ -8,7 +8,7 @@ import {
     Bytes,
     type DnsRecord,
     DnsRecordType,
-    Environment,
+    type Environment,
     Hours,
     Logger,
     Observable,

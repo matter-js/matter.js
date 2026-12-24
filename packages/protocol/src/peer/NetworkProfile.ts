@@ -8,8 +8,8 @@ import { PeerAddress } from "#peer/PeerAddress.js";
 import type { MRP } from "#protocol/MRP.js";
 import {
     Diagnostic,
-    Duration,
-    Environment,
+    type Duration,
+    type Environment,
     Environmental,
     Logger,
     MatterError,
@@ -18,7 +18,7 @@ import {
     Seconds,
     Semaphore,
 } from "@matter/general";
-import { Peer } from "./Peer.js";
+import type { Peer } from "./Peer.js";
 
 const logger = Logger.get("NetworkProfiles");
 

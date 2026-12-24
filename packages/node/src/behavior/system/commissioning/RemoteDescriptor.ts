@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Immutable, ServerAddress, Time } from "@matter/general";
+import { type Immutable, ServerAddress, Time } from "@matter/general";
 import {
-    CommissionableDevice,
-    OperationalDevice,
+    type CommissionableDevice,
+    type OperationalDevice,
     PeerAddress,
     SessionIntervals,
     SupportedTransportsSchema,

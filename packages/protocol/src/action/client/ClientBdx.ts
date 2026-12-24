@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { RequestContext } from "#action/client/ClientInteraction.js";
-import { BdxMessenger } from "#bdx/BdxMessenger.js";
-import { Duration, WorkSlot } from "@matter/general";
+import type { RequestContext } from "#action/client/ClientInteraction.js";
+import type { BdxMessenger } from "#bdx/BdxMessenger.js";
+import type { Duration, WorkSlot } from "@matter/general";
 
 export interface ClientBdxRequest {
     messageTimeout?: Duration;

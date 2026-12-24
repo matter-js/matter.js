@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
 import { Datasource } from "#behavior/state/managed/Datasource.js";
 import { UncachedValueError } from "#behavior/state/managed/errors.js";
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
-import { ImplementationError, isObject, MaybePromise, MockCrypto } from "@matter/general";
+import { ImplementationError, isObject, type MaybePromise, MockCrypto } from "@matter/general";
 import {
     ClusterModel,
     DataModelPath,
@@ -18,7 +18,7 @@ import {
     FieldElement,
     FieldModel,
     FieldValue,
-    Model,
+    type Model,
 } from "@matter/model";
 import { MockExchange } from "@matter/node/testing";
 import { ConformanceError, ConstraintError, ExpiredReferenceError, PhantomReferenceError, Val } from "@matter/protocol";

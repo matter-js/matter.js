@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {
+import type {
     AttributeId,
     Bytes,
     ClusterId,
@@ -15,8 +15,8 @@ import {
     NodeId,
     Observable,
 } from "@matter/main";
-import { CommissionableDeviceIdentifiers } from "@matter/main/protocol";
-import { EndpointNumber, Status } from "@matter/main/types";
+import type { CommissionableDeviceIdentifiers } from "@matter/main/protocol";
+import type { EndpointNumber, Status } from "@matter/main/types";
 
 /**
  * The step's own deadline, for the operations that can honour one.

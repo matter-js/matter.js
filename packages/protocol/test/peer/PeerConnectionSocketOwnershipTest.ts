@@ -6,13 +6,13 @@
 
 import {
     AbortedError,
-    Bytes,
-    Channel,
+    type Bytes,
+    type Channel,
     ChannelType,
     Observable,
-    ServerAddressIp,
-    ServerAddressTcp,
-    ServerAddressUdp,
+    type ServerAddressIp,
+    type ServerAddressTcp,
+    type ServerAddressUdp,
 } from "@matter/general";
 
 /**

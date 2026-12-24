@@ -4,17 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientBdxRequest, ClientBdxResponse } from "#action/client/ClientBdx.js";
-import { ClientRead } from "#action/client/ClientRead.js";
-import { Interactable, InteractionSession } from "#action/Interactable.js";
-import { ClientInvoke, Invoke } from "#action/request/Invoke.js";
+import type { ClientBdxRequest, ClientBdxResponse } from "#action/client/ClientBdx.js";
+import type { ClientRead } from "#action/client/ClientRead.js";
+import type { Interactable, InteractionSession } from "#action/Interactable.js";
+import { type ClientInvoke, Invoke } from "#action/request/Invoke.js";
 import { MalformedRequestError } from "#action/request/MalformedRequestError.js";
 import { Read } from "#action/request/Read.js";
 import { resolvePathForSpecifier } from "#action/request/Specifier.js";
-import { Subscribe } from "#action/request/Subscribe.js";
-import { DecodedInvokeResult, InvokeResult } from "#action/response/InvokeResult.js";
-import { ReadResult } from "#action/response/ReadResult.js";
-import { WriteResult } from "#action/response/WriteResult.js";
+import type { Subscribe } from "#action/request/Subscribe.js";
+import type { DecodedInvokeResult, InvokeResult } from "#action/response/InvokeResult.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
+import type { WriteResult } from "#action/response/WriteResult.js";
 import { BdxMessenger } from "#bdx/BdxMessenger.js";
 import type { Message } from "#codec/MessageCodec.js";
 import { Mark } from "#common/Mark.js";
@@ -41,38 +41,38 @@ import {
     Diagnostic,
     Duration,
     Entropy,
-    Environment,
+    type Environment,
     Forever,
     ImplementationError,
     InternalError,
     Instant,
     isObject,
-    Lifetime,
+    type Lifetime,
     Logger,
     Millis,
     Minutes,
     Mutex,
     RetrySchedule,
     Seconds,
-    ServerAddressUdp,
+    type ServerAddressUdp,
     Time,
-    Timer,
+    type Timer,
 } from "@matter/general";
 import {
     GroupId,
     ReceivedStatusResponseError,
     Status,
-    TlvAttributeReport,
+    type TlvAttributeReport,
     TlvOfModel,
-    TlvSchema,
+    type TlvSchema,
     TlvSubscribeResponse,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { TlvVoid } from "@matter/types/tlv";
-import { ClientWrite } from "./ClientWrite.js";
+import type { ClientWrite } from "./ClientWrite.js";
 import { InputChunk } from "./InputChunk.js";
-import { ClientSubscribe } from "./subscription/ClientSubscribe.js";
-import { ClientSubscription } from "./subscription/ClientSubscription.js";
+import type { ClientSubscribe } from "./subscription/ClientSubscribe.js";
+import type { ClientSubscription } from "./subscription/ClientSubscription.js";
 import { ClientSubscriptions } from "./subscription/ClientSubscriptions.js";
 import { PeerSubscription } from "./subscription/PeerSubscription.js";
 import { SustainedSubscription } from "./subscription/SustainedSubscription.js";
@@ -220,6 +220,7 @@ function isBatchable(request: ClientInvoke) {
         // Only used with timedRequest, which Invoke() sets alongside it
         timeout: request.timeout !== undefined,
         delayReportData: request.delayReportData !== undefined,
+        omitFalseFlags: !!request.omitFalseFlags,
         // Large Message Quality commands must not be batched
         largeMessage: !!request.largeMessage,
         expectedProcessingTime: request.expectedProcessingTime !== undefined,
@@ -461,6 +462,7 @@ export class ClientInteraction<
             ({
                 path: { nodeId, endpointId, clusterId, attributeId, listIndex },
                 status: { status, clusterStatus },
+                received,
             }) => {
                 if (status === Status.Success) {
                     successCount++;
@@ -478,7 +480,7 @@ export class ClientInteraction<
                     },
                     status,
                     clusterStatus,
-                    received: true,
+                    received,
                 } satisfies WriteResult.AttributeStatus;
             },
         ) as Awaited<WriteResult<T>>;

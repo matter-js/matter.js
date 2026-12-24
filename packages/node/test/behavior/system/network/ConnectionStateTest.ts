@@ -7,10 +7,10 @@
 import { IcdClient } from "#behavior/system/icd/IcdClient.js";
 import { NetworkClient } from "#behavior/system/network/NetworkClient.js";
 import { IcdManagementServer } from "#behaviors/icd-management";
-import { ClientNode } from "#node/ClientNode.js";
+import type { ClientNode } from "#node/ClientNode.js";
 import { NodeConnectionState } from "#node/ClientNodeLifecycle.js";
 import { ServerNode } from "#node/ServerNode.js";
-import { Crypto, MockCrypto, MockNetwork, Network, Seconds, Time } from "@matter/general";
+import { Crypto, type MockCrypto, MockNetwork, Network, Seconds, Time } from "@matter/general";
 import { MockSite, settled, subscribedPeer } from "@matter/node/testing";
 import { Peer, SustainedSubscription } from "@matter/protocol";
 

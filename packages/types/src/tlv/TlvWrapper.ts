@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { TlvTag, TlvTypeLength } from "./TlvCodec.js";
-import { TlvEncodingOptions, TlvReader, TlvSchema, TlvWriter } from "./TlvSchema.js";
+import type { TlvTag, TlvTypeLength } from "./TlvCodec.js";
+import { type TlvEncodingOptions, type TlvReader, TlvSchema, type TlvWriter } from "./TlvSchema.js";
 
 export class TlvWrapper<O, T> extends TlvSchema<O> {
     constructor(

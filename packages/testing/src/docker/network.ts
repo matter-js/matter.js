@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import Dockerode from "dockerode";
-import { Docker } from "./docker.js";
+import type Dockerode from "dockerode";
+import type { Docker } from "./docker.js";
 import { DockerError } from "./errors.js";
 
 export interface Network {

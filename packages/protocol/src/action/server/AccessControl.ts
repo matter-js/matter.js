@@ -5,10 +5,10 @@
  */
 
 import { ImplementationError } from "@matter/general";
-import { Access, AccessLevel, DataModelPath, ElementTag, Schema, ValueModel } from "@matter/model";
-import { ClusterId, EndpointNumber, FabricIndex, Status } from "@matter/types";
+import { Access, AccessLevel, type DataModelPath, ElementTag, type Schema, ValueModel } from "@matter/model";
+import { type ClusterId, type EndpointNumber, type FabricIndex, Status } from "@matter/types";
 import { InvokeError, ReadError, SchemaImplementationError, WriteError } from "../errors.js";
-import { Subject } from "./Subject.js";
+import type { Subject } from "./Subject.js";
 
 const cache = new WeakMap<Schema, AccessControl>();
 

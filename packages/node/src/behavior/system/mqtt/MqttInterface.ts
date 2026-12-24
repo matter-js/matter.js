@@ -12,17 +12,17 @@ import {
     Bytes,
     decamelize,
     InternalError,
-    MqttEndpoint,
+    type MqttEndpoint,
     MqttService,
     Mutex,
     NotImplementedError,
 } from "@matter/general";
-import { any, CommandModel, Metatype, Schema } from "@matter/model";
+import { any, type CommandModel, Metatype, type Schema } from "@matter/model";
 import { StatusResponse } from "@matter/types";
 import { Api } from "../remote/api/Api.js";
 import { ApiPath } from "../remote/api/ApiPath.js";
 import { Envelope } from "../remote/api/Envelope.js";
-import { LocalResponse } from "../remote/api/LocalResponse.js";
+import type { LocalResponse } from "../remote/api/LocalResponse.js";
 import type { RemoteRequest } from "../remote/api/RemoteRequest.js";
 import { RemoteResponse } from "../remote/api/RemoteResponse.js";
 import { RemoteInterface } from "../remote/RemoteInterface.js";

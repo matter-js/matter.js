@@ -5,11 +5,11 @@
  */
 
 import { Diagnostic } from "@matter/general";
-import { AttributeModel, ClusterModel, CommandModel, EventModel, Matter, MatterModel } from "@matter/model";
-import { ClusterId } from "../datatype/ClusterId.js";
-import { EndpointNumber } from "../datatype/EndpointNumber.js";
-import { NodeId } from "../datatype/NodeId.js";
-import { AttributePath, CommandPath, EventPath } from "../protocol/index.js";
+import { AttributeModel, type ClusterModel, CommandModel, EventModel, Matter, type MatterModel } from "@matter/model";
+import type { ClusterId } from "../datatype/ClusterId.js";
+import type { EndpointNumber } from "../datatype/EndpointNumber.js";
+import type { NodeId } from "../datatype/NodeId.js";
+import type { AttributePath, CommandPath, EventPath } from "../protocol/index.js";
 
 function toHex(value: number | bigint | undefined) {
     return value === undefined ? "*" : `0x${value.toString(16)}`;

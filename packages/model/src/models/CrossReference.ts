@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Specification } from "#common/Specification.js";
+import type { Specification } from "#common/Specification.js";
 import { NodeJsStyleInspectable } from "@matter/general";
 
 export class CrossReference implements Specification.CrossReference {

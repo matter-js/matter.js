@@ -5,7 +5,7 @@
  */
 
 import { GeneralDiagnosticsServer } from "#behaviors/general-diagnostics";
-import { Diagnostic, LogDestination, Logger, LogLevel, MockNetwork, Network } from "@matter/general";
+import { type Diagnostic, LogDestination, Logger, LogLevel, MockNetwork, Network } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 
 const ADDED_ADDRESS = "2001:db8:5::99";

@@ -13,7 +13,12 @@
  */
 
 import { CryptoInputError } from "#crypto/CryptoError.js";
-import { HASH_ALGORITHM_OUTPUT_LENGTHS, HashAlgorithm, hashAlgorithmForId, HashAlgorithmId } from "#crypto/index.js";
+import {
+    HASH_ALGORITHM_OUTPUT_LENGTHS,
+    type HashAlgorithm,
+    hashAlgorithmForId,
+    HashAlgorithmId,
+} from "#crypto/index.js";
 import { Key, PrivateKey, PublicKey } from "#crypto/Key.js";
 import { StandardCrypto } from "#crypto/StandardCrypto.js";
 import { b$, Bytes } from "#util/Bytes.js";

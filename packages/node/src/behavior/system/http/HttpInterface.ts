@@ -10,7 +10,7 @@ import {
     Bytes,
     causedBy,
     Diagnostic,
-    HttpEndpoint,
+    type HttpEndpoint,
     HttpService,
     InternalError,
     Logger,
@@ -21,9 +21,9 @@ import {
 import { StatusResponse, StatusResponseError } from "@matter/types";
 import { Api } from "../remote/api/Api.js";
 import { ApiPath } from "../remote/api/ApiPath.js";
-import { ApiResource } from "../remote/api/ApiResource.js";
-import { Envelope } from "../remote/api/Envelope.js";
-import { LocalResponse } from "../remote/api/LocalResponse.js";
+import type { ApiResource } from "../remote/api/ApiResource.js";
+import type { Envelope } from "../remote/api/Envelope.js";
+import type { LocalResponse } from "../remote/api/LocalResponse.js";
 import { RemoteInterface } from "../remote/RemoteInterface.js";
 
 const logger = Logger.get("HttpInterface");

@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Domain, DomainContext } from "#domain.js";
-import { CommandInput } from "#parser.js";
+import { Domain, type DomainContext } from "#domain.js";
+import type { CommandInput } from "#parser.js";
 import { repl } from "#repl.js";
 import { Environment, LogFormat, MatterError } from "@matter/general";
 import "@matter/nodejs";

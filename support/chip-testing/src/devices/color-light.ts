@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ColorControl } from "@matter/main/clusters";
+import type { ColorControl } from "@matter/main/clusters";
 
 /**
  * The mired span a 2700K-6500K lamp can produce, matching chip's all-devices-app.  The attributes permit the entire

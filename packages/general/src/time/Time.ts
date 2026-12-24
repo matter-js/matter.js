@@ -6,6 +6,7 @@
 
 import { DiagnosticPresentation } from "#log/DiagnosticPresentation.js";
 import { NoProviderError } from "#MatterError.js";
+import { Boot } from "#util/Boot.js";
 import { CancelablePromise } from "#util/Cancelable.js";
 import type { Lifetime } from "#util/Lifetime.js";
 import { Diagnostic } from "../log/Diagnostic.js";
@@ -174,18 +175,20 @@ export namespace Timer {
     export type Callback = (lifetime: Lifetime) => any;
 }
 
-DiagnosticSource.add({
-    get [DiagnosticPresentation.value]() {
-        return Diagnostic.node("⏱", "Timers", {
-            children: [...registry].map(timer => [
-                timer.name,
-                Diagnostic.dict({
-                    periodic: timer.isPeriodic,
-                    up: timer.elapsed,
-                    interval: Duration.format(timer.interval),
-                    "system#": timer.systemId,
-                }),
-            ]),
-        });
-    },
+Boot.init(() => {
+    DiagnosticSource.add({
+        get [DiagnosticPresentation.value]() {
+            return Diagnostic.node("⏱", "Timers", {
+                children: [...registry].map(timer => [
+                    timer.name,
+                    Diagnostic.dict({
+                        periodic: timer.isPeriodic,
+                        up: timer.elapsed,
+                        interval: Duration.format(timer.interval),
+                        "system#": timer.systemId,
+                    }),
+                ]),
+            });
+        },
+    });
 });

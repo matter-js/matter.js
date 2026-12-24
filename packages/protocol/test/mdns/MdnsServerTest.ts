@@ -14,13 +14,13 @@ import {
     ClosedError,
     Bytes,
     DnsCodec,
-    DnsMessage,
+    type DnsMessage,
     DnsMessageType,
     DnsMessageTypeFlag,
-    DnsRecord,
+    type DnsRecord,
     DnsRecordClass,
     DnsRecordType,
-    Duration,
+    type Duration,
     LogDestination,
     Logger,
     LogLevel,
@@ -30,14 +30,14 @@ import {
     MockNetwork,
     Network,
     NetworkError,
-    NetworkInterfaceDetails,
+    type NetworkInterfaceDetails,
     NetworkSimulator,
     PtrRecord,
     Seconds,
     SrvRecord,
     TxtRecord,
-    UdpMulticastServer,
-    UdpSocketOptions,
+    type UdpMulticastServer,
+    type UdpSocketOptions,
 } from "@matter/general";
 
 const CLIENT_IPv4 = "192.168.200.2";
@@ -1501,6 +1501,58 @@ describe("MdnsServer", () => {
                     uniCastTarget: undefined,
                 },
             ]);
+        });
+
+        it("extends the wait for a truncated query with each further part and merges its known answers", async () => {
+            const responses = new Array<DnsMessage | undefined>();
+            onResponse = async (message: Bytes) => {
+                responses.push(DnsCodec.decode(message));
+            };
+            const truncatedPart = (message: Partial<DnsMessage>) =>
+                send(
+                    DnsCodec.encode({ messageType: DnsMessageType.Query | DnsMessageTypeFlag.TC, ...message }),
+                    DUMMY_IP,
+                    INTERFACE_NAME,
+                );
+
+            truncatedPart({
+                queries: [{ name: DUMMY_QNAME, recordClass: DnsRecordClass.IN, recordType: DnsRecordType.ANY }],
+            });
+            await waitFor(Millis(300));
+            truncatedPart({ answers: [PtrRecord(DUMMY_QNAME, "abcd")] });
+            await waitFor(Millis(300));
+            expect(responses.length).equals(0);
+
+            await waitFor(Millis(300));
+            expect(responses.length).equals(1);
+            expect(responses[0]?.answers.map(({ recordType }) => recordType)).not.include(DnsRecordType.PTR);
+        });
+
+        it("answers a truncated query at the latest 2 s after its first part although more parts follow", async () => {
+            let responses = 0;
+            onResponse = async () => {
+                responses++;
+            };
+            const truncatedPart = (queries: DnsMessage["queries"]) =>
+                send(
+                    DnsCodec.encode({
+                        messageType: DnsMessageType.Query | DnsMessageTypeFlag.TC,
+                        queries,
+                        answers: [PtrRecord(DUMMY_QNAME, "other")],
+                    }),
+                    DUMMY_IP,
+                    INTERFACE_NAME,
+                );
+
+            truncatedPart([{ name: DUMMY_QNAME, recordClass: DnsRecordClass.IN, recordType: DnsRecordType.ANY }]);
+            for (let elapsed = 300; elapsed <= 2400; elapsed += 300) {
+                await waitFor(Millis(300));
+                truncatedPart([]);
+            }
+            expect(responses).equals(1);
+
+            await waitFor(Millis(600));
+            expect(responses).equals(1);
         });
 
         it("picks up new names after the records generator is replaced", async () => {

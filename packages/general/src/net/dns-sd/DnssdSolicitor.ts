@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DnsMessageType, DnsQuery, DnsRecord, DnsRecordClass, DnsRecordType } from "#codec/DnsCodec.js";
+import { DnsMessageType, type DnsQuery, type DnsRecord, DnsRecordClass, type DnsRecordType } from "#codec/DnsCodec.js";
 import { Logger } from "#log/Logger.js";
 import { RetrySchedule } from "#net/RetrySchedule.js";
 import { Time } from "#time/Time.js";

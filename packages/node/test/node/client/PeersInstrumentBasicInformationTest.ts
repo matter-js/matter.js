@@ -6,7 +6,7 @@
 
 import { BasicInformationClient } from "#behaviors/basic-information";
 import { ClientStructureEvents } from "#node/client/ClientStructureEvents.js";
-import { Diagnostic, LogDestination, Logger, LogLevel } from "@matter/general";
+import { type Diagnostic, LogDestination, Logger, LogLevel } from "@matter/general";
 import { MockSite, subscribedPeer } from "@matter/node/testing";
 import { SessionManager } from "@matter/protocol";
 

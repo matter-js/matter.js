@@ -5,7 +5,7 @@
  */
 
 import { Bytes, ImplementationError, Logger, Seconds } from "@matter/general";
-import { NodeId, Observable, ServerAddressUdp } from "@matter/main";
+import { type NodeId, Observable, type ServerAddressUdp } from "@matter/main";
 import { GeneralCommissioning, GroupKeyManagement } from "@matter/main/clusters";
 import {
     Certificate,
@@ -15,7 +15,7 @@ import {
     IPK_DEFAULT_EPOCH_START_TIME,
     PeerAddress,
     PeerSet,
-    SecureSession,
+    type SecureSession,
     SessionManager,
     TlvCertSigningRequest,
 } from "@matter/main/protocol";
@@ -28,30 +28,30 @@ import {
     VendorId,
 } from "@matter/main/types";
 import { AttributeModel, CommandModel, Matter } from "@matter/model";
-import { CommissioningController, NodeCommissioningOptions } from "@project-chip/matter.js";
-import { InteractionClient, NodeDiscoveryType } from "@project-chip/matter.js/cluster";
+import type { CommissioningController, NodeCommissioningOptions } from "@project-chip/matter.js";
+import { type InteractionClient, NodeDiscoveryType } from "@project-chip/matter.js/cluster";
 import { CustomCommissioningFlow } from "../CustomCommissioningFlow.js";
 import {
     CommandHandler,
-    DelayRequest,
-    DiscoveryRequest,
-    DiscoveryResponse,
-    InitialPairingRequest,
-    InvokeByIdRequest,
-    InvokeRequest,
-    IssueNocChainRequest,
-    IssueNocChainResponse,
-    ReadAttributeRequest,
-    ReadAttributeResponse,
-    ReadEventRequest,
-    ReadEventResponse,
-    RootCertificateResponse,
-    SubscribeAttributeRequest,
-    SubscribeAttributeResponse,
-    SubscribeEventRequest,
-    SubscribeEventResponse,
-    WriteAttributeByIdRequest,
-    WriteAttributeRequest,
+    type DelayRequest,
+    type DiscoveryRequest,
+    type DiscoveryResponse,
+    type InitialPairingRequest,
+    type InvokeByIdRequest,
+    type InvokeRequest,
+    type IssueNocChainRequest,
+    type IssueNocChainResponse,
+    type ReadAttributeRequest,
+    type ReadAttributeResponse,
+    type ReadEventRequest,
+    type ReadEventResponse,
+    type RootCertificateResponse,
+    type SubscribeAttributeRequest,
+    type SubscribeAttributeResponse,
+    type SubscribeEventRequest,
+    type SubscribeEventResponse,
+    type WriteAttributeByIdRequest,
+    type WriteAttributeRequest,
 } from "./CommandHandler.js";
 
 const logger = Logger.get("LegacyControllerCommandHandler");

@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { HttpEndpoint } from "@matter/general";
+import type { HttpEndpoint } from "@matter/general";
 
-import { IncomingMessage } from "node:http";
-import { Duplex } from "node:stream";
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
 
 /**
  * This is a pluggable component that handles the upgrade to a WsConnection.

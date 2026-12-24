@@ -10,18 +10,18 @@ import { ImplementationError } from "#MatterError.js";
 import { Bytes } from "#util/Bytes.js";
 import { Entropy } from "#util/Entropy.js";
 import { asError } from "#util/Error.js";
-import { MaybePromise } from "#util/Promises.js";
+import type { MaybePromise } from "#util/Promises.js";
 import { describeList } from "#util/String.js";
 import { sha512_224, sha512_256 } from "@noble/hashes/sha2.js";
 import { sha3_256 } from "@noble/hashes/sha3.js";
 import { Logger } from "../log/Logger.js";
 import { Ccm } from "./aes/Ccm.js";
-import { Crypto, CRYPTO_AUTH_TAG_LENGTH, CRYPTO_SYMMETRIC_KEY_LENGTH, ec, HashAlgorithm } from "./Crypto.js";
+import { Crypto, CRYPTO_AUTH_TAG_LENGTH, CRYPTO_SYMMETRIC_KEY_LENGTH, ec, type HashAlgorithm } from "./Crypto.js";
 import { CryptoVerifyError, KeyInputError } from "./CryptoError.js";
 import { EcdsaSignature } from "./EcdsaSignature.js";
-import { CurveType, Key, KeyType, PrivateKey, PublicKey } from "./Key.js";
+import { CurveType, Key, KeyType, type PrivateKey, type PublicKey } from "./Key.js";
 import { NodeJsStyleCrypto } from "./NodeJsStyleCrypto.js";
-import { WebCrypto } from "./WebCrypto.js";
+import type { WebCrypto } from "./WebCrypto.js";
 
 const logger = Logger.get("StandardCrypto");
 

@@ -228,8 +228,19 @@ class LifetimeImplementation implements Lifetime, Lifetime.Owner {
     }
 }
 
-let process = new LifetimeImplementation(["process"]);
-DiagnosticSource.add(process);
+let process: LifetimeImplementation | undefined;
+
+/**
+ * Creates the process lifetime on first use.  This module and `StandardTime` import each other, so `Time.default` may
+ * not be set while this module loads.
+ */
+function processLifetime(): Lifetime.Owner {
+    if (process === undefined) {
+        process = new LifetimeImplementation(["process"]);
+        DiagnosticSource.add(process);
+    }
+    return process;
+}
 
 function removeSpan(owner: Lifetime | undefined, span: Lifetime) {
     if (!owner) {
@@ -276,7 +287,7 @@ export namespace Lifetime {
      * Determine the lifetime of the owner of a component.
      */
     export function of(subject?: {}) {
-        return (subject as Partial<Contributor> | undefined)?.[owner] ?? process;
+        return (subject as Partial<Contributor> | undefined)?.[owner] ?? processLifetime();
     }
 
     export const owner = Symbol("owner");
@@ -285,7 +296,7 @@ export namespace Lifetime {
 Object.defineProperties(Lifetime, {
     process: {
         get() {
-            return process;
+            return processLifetime();
         },
     },
 
@@ -297,6 +308,8 @@ Object.defineProperties(Lifetime, {
 });
 
 Boot.init(() => {
-    process = new LifetimeImplementation(["process"]);
-    DiagnosticSource.add(process);
+    if (process !== undefined) {
+        DiagnosticSource.delete(process);
+        process = undefined;
+    }
 }, "state");

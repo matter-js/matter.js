@@ -8,7 +8,7 @@
 
 import { GroupKeyManagement } from "@matter/types/clusters/group-key-management";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const GroupKeyManagementClientConstructor = ClientBehavior(GroupKeyManagement);
 export interface GroupKeyManagementClient extends InstanceType<typeof GroupKeyManagementClientConstructor> {}

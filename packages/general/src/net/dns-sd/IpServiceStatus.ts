@@ -8,7 +8,7 @@ import { Diagnostic } from "#log/Diagnostic.js";
 import { Logger } from "#log/Logger.js";
 import { ServerAddress } from "#net/ServerAddress.js";
 import { Time } from "#time/Time.js";
-import { Timestamp } from "#time/Timestamp.js";
+import type { Timestamp } from "#time/Timestamp.js";
 import { Abort } from "#util/Abort.js";
 import { asError } from "#util/Error.js";
 import { BasicSet } from "#util/Set.js";

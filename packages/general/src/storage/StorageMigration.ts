@@ -6,7 +6,7 @@
 
 import { Logger } from "#log/Logger.js";
 import { MatterAggregateError } from "#MatterError.js";
-import { MaybePromise } from "../util/Promises.js";
+import type { MaybePromise } from "../util/Promises.js";
 import type { BaseStorageDriver, StorageType } from "./BaseStorageDriver.js";
 import type { BlobStorageDriver } from "./BlobStorageDriver.js";
 import type { StorageDriver } from "./StorageDriver.js";

@@ -9,7 +9,7 @@ import { ClientStructure } from "#node/client/ClientStructure.js";
 import { DatasourceCache } from "#storage/client/DatasourceCache.js";
 import { MatterError } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
-import { Read, ReadResult, Val } from "@matter/protocol";
+import { Read, type ReadResult, type Val } from "@matter/protocol";
 import { AttributeId, ClusterId, EndpointNumber, TlvAny } from "@matter/types";
 
 class StorageFailedError extends MatterError {}

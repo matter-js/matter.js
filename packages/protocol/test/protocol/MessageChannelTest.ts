@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message, SessionType } from "#codec/MessageCodec.js";
+import { type Message, SessionType } from "#codec/MessageCodec.js";
 import { MessageTooLargeError } from "#protocol/errors.js";
 import { MessageChannel } from "#protocol/MessageChannel.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
-import { MIN_TCP_SPEC_VERSION, SessionParameters } from "#session/SessionParameters.js";
+import { MIN_TCP_SPEC_VERSION, type SessionParameters } from "#session/SessionParameters.js";
 import { TcpChannel } from "#transport/tcp/TcpChannel.js";
 import {
     DEFAULT_MAX_TCP_MESSAGE_SIZE,

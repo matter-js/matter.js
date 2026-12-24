@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import type { Endpoint } from "#endpoint/Endpoint.js";
 import { ChangeNotificationService } from "#node/integration/ChangeNotificationService.js";
 import {
-    AsyncObservable,
+    type AsyncObservable,
     BasicObservable,
     EventEmitter,
     ImplementationError,
@@ -20,9 +20,9 @@ import {
     Time,
     type Observer,
 } from "@matter/general";
-import { ElementTag, EventElement, EventModel, type AttributeElement, type ValueModel } from "@matter/model";
-import { NumberedOccurrence, Occurrence, OccurrenceManager, Val } from "@matter/protocol";
-import { ClusterId, EventId, Priority } from "@matter/types";
+import { ElementTag, EventElement, type EventModel, type AttributeElement, type ValueModel } from "@matter/model";
+import { type NumberedOccurrence, type Occurrence, OccurrenceManager, type Val } from "@matter/protocol";
+import { ClusterId, EventId, type Priority } from "@matter/types";
 import type { Behavior } from "./Behavior.js";
 
 const logger = Logger.get("Events");

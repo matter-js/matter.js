@@ -5,7 +5,7 @@
  */
 
 import type { ClusterType } from "@matter/types";
-import { clientBrand, markClientBehavior } from "./cluster-behavior-utils.js";
+import { type clientBrand, markClientBehavior } from "./cluster-behavior-utils.js";
 import { ClusterBehavior } from "./ClusterBehavior.js";
 
 /**

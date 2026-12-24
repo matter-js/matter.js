@@ -9,7 +9,7 @@ import colors from "ansi-colors";
 import { chip } from "./chip/chip.js";
 import { InvalidPicsExpressionError, PicsExpression } from "./chip/pics/expression.js";
 import { createNodejsMocha } from "./nodejs.js";
-import { TestRunner } from "./runner.js";
+import type { TestRunner } from "./runner.js";
 import { TestDescriptor } from "./test-descriptor.js";
 
 /**
@@ -77,7 +77,8 @@ function printDescriptor(descriptor: TestDescriptor, includeDisabled?: boolean, 
         }
 
         if (steps) {
-            title = `${title} ${colors.cyan(`(${steps} steps)`)}`;
+            const skipped = member.skippedSteps ? `, ${colors.yellow(`${member.skippedSteps} skipped`)}` : "";
+            title = `${title} ${colors.cyan(`(${steps} steps`)}${skipped}${colors.cyan(")")}`;
         }
 
         const app = member.app ?? member.preferredApp ?? (member.config?.["app"] as string | undefined);

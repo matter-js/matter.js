@@ -8,7 +8,7 @@
 
 import { KeypadInput } from "@matter/types/clusters/keypad-input";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * KeypadInputBehavior is the base class for objects that support interaction with {@link KeypadInput.Cluster}.

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AccessControl, ExpiredReferenceError, Val } from "@matter/protocol";
+import { type AccessControl, ExpiredReferenceError, type Val } from "@matter/protocol";
 import type { ValReference } from "./ValReference.js";
 
 /**

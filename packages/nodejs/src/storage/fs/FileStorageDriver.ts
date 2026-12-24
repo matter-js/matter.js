@@ -5,7 +5,7 @@
  */
 
 import {
-    Bytes,
+    type Bytes,
     createPromise,
     FilesystemStorageDriver,
     fromJson,
@@ -13,7 +13,7 @@ import {
     MatterAggregateError,
     StorageDriver,
     StorageError,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
     toJson,
     type DataNamespace,
     type LegacyBlobSource,

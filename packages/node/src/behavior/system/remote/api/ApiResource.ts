@@ -7,10 +7,10 @@
 import type { ValidationLocation } from "#behavior/state/validation/location.js";
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
 import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
-import { Abort, InternalError, MaybePromise, NotImplementedError } from "@matter/general";
-import { any, DataModelPath, Schema } from "@matter/model";
+import { type Abort, InternalError, type MaybePromise, NotImplementedError } from "@matter/general";
+import { any, type DataModelPath, type Schema } from "@matter/model";
 import { Envelope } from "./Envelope.js";
-import { LocalResponse } from "./LocalResponse.js";
+import type { LocalResponse } from "./LocalResponse.js";
 
 /**
  * A node in the logical API tree structure.

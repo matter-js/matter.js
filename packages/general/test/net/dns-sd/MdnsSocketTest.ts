@@ -8,11 +8,11 @@ import {
     AAAARecord,
     Bytes,
     DnsCodec,
-    DnsMessage,
+    type DnsMessage,
     DnsMessageType,
     DnsRecordClass,
     DnsRecordType,
-    Diagnostic,
+    type Diagnostic,
     LogDestination,
     Logger,
     LogLevel,
@@ -26,7 +26,7 @@ import {
     NetworkUnreachableError,
     PtrRecord,
     Seconds,
-    UdpSocketOptions,
+    type UdpSocketOptions,
 } from "#index.js";
 import {
     closeTestEnv,
@@ -41,7 +41,7 @@ import {
     PEER_IPV4,
     PEER_IPV6,
     sendFromPeer,
-    TestEnv,
+    type TestEnv,
     waitForReceipt,
 } from "./mdns-socket-utils.js";
 

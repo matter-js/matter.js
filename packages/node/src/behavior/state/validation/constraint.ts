@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
-import { camelize, InternalError } from "@matter/general";
-import { Constraint, EncodedConstraint, FeatureMap, FieldValue, Metatype, ValueModel } from "@matter/model";
-import { ConstraintError, Val } from "@matter/protocol";
-import { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
+import type { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
+import { Bytes, camelize, InternalError } from "@matter/general";
+import { type Constraint, EncodedConstraint, FeatureMap, type FieldValue, Metatype, ValueModel } from "@matter/model";
+import { ConstraintError, type Val } from "@matter/protocol";
+import type { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
 import { NameResolver } from "../managed/NameResolver.js";
 import { assertArray, assertBoolean, assertNumeric, assertSequence, assertString } from "./assertions.js";
-import { ValidationLocation } from "./location.js";
+import type { ValidationLocation } from "./location.js";
 import { leaveErrorsToRemote } from "./remote-validation.js";
 
 interface NameResolverFactory {
@@ -203,12 +203,12 @@ function create(
         case Metatype.string: {
             const validateLength: ValueSupervisor.Validate = (value: Val, _session, location) => {
                 assertSequence(value, location);
-                const length = typeof value === "string" ? value.length : value.byteLength;
+                const length = typeof value === "string" ? Bytes.utf8Length(value) : value.byteLength;
                 if (!constraint.test(length, nameResolverFactory(location))) {
                     throw new ConstraintError(
                         schema,
                         location,
-                        `String length of ${length} is not within bounds defined by constraint`,
+                        `String length of ${length} bytes is not within bounds defined by constraint`,
                         stated,
                     );
                 }

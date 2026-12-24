@@ -5,7 +5,7 @@
  */
 
 import { Callable, camelize, ImplementationError } from "@matter/general";
-import { Model } from "../models/Model.js";
+import type { Model } from "../models/Model.js";
 
 /**
  * A collection of models with support for efficient lookup by name and ID.

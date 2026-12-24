@@ -5,8 +5,8 @@
  */
 
 import { AbortedError, TimeoutError } from "#MatterError.js";
-import { Duration } from "#time/Duration.js";
-import { Time, Timer } from "#time/Time.js";
+import type { Duration } from "#time/Duration.js";
+import { Time, type Timer } from "#time/Time.js";
 import { asError } from "./Error.js";
 import { Callable } from "./Function.js";
 import { SafePromise } from "./Promises.js";

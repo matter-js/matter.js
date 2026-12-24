@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import {
     AsyncObservable,
     Diagnostic,
@@ -15,7 +15,7 @@ import {
     Transaction,
 } from "@matter/general";
 import { AccessLevel } from "@matter/model";
-import { AccessControl, InteractionSettings, Mark } from "@matter/protocol";
+import { AccessControl, type InteractionSettings, Mark } from "@matter/protocol";
 import { Contextual } from "../Contextual.js";
 import type { NodeActivity } from "../NodeActivity.js";
 export let nextInternalId = 1;

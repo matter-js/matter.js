@@ -6,7 +6,7 @@
 
 import { CommissioningClient } from "#behavior/system/commissioning/CommissioningClient.js";
 import { OnOffClient } from "#behaviors/on-off";
-import { NetworkClient, ServerNode } from "#index.js";
+import { NetworkClient, type ServerNode } from "#index.js";
 import {
     Bytes,
     causedBy,
@@ -17,16 +17,16 @@ import {
     LogLevel,
     Millis,
     Minutes,
-    MockCrypto,
-    MockNetwork,
+    type MockCrypto,
+    type MockNetwork,
     Network,
     Seconds,
     ServerAddress,
     Time,
 } from "@matter/general";
-import { MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
+import { type MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
 import {
-    ClientSubscribe,
+    type ClientSubscribe,
     ClientSubscription,
     MessageCodec,
     MRP,

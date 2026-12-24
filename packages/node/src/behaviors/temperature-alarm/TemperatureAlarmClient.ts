@@ -8,7 +8,7 @@
 
 import { TemperatureAlarm } from "@matter/types/clusters/temperature-alarm";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const TemperatureAlarmClientConstructor = ClientBehavior(TemperatureAlarm);
 export interface TemperatureAlarmClient extends InstanceType<typeof TemperatureAlarmClientConstructor> {}

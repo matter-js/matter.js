@@ -4,22 +4,22 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import type { Node } from "#node/Node.js";
 import { AsyncObservable, Diagnostic, InternalError, Logger, MaybePromise, Transaction } from "@matter/general";
-import { AccessLevel } from "@matter/model";
+import type { AccessLevel } from "@matter/model";
 import {
     AccessControl,
-    AclEndpointContext,
+    type AclEndpointContext,
     FabricAccessControl,
     Message,
-    MessageExchange,
-    NodeProtocol,
+    type MessageExchange,
+    type NodeProtocol,
     SecureSession,
 } from "@matter/protocol";
-import { FabricIndex, Priority } from "@matter/types";
+import { FabricIndex, type Priority } from "@matter/types";
 import { Contextual } from "../Contextual.js";
-import { NodeActivity } from "../NodeActivity.js";
+import type { NodeActivity } from "../NodeActivity.js";
 
 export interface RemoteActorContext extends ValueSupervisor.RemoteActorSession {
     /**

@@ -6,8 +6,8 @@
 
 import { ElementTag } from "#common/ElementTag.js";
 import { SchemaImplementationError } from "#common/errors.js";
-import { BaseElement } from "#elements/BaseElement.js";
-import { ModelIndex, MutableModelIndex } from "#logic/ModelIndex.js";
+import type { BaseElement } from "#elements/BaseElement.js";
+import { type ModelIndex, MutableModelIndex } from "#logic/ModelIndex.js";
 import { ModelTraversal } from "#logic/ModelTraversal.js";
 import { Scope } from "#logic/Scope.js";
 import { Model } from "./Model.js";

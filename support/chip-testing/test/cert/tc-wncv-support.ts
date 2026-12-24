@@ -8,7 +8,7 @@ import { camelize } from "@matter/main";
 import { Matter } from "@matter/model";
 import type { CertStepContext } from "@matter/testing";
 import { commissionThStep } from "./tc-dd-support.js";
-import { attempt, CommissionedRefs, describeValue, record, requireId } from "./tc-support.js";
+import { attempt, type CommissionedRefs, describeValue, record, requireId } from "./tc-support.js";
 
 export const WINDOW_COVERING = Matter.clusters.require("WindowCovering");
 

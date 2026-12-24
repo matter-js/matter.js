@@ -7,7 +7,7 @@
 import {
     Bytes,
     ClosedError,
-    Diagnostic,
+    type Diagnostic,
     isObject,
     LogDestination,
     Logger,

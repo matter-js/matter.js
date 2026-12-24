@@ -8,7 +8,7 @@
 
 import { Pm10ConcentrationMeasurement } from "@matter/types/clusters/pm10-concentration-measurement";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * Pm10ConcentrationMeasurementBehavior is the base class for objects that support interaction with

@@ -380,11 +380,11 @@ describe("MessageCodec", () => {
         }
 
         it("shows the I flag of a message from the exchange initiator", () => {
-            expect(msgFlagsOf(true)).equals("I reqAck");
+            expect(msgFlagsOf(true)).deep.equals(["I", "reqAck"]);
         });
 
         it("omits the I flag of a message from the exchange responder", () => {
-            expect(msgFlagsOf(false)).equals("reqAck");
+            expect(msgFlagsOf(false)).deep.equals(["reqAck"]);
         });
     });
 });

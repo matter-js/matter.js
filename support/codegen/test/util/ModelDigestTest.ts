@@ -7,7 +7,7 @@
 import { AcknowledgedRemovals } from "#acknowledged-removals.js";
 import { ClusterModel, DeviceTypeModel, MatterModel, RequirementModel } from "#model";
 import "@matter/model/resources";
-import { digestOf, findLosses, ModelDigest } from "#util/model-digest.js";
+import { digestOf, findLosses, type ModelDigest } from "#util/model-digest.js";
 
 function model(...clusters: ConstructorParameters<typeof ClusterModel>[0][]) {
     return new MatterModel({ name: "Matter", children: clusters.map(c => new ClusterModel(c)) });

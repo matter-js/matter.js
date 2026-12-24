@@ -16,7 +16,7 @@ import {
     Bytes,
     CertificateError,
     createPromise,
-    Diagnostic,
+    type Diagnostic,
     ImplementationError,
     LogDestination,
     Logger,
@@ -26,7 +26,7 @@ import {
     StandardCrypto,
     StorageError,
     StorageManager,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
     Time,
     toHex,
 } from "@matter/general";

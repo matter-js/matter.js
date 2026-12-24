@@ -6,7 +6,7 @@
 
 import { CommissioningServer } from "#behavior/system/commissioning/CommissioningServer.js";
 import { ControllerBehavior } from "#behavior/system/controller/ControllerBehavior.js";
-import { createPromise, LogLevel, MemoryStorageDriver, SupportedStorageTypes, Transaction } from "@matter/general";
+import { createPromise, LogLevel, MemoryStorageDriver, type SupportedStorageTypes, Transaction } from "@matter/general";
 import { captureLog, MockServerNode, MockSite } from "@matter/node/testing";
 import { FabricAuthority } from "@matter/protocol";
 import { FabricId } from "@matter/types";

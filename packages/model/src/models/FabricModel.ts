@@ -6,7 +6,7 @@
 
 import { FabricElement } from "../elements/index.js";
 import { Model } from "./Model.js";
-import { NodeModel } from "./NodeModel.js";
+import type { NodeModel } from "./NodeModel.js";
 
 export class FabricModel extends Model<FabricElement, NodeModel> implements FabricElement {
     override tag: FabricElement.Tag = FabricElement.Tag;

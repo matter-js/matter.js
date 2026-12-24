@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ExpandedStatus } from "#common/ExpandedStatus.js";
+import type { ExpandedStatus } from "#common/ExpandedStatus.js";
 import { camelize, capitalize, decamelize, MatterAggregateError } from "@matter/general";
-import { DataModelPath } from "@matter/model";
+import type { DataModelPath } from "@matter/model";
 import { StatusResponseError } from "@matter/types";
 
 /**

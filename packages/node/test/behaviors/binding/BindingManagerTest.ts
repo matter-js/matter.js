@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AsyncObservable, Bytes, Diagnostic, LogDestination, Logger, LogLevel } from "@matter/general";
+import { AsyncObservable, Bytes, type Diagnostic, LogDestination, Logger, LogLevel } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { Fabric, FabricManager, TestFabric } from "@matter/protocol";
 import { ClusterId, EndpointNumber, FabricIndex, GroupId, NodeId } from "@matter/types";
 import { Binding } from "@matter/types/clusters/binding";
 import { GroupKeyManagement } from "@matter/types/clusters/group-key-management";
 import { LocalActorContext } from "../../../src/behavior/context/server/LocalActorContext.js";
-import { BindingManager, BindingResolution } from "../../../src/behaviors/binding/BindingManager.js";
+import { BindingManager, type BindingResolution } from "../../../src/behaviors/binding/BindingManager.js";
 import { BindingServer } from "../../../src/behaviors/binding/BindingServer.js";
 import { GroupsClient } from "../../../src/behaviors/groups/GroupsClient.js";
 import { IdentifyClient } from "../../../src/behaviors/identify/IdentifyClient.js";

@@ -8,7 +8,7 @@
 
 import { IlluminanceMeasurement } from "@matter/types/clusters/illuminance-measurement";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const IlluminanceMeasurementClientConstructor = ClientBehavior(IlluminanceMeasurement);
 export interface IlluminanceMeasurementClient extends InstanceType<typeof IlluminanceMeasurementClientConstructor> {}

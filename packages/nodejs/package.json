@@ -112,5 +112,12 @@
     },
     "publishConfig": {
         "access": "public"
+    },
+    "nacho": {
+        "loadCheck": {
+            "exclude": [
+                "storage/sqlite/platform/BunSqlite.js"
+            ]
+        }
     }
 }

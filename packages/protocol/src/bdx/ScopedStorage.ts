@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BlobStorageDriver } from "@matter/general";
+import type { BlobStorageDriver } from "@matter/general";
 
 /**
  * Storage Scopes allow flagging a context for a specific usage.

@@ -7,8 +7,8 @@
 import { describeList, GeneratedClass, ImplementationError } from "@matter/general";
 import {
     ClassSemantics,
-    ClusterModel,
-    CommandModel,
+    type ClusterModel,
+    type CommandModel,
     ElementTag,
     FeatureSet,
     Matter,

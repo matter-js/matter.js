@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment } from "#environment/Environment.js";
+import type { Environment } from "#environment/Environment.js";
 import { Environmental } from "#environment/Environmental.js";
 import { ImplementationError } from "#MatterError.js";
 import { AppAddress } from "#net/AppAddress.js";
-import { HttpEndpoint } from "./HttpEndpoint.js";
+import type { HttpEndpoint } from "./HttpEndpoint.js";
 import { HttpEndpointFactory } from "./HttpEndpointFactory.js";
 import { HttpEndpointGroup } from "./HttpEndpointGroup.js";
 import { HttpSharedEndpoint } from "./HttpSharedEndpoint.js";

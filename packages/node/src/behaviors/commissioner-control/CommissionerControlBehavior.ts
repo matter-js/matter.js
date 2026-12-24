@@ -8,7 +8,7 @@
 
 import { CommissionerControl } from "@matter/types/clusters/commissioner-control";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * CommissionerControlBehavior is the base class for objects that support interaction with

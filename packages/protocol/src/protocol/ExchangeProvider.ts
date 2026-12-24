@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionSettings } from "#action/InteractionSettings.js";
-import { PeerAddress } from "#peer/PeerAddress.js";
-import { ExchangeManager } from "#protocol/ExchangeManager.js";
-import { MessageExchange } from "#protocol/MessageExchange.js";
+import type { InteractionSettings } from "#action/InteractionSettings.js";
+import type { PeerAddress } from "#peer/PeerAddress.js";
+import type { ExchangeManager } from "#protocol/ExchangeManager.js";
+import type { MessageExchange } from "#protocol/MessageExchange.js";
 import { NodeSession } from "#session/NodeSession.js";
-import { SecureSession } from "#session/SecureSession.js";
-import { ChannelType, Duration, ServerAddressUdp } from "@matter/general";
+import type { SecureSession } from "#session/SecureSession.js";
+import type { ChannelType, Duration, ServerAddressUdp } from "@matter/general";
 import { INTERACTION_PROTOCOL_ID } from "@matter/types";
 import { MRP } from "./MRP.js";
 

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Crypto, ImplementationError, InternalError } from "@matter/general";
+import { Bytes, type Crypto, ImplementationError, InternalError } from "@matter/general";
 import { DtlsError } from "../channel/DtlsChannel.js";
 import { EcJpakePms } from "../ecjpake/EcJpakePms.js";
 import { ECJPAKE_ID_CLIENT, ECJPAKE_ID_SERVER, EcJpakeRound } from "../ecjpake/EcJpakeRound.js";

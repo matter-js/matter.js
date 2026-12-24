@@ -6,13 +6,13 @@
 
 import {
     Abort,
-    BinaryKeyPair,
+    type BinaryKeyPair,
     Bytes,
     CertificateError,
     Construction,
     CRYPTO_SYMMETRIC_KEY_LENGTH,
     Crypto,
-    Environment,
+    type Environment,
     Environmental,
     ImplementationError,
     Logger,

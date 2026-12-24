@@ -10,7 +10,7 @@ import { OnOffLightDevice } from "#devices/on-off-light";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { ServerNode } from "#node/ServerNode.js";
 import { MockSite } from "@matter/node/testing";
-import { Read, ReadResult, Write } from "@matter/protocol";
+import { Read, type ReadResult, Write } from "@matter/protocol";
 import {
     AttributeId,
     EndpointNumber,
@@ -22,7 +22,7 @@ import {
     TlvString,
 } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
-import { Label } from "@matter/types/clusters/label";
+import type { Label } from "@matter/types/clusters/label";
 import { UserLabel } from "@matter/types/clusters/user-label";
 
 const labelList = { endpoint: EndpointNumber(1), cluster: UserLabel, attributes: "labelList" as const };
@@ -251,6 +251,16 @@ describe("UserLabelServer", () => {
                 expect(stored()).deep.equals([{ label: "keep", value: "me" }]);
             });
         }
+
+        it("rejects a label of 9 two-byte characters, which is 18 bytes", async () => {
+            await using site = new MockSite();
+            const { write, stored } = await labelDevice(site);
+
+            await write(replaceAll([{ label: "keep", value: "me" }]));
+            const statuses = await write(rawWrite(replaceAllWith([{ label: "é".repeat(9), value: "v" }])));
+            expect(statuses.map(({ status }) => status)).deep.equals([Status.ConstraintError]);
+            expect(stored()).deep.equals([{ label: "keep", value: "me" }]);
+        });
 
         // Characterization of a difference from CHIP, which decodes a LabelStruct without Value as empty and accepts it.
         // Spec 9.7.4.1 makes Value mandatory (M), so matter.js refuses it.

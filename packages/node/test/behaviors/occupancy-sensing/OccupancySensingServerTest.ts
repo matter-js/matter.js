@@ -7,7 +7,7 @@
 import { OccupancySensingServer } from "#behaviors/occupancy-sensing";
 import { OccupancySensorDevice } from "#devices/occupancy-sensor";
 import { MockServerNode } from "@matter/node/testing";
-import { Val } from "@matter/protocol";
+import type { Val } from "@matter/protocol";
 import { OccupancySensing } from "@matter/types/clusters/occupancy-sensing";
 import { MockEndpoint } from "../../endpoint/mock-endpoint.js";
 

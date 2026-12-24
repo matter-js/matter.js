@@ -12,36 +12,36 @@ import { FabricIcd } from "#icd/FabricIcd.js";
 import { FabricAccessControl } from "#interaction/FabricAccessControl.js";
 import { PeerAddress } from "#peer/PeerAddress.js";
 import { FabricChangedError, FabricRemovedError } from "#peer/PeerCommunicationError.js";
-import { MessageExchange } from "#protocol/MessageExchange.js";
-import { SecureSession } from "#session/SecureSession.js";
+import type { MessageExchange } from "#protocol/MessageExchange.js";
+import type { SecureSession } from "#session/SecureSession.js";
 import {
     AsyncObservable,
-    BinaryKeyPair,
+    type BinaryKeyPair,
     Bytes,
     CertificateError,
-    Crypto,
+    type Crypto,
     DataWriter,
     Diagnostic,
     Endian,
     ImplementationError,
     InternalError,
-    Key,
+    type Key,
     Logger,
     MatterError,
     MatterFlowError,
-    MaybePromise,
+    type MaybePromise,
     PrivateKey,
-    StorageContext,
+    type StorageContext,
 } from "@matter/general";
 import {
     CaseAuthenticatedTag,
     FabricId,
-    FabricIndex,
+    type FabricIndex,
     GlobalFabricId,
     GroupId,
     NodeId,
     StatusResponse,
-    VendorId,
+    type VendorId,
 } from "@matter/types";
 
 const logger = Logger.get("Fabric");
@@ -190,8 +190,10 @@ export class Fabric {
     }
 
     async setLabel(label: string) {
-        if (label.length > 32) {
-            throw new ImplementationError("Fabric label must be at most 32 characters long.");
+        if (Bytes.utf8Length(label) > Fabric.MAX_LABEL_BYTES) {
+            throw new ImplementationError(
+                `Fabric label is ${Bytes.utf8Length(label)} bytes long in UTF-8, the maximum is ${Fabric.MAX_LABEL_BYTES}.`,
+            );
         }
         if (this.#label === label) {
             return;
@@ -644,8 +646,10 @@ export class FabricBuilder {
     }
 
     setLabel(label: string) {
-        if (label.length > 32) {
-            throw new ImplementationError("Fabric label must be at most 32 characters long.");
+        if (Bytes.utf8Length(label) > Fabric.MAX_LABEL_BYTES) {
+            throw new ImplementationError(
+                `Fabric label is ${Bytes.utf8Length(label)} bytes long in UTF-8, the maximum is ${Fabric.MAX_LABEL_BYTES}.`,
+            );
         }
         this.#label = label;
         return this;
@@ -700,6 +704,13 @@ export class FabricBuilder {
 }
 
 export namespace Fabric {
+    /**
+     * The longest fabric label in UTF-8 bytes.
+     *
+     * @see {@link MatterSpecification.v161.Core} § 11.18.4.5
+     */
+    export const MAX_LABEL_BYTES = 32;
+
     /**
      * Configuration required to initialize a fabric.
      */

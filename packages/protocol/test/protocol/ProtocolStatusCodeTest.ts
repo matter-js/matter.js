@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ProtocolStatusMessage, ProtocolStatusMessageSchema } from "#protocol/index.js";
+import { type ProtocolStatusMessage, ProtocolStatusMessageSchema } from "#protocol/index.js";
 import { Bytes } from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxStatusCode, GeneralStatusCode, VendorId } from "@matter/types";
 

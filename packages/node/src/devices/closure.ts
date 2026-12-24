@@ -11,7 +11,7 @@ import { IdentifyServer as BaseIdentifyServer } from "../behaviors/identify/Iden
 import { ClosureControlServer as BaseClosureControlServer } from "../behaviors/closure-control/ClosureControlServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Closure is an element that seals an opening (such as a window, door, cabinet, wall, facade, ceiling, or roof). It

@@ -5,7 +5,7 @@
  */
 
 import { OccurrenceManager } from "@matter/main/protocol";
-import { NodeTestInstance } from "../../src/NodeTestInstance.js";
+import type { NodeTestInstance } from "../../src/NodeTestInstance.js";
 
 describe("BINFO", () => {
     chip("BINFO/*").exclude("BINFO/2.2");

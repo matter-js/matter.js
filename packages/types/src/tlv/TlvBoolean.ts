@@ -6,8 +6,8 @@
 
 import { UnexpectedDataError } from "@matter/general";
 import { ValidationDatatypeMismatchError } from "../common/ValidationError.js";
-import { TlvTag, TlvType, TlvTypeLength } from "./TlvCodec.js";
-import { TlvReader, TlvSchema, TlvWriter } from "./TlvSchema.js";
+import { type TlvTag, TlvType, type TlvTypeLength } from "./TlvCodec.js";
+import { type TlvReader, TlvSchema, type TlvWriter } from "./TlvSchema.js";
 
 /**
  * Schema to encode a boolean in TLV.

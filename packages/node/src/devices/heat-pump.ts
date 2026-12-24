@@ -10,7 +10,7 @@ import { IdentifyServer as BaseIdentifyServer } from "../behaviors/identify/Iden
 import { ThermostatClient as BaseThermostatClient } from "../behaviors/thermostat/ThermostatClient.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Heat Pump device is a device that uses electrical energy to heat either spaces or water tanks using ground, water

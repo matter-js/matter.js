@@ -6,15 +6,15 @@
 
 import { Events } from "#behavior/Events.js";
 import type { Agent } from "#endpoint/Agent.js";
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { ClusterModifier, ElementTag, Schema } from "@matter/model";
-import { ClusterType, type ClusterTyping } from "@matter/types";
+import type { ClusterType, ClusterTyping } from "@matter/types";
 import { Behavior } from "../Behavior.js";
 import type { BehaviorBacking } from "../internal/BehaviorBacking.js";
 import { defineClusterStatics } from "../internal/ClusterStatics.js";
 import type { RootSupervisor } from "../supervision/RootSupervisor.js";
 import { NetworkBehavior } from "../system/network/NetworkBehavior.js";
-import { ExtensionInterfaceOf, isClientBehavior } from "./cluster-behavior-utils.js";
+import { type ExtensionInterfaceOf, isClientBehavior } from "./cluster-behavior-utils.js";
 import { ClusterBehaviorType } from "./ClusterBehaviorType.js";
 import type { ClusterEvents } from "./ClusterEvents.js";
 import { ClusterInterface } from "./ClusterInterface.js";

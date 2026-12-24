@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ValidationModels } from "#chipdm/build-models.js";
-import { Category, compareModels, Finding } from "#chipdm/compare.js";
-import { DataModel, DmCluster, DmElement } from "#chipdm/data-model.js";
+import type { ValidationModels } from "#chipdm/build-models.js";
+import { Category, compareModels, type Finding } from "#chipdm/compare.js";
+import type { DataModel, DmCluster, DmElement } from "#chipdm/data-model.js";
 import {
     Access,
     ClusterElement,

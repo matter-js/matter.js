@@ -6,9 +6,9 @@
 
 import { CommissioningClient } from "#behavior/system/commissioning/CommissioningClient.js";
 import { IcdManagementServer } from "#behaviors/icd-management";
-import { ClientNode } from "#node/ClientNode.js";
-import { ServerNode } from "#node/index.js";
-import { Crypto, ImplementationError, MockCrypto, MockNetwork, Network, Seconds } from "@matter/general";
+import type { ClientNode } from "#node/ClientNode.js";
+import type { ServerNode } from "#node/index.js";
+import { Crypto, ImplementationError, type MockCrypto, MockNetwork, Network, Seconds } from "@matter/general";
 import { settled } from "@matter/node/testing";
 import { FabricManager } from "@matter/protocol";
 import { IcdManagement } from "@matter/types/clusters/icd-management";
