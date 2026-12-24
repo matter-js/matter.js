@@ -4,26 +4,26 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ReadResult } from "#action/response/ReadResult.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
 import type { ActiveSubscription } from "#action/response/SubscribeResult.js";
-import { SubscriptionId } from "#interaction/Subscription.js";
-import { PeerAddress, PeerAddressMap } from "#peer/PeerAddress.js";
+import type { SubscriptionId } from "#interaction/Subscription.js";
+import { type PeerAddress, PeerAddressMap } from "#peer/PeerAddress.js";
 import type { SecureSession } from "#session/SecureSession.js";
 import {
     BasicSet,
     createPromise,
-    Environment,
+    type Environment,
     Environmental,
     InternalError,
-    Lifetime,
+    type Lifetime,
     Logger,
     Millis,
     Observable,
     Time,
-    Timer,
+    type Timer,
     Timestamp,
 } from "@matter/general";
-import { ClientSubscription } from "./ClientSubscription.js";
+import type { ClientSubscription } from "./ClientSubscription.js";
 import type { PeerSubscription } from "./PeerSubscription.js";
 
 const logger = Logger.get("ClientSubscriptions");
@@ -171,7 +171,7 @@ export class ClientSubscriptions implements Lifetime.Owner {
     }
 
     /**
-     * Unregister a {@link PeerSubscription}.
+     * Unregister a subscription.  Stops the timeout timer once no {@link PeerSubscription} remains.
      */
     delete(subscription: ClientSubscription) {
         const forPeer = this.#peers.get(subscription.peer);
@@ -181,6 +181,9 @@ export class ClientSubscriptions implements Lifetime.Owner {
             }
         }
         this.#active.delete(subscription);
+        if (!this.#peers.size) {
+            this.#timeout?.stop();
+        }
     }
 
     /**

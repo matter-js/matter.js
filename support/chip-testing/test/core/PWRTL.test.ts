@@ -6,8 +6,11 @@
 
 describe("PWRTL", () => {
     chip("PWRTL/*").exclude(
-        // Requires the PowerTopology CIRC feature, which matter.js does not implement, so the test skips itself and
-        // our runner reports a skip as a failure
-        "PWRTL/2.2",
+        // run1 targets the CHIP energy-management (EVSE) app, which matter.js has no test subject for
+        "PWRTL/2.1/run1",
+        // run3 targets the all-devices-app device type solar-power, which matter.js does not implement
+        "PWRTL/2.1/run3",
+        // run2 targets an all-devices-app device type that matter.js does not implement
+        "PWRTL/2.2/run2",
     );
 });

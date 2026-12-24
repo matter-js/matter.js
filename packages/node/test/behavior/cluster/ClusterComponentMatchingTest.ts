@@ -17,11 +17,11 @@
  */
 
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { ClusterEvents } from "#behavior/cluster/ClusterEvents.js";
-import { ClusterInterface } from "#behavior/cluster/ClusterInterface.js";
-import { ClusterState } from "#behavior/cluster/ClusterState.js";
-import { MaybePromise } from "@matter/general";
-import { ClusterType, ClusterTyping } from "@matter/types";
+import type { ClusterEvents } from "#behavior/cluster/ClusterEvents.js";
+import type { ClusterInterface } from "#behavior/cluster/ClusterInterface.js";
+import type { ClusterState } from "#behavior/cluster/ClusterState.js";
+import type { MaybePromise } from "@matter/general";
+import type { ClusterType, ClusterTyping } from "@matter/types";
 import { OnOff } from "@matter/types/clusters/on-off";
 
 // ---------------------------------------------------------------------------

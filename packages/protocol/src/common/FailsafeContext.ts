@@ -5,22 +5,22 @@
  */
 
 import { FabricChangedError, FailsafeExpiredError } from "#peer/PeerCommunicationError.js";
-import { PeerLossContext } from "#peer/PeerLossContext.js";
+import type { PeerLossContext } from "#peer/PeerLossContext.js";
 import type { MessageExchange } from "#protocol/MessageExchange.js";
 import type { NodeSession } from "#session/NodeSession.js";
 import {
     AsyncObservable,
-    Bytes,
+    type Bytes,
     Construction,
     Duration,
     Logger,
     MatterFlowError,
     UninitializedDependencyError,
 } from "@matter/general";
-import { NodeId, SubjectId, VendorId } from "@matter/types";
-import { Fabric, FabricBuilder } from "../fabric/Fabric.js";
-import { FabricManager } from "../fabric/FabricManager.js";
-import { SessionManager } from "../session/SessionManager.js";
+import { NodeId, SubjectId, type VendorId } from "@matter/types";
+import { type Fabric, FabricBuilder } from "../fabric/Fabric.js";
+import type { FabricManager } from "../fabric/FabricManager.js";
+import type { SessionManager } from "../session/SessionManager.js";
 import { FailsafeTimer, MatterFabricConflictError } from "./FailsafeTimer.js";
 
 const logger = Logger.get("FailsafeContext");
@@ -103,6 +103,10 @@ export abstract class FailsafeContext {
         return this.#construction;
     }
 
+    /**
+     * Emits when commissioning completes, before this context closes, so its observers run while the fail-safe still
+     * exists.
+     */
     get commissioned() {
         return this.#commissioned;
     }

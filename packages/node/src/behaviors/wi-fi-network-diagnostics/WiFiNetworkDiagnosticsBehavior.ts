@@ -8,7 +8,7 @@
 
 import { WiFiNetworkDiagnostics } from "@matter/types/clusters/wi-fi-network-diagnostics";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * WiFiNetworkDiagnosticsBehavior is the base class for objects that support interaction with

@@ -5,9 +5,9 @@
  */
 
 import type { Schema } from "@matter/model";
-import { Conformance, DataModelPath, SchemaErrorPath, SchemaImplementationError } from "@matter/model";
-import { Val } from "@matter/protocol";
-import { ValidationLocation } from "./location.js";
+import { Conformance, DataModelPath, type SchemaErrorPath, SchemaImplementationError } from "@matter/model";
+import type { Val } from "@matter/protocol";
+import type { ValidationLocation } from "./location.js";
 
 export class UnsupportedConformanceNodeError extends SchemaImplementationError {
     constructor(schema: Schema, compiledNode: DynamicNode) {

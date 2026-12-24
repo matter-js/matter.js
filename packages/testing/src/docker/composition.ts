@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Container } from "./container.js";
-import { Docker } from "./docker.js";
+import type { Container } from "./container.js";
+import type { Docker } from "./docker.js";
 
 /**
  * Builder for a group of containers.

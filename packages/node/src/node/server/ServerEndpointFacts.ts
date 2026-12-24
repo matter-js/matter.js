@@ -9,7 +9,7 @@ import { NetworkServer } from "#behavior/system/network/NetworkServer.js";
 import { DescriptorServer } from "#behaviors/descriptor";
 import type { Endpoint } from "#endpoint/Endpoint.js";
 import { InternalError, Lifecycle } from "@matter/general";
-import { ClusterModel, DeviceTypeFacts, NodeCondition } from "@matter/model";
+import { type ClusterModel, type DeviceTypeFacts, NodeCondition } from "@matter/model";
 
 /**
  * What device type validation reads of a server node's endpoints.

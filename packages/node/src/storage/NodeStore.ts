@@ -9,11 +9,11 @@ import {
     type BlobStorageDriver,
     Construction,
     ImplementationError,
-    MaybePromise,
-    StorageContextFactory,
+    type MaybePromise,
+    type StorageContextFactory,
 } from "@matter/general";
 import type { Node } from "../node/Node.js";
-import { EndpointStore } from "./EndpointStore.js";
+import type { EndpointStore } from "./EndpointStore.js";
 
 /**
  * Non-volatile state management for a {@link Node}.

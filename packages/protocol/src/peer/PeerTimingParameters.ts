@@ -5,8 +5,8 @@
  */
 
 import {
-    DeepPartial,
-    Duration,
+    type DeepPartial,
+    type Duration,
     Hours,
     isObject,
     merge as mergeObjects,

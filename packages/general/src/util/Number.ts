@@ -56,14 +56,10 @@ export function cropValueRange(value: number, min: number, max: number): number 
 }
 
 /**
- * Adds a value to another value and wraps around on the min and max values.
+ * Adds a value to another value in the cyclic range `min` to `max`, both included: one above `max` is `min` and one
+ * below `min` is `max`.  A fractional result lies in the range `min` up to, but excluding, `max + 1`.
  */
 export function addValueWithOverflow(value: number, add: number, min: number, max: number): number {
-    const newValue = value + add;
-    if (newValue < min) {
-        return newValue - min + max;
-    } else if (newValue > max) {
-        return newValue - max + min;
-    }
-    return newValue;
+    const span = max - min + 1;
+    return ((((value + add - min) % span) + span) % span) + min;
 }

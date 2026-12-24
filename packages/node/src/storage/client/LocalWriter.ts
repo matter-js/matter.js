@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MaybePromise, StorageDriver } from "@matter/general";
-import { Val } from "@matter/protocol";
-import { EndpointNumber } from "@matter/types";
+import type { MaybePromise, StorageDriver } from "@matter/general";
+import type { Val } from "@matter/protocol";
+import type { EndpointNumber } from "@matter/types";
 import type { ClientNodeStore } from "./ClientNodeStore.js";
 
 /**

@@ -10,7 +10,7 @@ import { TlvBoolean } from "#tlv/TlvBoolean.js";
 import { TlvNullable } from "#tlv/TlvNullable.js";
 import {
     TlvDouble,
-    TlvNumericSchema,
+    type TlvNumericSchema,
     TlvFloat,
     TlvInt16,
     TlvInt32,

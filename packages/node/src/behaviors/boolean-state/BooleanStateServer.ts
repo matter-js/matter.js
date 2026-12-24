@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MaybePromise } from "@matter/general";
+import type { MaybePromise } from "@matter/general";
 import { BooleanState } from "@matter/types/clusters/boolean-state";
 import { BooleanStateBehavior } from "./BooleanStateBehavior.js";
 

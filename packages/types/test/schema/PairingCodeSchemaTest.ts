@@ -12,10 +12,10 @@ import {
     INVALID_PASSCODES,
     isValidPasscode,
     ManualPairingCodeCodec,
-    ManualPairingData,
+    type ManualPairingData,
     PASSCODE_MAX,
     PASSCODE_MIN,
-    QrCodeData,
+    type QrCodeData,
     QrCodeTlvDataDefaultFields,
     QrPairingCodeCodec,
 } from "#schema/PairingCodeSchema.js";

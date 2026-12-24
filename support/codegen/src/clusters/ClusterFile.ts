@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterModel } from "#model";
+import type { ClusterModel } from "#model";
 import { ScopeFile } from "../util/ScopeFile.js";
-import { Block } from "../util/TsFile.js";
+import type { Block } from "../util/TsFile.js";
 
 export class ClusterFile extends ScopeFile {
     clusterName: string;

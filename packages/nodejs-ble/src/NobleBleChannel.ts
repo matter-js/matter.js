@@ -7,7 +7,7 @@
 import {
     Abort,
     Bytes,
-    Channel,
+    type Channel,
     ChannelType,
     Diagnostic,
     InternalError,
@@ -18,15 +18,15 @@ import {
     Seconds,
     ServerAddress,
     Time,
-    Timer,
-    Transport,
+    type Timer,
+    type Transport,
     asError,
     createPromise,
     withTimeout,
 } from "@matter/general";
 import { BleChannel, BleDisconnectedError, BleError, BtpCodec, BtpSessionHandler, MatterBle } from "@matter/protocol";
 import type { Characteristic, Peripheral } from "@stoprocent/noble";
-import { BleScanner } from "./BleScanner.js";
+import type { BleScanner } from "./BleScanner.js";
 import { nobleDisconnectReason } from "./NobleBleClient.js";
 
 const logger = Logger.get("BleChannel");
@@ -489,6 +489,8 @@ export class NobleBleCentralInterface implements Transport {
     }
 
     onData(listener: (socket: Channel<Bytes>, data: Bytes) => void): Transport.Listener {
+        // The BLE implementation keeps one interface, so a controller that goes online again reopens it here
+        this.#closed = false;
         this.#onMatterMessageListener = listener;
         return {
             close: async () => await this.close(),

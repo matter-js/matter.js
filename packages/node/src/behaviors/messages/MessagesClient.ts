@@ -8,7 +8,7 @@
 
 import { Messages } from "@matter/types/clusters/messages";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const MessagesClientConstructor = ClientBehavior(Messages);
 export interface MessagesClient extends InstanceType<typeof MessagesClientConstructor> {}

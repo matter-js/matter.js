@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MaybePromise, Observable } from "@matter/general";
+import { type MaybePromise, Observable } from "@matter/general";
 import { LowPowerBehavior } from "./LowPowerBehavior.js";
 
 /**

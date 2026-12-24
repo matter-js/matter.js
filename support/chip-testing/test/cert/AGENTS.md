@@ -132,10 +132,7 @@ The convention this series has followed, worth stating explicitly for the next T
   controller has no such callback — not for a pattern nobody has written yet, and it belongs on the one
   check that cannot be settled rather than on the step, so a second gap in the same step still fails
   the run. `RunRecord.unverifiedChecks` counts every unverified check, accepted or not, so a bundle
-  says how much of the run rests on nothing observed. As of this writing every device-log check in this
-  directory carries both flavors' patterns, and the whole matterjs leg reports one unverified check,
-  accepted: TC-IDM-2.1 step 21's "matter.js's all-clusters app defines no manufacturer-specific
-  cluster".
+  says how much of the run rests on nothing observed.
 
   Two things bite when writing the matterjs half:
 
@@ -223,8 +220,9 @@ none.
 
 CI runs these as the `test-cert-framework` gate that `test-cert` depends on
 (`.github/workflows/chip-cert-tests.yml`). Note what triggers that workflow: a daily schedule,
-`workflow_dispatch`, a release, and a **push** whose changed paths match its `prepare` filter (or
-whose head commit message carries `[execute-certtests]`) — there is no `pull_request` trigger, and
+`workflow_dispatch` (which `release-npm.yml` uses for every official release), and a **push** whose
+changed paths match its `prepare` filter (or whose head commit message carries `[execute-certtests]`)
+— there is no `pull_request` trigger, and
 `prepare` is gated on `github.repository == 'matter-js/matter.js'`. So an in-repo branch push runs
 it; a fork PR does not, and the paths filter diffs against `main` rather than the PR base. A
 root-level "suite green" says nothing about this directory either way.
@@ -333,6 +331,13 @@ certTest("TC-XXX-0.0", { plan: "n/a" | "<plan doc id>", pics: [], app: "all-clus
   `devices: { th: options.app }`). Override via `certTest`'s `controllers`/`devices` options for
   multi-controller/multi-device TCs (e.g. `th_cr2`).
 
+## Time between two cases
+
+mDNS caches keep a withdrawn record for one more second (RFC 6762 § 10.1). Every primary TH advertises discriminator
+3840, so a case that starts within that second can find the TH of the case before. The harness therefore waits until
+`WITHDRAWN_RECORD_LIFETIME_MS` after the last TH closed before it starts the next one (`MdnsWithdrawal`). The wait does
+not cover records that were never withdrawn.
+
 ## Commission/decommission lifecycle
 
 Devices in this directory run in-process on the **shared host network** for the whole mocha process
@@ -383,14 +388,42 @@ error.
 
 ## `expectMdns` (`src/cert/mdns-check.ts`)
 
-- `commissionable: true|false` is scoped to the device via its `commissioning.discriminator`. Every
-  cert TH uses discriminator 3840, so the discriminator alone also accepts a record an earlier TH left in
-  the shared cache. For the TH, pass `options.commissionableInstanceNames` from
-  `thCommissionableInstanceNames(th)` (`tc-dd-support.ts`): every instance the TH's log names once it
-  decided to advertise. A matter.js TH draws a new instance each time it advertises again, and peers may
-  still cache the earlier ones, so all count. A chip platform build on Darwin may name none at boot; the list is then
-  empty and the check matches by discriminator. `commissionableCheck(th)`, `recordCommissionable` and
-  `recordDiscoveredTh` do this. A window opened with a fresh discriminator needs no instance name.
+- **Only answers received on the wire after the call started are evidence; no cache is read.** `probeMdns`
+  (`src/cert/mdns-probe.ts`) works on the shared `MdnsService` socket only: it lists the interfaces
+  (`network.getNetInterfaces()`, or the socket's own interface), sends with `MdnsSocket.send`, reads
+  `MdnsSocket.receipt`, and registers its query names with `registerRelevantNames` for the check's lifetime.
+  Registering turns the relevance filter on for that socket if no owner had done so. Queries carry no known answers
+  (RFC 6762 §7.1), and only records from responses count, never another host's known-answer list. The verdict rule
+  is written once, in the JSDoc of `Observation.stateAt` there; read it there.
+- **Every absence check needs a positive control.** `checkMdns` returns, next to the `CheckRecord`, an
+  `MdnsControl`: per target, the interfaces on which an answer to one of its own probes arrived. An announcement or
+  an answer to another querier proves nothing unless it lands inside a probe's grace on that interface; multicast
+  answers carry no query id, so that one case cannot be told apart. The absence check takes the control as
+  `options.control` and counts only probes that left on every address family of a proven interface. A target the
+  control did not prove fails at once, and a missing `control` throws `ImplementationError`. So a wrong instance
+  name, or a device our probes do not reach, fails instead of passing as withdrawn. The control stays out of the
+  recorded `CheckRecord`. `recordUnpair`, step 7 of TC-CADMIN-1.17 and 1.18 (`fabricRemovalCase`) and every window a
+  later `noRecordOrNoPase` probes (`checkWindowAdvertised`, which keeps the control as `OpenedWindow.advertised`)
+  record the presence check before the action, so a device that does not answer fails the step there.
+- **A goodbye is named only if it arrives during the absence check's window**, which starts after the action. A
+  goodbye sent during `decommission()` or `RemoveFabric` is therefore normally not seen, and its absence from the
+  detail says nothing about whether the device sent one.
+- **On win32 a presence check always fails.** There the interface of a received packet is the numeric IPv6 scope
+  id, which matches no interface name a probe left on. That is a false fail only; cert does not run on Windows.
+- `commissionable: true|false` is scoped to the device via its `commissioning.discriminator`: the probe asks for
+  the `_L<d>` subtype PTR, and a PTR record counts in the answer or the additional section of a response. A
+  commissionable absence check takes no instance names: every PTR answer counts against it, so a TH that
+  advertises again under a new name fails it, and so does another device that still advertises the same
+  discriminator. `noRecordOrNoPase` accepts that false fail because its PASE half decides then; all THs share one
+  host, so their answers cannot be told apart by source address. Every primary TH uses discriminator 3840, so the
+  discriminator alone also accepts an earlier TH that still answers. For the TH, pass
+  `options.commissionableInstanceNames` from `thCommissionableInstanceNames(th)` (`tc-dd-support.ts`): every
+  instance the TH's log names once it decided to advertise. A matter.js TH draws a new instance each time it
+  advertises again, so all count. A chip platform build on Darwin may name none at boot; the list is then empty and
+  the check matches by discriminator. `commissionableCheck(th)`, `recordCommissionable` and `recordDiscoveredTh` do
+  this. A window opened with a fresh discriminator needs no instance name.
+- `operationalRecords` is all or none: the number of `options.operationalInstanceName` entries, or 0. Any other
+  count throws `ImplementationError`.
 - `operationalRecords: n` **requires** `options.operationalInstanceName`. There is no way to derive a
   device's operational mDNS instance name from `CertDevice` alone (it needs the compressed fabric id
   and assigned node id, known only to whichever `ControllerAdapter` commissioned it). Obtain it after
@@ -725,10 +758,15 @@ answer: a controller that cannot send a command says nothing about the device, a
   requires) that its implementation declares as a gap or out of scope, with the registered text as its detail. chip-tool declares `tcp-transport`, `attestation`, `webrtc-requestor`,
   `chunked-write`, `batch-invoke`, `batch-arrival-order`, `many-paths-per-request`, `mixed-version-write`,
   `typed-list-write-with-others`, `session-introspection`, `sustained-subscription`, `ota-provider`,
-  `ota-provider-script` and `icd-client`.
-- A test declares `controllerCapabilities` on `certTest()`, and a step declares it on `step()`. A test is skipped
+  `ota-provider-script` and `icd-client`. `sustained-subscription` is the one capability a step cannot declare
+  (`step()` throws); a case declares it on `certTest()`, which builds its controllers with
+  `ControllerAdapterOptions.sustainedSubscription`.
+- A test declares `controllerCapabilities` on `certTest()`, and a step declares them on `step()`, except
+  `sustained-subscription`, which only `certTest()` takes. A test is skipped
   when any controller role lacks one, helper roles included (each role is judged by the implementation that fills
   it). `transport: "tcp"` implies `tcp-transport`. A skipped step is counted in `controllerUnsupportedSkips`.
+  The steps after a skipped step still run, so a later step must not read module state that only a capability-gated
+  step sets: on a controller with that gap it runs against the unset value.
 - A python-wrapped case that needs a capability (`TC-DA-1.9`, the `certCameraCase` WebRTC cases) does not go through
   `certTest()`, so it calls `skipOnControllerGap()` itself, before it builds a controller or starts a process. That
   writes the same no-device `controller-gap` bundle and skips.
@@ -738,7 +776,7 @@ answer: a controller that cannot send a command says nothing about the device, a
   `cx.controllerSelection` and `cx.deviceFlavor`. Changing either variable after collection has no effect on the case.
   Case and step code never reads the variables: a helper takes `cx` (`dutControllerLogFlavor(cx)`), and a step option
   that depends on them (`notApplicable`, `longRunning`) is a function of the `CertRunSetup` the engine passes, such as
-  `unitTestingNotApplicable` or `longRunningReason(...)`. `skipOnControllerGap()` reads the controller when the test
+  `longRunningReason(...)`. `skipOnControllerGap()` reads the controller when the test
   runs and returns the selection it judged by; the case builds its controller and writes its evidence from that
   value.
 - A refusal that still reaches the step runner is a framework error (step verdict `error`, run verdict `error`,
@@ -795,9 +833,25 @@ with `outOfScope` naming the reason, no devices and verdict `skipped`.
   data version (TC-IDM-3.1 step 15) are out of scope (`multi-path-write`): the server writes one attribute per request
   and handles conditional writes itself. They skip as "not reachable for controller use cases" and the TC passes on
   its other steps. A timed write (TC-IDM-5.1 step 2) sends `timed_request_timeout_ms`.
-- The TCP block (`tcp-transport`) is capability-gated the same way, and so is TC-BR-4 (`sustained-subscription`), at
-  test level. TC-SC-3.5 runs: it does not wait for any commissioning result (see "A commissioner that retries turns a
-  one-shot fault into a pass" below).
+- The TCP block (`tcp-transport`) is capability-gated the same way, at test level. TC-SC-3.5 runs: it does not wait
+  for any commissioning result (see "A commissioner that retries turns a one-shot fault into a pass" below).
+- TC-BR-4 runs (matterjs flavor only, see the bridge block section). A case that declares `sustained-subscription` on
+  `certTest()` gets its controllers built with `ControllerAdapterOptions.sustainedSubscription`. This adapter then
+  sends `enable_auto_subscription` for each node it commissions (except with `withoutSubscription`) before
+  `commission()` returns, and waits until the server reports its own subscription active. Where switching it
+  on fails, the adapter removes the node from the server again (`remove_node`) and `commission()` rejects. The
+  subscription stays on until `decommission()` or the adapter closes: an ICD `unregister()` and the end of an OTA
+  update leave it on, and an ICD `stopSubscription()` throws `ImplementationError`, because its contract is to end
+  the subscription. The server refuses `subscribe` for such a node, so these cases cannot open subscriptions of their
+  own on this leg. A case that does not declare it gets the server's own subscription only while an OTA update or ICD
+  registration needs it.
+- With that subscription, `clientEndpoints` and `clientAttribute` answer from `get_node`, whose `attributes`
+  (`endpoint/cluster/attribute`, tag-keyed values) the subscription keeps current. The server drops every attribute
+  of an endpoint the node removed, so a removed endpoint is absent. `observeEvents` sends `start_listening` and
+  reports the `node_event`s the subscription forwards, after the events a `read` of the paths answers with. A
+  fabric-filtered `read` also merges into the server's node data, as a read feeds the in-process `ClientNode`, so
+  TC-BR-4 takes every held value before its own read (`heldBefore`). Without the declaration the three calls refuse as
+  `sustained-subscription`.
 - The OTA provider cases that script the server's provider or announce it with nothing staged (TC-SU-3.2–3.4) are out
   of scope (`ota-provider-script` in `MATTERJS_SERVER_OUT_OF_SCOPE`), not a gap: the server's provider answers only
   with a staged image, and scripted answers stay excluded until the test plans' need for them is clarified. They skip
@@ -808,7 +862,8 @@ with `outOfScope` naming the reason, no devices and verdict `skipped`.
   client needs the subscription as well is inferred, not verified. The adapter sends `enable_auto_subscription` for the
   node the first time one of them is used, and `disable_auto_subscription` once the use ended: when `serveOtaUpdate`
   returns or fails, where that call switched it on; after a successful `unregister()`; and on `stopSubscription()`.
-  It sends no `disable_auto_subscription` for a node it did not switch on. The ICD client and the OTA provider share
+  It sends no `disable_auto_subscription` for a node it did not switch on, nor for a node whose subscription a
+  `sustained-subscription` case holds (see the TC-BR-4 bullet above). The ICD client and the OTA provider share
   the one switch per node: an `unregister()` during an update switches the update's subscription off too. No case
   mixes them on one node. The server refuses `subscribe` for an auto-subscribed node, and switching the
   subscription on ends the node's client subscriptions (`ControllerCommandHandler.subscribe`, `setAutoSubscription`),
@@ -857,13 +912,34 @@ with `outOfScope` naming the reason, no devices and verdict `skipped`.
   pass it on the command line: `MATTER_CERT_SERVER_ENTRY="/usr/bin/env MATTER_NETWORK_TCP=false node <entry>"`.
   `env` execs the server, so SIGTERM still reaches it. Over UDP step 20 runs and proves the chunked read.
 
-**PICS.** `MATTERJS_SERVER_CONTROLLER_PICS` declares what the server is, as `MATTERJS_CONTROLLER_PICS` does for
-matter.js: commissioner roles, batched invoke, no concatenated QR code, no basic commissioning window, no Terms and
-Conditions client feature (`CGEN.C.F00`), and the OTA provider, ICD client and bridge client roles the server has. Of
-the BDX keys only `Sender`, `Responder` and `SynchronousSender` are 1; every other `MCORE.BDX.*` key is set to 0
-explicitly, because CHIP's file answers 1 for `Initiator`, `Driver` and `BlockQueryWithSkip`. A key is never set to 0 only
-because this adapter cannot drive what the server does: that is a capability gap, so the step counts as a coverage
-gap of the controller (`controllerUnsupportedSkips`) instead of `picsSkips`.
+**PICS.** `MATTERJS_SERVER_CONTROLLER_PICS` (`src/cert/matter-server-controller-pics.ts`) is the server's own
+certification declaration, not a hand-written list. `src/cert/matter-server-pics.ts` holds every item of that
+declaration (`MATTERJS_SERVER_PICS`, Matter 1.6.1 re-certification). It is generated from the declaration's zip with
+`node support/chip-testing/generate-server-pics.mjs <declaration>.zip`; a key the zip declares on several endpoints
+is 1 where any endpoint supports it. The leg takes only the keys `describesController` accepts: every `<cluster>.C`
+key, the server clusters the server hosts as a controller (`OTAP.S`, `WEBRTCR.S`), and the MCORE keys of the
+controller roles (`IDM.C`, commissioner and controller roles, `DD` commissioning keys, `BDX`, OTA provider,
+`BRIDGECLIENT`, `DEVLIST`). The rest of the declaration describes the server as a device; in a run the TH's own PICS
+answer those keys, so they stay out. `MCORE.DD.DISCOVERY_*` stays out too, because in this suite it names what the TH
+advertises. A test pins the MCORE split: a regenerated declaration with a new MCORE key fails it until someone decides
+the key's side, except a new `MCORE.IDM.C.*` key (controller side) or `MCORE.SC.*` key (device side).
+
+The leg deviates from the declaration only in `DEVIATIONS`, each with its reason:
+
+- `MCORE.DD.SCAN_QR_CODE` is 1 (declared 0): `commission_with_code` takes a scanned `MT:…` payload.
+- `MCORE.OTA.HTTPS` is 0 (declared 1): the server's OTA provider hands out images over BDX only.
+- `OTAP.S.M.UserConsentNeeded` is 1 (declared 0): the server answers QueryImage with UserConsentNeeded when an update
+  needs consent and the requestor can give it.
+- The declaration names the CADMIN manual keys `CADMIN.C.M.*`, so the leg sets the `CADMIN.M.*` keys the cases use to
+  the same 0.
+
+A key is never set to 0 because this adapter cannot drive what the server declares: that is a capability gap, so the
+step counts as a coverage gap of the controller (`controllerUnsupportedSkips`) instead of `picsSkips`, and the
+declared feature stays visible in the report. Apart from the deviations, a key the declaration answers 0 is 0 on the
+leg, and the steps it gates skip: `TC-DD-3.12` and `TC-DD-3.13` (`MCORE.DD.USER_INTENT_COMM_FLOW`,
+`MCORE.DD.CUSTOM_COMM_FLOW`). The server does not support the user-intent and custom commissioning flows yet; the
+todo for that work names both cases. `MCORE.OTA.HTTPS` is one key for both OTA roles, so a 1 would fail `TC-SU-3.2`
+step 4 and the HTTPS check of `TC-SU-2.1`.
 
 **WebSocket client.** `MatterServerClient` runs on `WebSocketClient` from `@matter/general` with Node's global
 `WebSocket`, so `support/chip-testing` needs Node 22.13 or later (`engines`). The `ws`-backed `WebSocketClient` of
@@ -1112,16 +1188,12 @@ and gets rejected there. Both are legitimate ways to satisfy "verify read/write 
 expected"; `expectRejection` accepts either rather than asserting a specific failure latency or error
 identity.
 
-## `expectMdns`'s `operationalInstanceName` now also accepts an array (`TC-CADMIN-1.17`)
+## `expectMdns`'s `operationalInstanceName` accepts an array (`TC-CADMIN-1.17`)
 
-Step 10 needs "exactly 2 of {dut's, th_cr3's} operational advertisements are live" — a genuinely
-different check from the single-fabric "is this one instance present, 0 or 1" the option was built for
-for `FRAMEWORK-MDNS-CHECK`/`TC-IDM-2.1`. `expectMdns`'s `options.operationalInstanceName` (`mdns-check.ts`) now accepts
-`string | string[]`; internally it's always normalized to an array, and `checkOperationalRecords` counts
-how many of the given names currently carry a live SRV record and compares that count to
-`expectations.operationalRecords`. A single-name call is unchanged in behavior (a 1-element array's count
-is still 0 or 1). Obtaining each name is unchanged — one `ControllerAdapter.node(ref)
-.operationalMdnsInstanceName()` call per fabric whose presence should count.
+Step 10 needs both of {dut's, th_cr3's} operational instances to answer. `expectMdns`'s
+`options.operationalInstanceName` (`mdns-check.ts`) accepts `string | string[]`, and `operationalRecords` is then
+the number of names (every one answers) or 0 (none does). Each name comes from one
+`ControllerAdapter.node(ref).operationalMdnsInstanceName()` call per fabric whose presence should count.
 
 ## Python-wrapped mode (`TC-SC-3.5`)
 
@@ -1286,9 +1358,9 @@ TH_SERVER needs and far below the 3-minute window, so an attempt that cannot rea
 in its controller log, before the script's own 90s wait. chip-tool cannot be bounded and says so.
 
 The evidence per attempt is one step with an accepted `"unverified"` check: the case starts the attempt, and the
-script's checks above, in `device-python.log`, decide. The case asserts no DUT-side refusal. A
-cancellable commissioning API would let the case end an attempt once the script has seen enough, instead of
-closing the controller.
+script's checks above, in `device-python.log`, decide. The case asserts no DUT-side refusal. On the matter.js
+controller, the `abort` option of `peers.commission()` could end an attempt once the script has seen enough; chip-tool
+and the matterjs-server WebSocket API cannot cancel a commissioning, so the case closes the controller on all of them.
 
 ## The write-path idiom (`writeAndCheck`, `TC-IDM-3.1`)
 
@@ -1331,38 +1403,39 @@ matterjs-server controller refuses a write outside it and outside the UnitTestin
 - list: `UserLabel.labelList` on endpoint 1. CHIP keeps at most 4 entries of 16-character strings
   (`kMaxUserLabelListLength`), so the values stay within that.
 
-Float, octet string and struct have no writable attribute on both apps, and no attribute there holds a list
-larger than one MTU. CHIP has them only in its `UnitTesting` cluster (0xfff1fc05, endpoint 1), which neither
-matter.js's app nor the model defines. Those steps (3.1 steps 7, 8, 9, 13; 4.1 step 7) run only on a chip TH,
-against `float_single`, `octet_string`, `struct_attr` and `list_long_octet_string`:
+Float, octet string and struct have no writable standard attribute on both apps, and no standard attribute there
+holds a list larger than one MTU. CHIP has them in its `UnitTesting` cluster (0xfff1fc05, endpoint 1), which the
+Matter model does not define. Those steps (3.1 steps 7, 8, 9, 13; 4.1 step 7) write `float_single`, `octet_string`,
+`struct_attr` and `list_long_octet_string`:
 
-- `src/cert/unit-testing-cluster.ts` declares the four attributes as a custom cert cluster (see `FaultInjection`
-  below), so the in-process and chip-tool adapters encode them by id. matterjs-server models the same four
+- `src/cert/unit-testing-cluster.ts` declares the four attributes once, as `UnitTestingServer`. The controller
+  adapters register it as a custom cert cluster (see `FaultInjection` below), so the in-process and chip-tool adapters
+  encode them by id, and the matter.js all-clusters app serves it on endpoint 1. So both TH flavors run the steps, and
+  a matter.js TH also answers TC-IDM-2.1 step 21's manufacturer-specific read.
+- Log patterns resolve a cluster by `findCertCluster`, so a matter.js TH's lines name a registered custom cluster
+  (`1.unitTesting.state.floatSingle`) as they name a standard one. matterjs-server models the same four
   attributes (its `custom-clusters` package), and `SERVER_CUSTOM_CLUSTERS` in `matter-server-wire.ts` lists the
   definition, so the matterjs-server adapter writes, reads and subscribes them through the server and decodes them by
   the declared model: a struct comes back keyed by field name, as from chip-tool. Every other cluster outside the
   Matter model stays refused.
-- On a matter.js TH the steps carry `notApplicable` with the reason "the matter.js all-clusters app has no
-  UnitTesting cluster", decided by `unitTestingNotApplicable` from the device flavor the case was collected for. A
-  step's `flavors` option would skip them too, but the reason it records names only the flavor (`unsupported on device
-  flavor "matterjs"`). The engine checks `notApplicable` before the controller gaps, so the matterjs-server leg also
-  records the TH's reason there.
-- The TH accepts only what `test-cluster-server.cpp` allows: `octet_string` at most 10 bytes, `struct_attr` with an
+- A chip TH accepts only what `test-cluster-server.cpp` allows: `octet_string` at most 10 bytes, `struct_attr` with an
   empty `e` and at most 6 bytes in `d`, and `list_long_octet_string` entries that are exactly the 512-byte
-  `0123456789abcdef…` buffer. Step 13 writes 3 entries because the TH starts with 4, so the read-back shows the
-  write took effect.
+  `0123456789abcdef…` buffer. The matter.js TH stores any value the model allows; the steps stay within chip's limits.
+  Step 13 writes 3 entries because both THs start with 4, so the read-back shows the write took effect.
 - Each step reads the value back. The in-process controller decodes a cluster outside the Matter model generically,
   so a struct comes back keyed by field id; chip-tool decodes it by the declared field names.
 - matter.js encodes a `map8` without declared bits as 0, so `SimpleStruct.f` is declared `uint8`.
 
 Step 13 asks for a chunked write (Matter Core § 10.2.3). `expectChunkedWrite` (`tc-idm-3.1-support.ts`) reads it off
-the chip TH's log, starting at the Write Request whose path the step's own path check matched, so an earlier write to
+the TH's log, starting at the Write Request whose path the step's own path check matched, so an earlier write to
 another attribute in the window is not taken for it: two or more `WriteRequestMessage`s on one exchange,
 `moreChunkedMessages = true` on all but the last, and the DUT's MRP acknowledgement of each `WriteResponse` logged
 before the TH decodes the next chunk. Line order alone cannot show the DUT waited, because the TH answers an early
-chunk in turn anyway. A non-chip TH's log has no pattern, so the check would report `unverified`; the matter.js
-all-clusters app has no UnitTesting cluster, so on a matter.js TH the step is not applicable before it gets there. Over
-TCP the step does not apply (see "A step that applies only over UDP" above). The in-process controller and
+chunk in turn anyway. On a matter.js TH the chunks are its `InteractionServer Write «` lines on the request's session
+and exchange, each but the last with `moreChunkedMessages`. The TH logs the next chunk's `Write «` line only after the
+DUT acknowledged its `WriteResponse-chunk`, so that line proves nothing; the proof is the TH's receipt of the next chunk
+(`MessageExchange Message « for: I/WriteRequest`), which must follow the response and carry or follow the DUT's
+acknowledgement of its counter. Over TCP the step does not apply (see "A step that applies only over UDP" above). The in-process controller and
 matterjs-server send the write as two chunks, and the step passes against a chip TH. The server reaches the chip TH
 over TCP, so it skips there unless the server runs with `MATTER_NETWORK_TCP=false` (see the matterjs-server section).
 chip-tool's `write-by-id` sends the list as one REPLACE `AttributeDataIB` and fails with
@@ -1464,8 +1537,9 @@ call site — there's no guard for it; the caller is expected to know the TH's s
 
 Why the correlation is by subscription id rather than by counting callbacks: chip-tool accumulates
 `ReadClient`s inside one command object, so a TC that subscribed to a path N times sees N reports per
-change, and chip-tool's report JSON carries no subscription id to tell them apart. Counting `onUpdate`
-calls therefore fails on the chip-tool controller leg. Both device flavors' logs carry the id, which
+change, and chip-tool's report JSON carries no subscription id to tell them apart. The adapter hands each
+report to every subscription covering its path, so each of the N subscriptions gets N `onUpdate` calls per
+change. Counting `onUpdate` calls therefore fails on the chip-tool controller leg. Both device flavors' logs carry the id, which
 is what the helper matches on (`expectSubscriptionId`); the in-order subsequence is what confirms the
 reports themselves.
 
@@ -1558,8 +1632,9 @@ updates the same shape (see "One subscription over several paths" above). `optio
 request's `EventFilters`; omitting it sends no filter at all, which is the optional case both plans
 describe.
 
-The in-process, chip-tool and matterjs-server adapters implement them (the matterjs-server adapter refuses
-`observeEvents` as its `sustained-subscription` gap). `InProcessControllerAdapter` passes the paths straight to
+The in-process, chip-tool and matterjs-server adapters implement them (`observeEvents` is chip-tool's
+`sustained-subscription` gap; the matterjs-server adapter reports it through the server's own subscription, see
+"What skips on the matterjs-server leg"). `InProcessControllerAdapter` passes the paths straight to
 `Read`/`Subscribe`'s own `events`/`eventFilters` options (`packages/protocol/src/action/request/`);
 `ChipToolControllerAdapter` runs `any read-event-by-id <clusters> <events> <node> <endpoints>` and
 `any subscribe-event-by-id <clusters> <events> <min> <max> <node> <endpoints>`, whose JSON results
@@ -1671,9 +1746,12 @@ it only proves the cert run's own timeout is short enough to stay inside the ste
 ## A cert test's PICS is the controller's, overlaid on the device's
 
 A cert test's DUT is the **controller**, so a `MCORE.IDM.C.*` capability is the controller's to claim —
-but the PICS file a run loads is CHIP's `ci-pics-values`, which describes a *device*. Rather than keep a
-whole PICS file per controller, each adapter declares only what differs
-(`MATTERJS_CONTROLLER_PICS`, `CHIP_TOOL_CONTROLLER_PICS`, `MATTERJS_SERVER_CONTROLLER_PICS`), and the run evaluates
+but the PICS file a run loads is CHIP's `ci-pics-values`, which describes a *device*. matter.js and
+chip-tool declare their client surface by hand (`MATTERJS_CONTROLLER_PICS`, `CHIP_TOOL_CONTROLLER_PICS`):
+everything they support, as far as they can, also where CHIP's file already agrees. The matterjs-server leg declares
+the controller side of the
+server's certification declaration (`MATTERJS_SERVER_CONTROLLER_PICS`, from the generated
+`matter-server-pics.ts`), plus a short list of deviations with their reasons. The run evaluates
 `chip.defaultPics.with(those)`. Everything the controller says nothing about still comes from the
 device's file.
 
@@ -1806,8 +1884,8 @@ overlay declares it; it is not a question about owning a camera. `MCORE.ROLE.COM
 test would be filtered out. `MCORE.DD.CTRL_CONCATENATED_QR_CODE_1` is declared 0 — no controller
 splits a concatenated payload, which is the one piece of § 5.1.6 missing here.
 `CTRL_CONCATENATED_QR_CODE_2` (does the commissioner *tell the user* to commission the devices
-individually) is deliberately left to the device's file: the adapters' own refusal says exactly that,
-but nothing here proves a user ever sees it.
+individually) is left to the device's file on the matter.js and chip-tool legs: the adapters' own refusal says
+exactly that, but nothing here proves a user ever sees it. matterjs-server's declaration answers it 0.
 
 **The plan's 255-character payload is the specification's own maximum.** § 5.1.3.2: a single product's
 onboarding payload "SHALL NOT exceed 255 characters", yielding 1208 bits and "1120 bits (140 octets) of
@@ -1849,14 +1927,13 @@ would restart a TH that needs nothing. And the wait for the restarted app matter
 `ChipLocalDevice.start()` returns when the *process* is up, not when the app is, so without it the
 probe can run before the new generation exists at all.
 
-**What the wait does not do is make the probe witness the restart.** `checkCommissionable` primes
-from the DNS-SD names already cached and fires on any live record of an instance the TH's log names
-(or, where it names none, for the TH's discriminator, which every flavor pins across restarts) — so a
-record the TH published before it was ever commissioned answers it just as well. `recordBackInCommissioningMode` therefore requires the device's own announcement that
-it is advertising commissionable (`mDNS service published: _matterc._udp` /
+**The device's line still carries the claim; the probe corroborates it.** The probe now needs an answer
+received after it started, so a record cached before the reset no longer satisfies it. It still cannot say
+which generation of the device answered, and a matter.js TH that never stopped advertising answers it as
+well. `recordBackInCommissioningMode` therefore requires the device's own announcement that it is
+advertising commissionable (`mDNS service published: _matterc._udp` /
 `MdnsAdvertisement Publishing kind: commissionable`) and treats the probe as corroboration. See
-"Freshness: a cache hit is not a state transition" below for where the same instrument is still the
-only evidence.
+"Freshness: a cache hit is not a state transition" below.
 
 Earlier revisions instead opened a *basic* commissioning window and then removed the fabric, which
 works on paper but publishes `_matterc._udp` twice inside about 15 ms; avahi calls that a name
@@ -2133,10 +2210,12 @@ Only step 6 (DNS-SD) runs; the BLE and Wi-Fi PAF legs carry `notApplicable` and 
 reason the `TC-DD-3.11` section gives. Step 6 uses `ControllerAdapter.discoverCommissionableNodes` (capability
 `commissionable-discovery`), and the three controllers report differently:
 
-- **chip-tool reports at most one node.** `discover find-commissionable-by-long-discriminator` stops at
-  the first match (`--discover-once` defaults to true), so the search is narrowed to the TH's
-  discriminator: an unfiltered `discover commissionables` on a busy LAN reports whichever node answers
-  first. A search that finds nothing ends in chip-tool's fixed 30-second command timeout and rejects.
+- **chip-tool searches for a fixed 30 seconds.** `--discover-once` defaults to true and stops at the first
+  match. Every primary TH uses discriminator 3840, so that match can be an earlier TH whose advertisement is still
+  visible. The adapter passes `--discover-once false` and reports every node. The search then always ends in
+  chip-tool's command timeout, a failure status. The adapter rejects only where chip-tool recorded no node.
+  Do not commission by QR or manual code on the same adapter after this search: the search stays registered in
+  chip-tool and can stop the discovery of the pairing at the first node found.
 - **matterjs-server ignores the filter.** `discover_commissionable_nodes` takes no arguments and
   reports every node it found in its own 3-second window, with -1 for a vendor or product left out.
 - **The check selects.** `discoveredThCheck` passes on one reported node with the TH's long
@@ -2174,24 +2253,23 @@ caused by the previous step's `decommission()`, so a mark taken inside
 before removing the fabric, and TC-DD-3.20 threads it into step 4 — the same capture-in-one-step,
 use-in-a-later-one shape TC-CADMIN-1.17 uses for its operational instance name.
 
-**The network does not settle this within a step's budget.** The first revision proved the removal
-with `operationalRecords: 0` against the node's own instance name. It passes on matterjs and fails on
-chip-local: `expectMdns` still held a live `_matter._tcp` SRV for the removed fabric's instance after
-its full 30 s window.
+**The network settles the removal too.** `recordUnpair` takes the removed fabric's operational instance name,
+records that it answers before `decommission()`, and then checks `operationalRecords: 0` for that name within 10 s
+with that presence check as its control, alongside the two log lines. The check probes without known answers and
+judges only answers received in its window, so a device that withdrew the record shows as unanswered probes. A
+goodbye is named only if it arrives inside that window, which starts after `decommission()`. A cache-based check
+once failed here on chip-local with a live SRV after its 30 s window; it never queried a name whose record it still
+held, so that result says nothing about chip.
 
 What the *code* establishes, independently of any run: chip's fabric-removal path does update its
 advertising. `OperationalCredentialsCluster::OnFabricRemoved` is a `FabricTable::Delegate` and calls
 `DnssdServer::StartServer()`, which runs `RemoveServices()` and then re-advertises only the fabrics
-that remain. So "chip does not withdraw the record" is not a defensible reading of the symptom.
+that remain.
 
-**Why the withdrawal is not observable within the window is not established, and this file does not
-claim it.** Candidates: a goodbye that is never sent, one that is sent but not ingested, or the
-check's own rule of never re-soliciting a name it still holds live, leaving the cached record to run
-out its TTL. Settling it needs a capture of port 5353 across the removal, which nobody has taken —
-per this repository's own policy, no root-cause claim without the raw log it comes from. Note also
-that TC-CADMIN-1.17 step 10 shows the same symptom on the same host while removing one fabric of
-three, so whatever it is does not depend on the removed fabric being the last. Until then the
-device's own log is the evidence this step rests on.
+**Not established: whether chip sends a goodbye for the removed instance.** The check cannot tell: it listens only
+after the removal, when the goodbye has normally gone already. A missing goodbye is a CHIP finding only once a capture
+of port 5353 taken across the removal shows that none left the device.
+TC-CADMIN-1.17 step 10 runs the same check for one fabric of three.
 
 **The fabric index is read before the fabric comes off**, because the in-process controller drops the
 peer as the device announces the removal and it cannot be read afterwards. On chip only the session
@@ -2216,33 +2294,17 @@ factory-reset a TH that was just reset.
 
 A step that *drives* a transition must not prove it with a check that only observes a *condition* —
 the condition was already true beforehand. The instrument that witnesses a transition here is the
-**device's own log**. The network cannot do it, and the reason is worth knowing before anyone tries
-again.
+**device's own log**. The network shows that a device answers now, not which transition made it
+answer.
 
-**The mDNS probe cannot witness anything.** `checkCommissionable` primes from the process-global
-`Environment.default.get(MdnsService).names` and fires on any cached device matching the long
-discriminator. Every flavor pins discriminator 3840 across restarts and a commissionable record
-outlives its announcement by about two minutes, so a record cached several steps earlier answers with
-nothing on the wire. Measured in TC-DD-3.20 before this was fixed: its step-4 probe passed at
-13:05:44.088 and the device published the record at 13:05:44.123 — green for 35 ms on evidence that
-predated its own cause.
-
-**And dating the record does not rescue it.** A `DnssdName.Record` carries `installedAt`, so "was this
-announced after my mark?" looks answerable, and it was built and then cut. Two reasons, both in our
-own code:
-
-- `DnssdNames.#processMessage` installs records from a **query's** known-answer list exactly as it
-  does from a response. Any other commissioner on the LAN — another `chip-tool`, a Home Assistant or
-  python-matter-server instance running commissionable discovery — refreshes `installedAt` while the
-  device says nothing. On a developer LAN that is not hypothetical.
-- Soliciting for a fresh announcement makes it worse, not better: our query carries the record we
-  already hold as a known answer, and `MdnsServer`'s known-answer suppression tells the responder not
-  to answer while that record has more than half its TTL left — which is exactly the window the check
-  cares about. `checkOperationalRecords` states the same hazard in its own comment ("Never solicit a
-  name whose SRV is already live").
-
-So `recordCommissionable` stays what it is — "the TH is advertising", a precondition — and a step
-proving a transition takes the device's own line:
+**The mDNS probe witnesses that a device answers now, not which transition made it answer.** The checks count
+only answers received in their window (see "`expectMdns`" above), and they do not use the shared solicitor: that
+solicitor puts the records we hold into its queries as known answers, and a responder's known-answer suppression
+then keeps it silent while the record has more than half its TTL left. A cache-based probe once passed TC-DD-3.20
+step 4 at 13:05:44.088 off a record cached in step 1, while the device published the record at 13:05:44.123. A
+probe started after the cause needs a fresh answer, but a device that kept advertising across the transition still
+answers it. So a step
+that proves a transition keeps taking the device's own line:
 `mDNS service published: _matterc._udp` (chip) / `MdnsAdvertisement Publishing kind: commissionable`
 (matter.js), which is what `recordBackInCommissioningMode` requires, with the probe beside it as
 corroboration. Pick such a pattern from CHIP's *source*, not from a local run: `Registering service …`
@@ -2463,6 +2525,9 @@ deterministic, so if that ever happens it happens every run.
 
 ## A TH that waits for the user, and a flow written into its payload (`TC-DD-3.12`, `TC-DD-3.13`)
 
+On the matterjs-server leg both cases skip: the server's declaration answers `MCORE.DD.USER_INTENT_COMM_FLOW` and
+`MCORE.DD.CUSTOM_COMM_FLOW` 0.
+
 These two are one test case with one field changed — user-intent flow (1) and custom flow (2) — so
 they are declared from one place, `tc-dd-flow-support.ts`, and differ only in the constant they pass.
 Three transport legs of four steps each: generate, scan, parse, commission.
@@ -2489,8 +2554,8 @@ payload, so the TH's own flow does not matter there.
 
 **The TH's own log is the witness that it is not advertising, not mDNS.** Each leg's `.a` checks
 that the TH's log has no `COMMISSIONING_MODE_ADVERTISEMENT` line. An mDNS absence check is not
-reliable here: the scanner's cache is shared by the whole run, every primary TH uses discriminator
-3840, and a record from an earlier TH can still be cached. The IP leg's `.d` is the user action: it
+reliable here: every primary TH uses discriminator 3840, so another TH of the run that still advertises
+answers it. The IP leg's `.d` is the user action: it
 sends the trigger, matches the same pattern in the TH's log, which shows the pattern matches this TH's
 log at all, then waits for the published line `ADVERTISING_COMMISSIONABLE`, because chip logs its
 decision before the advertisement goes out. Only then does it run the discriminator check and
@@ -3176,6 +3241,13 @@ that is the server's own startup line (matter.js `Fabric`, debug), logged before
 
 ## Operating a device, and observing the events it sends (`TC-SWTCH-3.2`)
 
+**The client flags say which switches a controller handles, not what one switch is.** Step 0h applies the
+conformance of MSR for a single switch device, `[MS & !AS]` (Application Clusters § 1.13.4), to the client flags,
+and is not applicable here: every controller declares MSR and AS together, because it handles both kinds of switch.
+Steps 0a-0g run as the plan states them, and the controllers pass them. Which kind of switch steps 4b-4f exercise
+is the TH's: its momentary switch is an action switch (FeatureMap 0x3A, step 3b), so 4b and 4d are not applicable
+whatever the client declares.
+
 Three mechanics this TC needed, all reusable.
 
 **An event subscription that does not ask for urgency sees almost nothing.** A publisher may hold
@@ -3215,7 +3287,9 @@ what the bridge exposes now, so it passes whether or not the controller ever not
 
 `CertNodeApi` therefore gained `clientEndpoints()` and `clientAttribute()`, which report what the
 controller holds without issuing an interaction — the matter.js adapter walks the `ClientNode`'s
-endpoint tree and its behaviors' state. chip-tool keeps nothing between commands, so it refuses both,
+endpoint tree and its behaviors' state, the matterjs-server adapter reads the server's node data (`get_node`,
+kept current by the subscription the case's `sustained-subscription` declaration switches on at commissioning).
+chip-tool keeps nothing between commands, so it refuses both,
 and its overlay answers 0 for `MCORE.BRIDGECLIENT` and every `MCORE.DEVLIST.*` flag: **the whole case
 is not applicable on a chip-tool controller**, which is the honest declaration, not a gap. The device
 file answers 1 for the `DEVLIST` flags because it describes a device, so the overlay has to override
@@ -3285,24 +3359,36 @@ wrong device, not the case being wrong.
 
 The first case whose peer invokes commands *on the controller*. A WebRTC provider answers a
 solicitation by invoking `Offer` back on the requestor cluster, so a controller that hosts no such
-cluster gives the command nowhere to land and the case cannot run at all. Three things follow, and
+cluster gives the command nowhere to land and the case cannot run at all. Several things follow, and
 none of them is visible from the plan document:
 
 - **The controller has to be a node with an endpoint.** `ControllerAdapterOptions.webRtcRequestor`
-  adds a camera-controller endpoint to the in-process controller; chip-tool's adapter refuses the
-  option, since a commissioner process is not a node. A case wanting this must therefore skip on any
-  other controller implementation, which is what makes it matter.js-only rather than a flavor gap.
-- **The provider's Offer beats a registration made after the solicitation's response.** chip's camera
-  invokes `Offer` from inside its own handling of `SolicitOffer`, so where controller and provider
-  share a host the Offer lands first and a session registered on the response is refused — a failure
-  that looks exactly like the defect the case hunts. Register the id the provider is about to mint
-  *before* soliciting (ids are sequential, `WebRTCTransportProviderCluster::GenerateSessionId`) and
-  confirm it against the answer. A local run over a Docker bridge is slow enough to hide this; CI is
-  not.
+  adds a camera-controller endpoint to the in-process controller. matterjs-server hosts one in every
+  build that supports WebRTC; its adapter reads the endpoint number from the server's `camera-controller ready endpoint#:` log
+  line, because the WebSocket API does not report it. chip-tool's adapter refuses the option, since a
+  commissioner process is not a node, so the cases skip there as a controller gap.
+- **Every leg needs `MATTER_CERT_CAMERA_APP_PATH`.** Without it a case skips before the controller-gap
+  check and writes no evidence, so a chip-tool leg without the path skips for the missing app, not
+  for the gap. The matterjs-server leg runs the cases only where its CI sets the path: matterjs-server's
+  `cert-controller.yml` sets it on the `chip-local` leg, not on the `matterjs` leg.
+- **On the matterjs-server leg, refusals and held sessions come from the server's debug log.** The
+  refused, registered and removed patterns (`matter-server-webrtc.ts`) all match lines captured in
+  live server-leg runs.
+- **The provider's Offer can arrive before a registration made after the solicitation's response.**
+  chip's camera app sends its `Offer` from its local-SDP callback, which it schedules apart from its
+  response, so the Offer can arrive before the response is processed, and a session registered on the
+  response is refused — a failure that looks exactly like the defect the case hunts. The in-process
+  adapter's `WebRtcRequestorApi.solicitOffer`/`provideOffer` keep a
+  `WebRtcTransportRequestorServer.holdUnknownSignals` hold for the provider while they send the
+  request and register the session. The provider's signaling for an id the requestor does not track
+  waits until that session is registered, the hold is disposed, or 5 seconds have passed.
+  matterjs-server takes the same hold itself before it sends `SolicitOffer` or `ProvideOffer`, so its
+  adapter adds none. A controller that registers only after the response, without a hold, can fail
+  this case.
 - **A refusal is only evidence once something comparable was accepted.** The requestor refuses
   signaling for every id it does not track, so "it answered `NOT_FOUND`" is satisfied by an
-  implementation that looked at nothing. Registering the id the provider minted
-  (`ControllerAdapter.webRtcRequestor.upsertSession`) is necessary but not sufficient: the case also
+  implementation that looked at nothing. Tracking the session the provider allocated is necessary but
+  not sufficient: the case also
   solicits a second session once the injected fault is spent — it is armed for one call — and
   requires *that* Offer to be accepted. Only the pair separates "refuses by session id" from
   "refuses everything".
@@ -3325,9 +3411,11 @@ Two more things the first live run settled, neither of which is visible from the
   controller needs a TCP client.** matter.js requires a TCP session for such a command
   (`ClientInteraction`'s `requiredTransport`) and its own server refuses one arriving on an MRP
   session with `InvalidTransportType`, which is what the specification's "Large Message Quality"
-  section states. An adapter built without `transport: "tcp"` has no TCP interface at all, so the
-  solicitation stalls and then fails as `Peer has been unreachable for 15s` — a message that names
-  neither the transport nor the command. Ask for `transport: "tcp"` alongside `webRtcRequestor`.
+  section states. An adapter with no TCP interface lets the solicitation stall and then fail as
+  `Peer has been unreachable for 15s` — a message that names neither the transport nor the command.
+  `webRtcRequestor` therefore implies TCP: the in-process adapter turns it on with the requestor,
+  matterjs-server runs its node with TCP on and picks it for these commands itself, and a case does
+  not also ask for `transport: "tcp"`.
 - **On macOS the harness container advertises on the Docker bridge, not on the LAN interface.** The
   usual `MATTER_MDNS_NETWORKINTERFACE=en0` pins the controller to an interface the container's
   records never reach, and the case fails in commissioning with nothing discovered. Name the bridge
@@ -3373,12 +3461,15 @@ those cases settled:
     certifying a connection built on an answer the harness altered. Reported upstream as
     [connectedhomeip#74310](https://github.com/project-chip/connectedhomeip/issues/74310); both the
     substitution and the check that records it go when the camera app answers with a settled role.
-  - Ending a session is two things: `EndSession` tells the provider, and `removeSession` stops the
-    requestor reporting it. The cluster drops a session by itself only when the *peer* ends it (chip's
-    camera answers `EndSession` by cleaning up its own side and sends no `End` back), so a controller
-    that skips the second half keeps a session it ended in `CurrentSessions`. Read `TC-WEBRTCR-2.5`'s
-    last read for what it is: the harness performs the removal, so that read states the controller
-    stopped reporting the session, not that the cluster decided to.
+  - Ending a session is two things: `EndSession` tells the provider, and the requestor stops reporting
+    the session. `WebRtcRequestorApi.endSession` resolves only once both happened. The cluster drops a
+    session by itself only when the *peer* ends it (chip's camera answers `EndSession` by cleaning up
+    its own side and sends no `End` back), so a controller that skips the second half keeps a session
+    it ended in `CurrentSessions`. The in-process adapter removes the session itself; matterjs-server
+    removes it while it handles the `EndSession` the adapter sends through `device_command`, and the
+    adapter waits for the requestor's removal line in the server's log. Read `TC-WEBRTCR-2.5`'s last
+    read for what it is: it states the controller stopped reporting the session, not that the
+    cluster decided to.
 
 A prompt-driven script's multi-line prompt is one more trap of its own: each line arrives separately,
 so a `PromptHandler` pattern that matches a hint line inside the prompt writes a second answer, which
@@ -3401,7 +3492,7 @@ Three things in it are load-bearing:
 
 - **The identity comes from held client state, not from a read.** `SoftwareUpdateManager` validates a
   `QueryImage`'s claimed vendor/product/version against what the controller holds
-  (`#validatePeerDetails`), so an image staged from a fresh read could be applicable to what the node
+  (`#matchingBasicInformation`), so an image staged from a fresh read could be applicable to what the node
   says and inapplicable to what the controller believes. The answer to that is `NotAvailable`, with
   nothing in any log to point at.
 - **It rejects rather than reporting a partial result.** A node that never queried, one answered
@@ -3445,23 +3536,20 @@ likewise against the `ReceiveInit`'s payload prefix. That is what makes "exactly
 chosen" a real check: a transfer control naming two modes is a different byte. chip's TH gets the
 structured `[ATM]` decode instead, whose values are computed from the same record.
 
-**chip's BDX receiver logs a `BlockEOF` and nothing for a `Block`.** `TransferSession::HandleBlock`
-records the block and returns; `HandleBlockEOF` beside it calls `LogMessage`, and so do the
-`ReceiveInit`, `ReceiveAccept` and `BlockAckEOF` paths (`BdxMessages.cpp`). So on a chip leg
-TC-BDX-2.1's steps 1 and 2 carry a device-log check that is `unverified` with an `accepted` reason
-naming that source, while step 3 and the whole of TC-BDX-1.4 are fully evidenced. Do not reach for
-`flavors: ["matterjs"]` there: the response checks are the DUT's own account and run on every leg, and
-a step restricted to one flavor would drop them too. Every chip pattern in this block is derived from
-`connectedhomeip`'s source rather than from a run — `ChipLogAutomation` prints under the module short
-name `ATM`, `%X` renders a byte without padding (`0x0`, not `0x00`), and `ChipLogFormatX64` is sixteen
-zero-padded uppercase digits — so a chip leg is what would confirm them.
+**chip's `[ATM]` lines name only some BDX messages; its `[DMG]` dump has all of them.**
+`TransferSession::HandleBlock` records a received `Block` and returns; `HandleBlockEOF` beside it calls
+`LogMessage`, and so do the `ReceiveInit`, `ReceiveAccept` and `BlockAckEOF` paths (`BdxMessages.cpp`).
+The message readers in `tc-bdx-support.ts` therefore read the dump, and a chip leg evidences every step of
+TC-BDX-2.1. In the `[ATM]` lines, `%X` renders a byte without padding (`0x0`, not `0x00`) and
+`ChipLogFormatX64` is sixteen zero-padded uppercase digits.
 
 **One transfer, read by every step.** Both cases run their transfer in a precondition step `0` and
 hand the later steps the TH log cursor taken before it, because the whole exchange is over by the time
-step 1 runs. Step 0 also waits for the TH's own last line of the transfer (`BlockAckEOF`), which is
+step 1 runs. Step 0 also waits for the lines the last message (`BlockAckEOF`) is read from, which is
 what lets the numbered steps scan the buffer instead of waiting on it — a scan of a log that is still
-arriving is the mistake that rule exists to prevent. A step taking its own `mark()` would search a
-window every line it wants is already behind.
+arriving is the mistake that rule exists to prevent. On chip those lines are the `[DMG]` dump, up to its
+`BlockCounter`. chip writes its `[ATM] BlockAckEOF` lines before the dump, so a wait for `[ATM]` is too
+early. A step taking its own `mark()` would search a window every line it wants is already behind.
 
 **`npm run --workspace support/chip-testing test-cert -- --spec "…"` runs the whole cert suite.** The
 `test-cert` script already carries `--spec=test/cert/**/*.test.ts`, and a second `--spec` adds to it
@@ -3964,7 +4052,9 @@ chip-cert-bins' stock `lit-icd-app`. Four things had to line up before any Check
   `stopSubscription()` turns the peer's `autoSubscribe` off. A CHIP TH sets SuppressResponse only on read reports, never
   on subscription reports, so each report asks for an answer, and a DUT without the subscription answers
   INVALID_SUBSCRIPTION, which ends it. Step 1 has TH2 write TH1's NodeLabel, which makes TH1 send a report at once
-  rather than at the next max interval. The server leg ends the DUT's subscription this way. The in-process leg drops
+  rather than at the next max interval. The server leg ends the DUT's subscription this way; it refuses
+  `stopSubscription()` for a node a `sustained-subscription` case holds, so these cases cannot declare that
+  capability. The in-process leg drops
   the recreated subscription while its priming report is in flight, and matter.js answers that report with
   INVALID_SUBSCRIPTION too, so the TH ends the subscription and deletes its persisted entry.
 - **The controller has to advertise operationally**, or the TH fails with "Node Address resolution failed for ICD
@@ -4158,6 +4248,9 @@ commissioning window. `tc-cadmin-support.ts` holds both as `fabricRemovalCase` (
   window. On matter.js the fabric pattern also takes the `Ignore «` line an existing exchange writes for a message it
   drops; a message dropped before any exchange took it is logged with its transport address only
   (`ExchangeManager`), so it cannot be attributed to a fabric.
+- **Step 9's presence check is the control of step 11's mDNS half** (`checkWindowAdvertised`). With a chip TH on
+  Darwin the log names no instance, so that check accepts any `_L3840` PTR, also one from another TH on the host;
+  step 11's absence half then fails while that TH answers, and the PASE half decides.
 - **Step 3.b is gated on `CADMIN.M.UserInterfaceDisplay`.** The CHIP PICS file answers 1. All three overlays answer
   0: none of the controllers has a display a user enters a code into. The matterjs-server's dashboard is a client of
   the WebSocket controller and hands the typed code to `commission_with_code`. Where the step runs, the DUT parses the
@@ -4182,9 +4275,12 @@ commissioning window. `tc-cadmin-support.ts` holds both as `fabricRemovalCase` (
   `CommissioningRefusals` tracks both attempts under the role that made them, so the finalizer removes a fabric that
   a wrongly successful attempt left.
 - **matterjs-server skips the BCM cases at collection**: its overlay answers `CADMIN.C.C01.Tx` 0.
-- **Locally on macOS, 1.17 and 1.18 fail at step 10 on chip-local**: the removed fabric's operational record stays
-  observable. origin/main's 1.17 fails the same way on the same host; "Commission, unpair, re-commission" above
-  says what is and is not known about it.
+- **Step 10 proves the removed fabric's record withdrawn.** Step 7 records that TH_CR2's instance answers before
+  its `RemoveFabric`; step 10's `operationalRecords: 0` check for that instance uses step 7's check as its control
+  and applies the absence rule in "`expectMdns`" above. Its detail names a goodbye from TH_CE only if one arrived
+  inside that check's window, after the removal. A cache-based check failed here (1.17 and 1.18) on chip-local on
+  macOS; it never queried a name it still held, so it waited out the record's TTL. This check has not run on
+  chip-local yet; "Commission, unpair, re-commission" above has what is still not established.
 
 ## The window-handling cases (`TC-CADMIN-1.7`, `1.8`)
 
@@ -4200,7 +4296,8 @@ window, and TH_CR3 not after it. 1.7 opens enhanced windows, 1.8 basic ones. The
   requires the `WindowNotOpen` cluster status (`isWindowNotOpenRefusal`), the TH's own line for it
   (`REVOKE_WINDOW_NOT_OPEN`), and no window-open or window-closed line for 5 s after the revoke.
 - **Every absence has a positive control in the same run.** Steps 1 and 11 match `PASE_ESTABLISHED`. Each
-  window-opening step finds the window's commissionable record with the same mDNS probe. Steps 5 and 6 match the two
+  window-opening step finds the window's commissionable record (`checkWindowAdvertised`), and the mDNS half of
+  `noRecordOrNoPase` uses that check as its control and takes no instance names. Steps 5 and 6 match the two
   window patterns that step 8 looks for.
 - **Step 4 waits out the whole window, and is not `longRunning`**, for the same reason as TC-CADMIN-1.1 step 14:
   skipped, it would leave step 2's window open for step 5. The window's lifetime is the time between the follower
@@ -4331,9 +4428,10 @@ from the command's model, the way `tc-cc-support.ts` does for ColorControl.
   separate commands in its interactive process: ArmFailSafe, CSRRequest with IsForUpdateNOC, `pairing issue-noc-chain
   hex:<NOCSRElements> <node-id>` (its result entry carries `NOC`/`ICAC` as `base64:` TLV certificates), UpdateNOC,
   `sessionmanagement expire-case-sessions <node-id>`, CommissioningComplete. matterjs-server has no WebSocket command
-  for it and keeps its certificate authority to itself, so a `device_command` UpdateNOC has no NOC to send; the step
-  settles as a controller gap there. Besides the TH's received and OK lines, the step checks that the UpdateNOC NOC
-  names the same node and fabric as the AddNOC one with a different public key.
+  for it and keeps its certificate authority to itself, so a `device_command` UpdateNOC has no NOC to send.
+  matterjs-server gets a NOC update command later, with the node-management rollout; until then step 11 settles as
+  the `noc-update` controller gap there. Besides the TH's received and OK lines, the step checks that the UpdateNOC
+  NOC names the same node and fabric as the AddNOC one with a different public key.
 - **chip logs no outcome for UpdateFabricLabel**, so step 12's success is the NOCResponse the DUT got.
 - **Step 17 uses the DUT's `decommission()`, not a raw RemoveFabric invoke.** Removing the accessing fabric ends the
   session, and § 11.18.6.12.2 says the invoker "SHOULD NOT expect a response". A raw invoke on the in-process
@@ -4343,8 +4441,8 @@ from the command's model, the way `tc-cc-support.ts` does for ColorControl.
   (chip: `Received a RemoveFabric Command for FabricIndex 0x<n>`) must match the index step 8 read.
 - **PICS:** the base PICS file is CHIP's `ci-pics-values`, which answers every `OPCREDS.C` key of the case 1, and
   `matter-js-pics.properties` does not override them. The three controller overlays declare them anyway, as for the
-  other client cases, to state each controller's own client surface. matterjs-server's step 11 settles as the
-  `noc-update` gap through the capability mechanism.
+  other client cases, to state each controller's own client surface (matterjs-server's from its certification
+  declaration). matterjs-server's step 11 settles as the `noc-update` gap until the server has a NOC update command.
 
 ## The door lock client case (`TC-DRLK-3.2`)
 
@@ -4364,7 +4462,8 @@ Each step goes through `sendCommand` with `commandPayload`, and a command with t
 - **`commandPayload` also renders an octet string** (chip's three-line byte list, matter.js's hex), **a bitmap** given
   as its set bits (chip's number, matter.js's object with every bit) **and a null** (chip prints `0x<id> = NULL` with
   no comma, matter.js `null`).
-- **The year-day and holiday steps are gated on `DRLK.C.F04` (WDSCH)**, as in the plan and in CHIP's yaml, although
-  the commands belong to YDSCH and HDSCH (`F0a`, `F0b`). CHIP's PICS file answers those two 0 for a client.
-- **PICS:** CHIP's file answers every key the case uses 1; all three overlays declare them anyway, as the controller's
-  client surface.
+- **The year-day steps are gated on `DRLK.C.F0a` (YDSCH), the holiday steps on `DRLK.C.F0b` (HDSCH).** The plan and
+  CHIP's yaml gate both on `F04` (WDSCH), which the commands do not belong to. CHIP's PICS file answers `F0a` and
+  `F0b` with 0 for a client, so the matter.js and chip-tool overlays declare them; the server's declaration has both.
+- **PICS:** CHIP's file answers every other key the case uses 1; all three overlays declare them anyway, as the
+  controller's client surface.

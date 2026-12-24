@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { HttpEndpoint, Logger, Seconds, withTimeout } from "@matter/general";
-import { type NodeJsHttpEndpoint, WsAdapter } from "@matter/nodejs";
+import { type HttpEndpoint, Logger, Seconds, withTimeout } from "@matter/general";
+import type { NodeJsHttpEndpoint, WsAdapter } from "@matter/nodejs";
 import { WebSocketServer } from "ws";
 import { WebSocketStreams } from "./WebSocketStreams.js";
 

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Conformance, FieldValue } from "#model";
+import { Conformance, type FieldValue } from "#model";
 import { DataModelSyntaxError } from "./errors.js";
 import { translateValue } from "./values.js";
 import { children, num, str, value, type XmlElement } from "./xml.js";

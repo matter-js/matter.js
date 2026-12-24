@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DeviceTypeId } from "../datatype/DeviceTypeId.js";
-import { VendorId } from "../datatype/VendorId.js";
+import type { DeviceTypeId } from "../datatype/DeviceTypeId.js";
+import type { VendorId } from "../datatype/VendorId.js";
 import { BitFlag, BitmapSchema } from "../schema/BitmapSchema.js";
 
 /**

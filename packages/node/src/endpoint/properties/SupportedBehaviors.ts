@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
+import type { Behavior } from "#behavior/Behavior.js";
 import { camelize, ImplementationError } from "@matter/general";
-import { DescriptorBehavior } from "../../behaviors/descriptor/DescriptorBehavior.js";
+import type { DescriptorBehavior } from "../../behaviors/descriptor/DescriptorBehavior.js";
 
 /**
  * A set of behaviors an endpoint supports.

@@ -9,7 +9,7 @@ import { interaction, MockServerNode } from "@matter/node/testing";
 import { NodeSession } from "@matter/protocol";
 import {
     AttributeId,
-    AttributePath,
+    type AttributePath,
     ClusterId,
     CommandId,
     EndpointNumber,

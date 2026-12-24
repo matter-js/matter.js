@@ -5,7 +5,7 @@
  */
 
 import { asError, InternalError, NodeId } from "@matter/main";
-import { Message } from "./message.js";
+import type { Message } from "./message.js";
 
 /**
  * Set up child process after fork.

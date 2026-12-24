@@ -169,7 +169,13 @@ describe("ChipToolControllerAdapter", function () {
     // for the first of them on a cold host
     this.timeout(15_000);
 
-    const ENV_KEYS = ["MATTER_CERT_APP_DIR", "MATTER_CHIP_BINS_SOURCE", "MATTER_CHIP_TOOL_PORT_DUT"] as const;
+    const ENV_KEYS = [
+        "MATTER_CERT_APP_DIR",
+        "MATTER_CHIP_BINS_SOURCE",
+        "MATTER_CHIP_TOOL_PORT_DUT",
+        "MATTER_CHIP_TOOL_PORT_TH_CR2",
+        "MATTER_CHIP_TOOL_PORT_TH_CR3",
+    ] as const;
     const originalEnv = new Map<string, string | undefined>();
 
     let fake: FakeChipTool;
@@ -487,7 +493,9 @@ describe("ChipToolControllerAdapter", function () {
                     commissioningMode: 1,
                 },
             ]);
-            expect(fake.commands).deep.equal(["discover find-commissionable-by-long-discriminator 3840"]);
+            expect(fake.commands).deep.equal([
+                "discover find-commissionable-by-long-discriminator 3840 --discover-once false",
+            ]);
         });
 
         it("searches for every commissionable node without a filter", async () => {
@@ -495,7 +503,7 @@ describe("ChipToolControllerAdapter", function () {
             fake.reply = () => ({ results: [discoveredEntry()] });
 
             await started.discoverCommissionableNodes();
-            expect(fake.commands).deep.equal(["discover commissionables"]);
+            expect(fake.commands).deep.equal(["discover commissionables --discover-once false"]);
         });
 
         it("reports a vendor and product chip-tool wrote as 0 as absent", async () => {
@@ -528,12 +536,26 @@ describe("ChipToolControllerAdapter", function () {
             expect(nodes.map(node => node.instanceName)).deep.equal(["5E6B9D0C1A2F3B4C"]);
         });
 
-        it("reports the node it found even where chip-tool ends the command with a failure", async () => {
+        it("reports every node of a search that ended in chip-tool's command timeout", async () => {
             const started = await start();
-            fake.reply = () => ({ results: [discoveredEntry()], status: 1 });
+            fake.reply = () => ({
+                results: [discoveredEntry({ instanceName: "446A6C6A67A6F5C3" }), discoveredEntry()],
+                status: 1,
+            });
 
             const nodes = await started.discoverCommissionableNodes({ longDiscriminator: 3840 });
-            expect(nodes.map(node => node.instanceName)).deep.equal(["5E6B9D0C1A2F3B4C"]);
+            expect(nodes.map(node => node.instanceName)).deep.equal(["446A6C6A67A6F5C3", "5E6B9D0C1A2F3B4C"]);
+        });
+
+        it("reports a node chip-tool recorded twice once, with its last values", async () => {
+            const started = await start();
+            fake.reply = () => ({
+                results: [discoveredEntry({ commissioningMode: 1 }), discoveredEntry({ commissioningMode: 2 })],
+                status: 1,
+            });
+
+            const nodes = await started.discoverCommissionableNodes({ longDiscriminator: 3840 });
+            expect(nodes.map(node => node.commissioningMode)).deep.equal([2]);
         });
 
         it("rejects a search that ended without a node", async () => {
@@ -813,7 +835,6 @@ describe("ChipToolControllerAdapter", function () {
                     value: true,
                 },
             ],
-            status: 1,
         });
 
         expect(await node.readAttribute({ endpoint: 1, cluster: ON_OFF.id, attribute: ON_OFF_ATTRIBUTE.id })).equal(
@@ -2002,6 +2023,22 @@ describe("ChipToolControllerAdapter", function () {
             expect(fake.commands).deep.equal([`any read-event-by-id 0x28 0x0 ${ref} 0`]);
         });
 
+        it("returns no event of another path a subscription report put into the read's reply", async () => {
+            const { node } = await commissioned();
+            const updates = new Array<unknown>();
+            const otherPath = { ...EVENT_PATH, endpoint: 1 };
+            fake.reply = () => ({ results: [] });
+            await node.subscribeEvents([otherPath], { ...INTERVALS, onUpdate: report => updates.push(report) });
+            await waitFor(() => fake.armings.length === 1, "the adapter to park a report frame");
+
+            fake.reply = () => ({ results: [{ ...event(5, 2), endpointId: 1 }, event(4, 1)] });
+
+            expect((await node.readEvents([EVENT_PATH])).map(({ eventNumber }) => eventNumber)).deep.equal([4n]);
+            expect(updates).length(1);
+            await delay(50);
+            expect(adapter?.log.lines.some(line => line.text.includes("Unattributed"))).equal(false);
+        });
+
         it("wildcards every path segment the caller left out", async () => {
             const { ref, node } = await commissioned();
 
@@ -2361,6 +2398,133 @@ describe("ChipToolControllerAdapter", function () {
             expect(await node.readAttribute(VENDOR_ID_PATH)).equal(0xfff1);
 
             expect(updates).deep.equal([false]);
+            await delay(50);
+            expect(adapter?.log.lines.some(line => line.text.includes("Unattributed"))).equal(false);
+        });
+
+        it("hands a read's value of a subscribed path to onUpdate as well, since it may be a report", async () => {
+            const { node } = await commissioned();
+            const updates = new Array<unknown>();
+            fake.reply = () => ({ results: [report(1, true)] });
+            await node.subscribe(PATH, { ...INTERVALS, onUpdate: value => updates.push(value) });
+            await waitFor(() => fake.armings.length === 1, "the adapter to park a report frame");
+
+            fake.reply = () => ({ results: [report(1, false)] });
+            expect(await node.readAttribute(PATH)).equal(false);
+
+            expect(updates).deep.equal([false]);
+        });
+
+        describe("a report in the reply of a command that asked about other paths", () => {
+            /** A live subscription of PATH, whose next report is a status rather than a value. */
+            async function subscribedToFailingReport() {
+                const { ref, node } = await commissioned();
+                fake.reply = () => ({ results: [report(1, true)] });
+                await node.subscribe(PATH, INTERVALS);
+                await waitFor(() => fake.armings.length === 1, "the adapter to park a report frame");
+                fake.reply = () => ({
+                    results: [
+                        {
+                            clusterId: ON_OFF.id,
+                            endpointId: 1,
+                            attributeId: requireId(ON_OFF_ATTRIBUTE.id, "onOff"),
+                            error: "UNSUPPORTED_ATTRIBUTE",
+                        },
+                    ],
+                });
+                return { ref, node };
+            }
+
+            it("is no failure of an invoke", async () => {
+                const { node } = await subscribedToFailingReport();
+
+                expect(await node.invoke("OnOff", "on", {}, 1)).equal(undefined);
+            });
+
+            it("is no failure of a command checked for success alone", async () => {
+                const { node } = await subscribedToFailingReport();
+
+                await node.decommission();
+            });
+
+            it("is logged when it is a status, which no subscription takes", async () => {
+                const { node } = await subscribedToFailingReport();
+
+                await node.invoke("OnOff", "on", {}, 1);
+
+                await waitFor(
+                    () => adapter?.log.lines.some(line => line.text.includes("Unattributed")) === true,
+                    "the report to reach the controller log",
+                );
+                const line = adapter?.log.lines.find(candidate => candidate.text.includes("Unattributed"))?.text;
+                expect(line).contains("UNSUPPORTED_ATTRIBUTE");
+            });
+
+            it("is logged as unusable where it cannot be decoded, without failing the command", async () => {
+                const { node } = await commissioned();
+                const eventWithoutNumber = {
+                    clusterId: BASIC_INFORMATION.id,
+                    endpointId: 0,
+                    eventId: requireId(START_UP.id, "startUp"),
+                    value: { softwareVersion: 1 },
+                };
+                fake.reply = () => ({ results: [eventWithoutNumber, vendorIdValue()] });
+
+                expect(await node.readAttribute(VENDOR_ID_PATH)).equal(0xfff1);
+
+                await waitFor(
+                    () => adapter?.log.lines.some(line => line.text.includes("Unusable chip-tool result")) === true,
+                    "the undecodable report to reach the controller log",
+                );
+            });
+
+            it("is no entry of a read's result", async () => {
+                const { node } = await commissioned();
+                const updates = new Array<unknown>();
+                fake.reply = () => ({ results: [report(1, true)] });
+                await node.subscribe(PATH, { ...INTERVALS, onUpdate: value => updates.push(value) });
+                await waitFor(() => fake.armings.length === 1, "the adapter to park a report frame");
+
+                fake.reply = () => ({ results: [report(1, false), vendorIdValue()] });
+                expect(await node.readAttributes([VENDOR_ID_PATH])).deep.equal([
+                    { ...VENDOR_ID_PATH, value: 0xfff1, version: undefined },
+                ]);
+                expect(updates).deep.equal([false]);
+            });
+
+            it("is no entry of a subscribe's priming values", async () => {
+                const { node } = await commissioned();
+                const updates = new Array<unknown>();
+                fake.reply = () => ({ results: [report(1, true)] });
+                await node.subscribe(PATH, { ...INTERVALS, onUpdate: value => updates.push(value) });
+                await waitFor(() => fake.armings.length === 1, "the adapter to park a report frame");
+
+                fake.reply = () => ({ results: [report(1, false), vendorIdValue()] });
+                expect(await node.subscribeAttributes([VENDOR_ID_PATH], INTERVALS)).deep.equal([
+                    { ...VENDOR_ID_PATH, value: 0xfff1, version: undefined },
+                ]);
+                expect(updates).deep.equal([false]);
+            });
+
+            it("is no account of the command's failure, even on a path no subscription covers", async () => {
+                const { node } = await commissioned();
+
+                // Each chip-tool command sets only its own exit status, so another path's status says nothing about
+                // why this read exited non-zero
+                fake.reply = () => ({
+                    results: [
+                        {
+                            clusterId: ON_OFF.id,
+                            endpointId: 2,
+                            attributeId: requireId(ON_OFF_ATTRIBUTE.id, "onOff"),
+                            error: "UNSUPPORTED_ATTRIBUTE",
+                        },
+                    ],
+                    status: 1,
+                });
+
+                expect(await rejectionOf(node.readAttribute(VENDOR_ID_PATH))).instanceOf(ChipToolCommandError);
+            });
         });
 
         it("parks nothing, and claims nothing, for a subscribe that never established", async () => {
@@ -2769,6 +2933,7 @@ describe("ChipToolControllerAdapter", function () {
             const started = new ChipToolControllerAdapter("dut");
             adapter = started;
             await rejectionOf(started.start());
+            expectNotRunning(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 })), true);
 
             const storageDirectory = started.storageDirectory;
             if (storageDirectory === undefined) {
@@ -2781,10 +2946,8 @@ describe("ChipToolControllerAdapter", function () {
 
             expect(existsSync(storageDirectory)).equal(false);
             expect(started.storageDirectory).equal(undefined);
-            // The spawn failure, not a generic Error: a closed adapter must still say why it is unusable
-            expect(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 }))).instanceOf(
-                ChipToolStartupError,
-            );
+            // A closed adapter must still say why it never ran
+            expectNotRunning(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 })), true);
         } finally {
             await rm(emptyDir, { recursive: true, force: true });
         }
@@ -2799,10 +2962,14 @@ describe("ChipToolControllerAdapter", function () {
             adapter = failed;
             await rejectionOf(failed.start());
 
+            expect(failed.commissionerName).equal(undefined);
+
             // A caller that abandons an adapter whose start() threw must not strand one of the three
             // names for the rest of the process
-            const next = new ChipToolControllerAdapter("th_cr2");
+            env.MATTER_CERT_APP_DIR = dir;
+            const next = new ChipToolControllerAdapter("dut");
             try {
+                await next.start();
                 expect(next.commissionerName).equal("alpha");
             } finally {
                 await next.close();
@@ -2827,45 +2994,121 @@ describe("ChipToolControllerAdapter", function () {
         const started = new ChipToolControllerAdapter("dut");
         adapter = started;
 
-        expect(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 }))).instanceOf(
-            ImplementationError,
-        );
+        expectNotRunning(await rejectionOf(started.commission({ passcode: 1, discriminator: 1 })), false);
     });
 
-    it("hands each live adapter its own commissioner identity, and releases it on close", async () => {
-        const first = new ChipToolControllerAdapter("dut");
-        const second = new ChipToolControllerAdapter("th_cr2");
-        const third = new ChipToolControllerAdapter("th_cr3");
+    it("rejects use after close", async () => {
+        const closed = await start();
+        await closed.close();
+        adapter = undefined;
 
-        try {
-            expect([first.commissionerName, second.commissionerName, third.commissionerName]).deep.equal([
-                "alpha",
-                "beta",
-                "gamma",
-            ]);
-            expect(() => new ChipToolControllerAdapter("th_cr4")).to.throw(InternalError, /alpha, beta, gamma/);
-        } finally {
-            await third.close();
-            await second.close();
-            await first.close();
+        expectNotRunning(await rejectionOf(closed.commission({ passcode: 1, discriminator: 1 })), false);
+        expect(fake.commands).deep.equal([]);
+    });
+
+    function expectNotRunning(error: unknown, afterFailedStart: boolean) {
+        if (!(error instanceof ImplementationError)) {
+            throw new InternalError(`Expected the not-running ImplementationError, got ${error}`);
         }
+        expect(error.message).match(/used while not running/);
+        if (afterFailedStart) {
+            expect(error.cause).instanceOf(ChipToolStartupError);
+        } else {
+            expect(error.cause).equal(undefined);
+        }
+    }
 
-        const reused = new ChipToolControllerAdapter("dut");
-        try {
-            expect(reused.commissionerName).equal("alpha");
+    describe("commissioner identities", () => {
+        const helperFakes = new Array<FakeChipTool>();
 
-            // A second close() of the adapter that held "alpha" before must not release it under the
-            // one holding it now, which would hand two live adapters the same fabric id
-            await first.close();
-
-            const next = new ChipToolControllerAdapter("th_cr2");
-            try {
-                expect(next.commissionerName).equal("beta");
-            } finally {
-                await next.close();
+        beforeEach(async () => {
+            for (const id of ["TH_CR2", "TH_CR3"]) {
+                const helper = await FakeChipTool.start();
+                helperFakes.push(helper);
+                env[`MATTER_CHIP_TOOL_PORT_${id}`] = String(helper.port);
             }
-        } finally {
-            await reused.close();
+        });
+
+        afterEach(async () => {
+            const helpers = helperFakes.splice(0);
+            for (const helper of helpers) {
+                await helper.close();
+            }
+
+            for (const helper of helpers) {
+                expect(helper.violations).deep.equal([]);
+                expect(helper.failures).deep.equal([]);
+            }
+        });
+
+        async function started(id: string) {
+            const instance = new ChipToolControllerAdapter(id);
+            await instance.start();
+            return instance;
         }
+
+        it("hands each live adapter its own commissioner identity, and releases it on close", async () => {
+            const first = new ChipToolControllerAdapter("dut");
+            const second = new ChipToolControllerAdapter("th_cr2");
+            const third = new ChipToolControllerAdapter("th_cr3");
+            const fourth = new ChipToolControllerAdapter("th_cr4");
+
+            try {
+                await first.start();
+                await second.start();
+                await third.start();
+                expect([first.commissionerName, second.commissionerName, third.commissionerName]).deep.equal([
+                    "alpha",
+                    "beta",
+                    "gamma",
+                ]);
+                await expect(fourth.start()).rejectedWith(ImplementationError, /alpha, beta, gamma/);
+            } finally {
+                await fourth.close();
+                await third.close();
+                await second.close();
+                await first.close();
+            }
+
+            const reused = await started("dut");
+            try {
+                expect(reused.commissionerName).equal("alpha");
+
+                // A second close() of the adapter that held "alpha" before must not release it under the
+                // one holding it now, which would hand two live adapters the same fabric id
+                await first.close();
+
+                const next = await started("th_cr2");
+                try {
+                    expect(next.commissionerName).equal("beta");
+                } finally {
+                    await next.close();
+                }
+            } finally {
+                await reused.close();
+            }
+        });
+
+        it("holds no commissioner identity for an adapter that was built but never started", async () => {
+            const abandoned = ["th_cr2", "th_cr3", "th_cr4"].map(id => new ChipToolControllerAdapter(id));
+            expect(abandoned.map(instance => instance.commissionerName)).deep.equal([undefined, undefined, undefined]);
+
+            const live = await started("dut");
+            try {
+                expect(live.commissionerName).equal("alpha");
+            } finally {
+                await live.close();
+            }
+        });
+
+        it("refuses a second start() while the first one still runs", async () => {
+            const instance = new ChipToolControllerAdapter("dut");
+            adapter = instance;
+            const first = instance.start();
+
+            expect(await rejectionOf(instance.start())).instanceOf(ImplementationError);
+            await first;
+            expect(instance.commissionerName).equal("alpha");
+        });
     });
 });

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
+import type { Behavior } from "#behavior/Behavior.js";
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import { ClusterBehaviorType } from "#behavior/cluster/ClusterBehaviorType.js";
 import { camelize, InternalError } from "@matter/general";
@@ -15,14 +15,14 @@ import {
     CommandModel,
     Conformance,
     EncodedBitmap,
-    EventModel,
-    FeatureBitmap,
+    type EventModel,
+    type FeatureBitmap,
     FeatureSet,
     Matter,
-    MatterModel,
+    type MatterModel,
     type ValueModel,
 } from "@matter/model";
-import { AttributeId, ClusterId, CommandId } from "@matter/types";
+import type { AttributeId, ClusterId, CommandId } from "@matter/types";
 import { ClientCommandMethod } from "./ClientCommandMethod.js";
 
 // A bitwise shift operand is taken modulo 32, so a wider block would alias IDs onto each other

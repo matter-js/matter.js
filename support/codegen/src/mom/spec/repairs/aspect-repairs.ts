@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Model } from "#model";
+import type { Model } from "#model";
 
 export function repairConstraint(record: { constraint?: string }) {
     const { constraint } = record;

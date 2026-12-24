@@ -5,7 +5,7 @@
  */
 
 import { FieldValue } from "../common/index.js";
-import { BasicToken, Token } from "./Token.js";
+import type { BasicToken, Token } from "./Token.js";
 
 function isNameChar(c: string) {
     return (c >= "A" && c <= "Z") || (c >= "a" && c <= "z") || (c >= "0" && c <= "9") || c === "_";

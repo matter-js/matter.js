@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Diagnostic, LogDestination, Logger, LogLevel } from "@matter/general";
+import { type Diagnostic, LogDestination, Logger, LogLevel } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { FabricManager, TestFabric } from "@matter/protocol";
-import { EndpointNumber, FabricIndex, NodeId } from "@matter/types";
+import { EndpointNumber, FabricIndex, type NodeId } from "@matter/types";
 import { Binding } from "@matter/types/clusters/binding";
-import { BindingResolution } from "../../../src/behaviors/binding/BindingManager.js";
+import type { BindingResolution } from "../../../src/behaviors/binding/BindingManager.js";
 import { BindingServer } from "../../../src/behaviors/binding/BindingServer.js";
 import { OnOffLightSwitchDevice } from "../../../src/devices/on-off-light-switch.js";
 

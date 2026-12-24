@@ -5,27 +5,33 @@
  */
 
 import { SupportedAttributeClient, UnknownSupportedAttributeClient } from "#cluster/client/AttributeClient.js";
-import { ClusterClientObj } from "#cluster/client/ClusterClientTypes.js";
+import type { ClusterClientObj } from "#cluster/client/ClusterClientTypes.js";
 import {
-    AtLeastOne,
+    type AtLeastOne,
     Diagnostic,
-    Immutable,
+    type Immutable,
     ImplementationError,
     InternalError,
     NotImplementedError,
-    Observable,
+    type Observable,
 } from "@matter/general";
 import { ClusterModel, Matter, SecretRedaction } from "@matter/model";
-import {
+import type {
     Behavior,
     Endpoint as ClientEndpoint,
     ClusterBehavior,
     Commands,
-    type GlobalAttributeState,
+    GlobalAttributeState,
 } from "@matter/node";
-import { Val } from "@matter/protocol";
-import { ClusterId, ClusterType, DeviceTypeId, EndpointNumber, getClusterNameById } from "@matter/types";
-import { DeviceTypeDefinition } from "./DeviceTypes.js";
+import type { Val } from "@matter/protocol";
+import {
+    type ClusterId,
+    type ClusterType,
+    type DeviceTypeId,
+    type EndpointNumber,
+    getClusterNameById,
+} from "@matter/types";
+import type { DeviceTypeDefinition } from "./DeviceTypes.js";
 
 /**
  * @deprecated Scheduled for removal in 0.19.  Part of the legacy controller API superseded by `ClientNode` in `@matter/node`.

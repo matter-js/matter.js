@@ -5,7 +5,7 @@
  */
 
 import { FormattedText, InternalError } from "#general";
-import { Specification } from "#model";
+import type { Specification } from "#model";
 import { Package } from "#tools";
 import { posix, relative, sep } from "node:path";
 import { absolute, readMatterFile, writeMatterFile } from "./file.js";
@@ -633,6 +633,8 @@ class ExpressionBlock extends NestedBlock {
     }
 }
 
+const TYPE_PREFIX = /^type /;
+
 /**
  * Quick & dirty support for code gen.  Less cumberson than e.g. TS compiler AST
  */
@@ -669,6 +671,12 @@ export class TsFile extends Block {
         return this.name.replace(/^.*[/\\]/, "");
     }
 
+    /**
+     * Import {@link name} from {@link filename}.
+     *
+     * Prefix the name with "type " if the file uses it only as a type.  A value import of the same name replaces a
+     * type import, so a caller that uses the name as a value never needs to know about other callers.
+     */
     addImport(filename: string, name?: string, asExternal?: string) {
         filename = this.#resolveImportPath(filename, asExternal);
 
@@ -688,10 +696,14 @@ export class TsFile extends Block {
                 throw new Error(`Cannot import "${name}" because imports *`);
             }
 
-            list.push(name);
-
-            name = name.replace(/^\w+ as /, "");
-            this.nameDefined(name);
+            const valueName = name.replace(TYPE_PREFIX, "");
+            const typeIndex = list.indexOf(`type ${valueName}`);
+            if (typeIndex !== -1) {
+                list[typeIndex] = name;
+            } else if (!list.includes(valueName)) {
+                list.push(name);
+                this.nameDefined(valueName.replace(/^\w+ as /, ""));
+            }
         }
         return this;
     }
@@ -732,9 +744,10 @@ export class TsFile extends Block {
                 if (symbols[0]?.startsWith("*")) {
                     importBlock.atom(`${importKw} ${symbols[0]} from "${name}"`);
                 } else if (symbols.length) {
-                    const imp = importBlock.expressions(`${importKw} {`, `} from "${name}"`);
+                    const typeOnly = importKw === "import type" || symbols.every(s => TYPE_PREFIX.test(s));
+                    const imp = importBlock.expressions(`${typeOnly ? "import type" : "import"} {`, `} from "${name}"`);
                     imp.shouldGroup = true;
-                    symbols.forEach(s => imp.atom(s));
+                    symbols.forEach(s => imp.atom(typeOnly ? s.replace(TYPE_PREFIX, "") : s));
                 } else {
                     importBlock.atom(`import "${name}"`);
                 }

@@ -5,27 +5,27 @@
  */
 
 import { Mark } from "#common/Mark.js";
-import { SessionManager } from "#session/SessionManager.js";
-import { SessionParameters } from "#session/SessionParameters.js";
+import type { SessionManager } from "#session/SessionManager.js";
+import type { SessionParameters } from "#session/SessionParameters.js";
 import {
     Abort,
     Bytes,
     causedBy,
-    Channel,
-    Crypto,
+    type Channel,
+    type Crypto,
     InternalError,
     Logger,
     Diagnostic,
     MatterError,
     NetworkError,
-    PbkdfParameters,
+    type PbkdfParameters,
     Spake2p,
     UnexpectedDataError,
 } from "@matter/general";
 import { isValidPasscode, NodeId, SecureChannelStatusCode } from "@matter/types";
 import { TransientPeerCommunicationError } from "../../peer/PeerCommunicationError.js";
 import { RetransmissionLimitReachedError } from "../../protocol/errors.js";
-import { MessageExchange } from "../../protocol/MessageExchange.js";
+import type { MessageExchange } from "../../protocol/MessageExchange.js";
 import { DEFAULT_PASSCODE_ID, PaseClientMessenger, SPAKE_CONTEXT } from "./PaseMessenger.js";
 
 const logger = Logger.get("PaseClient");

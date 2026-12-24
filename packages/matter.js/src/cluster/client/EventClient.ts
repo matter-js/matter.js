@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, ImplementationError } from "@matter/general";
-import { ClusterId, ClusterType, EndpointNumber, EventId, EventNumber } from "@matter/types";
-import { DecodedEventData } from "./DecodedDataReport.js";
-import { InteractionClient } from "./InteractionClient.js";
+import { type Duration, ImplementationError } from "@matter/general";
+import type { ClusterId, ClusterType, EndpointNumber, EventId, EventNumber } from "@matter/types";
+import type { DecodedEventData } from "./DecodedDataReport.js";
+import type { InteractionClient } from "./InteractionClient.js";
 
 /**
  * Factory function to create an EventClient for a given event.

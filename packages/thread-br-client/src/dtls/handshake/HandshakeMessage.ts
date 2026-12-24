@@ -6,7 +6,7 @@
 
 import { Bytes, InternalError } from "@matter/general";
 import { DtlsError } from "../channel/DtlsChannel.js";
-import { HandshakeType, isHandshakeType } from "./HandshakeType.js";
+import { type HandshakeType, isHandshakeType } from "./HandshakeType.js";
 
 /** Length of the DTLS 1.2 handshake message header (RFC 6347 §4.2.2). */
 export const DTLS_HANDSHAKE_HEADER_LEN = 12;

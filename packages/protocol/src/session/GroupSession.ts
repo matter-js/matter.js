@@ -4,8 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Subject } from "#action/server/Subject.js";
-import { DecodedMessage, DecodedPacket, Message, MessageCodec, Packet, SessionType } from "#codec/MessageCodec.js";
+import type { Subject } from "#action/server/Subject.js";
+import {
+    type DecodedMessage,
+    type DecodedPacket,
+    type Message,
+    MessageCodec,
+    type Packet,
+    SessionType,
+} from "#codec/MessageCodec.js";
 import { MessagePrivacy } from "#codec/MessagePrivacy.js";
 import { Mark } from "#common/Mark.js";
 import type { Fabric } from "#fabric/Fabric.js";
@@ -25,14 +32,14 @@ import {
     Logger,
     MatterFlowError,
     STANDARD_MATTER_PORT,
-    Transport,
+    type Transport,
     UnexpectedDataError,
 } from "@matter/general";
-import { FabricIndex, GroupId, NodeId } from "@matter/types";
+import { type FabricIndex, GroupId, type NodeId } from "@matter/types";
 import { Groupcast } from "@matter/types/clusters/groupcast";
 import { SecureSession } from "./SecureSession.js";
 import { Session } from "./Session.js";
-import { SessionManager } from "./SessionManager.js";
+import type { SessionManager } from "./SessionManager.js";
 
 /**
  * What is known about a received group message for which no candidate passed: none authenticated it for its

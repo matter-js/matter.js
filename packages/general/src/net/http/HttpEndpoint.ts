@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AppAddress } from "#net/AppAddress.js";
-import { Bytes } from "#util/Bytes.js";
-import { MaybePromise } from "#util/Promises.js";
+import type { AppAddress } from "#net/AppAddress.js";
+import type { Bytes } from "#util/Bytes.js";
+import type { MaybePromise } from "#util/Promises.js";
 
 /**
  * A platform-independent HTTP endpoint implementation.

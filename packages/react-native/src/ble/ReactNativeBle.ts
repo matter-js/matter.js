@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ChannelType, ImplementationError, Transport } from "@matter/general";
-import { Ble, BlePeripheralInterface, Scanner } from "@matter/protocol";
+import { ChannelType, ImplementationError, type Transport } from "@matter/general";
+import { Ble, type BlePeripheralInterface, type Scanner } from "@matter/protocol";
 import { BleScanner } from "./BleScanner.js";
 import { ReactNativeBleCentralInterface } from "./ReactNativeBleChannel.js";
 import { ReactNativeBleClient } from "./ReactNativeBleClient.js";
@@ -13,6 +13,7 @@ import { ReactNativeBleClient } from "./ReactNativeBleClient.js";
 export class ReactNativeBle extends Ble {
     private bleCentral: ReactNativeBleClient | undefined;
     #scanner?: BleScanner;
+    #centralInterface?: ReactNativeBleCentralInterface;
 
     constructor() {
         super();
@@ -22,7 +23,10 @@ export class ReactNativeBle extends Ble {
         if (this.bleCentral === undefined) {
             this.bleCentral = new ReactNativeBleClient();
         }
-        return new ReactNativeBleCentralInterface(this);
+        if (this.#centralInterface === undefined) {
+            this.#centralInterface = new ReactNativeBleCentralInterface(this);
+        }
+        return this.#centralInterface;
     }
 
     get scanner(): Scanner {

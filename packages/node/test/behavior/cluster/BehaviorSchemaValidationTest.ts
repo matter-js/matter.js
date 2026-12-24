@@ -4,7 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterModel, DatatypeModel, DefinitionError, DeviceTypeModel, Matter, ValidateModel } from "@matter/model";
+import {
+    ClusterModel,
+    DatatypeModel,
+    type DefinitionError,
+    DeviceTypeModel,
+    Matter,
+    ValidateModel,
+} from "@matter/model";
 import * as behaviors from "../../../src/behaviors/index.js";
 
 /**
@@ -32,6 +39,7 @@ const INTERNAL_ELEMENTS: Record<string, string[]> = {
         "announcedUpdateQueryDelay",
         "canConsent",
         "downloadLocation",
+        "maxDownloadSize",
         "minimumApplyDelay",
         "minimumQueryInterval",
         "transferProtocolsSupported",
@@ -41,15 +49,19 @@ const INTERNAL_ELEMENTS: Record<string, string[]> = {
     ScenesManagement: ["sceneTable"],
     Switch: ["debounceDelay", "longPressDelay", "momentaryNeutralPosition", "multiPressDelay", "rawPosition"],
     Thermostat: [
+        "OverriddenSuggestionId",
         "PersistedPresets",
+        "PersistedSchedules",
         "externalMeasuredIndoorTemperature",
         "externallyMeasuredOccupancy",
         "localIndoorTemperatureMeasurementEndpoint",
         "localOccupancyMeasurementEndpoint",
+        "localTemperatureChangeThreshold",
         "useAutomaticModeManagement",
     ],
     UserLabel: ["maxLabels"],
     WindowCovering: ["supportsMaintenanceMode"],
+    ZoneManagement: ["lastZoneId"],
 };
 
 /**

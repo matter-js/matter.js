@@ -5,11 +5,11 @@
  */
 
 import { AggregatorDt } from "@matter/model";
-import { Endpoint as NodeEndpoint } from "@matter/node";
-import { ComposedDevice } from "./ComposedDevice.js";
-import { Device } from "./Device.js";
+import type { Endpoint as NodeEndpoint } from "@matter/node";
+import type { ComposedDevice } from "./ComposedDevice.js";
+import type { Device } from "./Device.js";
 import { getDeviceTypeDefinitionFromModelByCode } from "./DeviceTypes.js";
-import { Endpoint, EndpointOptions } from "./Endpoint.js";
+import { Endpoint, type EndpointOptions } from "./Endpoint.js";
 
 /**
  * An Aggregator is a special endpoint that exposes multiple devices as a "bridge" into the matter ecosystem.

@@ -7,13 +7,13 @@
 import { Logger } from "#general";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { IntermediateModel } from "../common/intermediate-model.js";
+import type { IntermediateModel } from "../common/intermediate-model.js";
 import { loadClusters } from "./load-clusters.js";
 import { loadDevices } from "./load-devices.js";
 import { loadNamespaces } from "./load-namespaces.js";
 import {
     DEFAULT_MATTER_VERSION,
-    IndexDetail,
+    type IndexDetail,
     discoverMarkdownFiles,
     identifyMarkdownDocument,
     isMarkdownSpecPath,

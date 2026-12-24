@@ -4,15 +4,22 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { globSync } from "@nacho-iot/js-tools";
-import { Subject } from "../device/subject.js";
-import { Test } from "../device/test.js";
+import type { Subject } from "../device/subject.js";
+import type { Test } from "../device/test.js";
 import type { Container } from "../docker/container.js";
-import { afterOne, beforeOne } from "../mocha.js";
+import { afterOne, afterRun, beforeOne } from "../mocha.js";
 import { getCurrentNodejsMocha } from "../nodejs.js";
 import { TestDescriptor } from "../test-descriptor.js";
-import { PicsFile } from "./pics/file.js";
+import { ChipTestSkippedError } from "./chip-test-common.js";
+import type { PicsFile } from "./pics/file.js";
+import { splitShellArgs } from "./shell-args.js";
 import { State } from "./state.js";
+import {
+    testEvidenceRoot,
+    type TestEvidenceSummaryEntry,
+    TestEvidenceWriter,
+    writeEvidenceSummary,
+} from "./test-evidence.js";
 
 /**
  * CHIP test harness.
@@ -139,7 +146,7 @@ function createBuilder(initial: {
         include(...glob: string[]) {
             const includePaths = new Set<string>();
             for (const pattern of glob) {
-                const paths = globSync(pattern, chip.tests);
+                const paths = TestDescriptor.glob(pattern, chip.tests);
 
                 if (!paths.length) {
                     throw new Error(`No tests included for glob ${pattern}`);
@@ -168,7 +175,9 @@ function createBuilder(initial: {
         },
 
         exclude(...glob: string[]) {
-            const tests = TestDescriptor.filter(chip.tests.descriptor, { includePaths: globSync(glob, chip.tests) });
+            const tests = TestDescriptor.filter(chip.tests.descriptor, {
+                includePaths: TestDescriptor.glob(glob, chip.tests),
+            });
 
             if (!tests) {
                 return this;
@@ -302,12 +311,21 @@ function createBuilder(initial: {
         // The builder's args follow the run's so they win, and both are read at invocation because builder methods may
         // append after the test is defined
         let runArgs = new Array<string>();
+        let evidence: TestEvidenceWriter | undefined;
+        let setupFailure: string | undefined;
 
-        const mochaTest = myIt(descriptor.name, function () {
+        const mochaTest = myIt(descriptor.name, async function () {
             this.timeout(descriptor.timeoutMs ?? chip.defaultTimeoutMs);
-            return State.run(test, [...runArgs, ...args], (subject, test) =>
-                runBeforeHooks(beforeTestHooks, subject, test),
-            );
+            try {
+                await State.run(test, [...runArgs, ...args], (subject, test) =>
+                    runBeforeHooks(beforeTestHooks, subject, test),
+                );
+            } catch (e) {
+                if (e instanceof ChipTestSkippedError) {
+                    this.skip();
+                }
+                throw e;
+            }
         });
 
         // We do this separately from the test itself because we don't want activation to appear as part of the test if
@@ -346,20 +364,111 @@ function createBuilder(initial: {
                 factory = State.subject;
             }
 
-            await State.activateSubject(
-                factory,
-                startCommissioned ?? !descriptor.startUncommissioned,
-                test,
-                (subject, test) => runBeforeHooks(beforeStartHooks, subject, test),
-                appArgs,
-            );
+            evidence = await openTestEvidence(mochaTest.fullTitle(), descriptor);
+            setupFailure = undefined;
+
+            try {
+                await State.activateSubject(
+                    factory,
+                    startCommissioned ?? !descriptor.startUncommissioned,
+                    test,
+                    (subject, test) => runBeforeHooks(beforeStartHooks, subject, test),
+                    appArgs,
+                );
+            } catch (e) {
+                // Mocha attaches a hook's error to the hook, not to the test the evidence describes
+                setupFailure = `the device could not be started: ${e instanceof Error ? e.message : String(e)}`;
+                throw e;
+            }
         });
 
         mochaTest.descriptor = test.descriptor;
         implementations.set(descriptor, mochaTest);
 
-        afterOne(mochaTest, State.deactivateSubject);
+        afterOne(mochaTest, async function (this: Mocha.Context) {
+            const writer = evidence;
+            evidence = undefined;
+            try {
+                await State.deactivateSubject();
+            } finally {
+                await closeTestEvidence(writer, this.currentTest, setupFailure);
+            }
+        });
     }
+}
+
+const evidenceEntries = new Array<TestEvidenceSummaryEntry>();
+let evidenceSummaryInstalled = false;
+
+/**
+ * The group the evidence of this run goes to, from `MATTER_TEST_EVIDENCE_GROUP`.  CI sets one per job, so the jobs of
+ * one workflow run do not write into each other's folders.
+ */
+function evidenceGroup() {
+    return process.env.MATTER_TEST_EVIDENCE_GROUP || "chip";
+}
+
+/**
+ * Starts the evidence of a python or YAML test when {@link testEvidenceRoot} is set.  Certification tests write
+ * evidence of their own.
+ */
+async function openTestEvidence(test: string, descriptor: TestDescriptor) {
+    await closeTestEvidence(TestEvidenceWriter.current, undefined);
+
+    const root = testEvidenceRoot();
+    if (root === undefined || (descriptor.kind !== "py" && descriptor.kind !== "yaml")) {
+        return;
+    }
+
+    if (!evidenceSummaryInstalled) {
+        evidenceSummaryInstalled = true;
+        afterRun(async () => {
+            await closeTestEvidence(TestEvidenceWriter.current, undefined);
+            try {
+                await writeEvidenceSummary(root, evidenceGroup(), evidenceEntries);
+            } catch (e) {
+                console.warn("Could not write the test evidence summary:", e);
+            }
+        });
+    }
+
+    try {
+        TestEvidenceWriter.current = TestEvidenceWriter.open(root, evidenceGroup(), test, {
+            kind: descriptor.kind === "py" ? "python" : "yaml",
+            runner: "matter-test",
+            app: descriptor.app ?? descriptor.preferredApp,
+            matterJsCommit: process.env.GITHUB_SHA,
+            chipRef: State.chipRef,
+        });
+    } catch (e) {
+        TestEvidenceWriter.current = undefined;
+        console.warn(`Could not open the test evidence of ${test}:`, e);
+    }
+    return TestEvidenceWriter.current;
+}
+
+/**
+ * Closes the evidence a test opened.  A writer whose test never reached its after hook is closed by the next test
+ * that opens evidence, or at the end of the run before the summary is written.
+ */
+async function closeTestEvidence(
+    writer: TestEvidenceWriter | undefined,
+    test: Mocha.Test | undefined,
+    setupFailure?: string,
+) {
+    if (writer === undefined || writer.closed) {
+        return;
+    }
+    if (TestEvidenceWriter.current === writer) {
+        TestEvidenceWriter.current = undefined;
+    }
+
+    const verdict = test?.state === "passed" ? "pass" : test?.state === "pending" ? "skip" : "fail";
+    const error =
+        verdict === "fail"
+            ? (test?.err?.message ?? setupFailure ?? "the test ended without a verdict")
+            : test?.err?.message;
+    evidenceEntries.push(await writer.close({ verdict, error, durationMs: test?.duration }));
 }
 
 function parseAppArgs(descriptor: TestDescriptor): string[] | undefined {
@@ -376,12 +485,13 @@ function parseTestArgs(descriptor: TestDescriptor): string[] {
 
 function parseArgs(raw: unknown): string[] | undefined {
     if (raw === undefined) return undefined;
-    if (Array.isArray(raw)) return raw.map(String);
-    if (typeof raw === "string") {
-        const trimmed = raw.trim();
-        return trimmed === "" ? undefined : trimmed.split(/\s+/);
-    }
-    return undefined;
+
+    // The descriptor generator splits arguments at whitespace only, so an array still carries the shell quoting
+    const joined = Array.isArray(raw) ? raw.map(String).join(" ") : typeof raw === "string" ? raw : undefined;
+    if (joined === undefined) return undefined;
+
+    const args = splitShellArgs(joined);
+    return args.length ? args : undefined;
 }
 
 function chipFn(subjectOrFirstInclusion: Subject.Factory | string | undefined, ...include: string[]): chip.Builder {

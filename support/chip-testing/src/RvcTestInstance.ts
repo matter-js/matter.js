@@ -22,7 +22,7 @@ import { RvcOperationalState } from "@matter/main/clusters/rvc-operational-state
 import { RoboticVacuumCleanerDevice } from "@matter/main/devices/robotic-vacuum-cleaner";
 import { MdnsAdvertiser } from "@matter/main/protocol";
 import { DeviceTypeId, VendorId } from "@matter/main/types";
-import { BackchannelCommand, chip, PicsSource } from "@matter/testing";
+import { type BackchannelCommand, chip, PicsSource } from "@matter/testing";
 import { TestRvcCleanModeServer } from "./cluster/TestRvcCleanModeServer.js";
 import { TestRvcOperationalStateServer } from "./cluster/TestRvcOperationalStateServer.js";
 import { TestRvcRunModeServer } from "./cluster/TestRvcRunModeServer.js";

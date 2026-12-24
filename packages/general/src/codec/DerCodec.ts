@@ -283,6 +283,41 @@ export class DerCodec {
     }
 
     /**
+     * Decode a UTCTime or GeneralizedTime in the forms RFC 5280 §4.1.2.5 allows: `YYMMDDHHMMSSZ` and
+     * `YYYYMMDDHHMMSSZ`.  A two-digit year below 50 is in the 2000s, any other in the 1900s.
+     *
+     * @throws {DerError} if the node is no time or not in one of these forms
+     */
+    static decodeDate(value: DerNode | undefined): Date {
+        if (value === undefined) {
+            throw new DerError("Missing time in DER object");
+        }
+
+        const text = Bytes.toString(value._bytes);
+        let digits: string;
+        if (value._tag === DerType.UtcDate && /^\d{12}Z$/.test(text)) {
+            digits = (Number(text.slice(0, 2)) < 50 ? "20" : "19") + text;
+        } else if (value._tag === DerType.GeneralizedTime && /^\d{14}Z$/.test(text)) {
+            digits = text;
+        } else {
+            throw new DerError(`Invalid DER time "${text}" with tag ${toHex(value._tag)}`);
+        }
+
+        const [year, month, day, hour, minute, second] = [0, 4, 6, 8, 10, 12].map(start =>
+            Number(digits.slice(start, start === 0 ? 4 : start + 2)),
+        );
+        // Date.UTC() would read a year below 100 as 1900 + year
+        const date = new Date(0);
+        date.setUTCFullYear(year, month - 1, day);
+        date.setUTCHours(hour, minute, second);
+        // A day the month lacks rolls over into the next month, so the day read back differs
+        if (month < 1 || month > 12 || date.getUTCDate() !== day || hour > 23 || minute > 59 || second > 59) {
+            throw new DerError(`Invalid DER time "${text}"`);
+        }
+        return date;
+    }
+
+    /**
      * Extract a large integer value to a byte array with a specific number of bytes.
      */
     static decodeBigUint(value: DerNode | undefined, byteLength: number) {
@@ -319,8 +354,9 @@ export class DerCodec {
     }
 
     static #encodeDate(date: Date) {
-        if (date.getFullYear() > 2049) {
-            // Dates 2050+ are encoded as GeneralizedTime. This includes the special Non Well Defined date 9999-12-31.
+        const year = date.getUTCFullYear();
+        if (year < 1950 || year > 2049) {
+            // RFC 5280 §4.1.2.5: UTCTime only covers 1950-2049. This includes the special Non Well Defined date 9999-12-31.
             return this.#encodeAsn1(
                 DerType.GeneralizedTime,
                 Bytes.fromString(

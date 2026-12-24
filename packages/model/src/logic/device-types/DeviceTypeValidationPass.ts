@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DeviceTypeModel, MatterModel, RequirementModel } from "../../models/index.js";
+import { type DeviceTypeModel, MatterModel, type RequirementModel } from "../../models/index.js";
 import { ConditionAssertions } from "./ConditionAssertions.js";
 import { DeviceTypeConformance, type Component, type Singleton } from "./DeviceTypeConformance.js";
 import type { DeviceTypeFacts } from "./DeviceTypeFacts.js";

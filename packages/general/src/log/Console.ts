@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Diagnostic } from "./Diagnostic.js";
+import type { Diagnostic } from "./Diagnostic.js";
 import { LogLevel } from "./LogLevel.js";
 
 export namespace Console {

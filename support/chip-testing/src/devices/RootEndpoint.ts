@@ -5,7 +5,7 @@
  */
 
 import { Bytes, Seconds } from "@matter/general";
-import { Environment, ServerNode } from "@matter/main";
+import { type Environment, ServerNode } from "@matter/main";
 import {
     AccessControlServer,
     AdministratorCommissioningServer,

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AttributeModel, ClusterElement, ClusterModel, Matter, MatterElement, MatterModel } from "#index.js";
+import { AttributeModel, ClusterElement, ClusterModel, Matter, type MatterElement, MatterModel } from "#index.js";
 import { MergedModel } from "#logic/index.js";
 
 // Utility function to perform merge.  Type resolution works differently

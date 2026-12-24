@@ -9,17 +9,18 @@ import type { ClientNode } from "#node/ClientNode.js";
 import type { ServerNode } from "#node/ServerNode.js";
 import { causedBy, Logger, Minutes } from "@matter/general";
 import { CaseAdminSubjectError } from "@matter/protocol";
-import { VendorId } from "@matter/types";
-import { Discovery } from "./Discovery.js";
+import type { VendorId } from "@matter/types";
+import type { Discovery } from "./Discovery.js";
 import { ParallelPaseDiscovery } from "./ParallelPaseDiscovery.js";
 
 const logger = Logger.get("CommissioningDiscovery");
 
 /**
  * Discovers and commissions nodes.  All discovered candidates are commissioned in parallel; the first to establish
- * PASE wins.  Discovery is stopped at PASE time and the abort signal fires to cancel remaining in-flight PASE
- * attempts.  Any candidate that establishes PASE after the winner cleans up its session without proceeding to
- * commissioning.  {@link onComplete} awaits the winner's commissioning to finish before returning.
+ * PASE wins.  Discovery is stopped at PASE time and the remaining in-flight PASE attempts are aborted.  A cancel
+ * after the win aborts the winner's commissioning.  Any candidate that establishes PASE after the winner cleans up its
+ * session without proceeding to commissioning.  {@link onComplete} awaits the winner's commissioning to finish before
+ * returning.
  *
  * A {@link CaseAdminSubjectError} ends the discovery with that error at the first device found, because the same
  * options fail for every device.
@@ -74,10 +75,10 @@ export class CommissioningDiscovery extends ParallelPaseDiscovery<ClientNode> {
         }
 
         this.registerAttempt(
-            winOnPase =>
+            (winOnPase, abort) =>
                 node.commission({
                     ...this.#options,
-                    abort: this.abortSignal,
+                    abort,
                     continueCommissioningAfterPase: winOnPase,
                 }),
             () => node,

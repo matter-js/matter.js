@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { FailureDetail } from "./failure-detail.js";
-import { TestDescriptor } from "./test-descriptor.js";
+import type { FailureDetail } from "./failure-detail.js";
+import type { TestDescriptor } from "./test-descriptor.js";
 
 export type Stats = {
     total: number;
@@ -19,6 +19,9 @@ export interface Reporter {
     beginTest(name: string, stats?: Stats): void;
     beginStep(name: string): void;
     passTest(name: string): void;
+
+    /** A test that skipped itself while running, or was declared pending. */
+    skipTest?(name: string): void;
     failTest(name: string, detail: FailureDetail, descriptor?: TestDescriptor): void;
     endRun(stats?: Stats): void;
     failRun(detail: FailureDetail): void;

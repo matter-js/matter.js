@@ -8,7 +8,7 @@
 
 import { EnergyEvseMode } from "@matter/types/clusters/energy-evse-mode";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const EnergyEvseModeClientConstructor = ClientBehavior(EnergyEvseMode);
 export interface EnergyEvseModeClient extends InstanceType<typeof EnergyEvseModeClientConstructor> {}

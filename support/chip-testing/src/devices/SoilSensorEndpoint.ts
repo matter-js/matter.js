@@ -4,15 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint, ServerNode } from "@matter/main";
+import { Endpoint } from "@matter/main";
+import { SoilMeasurementServer } from "@matter/main/behaviors";
 import { SoilSensorDevice } from "@matter/main/devices/soil-sensor";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
+import type { BackchannelCommand } from "@matter/testing";
 import { MeasurementType } from "@matter/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 registerDeviceType({
     name: "soil-sensor",
-    async create(serverNode: ServerNode, endpoint: EndpointNumber) {
+    async create(parent: Endpoint, endpoint: EndpointNumber) {
         const ep = new Endpoint(SoilSensorDevice, {
             number: endpoint,
             soilMeasurement: {
@@ -21,12 +23,20 @@ registerDeviceType({
                     measured: true,
                     minMeasuredValue: 0,
                     maxMeasuredValue: 99,
-                    accuracyRanges: [{ rangeMin: 0, rangeMax: 99, percentMax: 500 }],
+                    accuracyRanges: [{ rangeMin: 0, rangeMax: 99, percentMax: 10 }],
                 },
                 soilMoistureMeasuredValue: 50,
             },
         });
-        await serverNode.add(ep);
-        return { endpoint: ep };
+        await parent.add(ep);
+        return {
+            endpoint: ep,
+            async handleBackchannel(command: BackchannelCommand) {
+                if (command.name !== "setSimulatedSoilMoisture") return;
+                if (command.endpointId !== endpoint) return;
+                await ep.setStateOf(SoilMeasurementServer, { soilMoistureMeasuredValue: command.soilMoistureValue });
+                return true;
+            },
+        };
     },
 });

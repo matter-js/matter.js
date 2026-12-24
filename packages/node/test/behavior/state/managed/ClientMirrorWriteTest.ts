@@ -7,9 +7,9 @@
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
 import { Datasource } from "#behavior/state/managed/Datasource.js";
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
-import { MockCrypto, Transaction } from "@matter/general";
+import { MockCrypto, type Transaction } from "@matter/general";
 import { DataModelPath } from "@matter/model";
-import { Val } from "@matter/protocol";
+import type { Val } from "@matter/protocol";
 import { EndpointNumber, TlvOfModel } from "@matter/types";
 import { CameraAvStreamManagement } from "@matter/types/clusters/camera-av-stream-management";
 

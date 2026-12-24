@@ -5,7 +5,7 @@
  */
 
 import { DclConfig } from "#dcl/DclConfig.js";
-import {
+import type {
     DclApiErrorResponse,
     DclComplianceInfoRaw,
     DclComplianceInfoResponse,
@@ -23,14 +23,14 @@ import {
     DclProductAttestationRaw,
     DclVendorRaw,
 } from "#dcl/DclRestApiTypes.js";
-import { Duration, Logger, MatterError, Seconds } from "@matter/general";
+import { type Duration, Logger, MatterError, Seconds } from "@matter/general";
 import {
-    DeviceAttestationPkiRevocationDclSchema,
-    DeviceModelDclSchema,
-    DeviceSoftwareComplianceDclSchema,
-    DeviceSoftwareVersionModelDclSchema,
-    ProductAttestationDclSchema,
-    VendorDclSchema,
+    type DeviceAttestationPkiRevocationDclSchema,
+    type DeviceModelDclSchema,
+    type DeviceSoftwareComplianceDclSchema,
+    type DeviceSoftwareVersionModelDclSchema,
+    type ProductAttestationDclSchema,
+    type VendorDclSchema,
     VendorId,
 } from "@matter/types";
 

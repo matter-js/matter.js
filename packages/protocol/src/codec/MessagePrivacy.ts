@@ -6,12 +6,12 @@
 
 import {
     Bytes,
-    Crypto,
+    type Crypto,
     CRYPTO_AEAD_MIC_LENGTH_BYTES,
     CRYPTO_PRIVACY_NONCE_LENGTH_BYTES,
     CRYPTO_SYMMETRIC_KEY_LENGTH,
     CryptoInputError,
-    MaybePromise,
+    type MaybePromise,
 } from "@matter/general";
 
 /**

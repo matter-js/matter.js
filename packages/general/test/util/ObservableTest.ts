@@ -12,7 +12,7 @@ import {
     Observable,
     ObservableProxy,
     ObservableValue,
-    Observer,
+    type Observer,
     ObserverGroup,
     observant,
     QuietObservable,

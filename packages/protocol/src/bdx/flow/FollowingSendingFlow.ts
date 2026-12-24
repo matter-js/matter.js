@@ -20,9 +20,7 @@ export class FollowingSendingFlow extends InboundFlow {
             kind: messageType,
             message: { data, blockCounter },
         } = await this.messenger.readBlock();
-        this.validateCounter(blockCounter);
-
-        this.transferredBytes += data.byteLength;
+        this.validateCounter(blockCounter, this.advanceBlockCounter());
 
         // Write the received data chunk into the writing stream
         if (this.writeDataChunk(writeController, data, messageType)) {

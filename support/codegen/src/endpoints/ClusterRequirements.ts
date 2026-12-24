@@ -6,14 +6,14 @@
 
 import { InternalError, Logger } from "#general";
 import {
-    ClusterModel,
+    type ClusterModel,
     FieldValue,
     RequirementElement,
-    RequirementModel,
+    type RequirementModel,
     RequirementResolver,
     ValueModel,
 } from "#model";
-import { EndpointFile } from "./EndpointFile.js";
+import type { EndpointFile } from "./EndpointFile.js";
 import { isModelCarried, reportRequirementLost } from "./requirement-coverage.js";
 import { dispositionOf, RequirementDisposition } from "./requirement-disposition.js";
 

@@ -5,7 +5,7 @@
  */
 
 import { camelize } from "@matter/general";
-import { FabricIndex as FabricIndexElement, FieldModel, ValueModel } from "@matter/model";
+import { FabricIndex as FabricIndexElement, FieldModel, type ValueModel } from "@matter/model";
 import type { Val } from "@matter/protocol";
 import type { FabricIndex } from "@matter/types";
 import { memberSlotOf, memberValueOf } from "../managed/MemberKeys.js";

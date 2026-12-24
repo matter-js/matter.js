@@ -10,7 +10,7 @@ import { PowerSourceServer as BasePowerSourceServer } from "../behaviors/power-s
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { DeviceClassification } from "@matter/model";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Power Source device type provides information about the source of power.

@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CommissioningClient } from "#behavior/system/commissioning/CommissioningClient.js";
+import type { CommissioningClient } from "#behavior/system/commissioning/CommissioningClient.js";
 import { ControllerBehavior } from "#behavior/system/controller/ControllerBehavior.js";
-import { ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import { Crypto, ImplementationError, Seconds, Time } from "@matter/general";
 import { MockSite } from "@matter/node/testing";
 import { CaseAdminSubjectError, ControllerCommissioner, FabricAuthority } from "@matter/protocol";

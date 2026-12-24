@@ -6,18 +6,18 @@
 
 import { Icac } from "#certificate/kinds/Icac.js";
 import { Noc } from "#certificate/kinds/Noc.js";
-import { Fabric } from "#fabric/Fabric.js";
+import type { Fabric } from "#fabric/Fabric.js";
 import { TransientPeerCommunicationError } from "#peer/PeerCommunicationError.js";
 import { RetransmissionLimitReachedError } from "#protocol/errors.js";
-import { ExchangeSendOptions, MessageExchange } from "#protocol/MessageExchange.js";
+import type { ExchangeSendOptions, MessageExchange } from "#protocol/MessageExchange.js";
 import { NodeSession } from "#session/NodeSession.js";
-import { SessionManager } from "#session/SessionManager.js";
+import type { SessionManager } from "#session/SessionManager.js";
 import { SessionParameters } from "#session/SessionParameters.js";
 import {
     Abort,
     Bytes,
     causedBy,
-    Duration,
+    type Duration,
     EcdsaSignature,
     Logger,
     Diagnostic,
@@ -26,7 +26,7 @@ import {
     PublicKey,
     UnexpectedDataError,
 } from "@matter/general";
-import { CaseAuthenticatedTag, NodeId, SecureChannelStatusCode } from "@matter/types";
+import { type CaseAuthenticatedTag, type NodeId, SecureChannelStatusCode } from "@matter/types";
 import {
     KDFSR1_KEY_INFO,
     KDFSR2_INFO,

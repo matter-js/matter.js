@@ -6,11 +6,11 @@
 
 import { FailsafeContext, MatterFabricInvalidAdminSubjectError } from "#common/FailsafeContext.js";
 import { FabricManager } from "#fabric/FabricManager.js";
-import { SessionParameters } from "#index.js";
+import type { SessionParameters } from "#index.js";
 import { NodeSession } from "#session/NodeSession.js";
 import { SessionManager } from "#session/SessionManager.js";
 import { b$, MemoryStorageDriver, Seconds, StandardCrypto, StorageContext } from "@matter/general";
-import { NodeId, SubjectId, VendorId } from "@matter/types";
+import { NodeId, type SubjectId, VendorId } from "@matter/types";
 
 const KEY = b$`66951379d0a6d151cf5472cccf13f360`;
 

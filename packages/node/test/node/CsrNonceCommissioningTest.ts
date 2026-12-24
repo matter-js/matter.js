@@ -9,7 +9,7 @@ import { OnOffLightDevice } from "#devices/on-off-light";
 import { Bytes, Crypto, Seconds } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import { NocsrCheck, NocsrError } from "@matter/protocol";
-import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
+import type { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
 
 /** Signs the NOCSR elements over a nonce that differs from the one the commissioner sent. */
 class WrongCsrNonceServer extends OperationalCredentialsServer {

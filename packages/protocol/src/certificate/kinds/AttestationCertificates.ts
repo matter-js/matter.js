@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, CertificateError, InternalError } from "@matter/general";
+import { type Bytes, CertificateError, InternalError } from "@matter/general";
 import { Specification } from "@matter/model";
 import { Certificate, CertificateProfileError } from "./Certificate.js";
-import { Unsigned } from "./common.js";
-import { AttestationCertificate } from "./definitions/attestation.js";
-import { MatterCertificate } from "./definitions/base.js";
+import type { Unsigned } from "./common.js";
+import type { AttestationCertificate } from "./definitions/attestation.js";
+import type { MatterCertificate } from "./definitions/base.js";
 
 /**
  * Base class for Attestation Certificates (PAA, PAI, DAC).
@@ -56,7 +56,7 @@ function parseAttestationCertificate(asn1: Bytes, requiredExtensions: string[], 
     const mlDsa = cert.mlDsaSignature ?? cert.mlDsaPublicKey?.parameterSet;
     if (mlDsa !== undefined && !Specification.isForwardFeatureEnabled("pqc-phase-1")) {
         throw new MlDsaAttestationDisabledError(
-            `ML-DSA attestation certificates are not supported: this certificate uses ${mlDsa} and PQC Phase 1 is not enabled`,
+            `ML-DSA attestation certificates are not supported: this certificate uses ${mlDsa}. Accept them with the "pqc-phase-1" forward feature for certification purposes only`,
         );
     }
     return cert;

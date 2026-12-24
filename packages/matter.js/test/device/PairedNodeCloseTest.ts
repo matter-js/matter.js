@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CommissioningController } from "#CommissioningController.js";
-import { NodeStateInformation, NodeStates, PairedNode } from "#device/PairedNode.js";
+import type { CommissioningController } from "#CommissioningController.js";
+import { NodeStateInformation, NodeStates, type PairedNode } from "#device/PairedNode.js";
 import { ImplementationError, Lifecycle, MatterAggregateError, MatterError, Seconds, Time } from "@matter/general";
 import { ChangeNotificationService, ClusterBehavior, NetworkClient, Node } from "@matter/node";
 import { settled } from "@matter/node/testing";

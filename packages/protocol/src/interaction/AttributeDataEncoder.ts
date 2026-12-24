@@ -7,20 +7,20 @@
 import { Diagnostic, MatterFlowError } from "@matter/general";
 import {
     ArraySchema,
-    AttributeId,
-    AttributePath,
-    ClusterId,
-    EndpointNumber,
-    NodeId,
+    type AttributeId,
+    type AttributePath,
+    type ClusterId,
+    type EndpointNumber,
+    type NodeId,
     TlvAttributeReport,
-    TlvAttributeReportData,
-    TlvDataReport,
-    TlvEncodingOptions,
-    TlvEventData,
+    type TlvAttributeReportData,
+    type TlvDataReport,
+    type TlvEncodingOptions,
+    type TlvEventData,
     TlvEventReport,
-    TlvSchema,
-    TlvStream,
-    TypeFromSchema,
+    type TlvSchema,
+    type TlvStream,
+    type TypeFromSchema,
 } from "@matter/types";
 
 type FullAttributePath = {

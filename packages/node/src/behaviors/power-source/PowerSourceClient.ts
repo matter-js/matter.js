@@ -8,7 +8,7 @@
 
 import { PowerSource } from "@matter/types/clusters/power-source";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const PowerSourceClientConstructor = ClientBehavior(PowerSource);
 export interface PowerSourceClient extends InstanceType<typeof PowerSourceClientConstructor> {}

@@ -4,17 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ansi, Package, Progress, std } from "@nacho-iot/js-tools";
+import { ansi, type Package, Progress, std } from "@nacho-iot/js-tools";
 import debug from "debug";
 import { readFile } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
-import { FailureDetail } from "./failure-detail.js";
+import type { FailureDetail } from "./failure-detail.js";
 import { FailureReporter } from "./failure-reporter.js";
 import { MachineReporter } from "./machine-reporter.js";
 import { NodejsReporter } from "./nodejs-reporter.js";
 import { testNodejs } from "./nodejs.js";
-import { TestOptions } from "./options.js";
-import { Reporter } from "./reporter.js";
+import type { TestOptions } from "./options.js";
+import type { Reporter } from "./reporter.js";
 import { listSupportFiles } from "./util/files.js";
 import { testWeb } from "./web.js";
 

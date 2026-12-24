@@ -12,14 +12,14 @@ import { interaction, MockServerNode } from "@matter/node/testing";
 import { ExchangeManager, Invoke, ProtocolMocks } from "@matter/protocol";
 import {
     AttributeId,
-    AttributePath,
+    type AttributePath,
     ClusterId,
     CommandId,
-    DelayReportData,
+    type DelayReportData,
     EndpointNumber,
     EventId,
-    TypeFromSchema,
-    TlvInvokeResponseData,
+    type TypeFromSchema,
+    type TlvInvokeResponseData,
 } from "@matter/types";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 import { Identify } from "@matter/types/clusters/identify";

@@ -5,7 +5,7 @@
  */
 
 import type { ClusterType, ClusterTyping } from "@matter/types";
-import { AttributeId, BitSchema, CommandId, TypeFromPartialBitSchema } from "@matter/types";
+import type { AttributeId, BitSchema, CommandId, TypeFromPartialBitSchema } from "@matter/types";
 import type { Behavior } from "../Behavior.js";
 
 /**

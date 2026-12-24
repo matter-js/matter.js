@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { RemoteActorContext } from "#behavior/context/server/RemoteActorContext.js";
 import { Datasource } from "#behavior/state/managed/Datasource.js";
 import { Internal } from "#behavior/state/managed/Internal.js";
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import type { Node } from "#node/Node.js";
-import { camelize, Identity, MaybePromise, MockCrypto, Observable } from "@matter/general";
-import { AttributeElement, ClusterModel, DataModelPath, FieldElement, FieldModel, Schema } from "@matter/model";
-import { Val } from "@matter/protocol";
+import { camelize, type Identity, type MaybePromise, MockCrypto, Observable } from "@matter/general";
+import { AttributeElement, ClusterModel, DataModelPath, FieldElement, FieldModel, type Schema } from "@matter/model";
+import type { Val } from "@matter/protocol";
 import { ClusterId, EndpointNumber } from "@matter/types";
 
 /**

@@ -5,7 +5,7 @@
  */
 
 import type { AsyncObservable, Transaction } from "@matter/general";
-import { DataModelPath, Schema } from "@matter/model";
+import type { DataModelPath, Schema } from "@matter/model";
 import type { AccessControl, InteractionSettings, Val } from "@matter/protocol";
 import type { ValReference } from "../state/managed/ValReference.js";
 import type { ValidationLocation } from "../state/validation/location.js";

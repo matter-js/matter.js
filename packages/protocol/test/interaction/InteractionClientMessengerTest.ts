@@ -4,20 +4,26 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionClientMessenger, MessageType } from "#interaction/InteractionMessenger.js";
-import { ExchangeReceiveOptions, ExchangeSendOptions, MessageExchange } from "#protocol/MessageExchange.js";
-import { AbortedError, Bytes, DataReadQueue, MatterFlowError } from "@matter/general";
+import { SessionType } from "#codec/MessageCodec.js";
+import {
+    IncomingInteractionClientMessenger,
+    InteractionClientMessenger,
+    MessageType,
+} from "#interaction/InteractionMessenger.js";
+import { PeerMessageMissingError } from "#peer/PeerCommunicationError.js";
+import type { ExchangeReceiveOptions, ExchangeSendOptions, MessageExchange } from "#protocol/MessageExchange.js";
+import { AbortedError, Bytes, DataReadQueue, MatterFlowError, Seconds } from "@matter/general";
 import { Specification } from "@matter/model";
 import {
-    AttributeData,
+    type AttributeData,
     AttributeId,
     ClusterId,
     EndpointNumber,
-    ReadRequest,
+    type ReadRequest,
     ReceivedStatusResponse,
     ReceivedStatusResponseError,
     Status,
-    SubscribeRequest,
+    type SubscribeRequest,
     TlvArray,
     TlvBoolean,
     TlvByteString,
@@ -29,7 +35,7 @@ import {
     TlvWriteRequest,
     TlvWriteResponse,
     UnknownStatusResponseError,
-    WriteRequest,
+    type WriteRequest,
 } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 import { createDummyMessageExchange } from "./interaction-utils.js";
@@ -593,6 +599,30 @@ describe("InteractionClientMessenger", () => {
             expect(response?.writeResponses.length).equals(2);
         });
 
+        it("leaves false flags out of the encoded write when forced", async () => {
+            const { received, messenger } = await writeResponder();
+            const request = writeRequest([attributeData(1)], { suppressResponse: false });
+
+            await messenger.sendWriteCommand({ ...request, omitFalseFlags: true });
+
+            expect(received[0].request.suppressResponse).equals(undefined);
+            expect(received[0].request.timedRequest).equals(undefined);
+        });
+
+        it("leaves false flags out of every chunk when forced", async () => {
+            const { received, messenger } = await writeResponder();
+            const writes = Array.from({ length: 10 }, (_, i) => attributeData(i));
+
+            await messenger.sendWriteCommand({
+                ...writeRequest(writes, { suppressResponse: false }),
+                omitFalseFlags: true,
+            });
+
+            expect(received.length).greaterThan(1);
+            expect(received.map(({ request }) => request.timedRequest)).deep.equals(received.map(() => undefined));
+            expect(received.map(({ request }) => request.suppressResponse)).deep.equals(received.map(() => undefined));
+        });
+
         it("chunks a write that does not fit one message and merges the statuses of all chunks", async () => {
             const { received, messenger, exchange } = await writeResponder();
             const writes = Array.from({ length: 10 }, (_, i) => attributeData(i));
@@ -757,43 +787,166 @@ describe("InteractionClientMessenger", () => {
             expect(received.map(({ request }) => request.moreChunkedMessages)).deep.equals([true, false]);
         });
 
-        it("keeps the DataVersion on the ADDs of a list write whose REPLACE failed", async () => {
+        it("sends no ADD of a list write whose REPLACE failed and ends the write with an empty last message", async () => {
             const { received, messenger } = await writeResponder(undefined, ({ path }) =>
                 path.listIndex === undefined ? Status.DataVersionMismatch : Status.Success,
             );
             const [replace, ...adds] = versionedList(2);
 
-            await messenger.sendWriteCommand(writeRequest([replace, ...adds]));
+            const response = await messenger.sendWriteCommand(writeRequest([replace, ...adds]));
 
-            expect(received.map(({ request }) => request.writeRequests)).deep.equals([[replace], adds]);
+            expect(received.map(({ request }) => request.writeRequests)).deep.equals([[replace], []]);
+            expect(received.map(({ request }) => request.moreChunkedMessages)).deep.equals([true, false]);
+            expect(
+                response?.writeResponses.map(({ path, status, received }) => [path.listIndex, status.status, received]),
+            ).deep.equals([
+                [undefined, Status.DataVersionMismatch, true],
+                [null, Status.DataVersionMismatch, undefined],
+                [null, Status.DataVersionMismatch, undefined],
+            ]);
         });
 
-        it("keeps the DataVersion on the ADDs of a repeated list write whose second REPLACE failed", async () => {
+        it("passes on the peer's error for a write without AttributeDataIBs", async () => {
+            const { received, messenger } = await writeResponder(1);
+
+            await expect(messenger.sendWriteCommand(writeRequest([]))).rejectedWith(ReceivedStatusResponseError);
+            expect(received.map(({ request }) => request.writeRequests)).deep.equals([[]]);
+        });
+
+        it("ignores a status response to the empty last message of a list write whose REPLACE failed", async () => {
+            const { received, messenger } = await writeResponder(2, ({ path }) =>
+                path.listIndex === undefined ? Status.ConstraintError : Status.Success,
+            );
+            const [replace, ...adds] = versionedList(2);
+
+            const response = await messenger.sendWriteCommand(writeRequest([replace, ...adds]));
+
+            expect(received.map(({ request }) => request.writeRequests)).deep.equals([[replace], []]);
+            expect(response?.writeResponses.map(({ status }) => status.status)).deep.equals(
+                new Array(3).fill(Status.ConstraintError),
+            );
+        });
+
+        it("ignores an unexpected answer to the empty last message of a list write whose REPLACE failed", async () => {
+            const exchange = await createDummyMessageExchange(false, false, (_messageType, payload) => {
+                const { writeRequests } = TlvWriteRequest.decode(payload);
+                if (!writeRequests.length) {
+                    return { messageType: MessageType.InvokeResponse, payload: new Uint8Array() };
+                }
+                return {
+                    messageType: MessageType.WriteResponse,
+                    payload: TlvWriteResponse.encode({
+                        writeResponses: writeRequests.map(({ path }) => ({
+                            path,
+                            status: { status: Status.ConstraintError },
+                        })),
+                        interactionModelRevision: Specification.INTERACTION_MODEL_REVISION,
+                    }),
+                };
+            });
+
+            const response = await new InteractionClientMessenger(exchange).sendWriteCommand(
+                writeRequest(versionedList(2)),
+            );
+
+            expect(response?.writeResponses.map(({ status }) => status.status)).deep.equals(
+                new Array(3).fill(Status.ConstraintError),
+            );
+        });
+
+        it("skips the chunks that only held ADDs of a list whose REPLACE failed", async () => {
+            const { received, messenger } = await writeResponder(undefined, ({ path }) =>
+                path.listIndex === undefined && path.attributeId === 1 ? Status.ConstraintError : Status.Success,
+            );
+            const [replace, ...adds] = versionedList(200);
+            const after = attributeData(2);
+
+            const response = await messenger.sendWriteCommand(writeRequest([replace, ...adds, after]));
+
+            expect(received.map(({ request }) => request.writeRequests)).deep.equals([[replace], [after]]);
+            expect(received.map(({ request }) => request.moreChunkedMessages)).deep.equals([true, false]);
+            expect(response?.writeResponses.map(({ status }) => status.status)).deep.equals([
+                ...new Array(201).fill(Status.ConstraintError),
+                Status.Success,
+            ]);
+        });
+
+        it("sends no ADD of a versioned ACL write whose filled REPLACE failed", async () => {
+            const { received, messenger } = await writeResponder(undefined, ({ path }) =>
+                path.listIndex === undefined ? Status.ConstraintError : Status.Success,
+            );
+            const entries = Array.from({ length: 8 }, () => ENTRY);
+            const acl: AttributeData = {
+                path: {
+                    endpointId: EndpointNumber(0),
+                    clusterId: AccessControl.id,
+                    attributeId: AccessControl.attributes.acl.id,
+                },
+                data: TlvArray(TlvByteString).encodeTlv(entries),
+                dataVersion: 7,
+            };
+
+            const response = await messenger.sendWriteCommand(writeRequest([acl]));
+
+            const sent = received.map(({ request }) => request.writeRequests);
+            expect(sent.length).equals(2);
+            expect(sent[0].length).equals(1);
+            expect(sent[0][0].path.listIndex).equals(undefined);
+            expect(sent[1]).deep.equals([]);
+            const replaced = TlvArray(TlvByteString).decodeTlv(sent[0][0].data).length;
+            expect(replaced).greaterThan(0);
+            expect(response?.writeResponses.map(({ status }) => status.status)).deep.equals(
+                new Array(1 + entries.length - replaced).fill(Status.ConstraintError),
+            );
+        });
+
+        it("sends the ADDs of a repeated list write whose first REPLACE failed and second succeeded", async () => {
             let replaces = 0;
             const { received, messenger } = await writeResponder(undefined, ({ path }) =>
-                path.listIndex === undefined && ++replaces > 1 ? Status.DataVersionMismatch : Status.Success,
+                path.listIndex === undefined && ++replaces === 1 ? Status.ConstraintError : Status.Success,
             );
             const [replace1, add1] = versionedList(1);
             const [replace2, add2] = versionedList(1);
 
             await messenger.sendWriteCommand(writeRequest([replace1, add1, replace2, add2]));
 
+            const { dataVersion: _version, ...unversionedAdd2 } = add2;
+            expect(received.map(({ request }) => request.writeRequests)).deep.equals([
+                [replace1],
+                [replace2],
+                [unversionedAdd2],
+            ]);
+        });
+
+        it("sends no ADD of a repeated list write whose second REPLACE failed", async () => {
+            let replaces = 0;
+            const { received, messenger } = await writeResponder(undefined, ({ path }) =>
+                path.listIndex === undefined && ++replaces > 1 ? Status.ConstraintError : Status.Success,
+            );
+            const [replace1, add1] = versionedList(1);
+            const [replace2, add2] = versionedList(1);
+            const after = attributeData(2);
+
+            await messenger.sendWriteCommand(writeRequest([replace1, add1, replace2, add2, after]));
+
             const { dataVersion: _version, ...unversionedAdd1 } = add1;
             expect(received.map(({ request }) => request.writeRequests)).deep.equals([
                 [replace1],
                 [unversionedAdd1, replace2],
-                [add2],
+                [after],
             ]);
         });
 
-        it("sends a timed versioned list write that fits one message unchanged", async () => {
-            const { received, messenger } = await writeResponder();
-            const request = writeRequest(versionedList(2), { timedRequest: true });
+        for (const flags of [{ timedRequest: true }, { suppressResponse: true }]) {
+            it(`sends a versioned list write with ${Object.keys(flags)[0]} that fits one message unchanged`, async () => {
+                const { received, messenger } = await writeResponder();
+                const request = writeRequest(versionedList(2), flags);
 
-            await messenger.sendWriteCommand(request);
+                await messenger.sendWriteCommand(request);
 
-            expect(received.map(({ request }) => request)).deep.equals([request]);
-        });
+                expect(received.map(({ request }) => request)).deep.equals([request]);
+            });
+        }
 
         it("stops sending chunks when the peer answers a chunk with an error status", async () => {
             const { received, messenger } = await writeResponder(2);
@@ -802,5 +955,113 @@ describe("InteractionClientMessenger", () => {
             await expect(messenger.sendWriteCommand(writeRequest(writes))).rejectedWith(ReceivedStatusResponseError);
             expect(received.length).equals(2);
         });
+    });
+
+    describe("reportInterruption", () => {
+        /** An exchange that delivers {@link chunks} and then fails to receive as on a receive timeout. */
+        function stallingExchange(chunks: number) {
+            const messages = Array.from({ length: chunks }, () => ({
+                packetHeader: {},
+                payloadHeader: { messageType: MessageType.ReportData },
+                payload: TlvDataReport.encode({
+                    interactionModelRevision: Specification.INTERACTION_MODEL_REVISION,
+                    subscriptionId: 1,
+                    moreChunkedMessages: true,
+                }),
+            }));
+            return {
+                via: "test",
+                send: async () => {},
+                nextMessage: async () =>
+                    messages.shift() ??
+                    Promise.reject(new AbortedError(undefined, { cause: new PeerMessageMissingError(Seconds(35)) })),
+                close: async () => {},
+            } as unknown as MessageExchange;
+        }
+
+        async function interruptionAfter(chunks: number) {
+            const messenger = new IncomingInteractionClientMessenger(stallingExchange(chunks));
+            await expect(
+                (async () => {
+                    for await (const _report of messenger.readDataReports());
+                })(),
+            ).rejectedWith(AbortedError);
+            return messenger.reportInterruption;
+        }
+
+        it("records a missing chunk when the next chunk of a report does not arrive", async () => {
+            expect(await interruptionAfter(1)).equals("chunk-missing");
+        });
+
+        it("records no interruption when no report arrives", async () => {
+            expect(await interruptionAfter(0)).undefined;
+        });
+    });
+});
+
+const { FALSE_REQUEST_FLAGS_OMITTED_FROM_REVISION: REVISION, requestFlagsForSending } = InteractionClientMessenger;
+
+function sessionOf(type: SessionType, peerRevision = 12) {
+    return { type, parameters: { interactionModelRevision: peerRevision } };
+}
+
+const allFalse = { suppressResponse: false, timedRequest: false, invokeRequests: [] };
+
+describe("InteractionClientMessenger.requestFlagsForSending", () => {
+    it("sends both flags below the revision that leaves out false flags", () => {
+        expect(requestFlagsForSending(allFalse, sessionOf(SessionType.Group), REVISION - 1)).deep.equals(allFalse);
+        expect(requestFlagsForSending(allFalse, sessionOf(SessionType.Unicast, REVISION), REVISION - 1)).deep.equals(
+            allFalse,
+        );
+    });
+
+    it("sends both flags in a group request", () => {
+        expect(requestFlagsForSending(allFalse, sessionOf(SessionType.Group, REVISION), REVISION)).deep.equals(
+            allFalse,
+        );
+    });
+
+    it("leaves out false flags of a request to a peer at that revision", () => {
+        expect(requestFlagsForSending(allFalse, sessionOf(SessionType.Unicast, REVISION), REVISION)).deep.equals({
+            invokeRequests: [],
+        });
+    });
+
+    it("sends both flags to a peer below that revision", () => {
+        expect(requestFlagsForSending(allFalse, sessionOf(SessionType.Unicast, REVISION - 1), REVISION)).deep.equals(
+            allFalse,
+        );
+    });
+
+    it("leaves out false flags of a group request when forced", () => {
+        const forced = { ...allFalse, omitFalseFlags: true };
+
+        expect(requestFlagsForSending(forced, sessionOf(SessionType.Group), REVISION)).deep.equals({
+            invokeRequests: [],
+            omitFalseFlags: true,
+        });
+    });
+
+    it("leaves out false flags when forced, whatever the revisions", () => {
+        const forced = { ...allFalse, omitFalseFlags: true };
+
+        expect(requestFlagsForSending(forced, sessionOf(SessionType.Unicast, REVISION - 1), REVISION - 1)).deep.equals({
+            invokeRequests: [],
+            omitFalseFlags: true,
+        });
+    });
+
+    it("keeps a flag that is true", () => {
+        const timed = { suppressResponse: false, timedRequest: true, invokeRequests: [] };
+
+        expect(requestFlagsForSending(timed, sessionOf(SessionType.Unicast, REVISION), REVISION)).deep.equals({
+            timedRequest: true,
+            invokeRequests: [],
+        });
+    });
+
+    // Characterization: fails once this node's revision is raised, as a reminder that peers then get fewer flags
+    it("sends both flags at the current revision of this node", () => {
+        expect(requestFlagsForSending(allFalse, sessionOf(SessionType.Unicast, REVISION))).deep.equals(allFalse);
     });
 });

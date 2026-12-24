@@ -5,7 +5,7 @@
  */
 
 import { Base64 } from "../codec/Base64Codec.js";
-import { DerCodec, DerNode, DerType, ObjectId } from "../codec/DerCodec.js";
+import { DerCodec, type DerNode, DerType, ObjectId } from "../codec/DerCodec.js";
 import { MatterError, NotImplementedError } from "../MatterError.js";
 import { Bytes } from "../util/Bytes.js";
 import { ec } from "./Crypto.js";

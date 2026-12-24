@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MatterModel, RequirementElement, RequirementModel, RequirementResolver } from "#model";
+import { type MatterModel, RequirementElement, RequirementModel, RequirementResolver } from "#model";
 
 /**
  * Name every feature element requirement of a device type by the code of the feature it requires.

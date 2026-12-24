@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CommandModel, Model, RequirementModel, ValueModel } from "#model";
+import { CommandModel, type Model, RequirementModel, ValueModel } from "#model";
 
 /**
  * What one element of a model contributes to a removal comparison.

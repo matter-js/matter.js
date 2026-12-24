@@ -4,17 +4,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { RequestFlagsOptions } from "#action/client/RequestFlagsOptions.js";
 import { isAclOrExtensionPath } from "#action/request/Write.js";
-import { ReadResult } from "#action/response/ReadResult.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
 import { Mark } from "#common/Mark.js";
-import { PeerAckMissingError, PeerUnresponsiveError } from "#peer/PeerCommunicationError.js";
+import { PeerAckMissingError, PeerMessageMissingError, PeerUnresponsiveError } from "#peer/PeerCommunicationError.js";
 import { UnexpectedMessageError } from "#protocol/errors.js";
 import {
     asError,
-    Bytes,
+    type Bytes,
     causedBy,
     Diagnostic,
-    Duration,
+    type Duration,
     InternalError,
     Logger,
     MatterFlowError,
@@ -24,8 +25,8 @@ import {
 } from "@matter/general";
 import { Specification } from "@matter/model";
 import {
-    AttributeData,
-    AttributePath,
+    type AttributeData,
+    type AttributePath,
     ReceivedStatusResponseError,
     Status,
     StatusResponseError,
@@ -42,32 +43,32 @@ import {
     TlvObject,
     TlvOptionalField,
     TlvReadRequest,
-    TlvSchema,
+    type TlvSchema,
     TlvStatusResponse,
-    TlvStream,
+    type TlvStream,
     TlvSubscribeRequest,
-    TlvSubscribeResponse,
+    type TlvSubscribeResponse,
     TlvTimedRequest,
     TlvType,
     TlvWriteRequest,
     TlvWriteResponse,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
-import { Message, SessionType } from "../codec/MessageCodec.js";
-import { ExchangeProvider, NewExchangeOptions } from "../protocol/ExchangeProvider.js";
-import { ExchangeReceiveOptions, ExchangeSendOptions, MessageExchange } from "../protocol/MessageExchange.js";
+import { type Message, SessionType } from "../codec/MessageCodec.js";
+import type { ExchangeProvider, NewExchangeOptions } from "../protocol/ExchangeProvider.js";
+import type { ExchangeReceiveOptions, ExchangeSendOptions, MessageExchange } from "../protocol/MessageExchange.js";
 import {
-    AttributeReportPayload,
-    BaseDataReport,
+    type AttributeReportPayload,
+    type BaseDataReport,
     canAttributePayloadBeChunked,
     chunkAttributePayload,
-    DataReportPayloadIterator,
+    type DataReportPayloadIterator,
     encodeAttributePayload,
     encodeAttributePayloadData,
     encodeEventPayload,
-    EventReportPayload,
+    type EventReportPayload,
 } from "./AttributeDataEncoder.js";
-import { Subscription, SubscriptionId } from "./Subscription.js";
+import { Subscription, type SubscriptionId } from "./Subscription.js";
 
 export enum MessageType {
     StatusResponse = 0x01,
@@ -93,6 +94,19 @@ export type TimedRequest = TypeFromSchema<typeof TlvTimedRequest>;
 export type WriteRequest = TypeFromSchema<typeof TlvWriteRequest>;
 export type WriteResponse = TypeFromSchema<typeof TlvWriteResponse>;
 
+type WriteStatus = WriteResponse["writeResponses"][number];
+
+/**
+ * A write status of {@link InteractionClientMessenger.sendWriteCommand}.  `received` is set when the status was
+ * decoded from the peer's WriteResponse and left unset for a status the client made up, as for `ResultStatus`.
+ */
+export type WriteCommandStatus = WriteStatus & { received?: true };
+
+/** The result of {@link InteractionClientMessenger.sendWriteCommand}: a WriteResponse whose statuses note their origin. */
+export interface WriteCommandResponse extends Omit<WriteResponse, "writeResponses"> {
+    writeResponses: WriteCommandStatus[];
+}
+
 const logger = Logger.get("InteractionMessenger");
 
 function isSameAttribute(a: AttributePath, b: AttributePath) {
@@ -109,10 +123,10 @@ function isVersionedListAdd({ path, dataVersion }: AttributeData) {
     return path.listIndex === null && dataVersion !== undefined;
 }
 
-function lastStatusOf(statuses: NonNullable<WriteResponse["writeResponses"]>, path: AttributePath) {
+function lastStatusOf(statuses: WriteStatus[], path: AttributePath) {
     for (let i = statuses.length - 1; i >= 0; i--) {
         if (isSameAttribute(statuses[i].path, path)) {
-            return statuses[i].status.status;
+            return statuses[i].status;
         }
     }
 }
@@ -979,14 +993,19 @@ function subscriptionIdOf(message: Message) {
 }
 
 /**
- * Which of our Success statuses to a data report the peer did not acknowledge: one to a chunk that more chunks follow,
- * or the one to the final chunk.
+ * Why a data report the peer sent did not complete:
+ *
+ * | Interruption             | Cause                                                                |
+ * |--------------------------|----------------------------------------------------------------------|
+ * | `"chunk-unacknowledged"` | the peer did not acknowledge our status to a chunk that more follow  |
+ * | `"final-unacknowledged"` | the peer did not acknowledge our status to the final chunk           |
+ * | `"chunk-missing"`        | the peer sent no next chunk after our status to a chunk              |
  */
-export type UnacknowledgedReportStatus = "chunk" | "final";
+export type ReportInterruption = "chunk-unacknowledged" | "final-unacknowledged" | "chunk-missing";
 
 export class IncomingInteractionClientMessenger extends InteractionMessenger {
     #reportAwaitsStatus = false;
-    #unacknowledgedReportStatus?: UnacknowledgedReportStatus;
+    #reportInterruption?: ReportInterruption;
     #subscriptionId?: SubscriptionId;
 
     async waitFor(expectedMessageInfo: string, messageType: number, options?: ExchangeReceiveOptions) {
@@ -1017,8 +1036,10 @@ export class IncomingInteractionClientMessenger extends InteractionMessenger {
      * Data reports payloads are decoded but list attributes may be split across messages; these will require reassembly.
      */
     async *readDataReports(options?: ExchangeReceiveOptions) {
+        let isContinuation = false;
         while (true) {
-            const dataReportMessage = await this.waitFor("DataReport", MessageType.ReportData, options);
+            const dataReportMessage = await this.#nextDataReport(isContinuation, options);
+            isContinuation = true;
             this.#reportAwaitsStatus = true;
             this.#subscriptionId = undefined;
             const report = TlvDataReport.decode(dataReportMessage.payload);
@@ -1053,6 +1074,17 @@ export class IncomingInteractionClientMessenger extends InteractionMessenger {
         }
     }
 
+    async #nextDataReport(isContinuation: boolean, options?: ExchangeReceiveOptions) {
+        try {
+            return await this.waitFor("DataReport", MessageType.ReportData, options);
+        } catch (error) {
+            if (isContinuation && causedBy(error, PeerMessageMissingError)) {
+                this.#reportInterruption = "chunk-missing";
+            }
+            throw error;
+        }
+    }
+
     async #sendReportStatus(report: DataReport) {
         try {
             await this.sendStatus(Status.Success, {
@@ -1061,19 +1093,18 @@ export class IncomingInteractionClientMessenger extends InteractionMessenger {
             });
         } catch (error) {
             if (causedBy(error, PeerAckMissingError)) {
-                this.#unacknowledgedReportStatus = report.moreChunkedMessages ? "chunk" : "final";
+                this.#reportInterruption = report.moreChunkedMessages ? "chunk-unacknowledged" : "final-unacknowledged";
             }
             throw error;
         }
     }
 
     /**
-     * Our Success status to a data report that the peer never acknowledged, so it may never have received it; undefined
-     * when the peer acknowledged all of them.  Final only after {@link close} resolves, because {@link close} waits for
-     * the status of the final report.
+     * Why the data report did not complete; undefined when it completed or failed for another reason.  Final only after
+     * {@link close} resolves, because {@link close} waits for the status of the final report.
      */
-    get unacknowledgedReportStatus() {
-        return this.#unacknowledgedReportStatus;
+    get reportInterruption() {
+        return this.#reportInterruption;
     }
 
     /** Whether the peer waits for our status on the last data report it sent. */
@@ -1242,9 +1273,10 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
      * Returns a combined InvokeResponse with all responses from all chunks, or undefined if suppressResponse
      */
     async sendInvokeCommand(
-        invokeRequest: InvokeRequest,
+        invokeRequest: InvokeRequest & RequestFlagsOptions,
         options?: ExchangeSendOptions,
     ): Promise<InvokeResponse | undefined> {
+        invokeRequest = InteractionClientMessenger.requestFlagsForSending(invokeRequest, this.session);
         if (invokeRequest.suppressResponse) {
             await this.requestWithSuppressedResponse(
                 MessageType.InvokeRequest,
@@ -1299,15 +1331,21 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
      *
      * A list write whose ADDs carry a DataVersion sends its REPLACE as the last AttributeDataIB of a chunk.  Once the
      * REPLACE succeeded, the ADDs are sent without DataVersion: the REPLACE changed the data version, so the held one
-     * can no longer match.  If the REPLACE failed, the ADDs keep it, so a version mismatch rejects them too.  A timed or
-     * suppressResponse write that fits one message is not chunked for this, as such a write cannot be chunked.
+     * can no longer match.  If the REPLACE is not answered with SUCCESS, its ADDs are not sent: a REPLACE that fails
+     * for another reason than the data version leaves the version unchanged, and a server checks only that an ADD
+     * follows an IB to the same list, so it would append the ADDs to the old list.  The response carries the status
+     * of the REPLACE for each ADD not sent, as a peer that rejected them would answer, but without `received`.  A
+     * chunk left without AttributeDataIBs is not sent, except the last one: it ends the write, so the peer does not
+     * hold the attribute while it waits for a chunk that never comes.  A timed or suppressResponse write that fits one
+     * message is not chunked for this, as such a write cannot be chunked.
      *
      * @see {@link MatterSpecification.v161.Core} § 10.7.6.2
      */
     async sendWriteCommand(
-        writeRequest: WriteRequest,
+        writeRequest: WriteRequest & RequestFlagsOptions,
         options?: ExchangeSendOptions,
-    ): Promise<WriteResponse | undefined> {
+    ): Promise<WriteCommandResponse | undefined> {
+        writeRequest = InteractionClientMessenger.requestFlagsForSending(writeRequest, this.session);
         const chunks = this.#chunkWriteRequest(writeRequest);
 
         if (writeRequest.suppressResponse) {
@@ -1315,17 +1353,33 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
             return;
         }
 
-        const writeResponses = new Array<WriteResponse["writeResponses"][number]>();
-        const replacedLists = new Array<AttributePath>();
+        const writeResponses = new Array<WriteCommandStatus>();
+        const versionedReplaces = new Array<{ path: AttributePath; status: WriteStatus["status"] }>();
         let response: WriteResponse | undefined;
         for (const chunk of chunks) {
-            const writeRequests = chunk.writeRequests.map(attributeData =>
-                attributeData.path.listIndex === null &&
-                attributeData.dataVersion !== undefined &&
-                replacedLists.some(path => isSameAttribute(path, attributeData.path))
-                    ? { ...attributeData, dataVersion: undefined }
-                    : attributeData,
-            );
+            const writeRequests = new Array<AttributeData>();
+            const notSent = new Array<WriteStatus>();
+            for (const attributeData of chunk.writeRequests) {
+                const replace = isVersionedListAdd(attributeData)
+                    ? versionedReplaces.find(({ path }) => isSameAttribute(path, attributeData.path))
+                    : undefined;
+                if (replace === undefined) {
+                    writeRequests.push(attributeData);
+                } else if (replace.status.status === Status.Success) {
+                    writeRequests.push({ ...attributeData, dataVersion: undefined });
+                } else {
+                    notSent.push({ path: attributeData.path, status: replace.status });
+                }
+            }
+            writeResponses.push(...notSent);
+            const onlyDroppedAdds = !writeRequests.length && notSent.length > 0;
+            if (onlyDroppedAdds) {
+                if (chunk.moreChunkedMessages) {
+                    continue;
+                }
+                await this.#endWrite(chunk, options);
+                break;
+            }
             response = await this.request(
                 MessageType.WriteRequest,
                 TlvWriteRequest,
@@ -1335,23 +1389,42 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
                 options,
             );
             const statuses = response.writeResponses ?? [];
-            writeResponses.push(...statuses);
+            writeResponses.push(...statuses.map((status): WriteCommandStatus => ({ ...status, received: true })));
 
             for (const { path, dataVersion } of chunk.writeRequests) {
                 if (path.listIndex !== undefined || dataVersion === undefined) {
                     continue;
                 }
-                const replaced = replacedLists.findIndex(replacedPath => isSameAttribute(replacedPath, path));
-                if (replaced !== -1) {
-                    replacedLists.splice(replaced, 1);
+                const previous = versionedReplaces.findIndex(replace => isSameAttribute(replace.path, path));
+                if (previous !== -1) {
+                    versionedReplaces.splice(previous, 1);
                 }
                 // A versioned REPLACE followed by ADDs ends its chunk, so its status is the last for this attribute
-                if (lastStatusOf(statuses, path) === Status.Success) {
-                    replacedLists.push(path);
-                }
+                versionedReplaces.push({ path, status: lastStatusOf(statuses, path) ?? { status: Status.Failure } });
             }
         }
         return { ...response, writeResponses };
+    }
+
+    /**
+     * Send the last WriteRequestMessage of a chunked write without AttributeDataIBs, so the peer ends the write and
+     * releases its attributes.  Every status of the write is known before, so the answer is ignored, and so is an
+     * error such as a timeout: the CHIP SDK answers with a FAILURE StatusResponse, as it has no status to send in a
+     * WriteResponse.
+     */
+    async #endWrite(chunk: WriteRequest, options?: ExchangeSendOptions) {
+        try {
+            await this.request(
+                MessageType.WriteRequest,
+                TlvWriteRequest,
+                MessageType.WriteResponse,
+                TlvWriteResponse,
+                { ...chunk, writeRequests: [] },
+                options,
+            );
+        } catch (error) {
+            logger.debug("Ignoring the answer to the empty last message of a chunked write:", error);
+        }
     }
 
     /**
@@ -1471,6 +1544,8 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
         }
 
         flush();
+        // Sent although optional: a CHIP WriteHandler keeps the value of its previous use, here the true of the previous
+        // chunk, when the field is missing (https://github.com/project-chip/connectedhomeip/issues/74714)
         chunks[chunks.length - 1].moreChunkedMessages = false;
         return chunks;
     }
@@ -1537,5 +1612,54 @@ export class InteractionClientMessenger extends IncomingInteractionClientMesseng
             MessageType[responseMessageType] ?? `Response-${Diagnostic.hex(responseMessageType)}`,
         );
         return responseSchema.decode(responseMessage.payload);
+    }
+}
+
+export namespace InteractionClientMessenger {
+    /**
+     * The Interaction Model revision from which a sender leaves out a SuppressResponse or TimedRequest that is false.
+     */
+    export const FALSE_REQUEST_FLAGS_OMITTED_FROM_REVISION = 14;
+
+    /**
+     * Prepares the SuppressResponse and TimedRequest flags of an Invoke or Write request for sending.
+     *
+     * A false flag is left out when {@link RequestFlagsOptions.omitFalseFlags} is set, or when this node and the peer
+     * of a unicast request both have revision {@link FALSE_REQUEST_FLAGS_OMITTED_FROM_REVISION} or later.  A receiver
+     * treats a missing flag as false.  Otherwise the flags are sent as given, and a missing flag stays missing: the
+     * `Invoke` builder sets both flags, the `Write` builder sets TimedRequest and sets SuppressResponse only when the
+     * caller gives it, which the WriteRequestMessage encoding allows at every revision.  The request itself is not changed.
+     *
+     * Without the option, a group request always carries both flags, because the revisions of the group members are
+     * unknown.
+     *
+     * @param request the Invoke or Write request to send
+     * @param session the session the request is sent on
+     * @param ownRevision the Interaction Model revision of this node
+     */
+    export function requestFlagsForSending<
+        T extends RequestFlagsOptions & { suppressResponse?: boolean; timedRequest?: boolean },
+    >(
+        request: T,
+        session: { type: SessionType; parameters: { interactionModelRevision: number } },
+        ownRevision: number = Specification.INTERACTION_MODEL_REVISION,
+    ): T {
+        const omitFalseFlags =
+            request.omitFalseFlags === true ||
+            (ownRevision >= FALSE_REQUEST_FLAGS_OMITTED_FROM_REVISION &&
+                session.type !== SessionType.Group &&
+                session.parameters.interactionModelRevision >= FALSE_REQUEST_FLAGS_OMITTED_FROM_REVISION);
+        if (!omitFalseFlags) {
+            return request;
+        }
+
+        const result = { ...request };
+        if (result.suppressResponse === false) {
+            delete result.suppressResponse;
+        }
+        if (result.timedRequest === false) {
+            delete result.timedRequest;
+        }
+        return result;
     }
 }

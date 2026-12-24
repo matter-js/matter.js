@@ -5,7 +5,7 @@
  */
 
 import { InternalError } from "@matter/general";
-import { AccessControl, ExpiredReferenceError, Val } from "@matter/protocol";
+import { type AccessControl, ExpiredReferenceError, Val } from "@matter/protocol";
 import type { Supervision } from "../../supervision/Supervision.js";
 import { UncachedValueError } from "./errors.js";
 import {

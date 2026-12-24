@@ -8,7 +8,7 @@
 
 import { WaterHeaterMode } from "@matter/types/clusters/water-heater-mode";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const WaterHeaterModeClientConstructor = ClientBehavior(WaterHeaterMode);
 export interface WaterHeaterModeClient extends InstanceType<typeof WaterHeaterModeClientConstructor> {}

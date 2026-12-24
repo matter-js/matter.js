@@ -4,27 +4,27 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { capitalize, Diagnostic, Duration, ImplementationError, Logger } from "@matter/general";
+import { capitalize, Diagnostic, type Duration, ImplementationError, Logger } from "@matter/general";
 import { AttributeModel } from "@matter/model";
 import {
     AttributeId,
-    ClusterId,
-    ClusterType,
-    CommandId,
-    EndpointNumber,
-    EventId,
+    type ClusterId,
+    type ClusterType,
+    type CommandId,
+    type EndpointNumber,
+    type EventId,
     Status,
     StatusResponseError,
-    TlvEventFilter,
+    type TlvEventFilter,
     TlvOfModel,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { TlvVoid } from "@matter/types/tlv";
 import { createAttributeClient } from "./AttributeClient.js";
-import { ClusterClientObj } from "./ClusterClientTypes.js";
-import { DecodedEventData } from "./DecodedDataReport.js";
+import type { ClusterClientObj } from "./ClusterClientTypes.js";
+import type { DecodedEventData } from "./DecodedDataReport.js";
 import { createEventClient } from "./EventClient.js";
-import { InteractionClient } from "./InteractionClient.js";
+import type { InteractionClient } from "./InteractionClient.js";
 
 const logger = Logger.get("ClusterClient");
 

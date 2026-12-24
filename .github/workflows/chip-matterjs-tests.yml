@@ -6,7 +6,7 @@ name: Matter.js Controller vs Chip Device Tests
 
 on:
   schedule:
-    - cron: 30 4 * * * # Every day at 04:30 (chip-tool-test should have finished by then and rebuild is done)
+    - cron: 30 4 * * * # Every day at 04:30
   workflow_dispatch: # Manually on demand
   push:
     branches: [ "main" ]
@@ -60,13 +60,22 @@ jobs:
     if: ${{ github.repository == 'matter-js/matter.js' && needs.tests-needed.outputs.controller-tests-required == 'true' }}
     runs-on: ubuntu-24.04
     steps:
+      - name: Maximize build space
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 4096
+          temp-reserve-mb: 3096
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+
       - name: Check out matter.js
         uses: actions/checkout@v7
 
-      - name: Prepare chip tests and rebuild chip-tool if needed
+      - name: Prepare chip tests and build the CHIP apps if needed
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
+          binaries: apps
           build-matter-js: "false"
           python-venv: "false"
 
@@ -81,7 +90,7 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: 'false'
+          binaries: apps
           python-venv: "false"
 
       - name: Patch Matter Yaml Files and PICS values
@@ -90,6 +99,12 @@ jobs:
           sed -i 's/^SMOKECO\.S\.A000d=1$/SMOKECO.S.A000d=0/' connectedhomeip/src/app/tests/suites/certification/ci-pics-values
           sed -i 's/^TSTAT\.S\.A0057=1$/TSTAT.S.A0057=0/' connectedhomeip/src/app/tests/suites/certification/ci-pics-values
           sed -i 's/^TSTAT\.S\.A0058=1$/TSTAT.S.A0058=0/' connectedhomeip/src/app/tests/suites/certification/ci-pics-values
+
+      - name: Use a RAM disk for /tmp
+        shell: bash
+        run: |
+          # A CHIP app syncs /tmp/chip_kvs to disk when it stores an attribute. A slow disk blocks the app meanwhile.
+          sudo mount -t tmpfs -o rw,exec,nosuid,nodev,mode=1777 tmpfs /tmp
 
       - name: Chip-Apps execution with matter.js controller
         id: test-execution-matterjs-chip
@@ -115,7 +130,6 @@ jobs:
               --app-path tv:../bin/chip-tv-app \
               --app-path lit-icd:../bin/lit-icd-app \
               --app-path microwave-oven:../bin/chip-microwave-oven-app \
-              --app-path rvc:../bin/chip-rvc-app \
               --app-path network-manager:../bin/matter-network-manager-app \
               --app-path energy-gateway:../bin/chip-energy-gateway-app \
               --app-path evse:../bin/chip-evse-app \

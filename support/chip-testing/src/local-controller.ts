@@ -8,7 +8,7 @@ import { Logger } from "@matter/general";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ControllerTestInstance, ControllerTestInstanceConfig } from "./ControllerTestInstance.js";
+import { ControllerTestInstance, type ControllerTestInstanceConfig } from "./ControllerTestInstance.js";
 
 const logger = Logger.get("LocalController");
 

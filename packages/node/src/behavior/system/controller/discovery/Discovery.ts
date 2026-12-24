@@ -13,13 +13,18 @@ import {
     ChannelType,
     Diagnostic,
     asError,
-    Duration,
+    type Duration,
     Logger,
     MaybePromise,
     withTimeout,
 } from "@matter/general";
-import { CommissionableDevice, CommissionableDeviceIdentifiers, Scanner, ScannerSet } from "@matter/protocol";
-import { DiscoveryCapabilitiesBitmap, TypeFromPartialBitSchema, VendorId } from "@matter/types";
+import {
+    type CommissionableDevice,
+    type CommissionableDeviceIdentifiers,
+    type Scanner,
+    ScannerSet,
+} from "@matter/protocol";
+import type { DiscoveryCapabilitiesBitmap, TypeFromPartialBitSchema, VendorId } from "@matter/types";
 import { ControllerBehavior } from "../ControllerBehavior.js";
 import { ActiveDiscoveries } from "./ActiveDiscoveries.js";
 import { DeviceNotDiscoveredError, DiscoveryAggregateError, NoDiscoveryTransportError } from "./DiscoveryError.js";
@@ -32,7 +37,8 @@ const logger = Logger.get("Discovery");
  * This is a cancelable promise; use cancel() or the `abort` option to terminate discovery.  A cancel, an abort, or
  * the failure of every scanner interrupts discovery: it stops scanning and rejects with that reason once it has wound
  * down.  The failure of only some scanners is logged and does not interrupt.  An interruption after the discovery has
- * its result, such as a candidate that won PASE, is ignored and the discovery completes with that result.
+ * its result, such as a candidate that won PASE, is ignored and the discovery completes with that result; a subclass
+ * may still pass a cancel on to the operation that produces the result.
  */
 export abstract class Discovery<T = unknown> extends CancelablePromise<T> {
     #abortReason?: Error;
@@ -48,8 +54,8 @@ export abstract class Discovery<T = unknown> extends CancelablePromise<T> {
     #options: Discovery.Options;
     #resolve: (value: T) => void;
     #reject: (cause?: any) => void;
-    #settled?: Promise<void>;
-    #resolveSettled?: () => void;
+    readonly #settled: Promise<void>;
+    readonly #resolveSettled: () => void;
 
     constructor(owner: ServerNode, options: Discovery.Options | undefined) {
         let resolve: (value: T) => void, reject: (cause?: any) => void;
@@ -58,12 +64,16 @@ export abstract class Discovery<T = unknown> extends CancelablePromise<T> {
             reject = rejecter;
         });
 
+        let resolveSettled = () => {};
+        this.#settled = new Promise<void>(resolve => (resolveSettled = resolve));
+        this.#resolveSettled = resolveSettled;
+
         this.#resolve = result => {
             this.#isStopped = true;
             this.#callerAbort?.close();
             this.#owner.env.get(ActiveDiscoveries).delete(this);
             resolve!(result);
-            this.#resolveSettled?.();
+            this.#resolveSettled();
         };
         this.#reject = cause => {
             this.#isStopped = true;
@@ -75,7 +85,7 @@ export abstract class Discovery<T = unknown> extends CancelablePromise<T> {
                 logger.debug(`${this} was interrupted, so it reports the interruption instead of:`, cause);
             }
             reject!(reason ?? cause);
-            this.#resolveSettled?.();
+            this.#resolveSettled();
         };
 
         owner.env.get(ActiveDiscoveries).add(this);
@@ -86,10 +96,8 @@ export abstract class Discovery<T = unknown> extends CancelablePromise<T> {
         queueMicrotask(this.#initializeController.bind(this));
     }
 
+    /** Resolves once the discovery has resolved or rejected, also when read afterwards.  Never rejects. */
     get settled() {
-        if (this.#settled === undefined) {
-            this.#settled = new Promise(resolve => (this.#resolveSettled = resolve));
-        }
         return this.#settled;
     }
 

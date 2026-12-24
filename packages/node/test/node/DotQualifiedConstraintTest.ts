@@ -11,7 +11,7 @@ import { OccupancySensorDevice } from "#devices/occupancy-sensor";
 import { SoilSensorDevice } from "#devices/soil-sensor";
 import { MutableEndpoint } from "#endpoint/type/MutableEndpoint.js";
 import { MockServerNode } from "@matter/node/testing";
-import { AttributeWriteResponse, ConstraintError, Write } from "@matter/protocol";
+import { AttributeWriteResponse, ConstraintError, type Write } from "@matter/protocol";
 import {
     AttributeId,
     ClusterId,
@@ -19,7 +19,7 @@ import {
     MeasurementType,
     Status,
     TlvUInt16,
-    WriteRequest,
+    type WriteRequest,
 } from "@matter/types";
 import { OccupancySensing } from "@matter/types/clusters/occupancy-sensing";
 

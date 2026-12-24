@@ -10,8 +10,8 @@ import { ThreadNetworkDiagnosticsServer } from "#behaviors/thread-network-diagno
 import { OnOffLightDevice } from "#devices/on-off-light";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { SecondaryNetworkInterfaceEndpoint } from "#endpoints/secondary-network-interface";
-import { ServerNode } from "#index.js";
-import { Bytes, causedBy, Crypto, Millis, MockCrypto, MockNetwork, Network, Seconds } from "@matter/general";
+import type { ServerNode } from "#index.js";
+import { Bytes, causedBy, Crypto, Millis, type MockCrypto, type MockNetwork, Network, Seconds } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import {
     MdnsService,

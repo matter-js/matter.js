@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, RuntimeService } from "@matter/main";
-import { Subject } from "@matter/testing";
+import { Boot, Environment, Logger, LogDestination, LogFormat, LogLevel, RuntimeService } from "@matter/main";
+import { type Subject, testEvidenceRoot, TestEvidenceWriter } from "@matter/testing";
 import {
     AllClustersFullMaxIntervalTestInstance,
     AllClustersNoGroupcastTestInstance,
@@ -13,8 +13,10 @@ import {
 } from "../src/AllClustersTestInstance.js";
 import { AllDevicesTestInstance } from "../src/AllDevicesTestInstance.js";
 import { BridgeTestInstance } from "../src/BridgeTestInstance.js";
-import { DeviceTestInstanceConstructor } from "../src/GenericTestApp.js";
+import { CameraTestInstance } from "../src/CameraTestInstance.js";
+import type { DeviceTestInstanceConstructor } from "../src/GenericTestApp.js";
 import { IcdTestInstance } from "../src/IcdTestInstance.js";
+import { LockTestInstance } from "../src/LockTestInstance.js";
 import { NodeTestInstance } from "../src/NodeTestInstance.js";
 import { RvcTestInstance } from "../src/RvcTestInstance.js";
 import { TvTestInstance } from "../src/TvTestInstance.js";
@@ -23,6 +25,19 @@ chip.onClose(async () => {
     // Terminate and/or wait for any long-running services such as MdnsService
     await Environment.default.maybeGet(RuntimeService)?.close();
 });
+
+// The device log of a test's evidence carries what a component logs per operation, which the console level leaves out.
+// Boot.reboot() replaces Logger.destinations before every spec file, so Boot.init installs it again each time.
+if (testEvidenceRoot() !== undefined) {
+    Boot.init(() => {
+        Logger.destinations["test-evidence-device"] = LogDestination({
+            name: "test-evidence-device",
+            level: LogLevel.DEBUG,
+            format: LogFormat("plain"),
+            write: text => TestEvidenceWriter.current?.deviceLine(text),
+        });
+    });
+}
 
 NodeTestInstance.forceFastTimeouts = true;
 NodeTestInstance.nonvolatileEvents = true;
@@ -59,6 +74,8 @@ export const BridgeApp = App(BridgeTestInstance);
 export const TvApp = App(TvTestInstance);
 export const RvcApp = App(RvcTestInstance);
 export const LitIcdApp = App(IcdTestInstance);
+export const CameraApp = App(CameraTestInstance);
+export const LockApp = App(LockTestInstance);
 
 // chip-test-header app names (in the harness form chipAppName() produces: strip ${...},
 // CHIP_/_APP affixes, lower-kebab-case) → factory. When a python test descriptor names an
@@ -70,5 +87,6 @@ chip.subjectFor("bridge", BridgeApp);
 chip.subjectFor("tv", TvApp);
 chip.subjectFor("rvc", RvcApp);
 chip.subjectFor("lit-icd", LitIcdApp);
+chip.subjectFor("lock", LockApp);
 
 chip.defaultSubject = AllClustersApp;

@@ -24,7 +24,7 @@ import { AccountLoginServer as BaseAccountLoginServer } from "../behaviors/accou
 import { ContentControlServer as BaseContentControlServer } from "../behaviors/content-control/ContentControlServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * This defines conformance to the Casting Video Player device type.

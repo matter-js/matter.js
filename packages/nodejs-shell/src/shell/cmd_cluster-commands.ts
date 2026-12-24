@@ -5,10 +5,10 @@
  */
 
 import { Diagnostic } from "@matter/general";
-import { ClusterModel, CommandModel, Matter } from "@matter/model";
+import { type ClusterModel, type CommandModel, Matter } from "@matter/model";
 import { ValidationError } from "@matter/types";
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 import { elementKnownUnsupported, resolveClusterEndpoint } from "../util/ClusterEndpoint.js";
 import { convertJsonDataWithModel } from "../util/Json.js";
 

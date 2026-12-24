@@ -8,7 +8,7 @@
 
 import { Channel } from "@matter/types/clusters/channel";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ChannelClientConstructor = ClientBehavior(Channel);
 export interface ChannelClient extends InstanceType<typeof ChannelClientConstructor> {}

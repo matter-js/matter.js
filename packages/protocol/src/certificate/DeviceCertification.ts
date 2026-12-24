@@ -5,9 +5,9 @@
  */
 
 import { CertificationDeclaration } from "#certificate/kinds/CertificationDeclaration.js";
-import { NodeSession } from "#session/NodeSession.js";
-import { Bytes, Construction, Crypto, ImplementationError, InternalError, PrivateKey } from "@matter/general";
-import { ProductDescription } from "@matter/types";
+import type { NodeSession } from "#session/NodeSession.js";
+import { Bytes, Construction, type Crypto, ImplementationError, InternalError, PrivateKey } from "@matter/general";
+import type { ProductDescription } from "@matter/types";
 import { AttestationCertificateManager } from "./AttestationCertificateManager.js";
 import { Dac, Pai } from "./kinds/AttestationCertificates.js";
 import { MAX_DER_CERTIFICATE_SIZE } from "./kinds/common.js";

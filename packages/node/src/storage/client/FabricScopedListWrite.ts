@@ -8,7 +8,7 @@ import { memberValueOf } from "#behavior/state/managed/MemberKeys.js";
 import { fabricIndexOf, withFabricIndex } from "#behavior/state/validation/FabricIndexField.js";
 import { Bytes, isDeepEqual, isObject, Logger } from "@matter/general";
 import type { DataModelPath, ValueModel } from "@matter/model";
-import { Val, WriteError } from "@matter/protocol";
+import { type Val, WriteError } from "@matter/protocol";
 import { FabricIndex, Status, TlvOfModel, ValidationError } from "@matter/types";
 
 const logger = Logger.get("FabricScopedListWrite");

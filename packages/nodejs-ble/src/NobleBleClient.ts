@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Diagnostic, Duration, Logger } from "@matter/general";
+import { Bytes, Diagnostic, type Duration, Logger } from "@matter/general";
 import { require } from "@matter/nodejs-ble/require";
-import { BleListeningClock, BleScannerClient, MatterBle } from "@matter/protocol";
+import { BleListeningClock, type BleScannerClient, MatterBle } from "@matter/protocol";
 import type { Noble, Peripheral } from "@stoprocent/noble";
-import { BleOptions } from "./NodeJsBle.js";
+import type { BleOptions } from "./NodeJsBle.js";
 import { ScanControl } from "./ScanControl.js";
 
 const logger = Logger.get("NobleBleClient");

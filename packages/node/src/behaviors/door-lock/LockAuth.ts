@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, type Cipher, Timestamp } from "@matter/general";
+import { Bytes, type Cipher, type Timestamp } from "@matter/general";
 import {
     DoorLock as DoorLockModel,
     fabricIdx,
@@ -17,7 +17,7 @@ import {
     uint16,
     uint32,
 } from "@matter/model";
-import { FabricIndex } from "@matter/types";
+import type { FabricIndex } from "@matter/types";
 import { DoorLock } from "@matter/types/clusters/door-lock";
 
 import CredentialType = DoorLock.CredentialType;

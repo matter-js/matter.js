@@ -7,20 +7,20 @@
 import { Diagnostic, Logger, UnexpectedDataError } from "@matter/general";
 import { Matter } from "@matter/model";
 import {
-    ClusterId,
-    EndpointNumber,
-    EventId,
-    EventNumber,
-    NodeId,
-    Priority,
-    Status,
+    type ClusterId,
+    type EndpointNumber,
+    type EventId,
+    type EventNumber,
+    type NodeId,
+    type Priority,
+    type Status,
     TlvAny,
-    TlvEventData,
-    TlvEventReport,
-    TlvEventStatus,
+    type TlvEventData,
+    type TlvEventReport,
+    type TlvEventStatus,
     TlvOfModel,
-    TlvStream,
-    TypeFromSchema,
+    type TlvStream,
+    type TypeFromSchema,
 } from "@matter/types";
 
 const logger = Logger.get("EventDataDecoder");

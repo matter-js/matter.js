@@ -5,10 +5,10 @@
  */
 
 import { Diagnostic } from "@matter/general";
-import { ClusterModel, EventModel, Matter } from "@matter/model";
+import { type ClusterModel, type EventModel, Matter } from "@matter/model";
 import { ClusterId, EventId } from "@matter/types";
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 import { readEventsRemote, resolveClusterEndpoint } from "../util/ClusterEndpoint.js";
 
 function generateAllEventHandlersForCluster(yargs: Argv, theNode: MatterNode) {

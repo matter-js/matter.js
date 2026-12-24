@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
+import type { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import { IcdManagementServer } from "#behaviors/icd-management";
 import { NetworkCommissioningServer } from "#behaviors/network-commissioning";
 import { PowerSourceServer } from "#behaviors/power-source";
@@ -13,16 +13,16 @@ import { ThreadNetworkDiagnosticsServer } from "#behaviors/thread-network-diagno
 import { WiFiNetworkDiagnosticsServer } from "#behaviors/wi-fi-network-diagnostics";
 import { GenericSwitchDevice } from "#devices/generic-switch";
 import { Endpoint } from "#endpoint/Endpoint.js";
-import { EndpointType } from "#endpoint/type/EndpointType.js";
+import type { EndpointType } from "#endpoint/type/EndpointType.js";
 import { AggregatorEndpoint } from "#endpoints/aggregator";
 import { PowerSourceEndpoint } from "#endpoints/power-source";
 import { SecondaryNetworkInterfaceEndpoint } from "#endpoints/secondary-network-interface";
-import { Node } from "#node/Node.js";
+import type { Node } from "#node/Node.js";
 import { NodePhysicalProperties } from "#node/NodePhysicalProperties.js";
 import { ServerNode } from "#node/ServerNode.js";
 import { Bytes, Instant, Minutes, Seconds } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
-import { PhysicalDeviceProperties, Subscribe } from "@matter/protocol";
+import { PhysicalDeviceProperties, type Subscribe } from "@matter/protocol";
 import { PowerSource } from "@matter/types/clusters/power-source";
 import { Switch } from "@matter/types/clusters/switch";
 import { ThreadNetworkDiagnostics } from "@matter/types/clusters/thread-network-diagnostics";

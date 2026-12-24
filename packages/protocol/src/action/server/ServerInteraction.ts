@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Interactable, InteractionSession } from "#action/Interactable.js";
-import { NodeProtocol } from "#action/protocols.js";
-import { Invoke } from "#action/request/Invoke.js";
+import type { Interactable, InteractionSession } from "#action/Interactable.js";
+import type { NodeProtocol } from "#action/protocols.js";
+import type { Invoke } from "#action/request/Invoke.js";
 import { Read } from "#action/request/Read.js";
-import { Subscribe } from "#action/request/Subscribe.js";
-import { Write } from "#action/request/Write.js";
-import { InvokeResult } from "#action/response/InvokeResult.js";
-import { ReadResult } from "#action/response/ReadResult.js";
-import { SubscribeResult } from "#action/response/SubscribeResult.js";
-import { WriteResult } from "#action/response/WriteResult.js";
+import type { Subscribe } from "#action/request/Subscribe.js";
+import type { Write } from "#action/request/Write.js";
+import type { InvokeResult } from "#action/response/InvokeResult.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
+import type { SubscribeResult } from "#action/response/SubscribeResult.js";
+import type { WriteResult } from "#action/response/WriteResult.js";
 import { CommandInvokeResponse } from "#action/server/CommandInvokeResponse.js";
 import { EventReadResponse } from "#action/server/EventReadResponse.js";
 import { Logger, NotImplementedError } from "@matter/general";

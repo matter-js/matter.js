@@ -5,7 +5,7 @@
  */
 
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { Diagnostic, Environment, LogDestination, Logger, LogLevel } from "@matter/general";
+import { type Diagnostic, Environment, LogDestination, Logger, LogLevel } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { MockEndpoint } from "./mock-endpoint.js";
 

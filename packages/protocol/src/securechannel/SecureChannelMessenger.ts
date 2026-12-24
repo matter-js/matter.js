@@ -6,11 +6,11 @@
 
 import { TransientPeerCommunicationError } from "#peer/PeerCommunicationError.js";
 import {
-    Bytes,
+    type Bytes,
     DataReader,
     DataWriter,
     Diagnostic,
-    Duration,
+    type Duration,
     Endian,
     Millis,
     Seconds,
@@ -20,12 +20,12 @@ import {
     GeneralStatusCode,
     SecureChannelStatusCode,
     SecureMessageType,
-    TlvSchema,
+    type TlvSchema,
     ValidationError,
-    VendorId,
+    type VendorId,
 } from "@matter/types";
-import { Message, PayloadHeader } from "../codec/MessageCodec.js";
-import { ExchangeSendOptions, MessageExchange } from "../protocol/MessageExchange.js";
+import type { Message, PayloadHeader } from "../codec/MessageCodec.js";
+import type { ExchangeSendOptions, MessageExchange } from "../protocol/MessageExchange.js";
 import { SecureChannelStatusMessage } from "./SecureChannelStatusMessageSchema.js";
 
 /** Error base Class for all errors related to the status response messages. */
@@ -211,8 +211,12 @@ export class SecureChannelMessenger {
         return this.close();
     }
 
-    async close() {
-        await this.exchange.close();
+    /**
+     * Close the exchange.  Without a cause the exchange waits for the peer to acknowledge a message still in flight;
+     * with a cause it stops retransmitting and closes at once, and a send that waits for its acknowledgement returns.
+     */
+    async close(cause?: Error) {
+        await this.exchange.close(cause);
     }
 
     async #sendStatusReport(

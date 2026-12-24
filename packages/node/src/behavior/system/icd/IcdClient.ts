@@ -11,31 +11,31 @@ import { NetworkClient } from "#behavior/system/network/NetworkClient.js";
 import { BasicInformationClient } from "#behaviors/basic-information";
 import { IcdManagementClient } from "#behaviors/icd-management";
 import { OperationalCredentialsClient } from "#behaviors/operational-credentials";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { Node } from "#node/Node.js";
 import {
     Abort,
     AbortedError,
-    AsyncObservable,
-    AsyncObservableValue,
+    type AsyncObservable,
+    type AsyncObservableValue,
     Bytes,
     ClosedError,
     createPromise,
     Crypto,
-    Duration,
+    type Duration,
     ImplementationError,
     Logger,
     Millis,
     Observable,
-    Observer,
-    ObserverErrorHandler,
+    type Observer,
+    type ObserverErrorHandler,
     Seconds,
     Time,
     Timestamp,
 } from "@matter/general";
 import { bool, field, nonvolatile, octstr, subjectId, systimeMs, uint32, uint8 } from "@matter/model";
 import { FabricManager, IcdPeerSchedule, PeerAddress, type FabricIcd } from "@matter/protocol";
-import { NodeId, SubjectId, VendorId } from "@matter/types";
+import { type NodeId, SubjectId, type VendorId } from "@matter/types";
 import { IcdManagement } from "@matter/types/clusters/icd-management";
 import { holdUntilIcdPeerAwake } from "./holdUntilIcdPeerAwake.js";
 import { IcdMultiAdminError } from "./IcdMultiAdminError.js";
@@ -94,7 +94,7 @@ export class IcdClient extends Behavior {
     }
 
     override initialize() {
-        // Abort in-flight work while the datasource is still open; it closes before asyncDispose runs
+        // Abort in-flight work when destruction begins; asyncDispose only waits for that work
         this.reactTo(this.endpoint.lifecycle.destroying, this.#onDestroying);
 
         // Announced after commit, so a listener sees the stored registration and cannot undo it

@@ -35,7 +35,7 @@ import {
 } from "../behaviors/tls-client-management/TlsClientManagementClient.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Camera controller device is a device that provides interfaces for controlling and managing camera devices.

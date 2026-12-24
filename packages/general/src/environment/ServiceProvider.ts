@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MaybePromise } from "#util/Promises.js";
-import { Environmental } from "./Environmental.js";
+import type { MaybePromise } from "#util/Promises.js";
+import type { Environmental } from "./Environmental.js";
 
 export interface ServiceProvider {
     has(type: Environmental.ServiceType): boolean;

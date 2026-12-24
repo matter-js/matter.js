@@ -4,8 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Channel, ChannelType, ConnectedChannel, Duration, Observable, Transport } from "@matter/general";
-import { Scanner } from "../common/Scanner.js";
+import {
+    type Bytes,
+    type Channel,
+    ChannelType,
+    type ConnectedChannel,
+    type Duration,
+    Observable,
+    type Transport,
+} from "@matter/general";
+import type { Scanner } from "../common/Scanner.js";
 import { PeerCommunicationError } from "../peer/PeerCommunicationError.js";
 import { MatterBle } from "./BleConsts.js";
 

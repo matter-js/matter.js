@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ServerAddressIp, ServerAddressUdp } from "#net/ServerAddress.js";
+import type { ServerAddressIp, ServerAddressUdp } from "#net/ServerAddress.js";
 import type { Transport } from "#net/Transport.js";
-import { Bytes } from "#util/Bytes.js";
-import { Observable } from "#util/index.js";
+import type { Bytes } from "#util/Bytes.js";
+import type { Observable } from "#util/index.js";
 import { isObject } from "#util/Type.js";
 
 export enum ChannelType {

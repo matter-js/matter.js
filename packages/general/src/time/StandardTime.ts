@@ -9,8 +9,8 @@ import { Boot } from "#util/Boot.js";
 import { decamelize } from "#util/identifier-case.js";
 import { Lifetime } from "#util/Lifetime.js";
 import { INT32_MAX } from "#util/Number.js";
-import { Duration } from "./Duration.js";
-import { Time, Timer } from "./Time.js";
+import type { Duration } from "./Duration.js";
+import { Time, type Timer } from "./Time.js";
 import { Instant } from "./TimeUnit.js";
 
 /**

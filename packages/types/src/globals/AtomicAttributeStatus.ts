@@ -8,9 +8,9 @@
 
 import { TlvField, TlvObject } from "../tlv/TlvObject.js";
 import { TlvAttributeId } from "../datatype/AttributeId.js";
-import { Status } from "./Status.js";
+import type { Status } from "./Status.js";
 import { TlvEnum } from "../tlv/TlvNumber.js";
-import { TypeFromSchema } from "../tlv/TlvSchema.js";
+import type { TypeFromSchema } from "../tlv/TlvSchema.js";
 
 /**
  * This struct indicates the status of an attribute during an atomic write.

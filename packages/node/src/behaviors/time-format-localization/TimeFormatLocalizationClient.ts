@@ -8,7 +8,7 @@
 
 import { TimeFormatLocalization } from "@matter/types/clusters/time-format-localization";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const TimeFormatLocalizationClientConstructor = ClientBehavior(TimeFormatLocalization);
 export interface TimeFormatLocalizationClient extends InstanceType<typeof TimeFormatLocalizationClientConstructor> {}

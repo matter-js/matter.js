@@ -6,7 +6,7 @@
 
 import { ElementTag } from "../common/index.js";
 import { BaseElement } from "./BaseElement.js";
-import { NodeElement } from "./NodeElement.js";
+import type { NodeElement } from "./NodeElement.js";
 
 /**
  * Runtime representation of a fabric.

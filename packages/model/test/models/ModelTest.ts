@@ -15,7 +15,7 @@ import {
     Matter,
     MatterModel,
     Metatype,
-    Model,
+    type Model,
     uint16,
     uint32,
 } from "#index.js";

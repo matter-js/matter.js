@@ -17,7 +17,7 @@ import {
 } from "../behaviors/thread-network-directory/ThreadNetworkDirectoryServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Thread Border Router device type provides interfaces for querying and configuring the associated Thread network.

@@ -25,12 +25,26 @@ Run from the repository root, in this order:
 npm run build        # `npm run build-clean` before opening a PR — incremental caches mask errors in dependent packages
 npm run format       # rewrites files in place; `npm run format-verify` only checks
 npm run lint
-npm test             # `npm test -- -p packages/<name>` while iterating on one package
+npm test -- esm      # ESM only, all packages; see "Test scope" below
 ```
 
 Use the project scripts, never invoke oxfmt, oxlint or the test runner directly — the scripts
 pick up project configuration a direct call misses. Single tests are fine for fast iteration, but
-the full suite gates completion.
+the test gate below decides completion.
+
+### Test scope
+
+CI runs ESM, CJS and web tests on every pull request to `main`, so the local gate is ESM only:
+
+- Run `npm test -- esm`. To save time, `npm test -- -p packages/<name> esm` for each changed package
+  and each package that depends on it is enough. A change in `general`, `types`, `model` or
+  `protocol` reaches almost every package; run all of them then.
+- Run the full `npm test` (ESM, CJS and web) when the change touches package `exports`/`imports`,
+  code that differs between ESM and CJS (dynamic `import()`, `require`), platform or browser code,
+  test fixtures or the test runner (`packages/testing`), or the build tooling.
+- `esm`, `cjs` and `web` are subcommands, not flags, and one call takes only one of them.
+  `npm test -- --esm` fails with `Unknown argument`; `npm test --esm` (without `--`) runs everything.
+- A pull request is green only when its CI checks have 0 failures.
 
 If a test fails after your change, assume the change broke it. Do not fix unrelated failures
 along the way; report them.
@@ -97,6 +111,12 @@ referent. One idea per sentence; keep sentences short. No hype or self-praise ("
   interfaces. If a cast is genuinely unavoidable, say so in the pull request.
 - No `ts-ignore` or comparable escapes — find and fix the real typing issue.
 - `new Array<T>()` for empty typed arrays, not `const x: T[] = []`.
+- Import a name that is used only as a type with `import type { X }`, or `import { type X, y }` when the
+  same import also brings in values. `npm run lint` enforces this. A value import is an edge of the
+  load-time module graph, and a cycle in that graph can fail with "Cannot access 'X' before
+  initialization" when one of its modules is loaded first; `npm run load-check` finds those. Before
+  you turn a type import into a value import (`instanceof`, a static member, `new X()`), check that it
+  does not close such a cycle. In codegen, pass `"type X"` to `TsFile.addImport` for a type-only name.
 - The base configuration is `"strict": true`; consumers need at least `strictNullChecks`.
 
 ## Errors
@@ -139,6 +159,20 @@ situation, not how alarming the error looks:
 
 - Format durations with `Duration.format()`. Never hand-roll `/ 1000` arithmetic for display.
 - Encode Matter payloads through the TLV schemas; validate all external input against a schema.
+
+## Storage
+
+On Node.js the default storage driver is `file`: each `set()` rewrites the whole value of the key in
+its own file. The `wal` driver, the default of `StorageService` elsewhere, appends one JSON line per
+`set()` with the whole value and one per `delete()`, even when nothing changes, and its snapshots
+rewrite the whole store. `Bytes` are stored as hex. Before adding data to storage, decide how often
+each part changes:
+
+- Keep large values (certificates, CRLs, blobs) apart from small values that change often, such as
+  timestamps or counters, so updating the small value does not write the large one again.
+- Write a value only when it changed, and delete a key only when it exists.
+- Store times only as precisely as their use needs.
+- Give stored data a removal rule (age, owner deleted), so it does not stay forever.
 
 ## Monorepo
 

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { bin, DomainCommand } from "#globals.js";
+import { bin, type DomainCommand } from "#globals.js";
 import { FormattedText } from "@matter/general";
 import { parse } from "acorn";
 import colors from "ansi-colors";

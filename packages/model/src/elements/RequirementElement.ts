@@ -5,7 +5,7 @@
  */
 
 import { ElementTag } from "../common/index.js";
-import { Access, Conformance, Constraint, FieldElement, Quality } from "../index.js";
+import type { Access, Conformance, Constraint, FieldElement, Quality } from "../index.js";
 import { BaseElement } from "./BaseElement.js";
 
 /**

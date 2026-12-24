@@ -10,7 +10,7 @@ import { OnOffBehavior } from "#behaviors/on-off";
 import { PeerBehavior } from "#node/client/PeerBehavior.js";
 import { AttributeModel, ClusterModel, DataModelPath, FeatureMap, Matter } from "@matter/model";
 import { ConformanceError } from "@matter/protocol";
-import { AttributeId, ClusterId, CommandId } from "@matter/types";
+import { AttributeId, ClusterId, type CommandId } from "@matter/types";
 
 // NetworkCommissioning (0x31) with the EthernetNetworkInterface feature (bit 2).
 const NETWORK_COMMISSIONING = ClusterId(0x31);
@@ -168,6 +168,18 @@ describe("PeerBehavior", () => {
             });
 
             expect(behaviorType.cluster.revision).equals(5);
+        });
+
+        it("uses the revision the peer sent as the default", () => {
+            const behaviorType = PeerBehavior({
+                kind: "discovered",
+                id: LEVEL_CONTROL,
+                revision: 5,
+                attributes: [0, 65528, 65529, 65531, 65532, 65533].map(n => AttributeId(n)),
+                commands: new Array<CommandId>(),
+            });
+
+            expect(behaviorType.defaults).property("clusterRevision", 5);
         });
 
         it("judges a revision-conformant element against the revision the peer sent", () => {

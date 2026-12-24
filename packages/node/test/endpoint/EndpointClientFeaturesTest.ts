@@ -5,7 +5,7 @@
  */
 
 import { OnOffClient } from "#behaviors/on-off";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointBehaviorNotClusterError, EndpointBehaviorNotPresentError } from "#endpoint/errors.js";
 import { camelize } from "@matter/general";
 import { MockSite, subscribedPeer } from "@matter/node/testing";

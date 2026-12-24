@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { asError, Bytes, Gate, InternalError, Logger, Seconds, withTimeout } from "@matter/general";
+import { asError, type Bytes, Gate, InternalError, Logger, Seconds, withTimeout } from "@matter/general";
 import { WebSocket } from "ws";
 
 const logger = Logger.get("WebSocketStreams");

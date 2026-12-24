@@ -13,7 +13,7 @@ import { TlvBoolean } from "#tlv/TlvBoolean.js";
 import { TlvNullable } from "#tlv/TlvNullable.js";
 import { TlvUInt8 } from "#tlv/TlvNumber.js";
 import { TlvField, TlvObject, TlvOptionalField } from "#tlv/TlvObject.js";
-import { TypeFromSchema } from "#tlv/TlvSchema.js";
+import type { TypeFromSchema } from "#tlv/TlvSchema.js";
 import { TlvByteString, TlvString } from "#tlv/TlvString.js";
 import { Bytes } from "@matter/general";
 

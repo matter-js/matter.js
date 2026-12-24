@@ -6,22 +6,22 @@
 
 import { Mark } from "#common/Mark.js";
 import { NoAssociatedFabricError } from "#protocol/errors.js";
-import { Bytes, ChannelType, Crypto, Diagnostic, MatterFlowError } from "@matter/general";
+import { type Bytes, ChannelType, type Crypto, Diagnostic, MatterFlowError } from "@matter/general";
 import { NodeId } from "@matter/types";
 import {
-    DecodedMessage,
-    DecodedPacket,
-    Message,
+    type DecodedMessage,
+    type DecodedPacket,
+    type Message,
     MessageCodec,
-    Packet,
+    type Packet,
     SessionType,
     UNICAST_UNSECURE_SESSION_ID,
 } from "../codec/MessageCodec.js";
 import type { Fabric } from "../fabric/Fabric.js";
-import { MessageCounter } from "../protocol/MessageCounter.js";
+import type { MessageCounter } from "../protocol/MessageCounter.js";
 import { MessageReceptionStateUnencryptedWithRollover } from "../protocol/MessageReceptionState.js";
 import { Session } from "./Session.js";
-import { SessionParameters } from "./SessionParameters.js";
+import type { SessionParameters } from "./SessionParameters.js";
 
 export class UnsecuredSession extends Session {
     readonly #initiatorNodeId: NodeId;

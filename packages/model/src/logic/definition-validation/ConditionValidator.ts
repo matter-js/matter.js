@@ -5,7 +5,7 @@
  */
 
 import { ConditionElement } from "../../elements/index.js";
-import { ConditionModel } from "../../models/index.js";
+import type { ConditionModel } from "../../models/index.js";
 import { ModelValidator } from "./ModelValidator.js";
 
 ModelValidator.validators[ConditionElement.Tag] = class ConditionValidator extends ModelValidator<ConditionModel> {

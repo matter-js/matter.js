@@ -5,12 +5,12 @@
  */
 
 import { Duration, ImplementationError, Millis, ObserverGroup } from "@matter/general";
-import { ClientNode, IcdClient, IcdMultiAdminError, NodeConnectionState } from "@matter/node";
+import { type ClientNode, IcdClient, IcdMultiAdminError, NodeConnectionState } from "@matter/node";
 import { IcdManagementClient } from "@matter/node/behaviors/icd-management";
 import { NodeId, SubjectId, VendorId } from "@matter/types";
 import { IcdManagement } from "@matter/types/clusters/icd-management";
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 import { awaitSeeded } from "../util/awaitSeeded.js";
 
 const watchers = new Map<string, ObserverGroup>();

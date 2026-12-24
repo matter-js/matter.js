@@ -1003,8 +1003,14 @@ export interface CertNodeApi {
      *
      * A case whose subject is the subscribe request itself uses {@link subscribeEvents} instead.
      *
-     * Resolves with the events the node already holds, as {@link readEvents} answers them, and reports
-     * later ones to {@link ObserveEventOptions.onUpdate}.
+     * Resolves with the events a {@link readEvents} of `paths` answers with, and reports later ones to
+     * {@link ObserveEventOptions.onUpdate}.
+     *
+     * A controller that keeps such a subscription only when the case declares the `sustained-subscription`
+     * capability refuses this, {@link clientEndpoints} and {@link clientAttribute} with
+     * {@link UnsupportedByControllerError} otherwise.
+     * A node commissioned with {@link CommissioningTarget.withoutSubscription} has no such subscription, and a
+     * controller that cannot answer without one throws `ImplementationError` for it.
      *
      * The two sides do not see quite the same thing: the events this answers with come off the wire,
      * while the later ones reach the controller's own client first, which drops an event it cannot name
@@ -1212,7 +1218,7 @@ export interface ControllerAdapter {
      *
      * Each controller looks for as long as its own discovery does, and reports what it found then: matter.js for a
      * fixed window, matterjs-server for the window its `discover_commissionable_nodes` command uses, chip-tool until
-     * the first node that matches. A filter narrows the search where the controller can apply one; a controller that
+     * its 30-second command timeout. A filter narrows the search where the controller can apply one; a controller that
      * cannot reports every node it found, so a caller still selects the node it is looking for. Where the controller
      * found nothing, resolves with an empty list, or rejects where the controller reports such a search as a failure
      * (chip-tool).
@@ -1371,9 +1377,13 @@ export interface ControllerAdapterOptions {
      * signaling needs: a provider answers a solicited offer by invoking `Offer` back on the
      * controller, and a controller with no requestor cluster has nowhere for that command to land.
      *
-     * Off by default. The cluster accepts signaling only for sessions the case registered through
-     * {@link WebRtcRequestorApi.upsertSession}, so a controller that hosts it still refuses everything
-     * until a case says otherwise.
+     * Off by default. The cluster accepts signaling only for sessions the controller established
+     * through {@link WebRtcRequestorApi}, so a controller that hosts it still refuses everything until
+     * a case establishes one.
+     *
+     * Implies the transport the requestor's signaling needs: every WebRTC signaling command has the
+     * Large Message quality, which requires a TCP session. A case does not also ask for
+     * {@link ControllerAdapterOptions.transport}.
      *
      * @see {@link MatterSpecification.v161.Device} § 16.8
      */
@@ -1414,6 +1424,19 @@ export interface ControllerAdapterOptions {
      * from one place.
      */
     groups?: readonly CertControllerGroup[];
+
+    /**
+     * Keeps the controller's own subscription to every node it commissions, active before `commission()` returns, so
+     * what {@link CertNodeApi.clientEndpoints} and {@link CertNodeApi.clientAttribute} answer follows the node and
+     * {@link CertNodeApi.observeEvents} has a subscription to report through. A change the node makes after
+     * commissioning is then evidence the controller noticed on its own. A node commissioned with
+     * {@link CommissioningTarget.withoutSubscription} gets none.
+     *
+     * The in-process controller keeps one whether or not this is set. matterjs-server keeps its own subscription to a
+     * node off unless this is set, except while an OTA update or an ICD registration needs it. With it set, the server
+     * refuses `subscribe` for the nodes the adapter commissioned.
+     */
+    sustainedSubscription?: boolean;
 }
 
 /**
@@ -1452,27 +1475,21 @@ export interface AttestationApi {
 }
 
 /**
- * A WebRTC session as the requestor cluster tracks it. A session's id is minted by the provider, so a
- * case learns it from the provider's own `SolicitOffer`/`ProvideOffer` response and registers it here
- * before the provider signals against it.
+ * A new session a case asks the provider for, with `SolicitOffer` or `ProvideOffer`.
  *
- * @see {@link MatterSpecification.v161.Cluster} § 11.4.5.5
+ * @see {@link MatterSpecification.v161.Cluster} § 11.5.6.1
+ * @see {@link MatterSpecification.v161.Cluster} § 11.5.6.3
  */
-export interface WebRtcSessionSpec {
-    id: number;
-
+export interface WebRtcOfferRequest {
     /** The provider, as {@link ControllerAdapter.commission} named it. */
     peer: CertNodeRef;
 
-    /** The endpoint of the provider cluster the session was solicited from. */
-    peerEndpointId: number;
+    /** Provider endpoint. */
+    endpoint: number;
 
     streamUsage: number;
     videoStreamId?: number | null;
     audioStreamId?: number | null;
-
-    /** Defaults to false, which is what a session carrying no metadata stream states. */
-    metadataEnabled?: boolean;
 }
 
 /** A session the requestor cluster tracks, as it holds it. */
@@ -1529,23 +1546,72 @@ export interface WebRtcRequestorApi {
     readonly endpoint: number;
 
     /**
-     * Registers a session the case has established with a provider, so the provider's later signaling
-     * for that id is accepted. Re-registering an id for the same peer replaces the entry.
+     * Sends `SolicitOffer` and resolves with the session id the provider allocated, once the requestor
+     * holds that session.
+     *
+     * The provider's signaling for the new session can arrive before its response is processed: chip's
+     * camera app sends its `Offer` from its local-SDP callback, which it schedules apart from the response.
+     * Every implementation accepts that signaling: the in-process adapter holds unknown signaling from the provider
+     * while it sends the request, and matterjs-server takes the same hold itself. Where the response names no
+     * session id, it throws an error and holds no session for that solicitation.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 11.5.6.1
      */
-    upsertSession(session: WebRtcSessionSpec): Promise<void>;
+    solicitOffer(request: WebRtcOfferRequest): Promise<number>;
 
-    /** Stops tracking the session with this id held with `peer`. No-op where there is none. */
-    removeSession(peer: CertNodeRef, id: number): Promise<void>;
+    /**
+     * Sends `ProvideOffer` for a new session. Same contract as {@link solicitOffer}: the provider may
+     * send its `Answer` before the response arrives.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 11.5.6.3
+     */
+    provideOffer(request: WebRtcOfferRequest & { sdp: string }): Promise<number>;
+
+    /**
+     * Sends `ProvideAnswer` for session `id` to the provider at `peer`/`endpoint`.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 11.5.6.5
+     */
+    provideAnswer(peer: CertNodeRef, endpoint: number, id: number, sdp: string): Promise<void>;
+
+    /**
+     * Sends `ProvideICECandidates` for session `id` to the provider at `peer`/`endpoint`.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 11.5.6.6
+     */
+    provideIceCandidates(
+        peer: CertNodeRef,
+        endpoint: number,
+        id: number,
+        candidates: readonly WebRtcIceCandidate[],
+    ): Promise<void>;
+
+    /**
+     * Sends `EndSession` to the provider, and resolves once the requestor no longer holds the session.
+     *
+     * The requestor cluster drops a session by itself only when the peer ends it, so the controller
+     * has to remove it: the in-process adapter removes it after the command; matterjs-server removes
+     * it while it handles the command, and its adapter waits for the server's log to show that.
+     *
+     * Throws where the command fails, and on matterjs-server also where the removal does not show
+     * within the log wait. In both cases the requestor may still hold the session.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 11.5.6.7
+     */
+    endSession(peer: CertNodeRef, endpoint: number, id: number, reason: number): Promise<void>;
 
     /** The sessions the cluster tracks, which is what a refusal was judged against. */
     sessions(): Promise<readonly WebRtcSessionRecord[]>;
 
-    /** Every signaling command the provider addressed here since {@link ControllerAdapter.start}, in arrival order. */
+    /**
+     * Every signaling command the provider addressed here since {@link ControllerAdapter.start}, in the order the
+     * requestor delivered or refused them.
+     */
     signals(): readonly WebRtcSignalRecord[];
 
     /**
      * Resolves with the first signal matching `predicate`, or `undefined` where none arrives within
-     * `timeoutMs`. Signals already recorded are matched too, so a case that registers a session and
+     * `timeoutMs`. Signals already recorded are matched too, so a case that establishes a session and
      * then waits does not race the provider.
      */
     nextSignal(
@@ -1602,9 +1668,10 @@ export type ControllerRoleKind = "dut" | "helper";
  *   {@link CertNodeApi.announceOtaProvider} without {@link AnnounceOtaProviderOptions.provider}, which announces it
  *   with nothing staged
  * - `icd-client` — {@link CertNodeApi.icdClient}
- * - `sustained-subscription` — a subscription the controller keeps to a node on its own, which
- *   {@link CertNodeApi.observeEvents} reports through and which keeps what {@link CertNodeApi.clientEndpoints} and
- *   {@link CertNodeApi.clientAttribute} answer following the node
+ * - `sustained-subscription` — {@link ControllerAdapterOptions.sustainedSubscription}: a subscription the controller
+ *   keeps to a node on its own, which {@link CertNodeApi.observeEvents} reports through and which keeps what
+ *   {@link CertNodeApi.clientEndpoints} and {@link CertNodeApi.clientAttribute} answer following the node. Only a test
+ *   case declares it, because the subscription has to exist from commissioning on
  * - `noc-update` — {@link CertNodeApi.updateOperationalCertificate}
  *
  * An implementation states the ones it lacks, and the ones it deliberately does not offer, when it registers (see
@@ -1660,6 +1727,9 @@ export function capabilitiesFor(options?: ControllerAdapterOptions): ControllerC
     }
     if (options?.webRtcRequestor) {
         capabilities.push("webrtc-requestor");
+    }
+    if (options?.sustainedSubscription) {
+        capabilities.push("sustained-subscription");
     }
     return capabilities;
 }
@@ -1823,8 +1893,9 @@ export function resolveControllerSelection(): ControllerSelection {
  * run (see `cert-dsl.ts`'s test-level gate).
  *
  * A cert test's DUT is the controller, so a capability like batched invoke is the controller's to
- * declare — but the PICS file a run loads describes the device. Rather than maintain a whole PICS file
- * per controller, an adapter states only what differs, beside the code that implements or refuses it.
+ * declare — but the PICS file a run loads describes the device. An adapter declares its controller-side entries,
+ * either written by hand as its client surface or taken from the controller side of its own certification
+ * declaration.
  */
 export function controllerPicsOverridesFor(implementation: ControllerImplementation): PicsValues {
     return registrations.get(implementation)?.pics ?? {};

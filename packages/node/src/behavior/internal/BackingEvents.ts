@@ -4,9 +4,9 @@
  * SPDX-License-Ident[ifier: Apache-2.0
  */
 
-import { OnlineEvent } from "#behavior/Events.js";
+import type { OnlineEvent } from "#behavior/Events.js";
 import type { Endpoint } from "#endpoint/Endpoint.js";
-import { EventEmitter, GeneratedClass, Observable, ObservableProxy } from "@matter/general";
+import { EventEmitter, GeneratedClass, type Observable, ObservableProxy } from "@matter/general";
 import type { BehaviorBacking } from "./BehaviorBacking.js";
 
 type Implementation = new (target: EventEmitter) => EventEmitter;

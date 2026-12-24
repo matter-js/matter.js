@@ -8,7 +8,7 @@
 
 import { AccountLogin } from "@matter/types/clusters/account-login";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const AccountLoginClientConstructor = ClientBehavior(AccountLogin);
 export interface AccountLoginClient extends InstanceType<typeof AccountLoginClientConstructor> {}

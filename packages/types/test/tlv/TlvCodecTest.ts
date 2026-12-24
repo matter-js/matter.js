@@ -5,7 +5,7 @@
  */
 
 import { TlvAny } from "#tlv/TlvAny.js";
-import { TlvCodec, TlvTag, TlvType } from "#tlv/TlvCodec.js";
+import { TlvCodec, type TlvTag, TlvType } from "#tlv/TlvCodec.js";
 import { TlvUInt8 } from "#tlv/TlvNumber.js";
 import { TlvField, TlvObject } from "#tlv/TlvObject.js";
 import { Bytes, DataReader, DataWriter, Endian, UnexpectedDataError } from "@matter/general";

@@ -9,11 +9,11 @@ import {
     AbortedError,
     ChannelType,
     Diagnostic,
-    DnsRecord,
+    type DnsRecord,
     DnsRecordType,
-    DnssdName,
-    DnssdNames,
-    Duration,
+    type DnssdName,
+    type DnssdNames,
+    type Duration,
     Hours,
     IpService,
     Logger,
@@ -21,19 +21,18 @@ import {
     Minutes,
     ObserverGroup,
     Seconds,
-    ServerAddressUdp,
+    type ServerAddressUdp,
     Time,
-    Timer,
-    Timestamp,
+    type Timer,
+    type Timestamp,
     UINT8_MAX,
 } from "@matter/general";
-import { VendorId } from "@matter/types";
 import {
-    CommissionableDevice,
-    CommissionableDeviceIdentifiers,
+    type CommissionableDevice,
+    type CommissionableDeviceIdentifiers,
     DiscoveryData,
     parseTxtDecimal,
-    Scanner,
+    type Scanner,
 } from "../common/Scanner.js";
 import {
     MATTER_COMMISSION_SERVICE_QNAME,
@@ -543,7 +542,7 @@ function matchesIdentifier(device: CommissionableDevice, identifier: Commissiona
     if ("vendorId" in identifier) {
         const vp = device.VP?.split("+");
         if (!vp) return false;
-        const vendorMatch = VendorId(Number(vp[0])) === identifier.vendorId;
+        const vendorMatch = Number(vp[0]) === identifier.vendorId;
         if ("productId" in identifier && identifier.productId !== undefined) {
             return vendorMatch && Number(vp[1]) === identifier.productId;
         }

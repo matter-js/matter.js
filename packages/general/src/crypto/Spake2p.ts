@@ -7,7 +7,7 @@
 import { InternalError } from "../MatterError.js";
 import { Bytes, Endian } from "../util/Bytes.js";
 import { DataWriter } from "../util/DataWriter.js";
-import { Crypto, ec } from "./Crypto.js";
+import { type Crypto, ec } from "./Crypto.js";
 import { CRYPTO_GROUP_SIZE_BYTES } from "./CryptoConstants.js";
 
 const {

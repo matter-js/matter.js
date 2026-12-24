@@ -5,7 +5,7 @@
  */
 
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
-import { ValidationLocation } from "#behavior/state/validation/location.js";
+import type { ValidationLocation } from "#behavior/state/validation/location.js";
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
 import { Supervision } from "#behavior/supervision/Supervision.js";
 import { GlobalConfig, LocalConfig, maybeConfigOf } from "#behavior/supervision/SupervisionConfig.js";

@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionSession } from "#action/Interactable.js";
-import { NodeProtocol } from "#action/protocols.js";
-import { AccessControl } from "#action/server/AccessControl.js";
+import type { InteractionSession } from "#action/Interactable.js";
+import type { NodeProtocol } from "#action/protocols.js";
+import type { AccessControl } from "#action/server/AccessControl.js";
 import { AccessLevel } from "@matter/model";
 import { BitmapSchema, NodeId, WildcardPathFlagsBitmap } from "@matter/types";
 

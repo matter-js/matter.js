@@ -5,7 +5,7 @@
  */
 
 import { Base64 } from "#codec/Base64Codec.js";
-import { DerBitString, DerCodec, DerNode, DerObject, DerType } from "#codec/DerCodec.js";
+import { DerBitString, DerCodec, type DerNode, DerObject, DerType } from "#codec/DerCodec.js";
 import type { Crypto } from "#crypto/Crypto.js";
 import { CryptoError, CryptoVerifyError, KeyInputError, SignatureEncodingError } from "#crypto/CryptoError.js";
 import { MlDsa } from "#crypto/MlDsa.js";

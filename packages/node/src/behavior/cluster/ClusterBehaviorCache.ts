@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { Schema } from "@matter/model";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { Schema } from "@matter/model";
 import type { ClusterBehavior } from "./ClusterBehavior.js";
 
 type SchemaCache = WeakMap<Schema, WeakMap<object, WeakRef<ClusterBehavior.Type>>>;

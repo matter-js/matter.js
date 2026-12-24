@@ -8,7 +8,7 @@
 
 import { ElectricalPowerMeasurement } from "@matter/types/clusters/electrical-power-measurement";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ElectricalPowerMeasurementClientConstructor = ClientBehavior(ElectricalPowerMeasurement);
 export interface ElectricalPowerMeasurementClient extends InstanceType<typeof ElectricalPowerMeasurementClientConstructor> {}

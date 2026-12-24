@@ -5,7 +5,7 @@
  */
 
 import { Behavior } from "#behavior/Behavior.js";
-import { Logger, SharedEnvironmentServices } from "@matter/general";
+import { Logger, type SharedEnvironmentServices } from "@matter/general";
 import { bool, field } from "@matter/model";
 import { DclCertificateService, DclConfig, DclOtaUpdateService, DclVendorInfoService } from "@matter/protocol";
 

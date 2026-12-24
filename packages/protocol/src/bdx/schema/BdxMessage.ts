@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, InternalError } from "@matter/general";
-import { BdxMessageType, Schema, SchemaType } from "@matter/types";
+import { type Bytes, InternalError } from "@matter/general";
+import { BdxMessageType, type Schema, type SchemaType } from "@matter/types";
 import { BdxReceiveAcceptMessage, BdxSendAcceptMessage } from "./BdxAcceptMessagesSchema.js";
 import {
     BdxBlockAckEofMessage,

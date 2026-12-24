@@ -11,13 +11,13 @@ import {
     Diagnostic,
     Duration,
     Logger,
-    MaybePromise,
+    type MaybePromise,
     Millis,
     Minutes,
     Seconds,
     ServerAddress,
     Time,
-    Timer,
+    type Timer,
     Timespan,
     Timestamp,
     withTimeout,
@@ -25,7 +25,7 @@ import {
 import { VendorId } from "@matter/types";
 import { BleError } from "../ble/Ble.js";
 import { BtpCodec } from "../codec/BtpCodec.js";
-import {
+import type {
     CommissionableDevice,
     CommissionableDeviceIdentifiers,
     CommissionableDeviceIdentity,
@@ -454,7 +454,7 @@ export class BleScanner implements Scanner {
 
         if (record.VP !== undefined) {
             const vpParts = record.VP.split("+");
-            const vendorId = VendorId(parseInt(vpParts[0]));
+            const vendorId = VendorId(parseInt(vpParts[0]), false);
             const productId = vpParts[1] !== undefined ? parseInt(vpParts[1]) : undefined;
 
             if (productId !== undefined) {

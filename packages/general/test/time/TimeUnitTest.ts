@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration } from "#time/Duration.js";
+import type { Duration } from "#time/Duration.js";
 import { Days, Forever, Hours, Instant, Microseconds, Millis, Minutes, Seconds } from "#time/TimeUnit.js";
 
 describe("TimeUnit", () => {

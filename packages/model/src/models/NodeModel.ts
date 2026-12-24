@@ -5,7 +5,7 @@
  */
 
 import { NodeElement } from "../elements/index.js";
-import { Children } from "./Children.js";
+import type { Children } from "./Children.js";
 import type { EndpointModel } from "./EndpointModel.js";
 import { Model } from "./Model.js";
 

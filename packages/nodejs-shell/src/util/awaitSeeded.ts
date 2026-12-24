@@ -5,7 +5,7 @@
  */
 
 import { Duration, ObserverGroup, Seconds, Time } from "@matter/general";
-import { ClientNode } from "@matter/node";
+import type { ClientNode } from "@matter/node";
 
 const DEFAULT_SEEDED_TIMEOUT = Seconds(60);
 

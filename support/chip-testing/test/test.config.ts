@@ -6,7 +6,7 @@
 
 import { Boot } from "@matter/general";
 import { Environment, StorageService } from "@matter/main";
-import { chip, Chip } from "@matter/testing";
+import { chip, type Chip } from "@matter/testing";
 import { log } from "../src/GenericTestApp.js";
 import { startLocalController } from "../src/local-controller.js";
 

@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DeviceClassification } from "../common/DeviceClassification.js";
+import type { DeviceClassification } from "../common/DeviceClassification.js";
 import { EndpointComposition } from "../common/EndpointComposition.js";
 import { DeviceTypeElement } from "../elements/index.js";
 import { ModelTraversal } from "../logic/ModelTraversal.js";
-import { ConditionModel } from "./ConditionModel.js";
-import { FieldModel } from "./FieldModel.js";
+import type { ConditionModel } from "./ConditionModel.js";
+import type { FieldModel } from "./FieldModel.js";
 import { Model } from "./Model.js";
 import { RequirementModel } from "./RequirementModel.js";
 

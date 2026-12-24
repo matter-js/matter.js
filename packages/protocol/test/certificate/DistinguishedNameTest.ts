@@ -5,7 +5,7 @@
  */
 
 import { CertificateProfileError } from "#certificate/kinds/Certificate.js";
-import { Unsigned } from "#certificate/kinds/common.js";
+import type { Unsigned } from "#certificate/kinds/common.js";
 import {
     FabricId_Matter,
     FirmwareSigningId_Matter,
@@ -30,12 +30,12 @@ import {
     DatatypeOverride,
     DerBitString,
     DerCodec,
-    DerNode,
-    DerNodeDefinition,
+    type DerNode,
+    type DerNodeDefinition,
     DerObject,
     DerType,
     ImplementationError,
-    PrivateKey,
+    type PrivateKey,
     RawBytes,
     StandardCrypto,
     Time,

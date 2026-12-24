@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterModel, int64, Metatype, status, uint64, ValueModel } from "#model";
+import { ClusterModel, int64, Metatype, status, uint64, type ValueModel } from "#model";
 import { SpecializedNumbers, specializedNumberTypeFor } from "../clusters/NumberConstants.js";
 import { isEnumRange } from "../util/enum-ranges.js";
-import { ScopeFile } from "../util/ScopeFile.js";
+import type { ScopeFile } from "../util/ScopeFile.js";
 
 /**
  * Generates TS types from models.

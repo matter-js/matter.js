@@ -8,20 +8,20 @@ import { Diagnostic, Logger, UnexpectedDataError } from "@matter/general";
 import { Matter } from "@matter/model";
 import {
     ArraySchema,
-    AttributeId,
-    ClusterId,
-    EndpointNumber,
-    NodeId,
-    Status,
+    type AttributeId,
+    type ClusterId,
+    type EndpointNumber,
+    type NodeId,
+    type Status,
     TlvAny,
-    TlvAttributeData,
-    TlvAttributeReport,
-    TlvAttributeStatus,
-    TlvDecodingOptions,
+    type TlvAttributeData,
+    type TlvAttributeReport,
+    type TlvAttributeStatus,
+    type TlvDecodingOptions,
     TlvOfModel,
-    TlvSchema,
+    type TlvSchema,
     TlvType,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 
 const logger = Logger.get("AttributeDataDecoder");

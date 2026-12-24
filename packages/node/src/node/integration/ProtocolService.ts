@@ -6,15 +6,15 @@
 
 import type { Behavior } from "#behavior/Behavior.js";
 import { isClientBehavior } from "#behavior/cluster/cluster-behavior-utils.js";
-import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
 import type { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
-import { Datasource } from "#behavior/state/managed/Datasource.js";
-import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
+import type { Datasource } from "#behavior/state/managed/Datasource.js";
+import type { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
 import type { Supervision } from "#behavior/supervision/Supervision.js";
 import { maybeConfigOfConstructor } from "#behavior/supervision/SupervisionConfig.js";
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import type { DescriptorBehavior } from "#behaviors/descriptor";
 import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { Node } from "#node/Node.js";
@@ -33,7 +33,7 @@ import {
     AcceptedCommandList,
     AttributeList,
     ClusterModel,
-    CommandModel,
+    type CommandModel,
     DataModelPath,
     ElementTag,
     GeneratedCommandList,
@@ -51,18 +51,26 @@ import type {
     InteractionSession,
     NodeProtocol,
 } from "@matter/protocol";
-import { EventTypeProtocol, FabricManager, hasRemoteActor, Mark, OccurrenceManager, Val } from "@matter/protocol";
 import {
-    AttributeId,
-    AttributePath,
+    type EventTypeProtocol,
+    FabricManager,
+    hasRemoteActor,
+    Mark,
+    OccurrenceManager,
+    UnknownEnumValueError,
+    type Val,
+} from "@matter/protocol";
+import {
+    type AttributeId,
+    type AttributePath,
     ClusterId,
     CommandId,
-    CommandPath,
-    DeviceTypeId,
-    EndpointNumber,
-    EventId,
-    EventPath,
-    FabricIndex,
+    type CommandPath,
+    type DeviceTypeId,
+    type EndpointNumber,
+    type EventId,
+    type EventPath,
+    type FabricIndex,
     StatusResponse,
     TlvOfModel,
     TlvVoid,
@@ -101,11 +109,16 @@ export class ProtocolService {
             return;
         }
 
-        this.#state.stateFor(backing.endpoint).addCluster(backing);
+        const type = clusterTypeProtocolOf(backing);
+        if (!type) {
+            return;
+        }
+
+        this.#state.stateFor(backing.endpoint).addCluster(type, backing);
     }
 
     /**
-     * Invoked by a backing when closed.
+     * Invoked by a backing when closed.  Does nothing if the backing is not registered, such as that of a client cluster.
      */
     deleteCluster(backing: BehaviorBacking) {
         if (this.#state.hasEndpoint(backing.endpoint)) {
@@ -250,12 +263,7 @@ class EndpointState {
         } satisfies EndpointProtocol & { toString(): string; inspect(): string } as EndpointProtocol;
     }
 
-    addCluster(backing: BehaviorBacking) {
-        const type = clusterTypeProtocolOf(backing);
-        if (!type) {
-            return;
-        }
-
+    addCluster(type: ClusterTypeProtocol, backing: BehaviorBacking) {
         // A second behavior for the same cluster would silently replace the first on the wire while both keep acting
         const existing = this.#backings.get(type.id);
         if (existing !== undefined && existing.type.id !== backing.type.id) {
@@ -289,13 +297,8 @@ class EndpointState {
     }
 
     deleteCluster(backing: BehaviorBacking) {
-        const { schema } = backing.type;
-        if (schema === undefined) {
-            return;
-        }
-
-        const { tag, id } = schema;
-        if (tag !== ElementTag.Cluster || id === undefined) {
+        const { id } = backing.type.schema;
+        if (id === undefined || this.#backings.get(ClusterId(id)) !== backing) {
             return;
         }
 
@@ -307,9 +310,7 @@ class EndpointState {
 
         const clusterId = ClusterId(id);
         this.#activeClusters.delete(clusterId);
-        if (this.#backings.get(clusterId) === backing) {
-            this.#backings.delete(clusterId);
-        }
+        this.#backings.delete(clusterId);
 
         if (!this.#activeClusters.size) {
             this.#node.deleteEndpoint(this.protocol);
@@ -329,7 +330,7 @@ class ClusterState implements ClusterProtocol {
     readonly #datasource: Datasource;
     readonly #endpointId: EndpointNumber;
     readonly commands: Record<CommandId, CommandInvokeHandler> = {};
-    readonly skipCommandValidation?: boolean;
+    readonly modelValidatedCommands = new Set<CommandId>();
 
     constructor(type: ClusterTypeProtocol, backing: BehaviorBacking) {
         this.type = type;
@@ -342,9 +343,8 @@ class ClusterState implements ClusterProtocol {
         }
 
         for (const cmd of type.commands) {
-            if (maybeConfigOfConstructor(backing.type.prototype, camelize(cmd.name))) {
-                this.skipCommandValidation = true;
-                break;
+            if (maybeConfigOfConstructor(backing.type.prototype, camelize(cmd.name))?.supervision?.onValidationError) {
+                this.modelValidatedCommands.add(cmd.id);
             }
         }
     }
@@ -607,20 +607,19 @@ function validateCommandPayload(
     session: InteractionSession,
     outerResolve?: (name: string) => Val,
     config?: Supervision.Config,
+    errors?: Error[],
 ) {
-    if (data === undefined) {
-        return;
-    }
-
     const validate = supervisor.get(model).validate;
     if (!validate) {
         return;
     }
 
-    validate(data, session as ValueSupervisor.Session, {
+    // A request without command fields is an empty struct, so its mandatory fields are reported missing
+    validate(data ?? {}, session as ValueSupervisor.Session, {
         path: new DataModelPath(model.path),
         outerResolve,
         config,
+        errors,
     });
 }
 
@@ -666,6 +665,8 @@ function invokeCommand(
     const onValidationError = commandInputConfig?.supervision?.onValidationError;
 
     if (commandModels) {
+        // All errors, so that an error that only gets a warning does not hide an undefined enum value
+        const errors = new Array<Error>();
         try {
             validateCommandPayload(
                 request,
@@ -674,12 +675,24 @@ function invokeCommand(
                 session,
                 undefined,
                 commandInputConfig,
+                errors,
             );
         } catch (e) {
+            errors.push(asError(e));
+        }
+
+        if (errors.length) {
+            const undefinedEnumValue = errors.find(e => e instanceof UnknownEnumValueError);
             if (onValidationError) {
-                onValidationError(asError(e));
+                onValidationError(errors[0]);
+            } else if (undefinedEnumValue) {
+                throw undefinedEnumValue;
             } else {
-                logger.warn("Request validation error for", command.name, Diagnostic.errorMessage(asError(e)));
+                logger.warn(
+                    "Request validation error for",
+                    command.name,
+                    ...errors.map(e => Diagnostic.errorMessage(e)),
+                );
             }
         }
     }

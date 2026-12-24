@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Crypto, MockCrypto, Seconds } from "@matter/general";
+import { Crypto, type MockCrypto, Seconds } from "@matter/general";
 import { MockSite } from "@matter/node/testing";
 import { ControllerCommissioningFlow } from "@matter/protocol";
 

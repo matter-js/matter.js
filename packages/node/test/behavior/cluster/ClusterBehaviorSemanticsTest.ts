@@ -17,10 +17,10 @@
  */
 
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { ClusterEvents } from "#behavior/cluster/ClusterEvents.js";
-import { ClusterState } from "#behavior/cluster/ClusterState.js";
-import { ClusterType } from "@matter/types";
-import { My, MyClusterTyping, MySchema } from "./cluster-behavior-test-util.js";
+import type { ClusterEvents } from "#behavior/cluster/ClusterEvents.js";
+import type { ClusterState } from "#behavior/cluster/ClusterState.js";
+import type { ClusterType } from "@matter/types";
+import { My, type MyClusterTyping, MySchema } from "./cluster-behavior-test-util.js";
 
 type Match<A, B> = A extends B ? true : false;
 

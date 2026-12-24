@@ -15,7 +15,7 @@ import { InteractionServer } from "#node/server/InteractionServer.js";
 import {
     Bytes,
     createPromise,
-    Diagnostic,
+    type Diagnostic,
     LogDestination,
     LogFormat,
     Logger,
@@ -25,23 +25,23 @@ import {
 import { Specification } from "@matter/model";
 import { interaction, MockServerNode } from "@matter/node/testing";
 import {
-    BaseDataReport,
-    DataReportPayload,
-    DataReportPayloadIterator,
+    type BaseDataReport,
+    type DataReportPayload,
+    type DataReportPayloadIterator,
     ExchangeManager,
-    GroupMessageAuthenticatedInfo,
+    type GroupMessageAuthenticatedInfo,
     GroupSession,
     InteractionServerMessenger,
-    InvokeRequest,
-    InvokeResponse,
-    InvokeResponseForSend,
+    type InvokeRequest,
+    type InvokeResponse,
+    type InvokeResponseForSend,
     MessageCounter,
     MessageType,
-    ReadRequest,
+    type ReadRequest,
     SessionManager,
-    SubscribeRequest,
-    WriteRequest,
-    WriteResponse,
+    type SubscribeRequest,
+    type WriteRequest,
+    type WriteResponse,
 } from "@matter/protocol";
 import {
     AttributeId,
@@ -71,9 +71,9 @@ import {
     TlvUInt16,
     TlvUInt8,
     TlvVendorId,
-    TypeFromPartialBitSchema,
+    type TypeFromPartialBitSchema,
     VendorId,
-    WildcardPathFlagsBitmap,
+    type WildcardPathFlagsBitmap,
 } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 import { AdministratorCommissioning } from "@matter/types/clusters/administrator-commissioning";
@@ -90,19 +90,6 @@ const TlvOpenBasicCommissioningWindowRequest = TlvOfModel(
 );
 const TlvArmFailSafeRequest = TlvOfModel(GeneralCommissioning.commands.armFailSafe);
 
-// GeneralCommissioning.armFailSafe (cluster 0x30, command 0) returns an ArmFailSafeResponse CommandDataIB.
-const INVOKE_ARM_FAILSAFE_SUPPRESSED: InvokeRequest = {
-    interactionModelRevision: Specification.INTERACTION_MODEL_REVISION,
-    suppressResponse: true,
-    timedRequest: false,
-    invokeRequests: [
-        {
-            commandPath: { endpointId: EndpointNumber(0), clusterId: ClusterId(0x30), commandId: CommandId(0) },
-            commandFields: TlvArmFailSafeRequest.encodeTlv({ expiryLengthSeconds: 60, breadcrumb: 0 }),
-        },
-    ],
-};
-
 // OnOff.on (cluster 6, command 1) returns only a success CommandStatusIB.
 const INVOKE_ON_OFF_SUPPRESSED: InvokeRequest = {
     interactionModelRevision: Specification.INTERACTION_MODEL_REVISION,
@@ -116,9 +103,9 @@ const INVOKE_ON_OFF_SUPPRESSED: InvokeRequest = {
     ],
 };
 
-// A suppressed batch where a status-only command precedes a data-returning one: the held status must be flushed
-// together with the forcing CommandDataIB.
-const INVOKE_STATUS_THEN_DATA_SUPPRESSED: InvokeRequest = {
+// A suppressed batch of OnOff.on, which returns only a status, and GeneralCommissioning.armFailSafe, which returns an
+// ArmFailSafeResponse CommandDataIB.
+const INVOKE_STATUS_AND_DATA_SUPPRESSED: InvokeRequest = {
     interactionModelRevision: Specification.INTERACTION_MODEL_REVISION,
     suppressResponse: true,
     timedRequest: false,
@@ -130,7 +117,7 @@ const INVOKE_STATUS_THEN_DATA_SUPPRESSED: InvokeRequest = {
         },
         {
             commandPath: { endpointId: EndpointNumber(0), clusterId: ClusterId(0x30), commandId: CommandId(0) },
-            commandFields: TlvArmFailSafeRequest.encodeTlv({ expiryLengthSeconds: 60, breadcrumb: 0 }),
+            commandFields: TlvArmFailSafeRequest.encodeTlv({ expiryLengthSeconds: 60, breadcrumb: 2 }),
             commandRef: 1,
         },
     ],
@@ -182,7 +169,7 @@ function createMockInvokeMessenger(): {
 /**
  * Creates a mock messenger for write testing.
  */
-function createMockWriteMessenger(): {
+function createMockWriteMessenger(nextChunks = new Array<WriteRequest>()): {
     messenger: InteractionServerMessenger;
     getResponse: () => WriteResponse | undefined;
 } {
@@ -197,7 +184,11 @@ function createMockWriteMessenger(): {
                 capturedResponse = response;
             },
             readNextWriteRequest: async () => {
-                throw new Error("No more chunks expected");
+                const writeRequest = nextChunks.shift();
+                if (writeRequest === undefined) {
+                    throw new Error("No more chunks expected");
+                }
+                return { writeRequest };
             },
             sendInvokeResponseChunk: async () => true,
             sendInvokeResponse: async () => {},
@@ -1448,6 +1439,20 @@ describe("InteractionProtocol", () => {
             expect(node.state.basicInformation.nodeLabel).equals("test");
         });
 
+        it("writes values when the request leaves out TimedRequest", async () => {
+            const { timedRequest: _timedRequest, ...request } = WRITE_REQUEST;
+            const { messenger, getResponse } = createMockWriteMessenger();
+            await interactionProtocol.handleWriteRequest(
+                await createDummyMessageExchange(node),
+                request,
+                messenger,
+                interaction.BarelyMockedMessage,
+            );
+
+            expect(getResponse()).deep.equals(WRITE_RESPONSE);
+            expect(node.state.basicInformation.nodeLabel).equals("test");
+        });
+
         it("write chunked array values with Fabric Index handling", async () => {
             const fabric = await node.addFabric();
             await node.set({
@@ -1737,6 +1742,49 @@ describe("InteractionProtocol", () => {
             release!();
             await holder;
             expect(node.state.basicInformation.location).equals("YY");
+        });
+
+        it("answers a write request without AttributeDataIBs with FAILURE and releases the held attribute", async () => {
+            const fabric = await node.addFabric();
+            const nodeLabel = {
+                endpointId: EndpointNumber(0),
+                clusterId: ClusterId(0x28),
+                attributeId: AttributeId(5),
+            };
+            const write = (moreChunkedMessages: boolean, value?: string) =>
+                ({
+                    interactionModelRevision: Specification.INTERACTION_MODEL_REVISION,
+                    suppressResponse: false,
+                    timedRequest: false,
+                    moreChunkedMessages,
+                    writeRequests: value === undefined ? [] : [{ path: nodeLabel, data: TlvString.encodeTlv(value) }],
+                }) satisfies WriteRequest;
+            const handle = async (request: WriteRequest, messenger = createMockWriteMessenger().messenger) =>
+                interactionProtocol.handleWriteRequest(
+                    await createDummyMessageExchange(node, { fabric }),
+                    request,
+                    messenger,
+                    interaction.BarelyMockedMessage,
+                );
+
+            const statusOfFailure = async (handling: Promise<void>) => {
+                const error = await handling.then(
+                    () => undefined,
+                    (error: unknown) => error,
+                );
+                expect(error).instanceOf(StatusResponseError);
+                return error instanceof StatusResponseError ? error.code : undefined;
+            };
+
+            expect(await statusOfFailure(handle(write(false)))).equals(Status.Failure);
+            expect(
+                await statusOfFailure(handle(write(true, "first"), createMockWriteMessenger([write(false)]).messenger)),
+            ).equals(Status.Failure);
+
+            const { messenger, getResponse } = createMockWriteMessenger();
+            await handle(write(false, "other"), messenger);
+            expect(getResponse()?.writeResponses.map(({ status }) => status.status)).deep.equals([Status.Success]);
+            expect(node.state.basicInformation.nodeLabel).equals("other");
         });
 
         it("skips an attribute a chunked write holds in another exchange's wildcard write", async () => {
@@ -2054,6 +2102,46 @@ describe("InteractionProtocol", () => {
             expect(node.state.basicInformation.nodeLabel).equals("");
         });
 
+        it("writes a group write that leaves out SuppressResponse without answering it", async () => {
+            const { suppressResponse: _suppressResponse, timedRequest: _timedRequest, ...request } = WRITE_REQUEST;
+            const { messenger, getResponse } = createMockWriteMessenger();
+            await interactionProtocol.handleWriteRequest(
+                await createDummyMessageExchange(node),
+                request,
+                messenger,
+                interaction.BarelyMockedGroupMessage,
+            );
+
+            expect(getResponse()).undefined;
+            expect(node.state.basicInformation.nodeLabel).equals("test");
+        });
+
+        it("refuses a chunked group write that leaves out SuppressResponse", async () => {
+            const { suppressResponse: _suppressResponse, ...request } = { ...WRITE_REQUEST, moreChunkedMessages: true };
+            const { messenger } = createMockWriteMessenger();
+            await expect(
+                interactionProtocol.handleWriteRequest(
+                    await createDummyMessageExchange(node),
+                    request,
+                    messenger,
+                    interaction.BarelyMockedGroupMessage,
+                ),
+            ).rejectedWith("MoreChunkedMessages and SuppressResponse cannot be used together in write messages");
+            expect(node.state.basicInformation.nodeLabel).equals("");
+        });
+
+        it("refuses a group write with SuppressResponse false", async () => {
+            const { messenger } = createMockWriteMessenger();
+            await expect(
+                interactionProtocol.handleWriteRequest(
+                    await createDummyMessageExchange(node),
+                    WRITE_REQUEST,
+                    messenger,
+                    interaction.BarelyMockedGroupMessage,
+                ),
+            ).rejectedWith("Write requests are only allowed as group casts when suppressResponse=true.");
+        });
+
         it("write values and return errors on invalid values timed interaction in group message", async () => {
             let timedInteractionCleared = false;
             const messageExchange = await createDummyMessageExchange(node, undefined, true, false, undefined, () => {
@@ -2124,6 +2212,25 @@ describe("InteractionProtocol", () => {
             await interactionProtocol.handleInvokeRequest(
                 exchange,
                 INVOKE_COMMAND_REQUEST_WITH_EMPTY_ARGS,
+                messenger,
+                interaction.BarelyMockedMessage,
+            );
+
+            expect(decodeInvokeResponse(getResponse()!)).deep.equals(INVOKE_COMMAND_RESPONSE);
+            expect(onOffState).equals(true);
+        });
+
+        it("invokes a command whose request leaves out SuppressResponse and TimedRequest", async () => {
+            const {
+                suppressResponse: _suppressResponse,
+                timedRequest: _timedRequest,
+                ...request
+            } = INVOKE_COMMAND_REQUEST_WITH_EMPTY_ARGS;
+            const exchange = await createDummyMessageExchange(node);
+            const { messenger, getResponse } = createMockInvokeMessenger();
+            await interactionProtocol.handleInvokeRequest(
+                exchange,
+                request,
                 messenger,
                 interaction.BarelyMockedMessage,
             );
@@ -2357,41 +2464,20 @@ describe("InteractionProtocol", () => {
             expect(onOffState).equals(true);
         });
 
-        it("sends the response under SuppressResponse when a CommandDataIB is generated", async () => {
+        it("sends no response under SuppressResponse when a CommandDataIB is generated", async () => {
             const exchange = await createDummyMessageExchange(node);
-            const { messenger, getResponse } = createMockInvokeMessenger();
+            const { messenger, getResponse, getChunks } = createMockInvokeMessenger();
             await interactionProtocol.handleInvokeRequest(
                 exchange,
-                INVOKE_ARM_FAILSAFE_SUPPRESSED,
+                INVOKE_STATUS_AND_DATA_SUPPRESSED,
                 messenger,
                 interaction.BarelyMockedMessage,
             );
 
-            const response = getResponse();
-            expect(response).not.equals(undefined);
-            const decoded = decodeInvokeResponse(response!);
-            expect(decoded.invokeResponses.length).equals(1);
-            expect(decoded.invokeResponses[0].command?.commandPath).deep.equals({
-                endpointId: EndpointNumber(0),
-                clusterId: ClusterId(0x30),
-                commandId: CommandId(1),
-            });
-        });
-
-        it("under SuppressResponse, flushes a held status alongside the forcing CommandDataIB", async () => {
-            const exchange = await createDummyMessageExchange(node);
-            const { messenger, getResponse } = createMockInvokeMessenger();
-            await interactionProtocol.handleInvokeRequest(
-                exchange,
-                INVOKE_STATUS_THEN_DATA_SUPPRESSED,
-                messenger,
-                interaction.BarelyMockedMessage,
-            );
-
-            const decoded = decodeInvokeResponse(getResponse()!);
-            expect(decoded.invokeResponses.length).equals(2);
-            expect(decoded.invokeResponses[0].status?.commandRef).equals(0);
-            expect(decoded.invokeResponses[1].command?.commandRef).equals(1);
+            expect(getResponse()).equals(undefined);
+            expect(getChunks().length).equals(0);
+            expect(onOffState).equals(true);
+            expect(node.state.generalCommissioning.breadcrumb).equals(2);
         });
 
         it("throws on multi invoke commands with one same commands", async () => {

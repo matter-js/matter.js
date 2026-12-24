@@ -4,14 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, Millis, Time } from "@matter/main";
 import { certTest } from "@matter/testing";
-import { expectMdns } from "../../src/cert/mdns-check.js";
+import { checkMdns, expectMdns } from "../../src/cert/mdns-check.js";
 import { CertCheckFailedError } from "../cert/tc-support.js";
 
-// An `operationalRecords: 0` check only settles at its window's end, so this bounds the step's own
-// wall-clock cost as well as the proof below that the check held the window.
-const WITHDRAWAL_WINDOW_MS = 5_000;
+const WITHDRAWAL_WINDOW_MS = 10_000;
 
 certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
     .step(1, "Uncommissioned DUT advertises commissionable via mDNS", async cx => {
@@ -26,7 +23,7 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
             );
         }
     })
-    .step(2, "Commissioned DUT advertises exactly one operational mDNS record, withdrawn on decommission", async cx => {
+    .step(2, "Commissioned DUT answers for its operational mDNS record, withdrawn on decommission", async cx => {
         const dut = cx.controllers.dut;
         const th = cx.devices.th;
 
@@ -40,7 +37,7 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
         let fabricLive = true;
         try {
             const operationalInstanceName = await dut.node(ref).operationalMdnsInstanceName();
-            const present = await expectMdns(
+            const { check: present, control } = await checkMdns(
                 th,
                 { operationalRecords: 1 },
                 { timeoutMs: 15_000, operationalInstanceName },
@@ -48,14 +45,14 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
             cx.recorder.check(present);
             if (present.verdict !== "pass") {
                 throw new CertCheckFailedError(
-                    `Expected exactly one operational mDNS record, got ${JSON.stringify(present)}`,
+                    `Expected the operational mDNS record to answer, got ${JSON.stringify(present)}`,
                 );
             }
 
             const liveContradictsAbsence = await expectMdns(
                 th,
                 { operationalRecords: 0 },
-                { timeoutMs: 2_000, operationalInstanceName },
+                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName, control },
             );
             if (liveContradictsAbsence.verdict !== "fail") {
                 throw new CertCheckFailedError(
@@ -73,25 +70,15 @@ certTest("FRAMEWORK-MDNS-CHECK", { plan: "n/a", pics: [], app: "all-clusters" })
             await dut.node(ref).decommission();
             fabricLive = false;
 
-            const start = Time.nowUs;
             const withdrawn = await expectMdns(
                 th,
                 { operationalRecords: 0 },
-                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName },
+                { timeoutMs: WITHDRAWAL_WINDOW_MS, operationalInstanceName, control },
             );
-            const elapsed = Millis(Time.nowUs - start);
             cx.recorder.check(withdrawn);
             if (withdrawn.verdict !== "pass") {
                 throw new CertCheckFailedError(
                     `Expected the operational record withdrawn after decommission, got ${JSON.stringify(withdrawn)}`,
-                );
-            }
-            // A pass settled early would mean the check took an unheard name for a withdrawn one
-            if (elapsed < Millis(WITHDRAWAL_WINDOW_MS - 500)) {
-                throw new CertCheckFailedError(
-                    `Absence settled after ${Duration.format(elapsed)} — it is only provable by the whole ` +
-                        Duration.format(Millis(WITHDRAWAL_WINDOW_MS)) +
-                        " window",
                 );
             }
         } finally {

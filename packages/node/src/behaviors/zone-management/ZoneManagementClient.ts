@@ -8,7 +8,7 @@
 
 import { ZoneManagement } from "@matter/types/clusters/zone-management";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ZoneManagementClientConstructor = ClientBehavior(ZoneManagement);
 export interface ZoneManagementClient extends InstanceType<typeof ZoneManagementClientConstructor> {}

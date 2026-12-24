@@ -8,7 +8,7 @@
 
 import { HepaFilterMonitoring } from "@matter/types/clusters/hepa-filter-monitoring";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const HepaFilterMonitoringClientConstructor = ClientBehavior(HepaFilterMonitoring);
 export interface HepaFilterMonitoringClient extends InstanceType<typeof HepaFilterMonitoringClientConstructor> {}

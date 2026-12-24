@@ -5,9 +5,9 @@
  */
 
 import { CrossReference } from "#models/CrossReference.js";
-import { DefinitionError, ElementTag } from "../../common/index.js";
+import type { DefinitionError, ElementTag } from "../../common/index.js";
 import { RequirementElement } from "../../elements/index.js";
-import { CommandModel, Model, RequirementModel, ValueModel } from "../../models/index.js";
+import { CommandModel, type Model, RequirementModel, type ValueModel } from "../../models/index.js";
 
 /**
  * Base class for all model validators.

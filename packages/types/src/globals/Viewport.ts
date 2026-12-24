@@ -8,7 +8,7 @@
 
 import { TlvField, TlvObject } from "../tlv/TlvObject.js";
 import { TlvUInt16 } from "../tlv/TlvNumber.js";
-import { TypeFromSchema } from "../tlv/TlvSchema.js";
+import type { TypeFromSchema } from "../tlv/TlvSchema.js";
 
 /**
  * This struct is used to encode a bounding rectangle of the viewport on the image sensor

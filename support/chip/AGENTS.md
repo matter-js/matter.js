@@ -1,5 +1,5 @@
-Non-obvious details for agents working on this directory or `.github/workflows/build-test.chip.yml`.
-Uncommitted per project convention — do not add to git.
+Non-obvious details for agents working on this directory or on `.github/workflows/build-test.chip.yml`,
+`update-chip-sha.yml` and `.github/scripts/chip-image.sh`.
 
 ## Native-per-architecture builds, not cross-compilation
 
@@ -16,8 +16,8 @@ bake call, which would need QEMU for whichever arch didn't match the runner.
 
 ## CHIP_COMMIT must be computed once, not per architecture job
 
-`sha.txt`'s value (or a fresh `bin/update-version` bump) is computed once in `workflow-conditions`
-and passed to both `chip-image` (amd64) and `chip-image-arm64` via a `CHIP_COMMIT` env var on the
+`sha.txt`'s value (or a fresh `bin/update-version` bump for `[rebuild-chip]`) is computed once in `workflow-conditions`
+and passed to both `chip-image-amd64` and `chip-image-arm64` via a `CHIP_COMMIT` env var on the
 build step. Do NOT let each arch job call `./bin/update-version` independently — `update-version`
 does a live `git ls-remote` against connectedhomeip's master branch, which can return a different
 SHA in a job running even a few seconds later, and would then combine into a "multi-arch manifest"
@@ -26,13 +26,33 @@ whose two platforms silently point at different upstream CHIP source.
 ## Multi-arch publish tag scheme
 
 `bin/publish` (pushes `:latest` only) is for local, single-arch manual use — kept for that purpose,
-not used by CI's publish path. CI uses `bin/publish-arch <arch>` (pushes
-`ghcr.io/matter-js/chip:<CHIP_COMMIT>-<arch>`, a real single-platform manifest, one job per arch)
-followed by `bin/publish-manifest <arch>...` (one job, after both arch jobs succeed) which runs
-`docker buildx imagetools create` referencing those arch-suffixed tags by name to assemble the
-published `:latest` and `:<CHIP_COMMIT>` multi-arch manifest lists. The arch-suffixed tags are a
-deliberate, permanent side effect (not cleaned up) — useful on their own for pulling a specific
-platform's image directly, at the cost of extra tags accumulating in the registry over time.
+not used by CI's publish path. CI (`publish-image` in `build-test.chip.yml`) uses three scripts:
+
+- `bin/publish-arch <arch>` pushes `ghcr.io/matter-js/chip:<CHIP_COMMIT>-<arch>`, a single-platform image
+- `bin/publish-manifest content-<hash> <arch>...` combines these into one multi-arch image
+- `bin/publish-latest content-<hash>` points `:latest` and `:<CHIP_COMMIT>` to that image
+
+The arch-suffixed tags are a deliberate, permanent side effect (not cleaned up) — useful on their own for
+pulling a specific platform's image directly, at the cost of extra tags accumulating in the registry over
+time.
+
+## An image is identified by the content of support/chip
+
+`.github/scripts/chip-image.sh content` hashes `sha.txt` and all other files here except `*.md`. The hash
+is part of the artifact name and of the `content-<hash>` registry tag. `workflow-conditions` uses it to
+find an image that is already published or that an earlier run built, so the SHA PR, its update from main
+and the run on main after the merge build only once.
+
+Runs on main publish what they load, and a run on the `chip-image` branch can upload any content under any
+artifact name. Someone with write access can therefore get an image published through that branch. This
+is accepted: the repository secrets `PR_TOKEN` and `APPROVE_TOKEN` already let them open and approve a
+SHA PR, and building again on main would cost about two hours per SHA update.
+
+Each run on main checks whether the image for the current content is published, not whether the push
+changed it. A cancelled push run therefore needs no repair: the next push or the nightly run publishes.
+
+Reuse also applies to a defective image: "Re-run all jobs" loads the same artifact again. Run
+the workflow manually on the branch to force a new build.
 
 ## The bake `app` target matrix was dead code, now removed
 
@@ -46,12 +66,12 @@ platform's image directly, at the cost of extra tags accumulating in the registr
 Dockerfile/bake file. If per-app matter-js/chip-* images are wanted again, they need a fresh design,
 not a resurrection of the removed stages.
 
-## arm64 coverage is the core group plus a binary smoke check
+## arm64 coverage is the core groups plus a binary smoke check
 
-`test-core-arm64` runs the core CHIP test group against the arm64 image on a native arm64 runner,
-and `publish-image-arm64` gates on it. Every other group (`test-app-*`, `test-icd`, and the matterjs
-controller variant of core) runs against the amd64 image only, so an arch-specific defect confined
-to those paths would still ship. The app binaries the core group never starts get an execution check
+`test-core-arm64` runs the core CHIP test groups (`core`, `core-security`) against the arm64 image on a native arm64 runner,
+and the merge of a SHA update requires it (`.mergify.yml`). Every other group (`test-app-*`, `test-icd`, and the matterjs
+controller variant of the core groups) runs against the amd64 image only, so an arch-specific defect confined
+to those paths would still ship. The app binaries the core groups never start get an execution check
 in `chip-image-arm64`'s smoke step instead. Running the full matrix twice was judged not worth the
 CI minutes.
 

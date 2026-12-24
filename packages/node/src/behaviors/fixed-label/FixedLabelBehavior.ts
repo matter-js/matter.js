@@ -8,7 +8,7 @@
 
 import { FixedLabel } from "@matter/types/clusters/fixed-label";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * FixedLabelBehavior is the base class for objects that support interaction with {@link FixedLabel.Cluster}.

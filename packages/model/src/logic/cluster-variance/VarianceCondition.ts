@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterModel } from "../../models/index.js";
-import { FeatureBitmap, translateBitmap } from "./FeatureBitmap.js";
+import type { ClusterModel } from "../../models/index.js";
+import { type FeatureBitmap, translateBitmap } from "./FeatureBitmap.js";
 
 /**
  * The condition for supported patterns of complex variance on Cluster Attributes, Commands and Events.

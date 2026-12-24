@@ -18,12 +18,12 @@ import { IdentityService } from "#node/server/IdentityService.js";
 import type { ServerNode } from "#node/ServerNode.js";
 import {
     causedBy,
-    ClassExtends,
+    type ClassExtends,
     Crypto,
     CRYPTO_PBKDF_ITERATIONS_MIN,
     deepCopy,
     Diagnostic,
-    Duration,
+    type Duration,
     ImplementationError,
     isObject,
     Logger,
@@ -35,7 +35,7 @@ import {
     Seconds,
     ServerAddress,
     Time,
-    Timestamp,
+    type Timestamp,
 } from "@matter/general";
 import {
     bool,
@@ -58,17 +58,17 @@ import {
 } from "@matter/model";
 import type { ClientInteraction, PeerDescriptor, SupportedTransportsBitmap, Val } from "@matter/protocol";
 import {
-    CommissioningMode,
+    type CommissioningMode,
     ControllerCommissioner,
-    ControllerCommissioningFlow,
-    ControllerCommissioningFlowOptions,
-    DeviceAttestationValidator,
-    DiscoveryData,
-    Fabric,
+    type ControllerCommissioningFlow,
+    type ControllerCommissioningFlowOptions,
+    type DeviceAttestationValidator,
+    type DiscoveryData,
+    type Fabric,
     FabricAuthority,
     FabricManager,
     FabricRemovedError,
-    LocatedNodeCommissioningOptions,
+    type LocatedNodeCommissioningOptions,
     OperationalAddress,
     OperationalCertificateUpdateError,
     PaseClient,
@@ -78,25 +78,25 @@ import {
     PeerLeftError,
     PeerMessageMissingError,
     PeerSet,
-    PeerTimingParameters,
+    type PeerTimingParameters,
     PeerAddress as ProtocolPeerAddress,
-    SessionParameters as ProtocolSessionParameters,
+    type SessionParameters as ProtocolSessionParameters,
     Read,
     SessionIntervals,
-    Subscribe,
+    type Subscribe,
 } from "@matter/protocol";
 import {
-    CaseAuthenticatedTag,
+    type CaseAuthenticatedTag,
     CommissioningFlowType,
-    DeviceTypeId,
+    type DeviceTypeId,
     DiscoveryCapabilitiesSchema,
     FabricIndex,
     ManualPairingCodeCodec,
-    NodeId,
+    type NodeId,
     QrPairingCodeCodec,
     Status,
     StatusResponseError,
-    VendorId,
+    type VendorId,
 } from "@matter/types";
 import { AdministratorCommissioning } from "@matter/types/clusters/administrator-commissioning";
 import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
@@ -1277,8 +1277,13 @@ export namespace CommissioningClient {
         commissioningFlowImpl?: ClassExtends<ControllerCommissioningFlow>;
 
         /**
-         * Abort signal for cancellation.  With {@link ClientNode#commission} it cancels the PASE attempt.  With
-         * `peers.commission()` it cancels the whole discovery as `Discovery.Options.abort` describes.
+         * Cancels the commissioning until it starts sending CommissioningComplete: PASE, the commissioning steps and
+         * the operational CASE connection.  A cancel after PASE rejects with the abort reason once the device's
+         * fail-safe expiry was tried; a command the cancel interrupted may already have taken effect on the device.
+         * Once CommissioningComplete is being sent the commissioning runs to its end.  A {@link finalizeCommissioning}
+         * callback does not receive the signal: a cancel before it starts stops the commissioning, and once it returned
+         * the commissioning counts as complete.  With `peers.commission()` the signal also cancels the discovery as
+         * `Discovery.Options.abort` describes.
          */
         abort?: AbortSignal;
 
@@ -1395,7 +1400,8 @@ export namespace CommissioningClient {
          * The flow runs PASE, arm-failsafe, CSR and AddNOC as usual, then invokes this hook **instead of** connecting
          * to the device operationally and sending "CommissioningComplete" itself, and awaits it. The hook owns the
          * finalization and must drive it to completion before resolving: resolve on success, throw on failure.
-         * `commission()` resolves or rejects with this hook's outcome — a throw rolls the commissioning back.
+         * `commission()` resolves or rejects with this hook's outcome — a throw rolls the commissioning back.  After a
+         * cancel through {@link abort}, a throw rejects with the abort reason instead.
          *
          * For a delegated/split flow, hand `address.nodeId`, `discoveryData` and `sessionParameters` (those the device
          * reported over PASE) to the controller that will finish (typically a separate, network-side controller sharing

@@ -4,22 +4,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, ImplementationError, Logger, Minutes, SharedEnvironmentServices } from "@matter/general";
-import { ContinuousDiscovery, ServerNode } from "@matter/node";
 import {
-    CertificateAuthority,
-    CommissionableDevice,
-    CommissionableDeviceIdentifiers,
-    DiscoveryData,
-    Fabric,
+    type Environment,
+    ImplementationError,
+    Logger,
+    Minutes,
+    type SharedEnvironmentServices,
+} from "@matter/general";
+import type { ContinuousDiscovery, ServerNode } from "@matter/node";
+import {
+    type CertificateAuthority,
+    type CommissionableDevice,
+    type CommissionableDeviceIdentifiers,
+    type DiscoveryData,
+    type Fabric,
     MdnsService,
 } from "@matter/protocol";
-import { DiscoveryCapabilitiesBitmap, NodeId, TypeFromPartialBitSchema } from "@matter/types";
+import type { DiscoveryCapabilitiesBitmap, NodeId, TypeFromPartialBitSchema } from "@matter/types";
 import {
     cancelDiscoverCommissionableDevices,
-    CommissioningControllerOptions,
-    ControllerEnvironmentOptions,
-    NodeCommissioningOptions,
+    type CommissioningControllerOptions,
+    type ControllerEnvironmentOptions,
+    type NodeCommissioningOptions,
     runDiscoverCommissionableDevices,
 } from "./CommissioningController.js";
 import { MatterController } from "./MatterController.js";

@@ -8,7 +8,7 @@
 
 import { Binding } from "@matter/types/clusters/binding";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const BindingClientConstructor = ClientBehavior(Binding);
 export interface BindingClient extends InstanceType<typeof BindingClientConstructor> {}

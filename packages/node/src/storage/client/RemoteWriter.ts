@@ -5,11 +5,11 @@
  */
 
 import { InvalidGroupOperationError } from "#endpoint/errors.js";
-import { ClientStructure } from "#node/client/ClientStructure.js";
+import type { ClientStructure } from "#node/client/ClientStructure.js";
 import type { ClientNode } from "#node/ClientNode.js";
 import { InternalError } from "@matter/general";
 import { AttributeModel, type DataModelPath } from "@matter/model";
-import { Write, WriteResult, type Val } from "@matter/protocol";
+import { Write, type WriteResult, type Val } from "@matter/protocol";
 import {
     AttributeId,
     Status,

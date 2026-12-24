@@ -7,10 +7,17 @@
 import type { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import { NodeActivity } from "#behavior/context/NodeActivity.js";
 import { BasicInformationBehavior } from "#behaviors/basic-information";
-import { ClientNode, CommissioningServer, Endpoint, InteractionServer, NetworkClient, ServerNode } from "#index.js";
+import {
+    type ClientNode,
+    CommissioningServer,
+    type Endpoint,
+    InteractionServer,
+    NetworkClient,
+    type ServerNode,
+} from "#index.js";
 import { ClientStructure } from "#node/client/ClientStructure.js";
 import {
-    Bytes,
+    type Bytes,
     Crypto,
     type Environment,
     InternalError,
@@ -25,35 +32,35 @@ import {
 import { Specification } from "@matter/model";
 import {
     Certificate,
-    Fabric,
+    type Fabric,
     FabricManager,
-    InteractionServerMessenger,
-    InvokeResponseForSend,
-    Message,
-    ProtocolMocks,
-    Val,
+    type InteractionServerMessenger,
+    type InvokeResponseForSend,
+    type Message,
+    type ProtocolMocks,
+    type Val,
     MessageType,
     SessionType,
-    SustainedSubscription,
+    type SustainedSubscription,
     TestFabric,
     TlvCertSigningRequest,
-    WriteResponse,
+    type WriteResponse,
 } from "@matter/protocol";
 import {
-    AttributeReport,
-    DelayReportData,
-    EventReport,
+    type AttributeReport,
+    type DelayReportData,
+    type EventReport,
     FabricId,
     FabricIndex,
     NodeId,
-    Status,
+    type Status,
     TlvDataReport,
-    TlvInvokeRequest,
+    type TlvInvokeRequest,
     TlvInvokeResponseData,
-    TlvReadRequest,
-    TlvSubscribeRequest,
-    TlvWriteRequest,
-    TypeFromSchema,
+    type TlvReadRequest,
+    type TlvSubscribeRequest,
+    type TlvWriteRequest,
+    type TypeFromSchema,
     VendorId,
 } from "@matter/types";
 import { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";

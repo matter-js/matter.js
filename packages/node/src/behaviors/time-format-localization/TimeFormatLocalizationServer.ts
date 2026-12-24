@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Logger, MaybePromise } from "@matter/general";
+import { Logger, type MaybePromise } from "@matter/general";
 import { TimeFormatLocalization } from "@matter/types/clusters/time-format-localization";
 import { TimeFormatLocalizationBehavior } from "./TimeFormatLocalizationBehavior.js";
 

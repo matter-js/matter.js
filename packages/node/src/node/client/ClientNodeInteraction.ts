@@ -9,32 +9,32 @@ import { holdUntilIcdPeerAwake } from "#behavior/system/icd/holdUntilIcdPeerAwak
 import type { ClientNode } from "#node/ClientNode.js";
 import { ImplementationError, Lifecycle, Logger, MatterAggregateError, ObserverGroup } from "@matter/general";
 import {
-    ClientBdxRequest,
-    ClientBdxResponse,
+    type ClientBdxRequest,
+    type ClientBdxResponse,
     ClientInteraction,
-    ClientInvoke,
-    ClientProbeOptions,
-    ClientRead,
+    type ClientInvoke,
+    type ClientProbeOptions,
+    type ClientRead,
     type ClientRequest,
-    ClientSubscribe,
-    ClientSubscription,
+    type ClientSubscribe,
+    type ClientSubscription,
     ClientSubscriptions,
-    ClientWrite,
-    DecodedInvokeResult,
+    type ClientWrite,
+    type DecodedInvokeResult,
     type FabricIcd,
     FabricManager,
-    IcdPeerWakefulness,
-    Interactable,
+    type IcdPeerWakefulness,
+    type Interactable,
     OperationalAddressChangedError,
     PeerSet,
     PhysicalDeviceProperties,
     type Read,
-    ReadResult,
+    type ReadResult,
     ShutdownError,
-    Val,
-    WriteResult,
+    type Val,
+    type WriteResult,
 } from "@matter/protocol";
-import { EndpointNumber, EventNumber, NodeId } from "@matter/types";
+import type { EndpointNumber, EventNumber, NodeId } from "@matter/types";
 import { ClientNodePhysicalProperties } from "./ClientNodePhysicalProperties.js";
 import { ClientStructure } from "./ClientStructure.js";
 

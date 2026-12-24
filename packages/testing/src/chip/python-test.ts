@@ -6,16 +6,23 @@
 
 import colors from "ansi-colors";
 import { basename, join } from "node:path";
-import { Subject } from "../device/subject.js";
+import type { Subject } from "../device/subject.js";
 import { BaseTest } from "../device/test.js";
 import type { Container } from "../docker/container.js";
 import { Terminal } from "../docker/terminal.js";
-import { TestFileDescriptor } from "../test-descriptor.js";
+import type { TestFileDescriptor } from "../test-descriptor.js";
 import { expandAppPlaceholders } from "./app-reference.js";
-import { parseStep } from "./chip-test-common.js";
+import {
+    ChipTestNoVerdictError,
+    ChipTestSkippedError,
+    parseStep,
+    PythonTestOutcome,
+    skippedStepOf,
+} from "./chip-test-common.js";
 import { Constants, ContainerPaths } from "./config.js";
 import { PicsSource } from "./pics/source.js";
 import { RestartFlagMonitor } from "./restart-flag-monitor.js";
+import { TestEvidenceWriter } from "./test-evidence.js";
 
 /**
  * The seconds a python test script allows its own test body, from the `default_timeout` property mobly
@@ -65,6 +72,7 @@ export class PythonTest extends BaseTest {
      *     connectedhomeip/src/python_testing/matter/testing/matter_testing.py
      */
     async initializeSubject(subject: Subject) {
+        const evidence = TestEvidenceWriter.current;
         const { kind, passcode, discriminator, network } = subject.commissioning;
 
         const command = [
@@ -126,6 +134,7 @@ export class PythonTest extends BaseTest {
 
         try {
             for await (const line of terminal) {
+                evidence?.chipLine(line);
                 MockLogger.injectExternalMessage("PAIR", spiffy(line));
             }
         } catch (e) {
@@ -166,6 +175,7 @@ export class PythonTest extends BaseTest {
     }
 
     async #runPythonTest(subject: Subject, step: (title: string) => void, args: string[], uncommissioned: boolean) {
+        const evidence = TestEvidenceWriter.current;
         const terminal = await this.container.exec(
             await createCommand(this.descriptor, this.container, subject, args, uncommissioned),
             Terminal.Line,
@@ -174,23 +184,33 @@ export class PythonTest extends BaseTest {
             },
         );
 
-        let passed = false;
-        for await (let line of terminal) {
-            line = parseStep(line, step);
+        const outcome = new PythonTestOutcome();
+        const skippedSteps = new Set<string>();
+        try {
+            for await (let line of terminal) {
+                evidence?.testScriptLine(line);
 
-            if (line.indexOf("Final result: PASS") !== -1) {
-                // Old format
-                passed = true;
-            } else if (line.match(/\[Test\]\s+\S+\s+PASS$/)) {
-                // New format
-                passed = true;
+                line = parseStep(line, step);
+                const skipped = skippedStepOf(line);
+                if (skipped !== undefined) {
+                    skippedSteps.add(skipped);
+                }
+
+                outcome.observe(line);
+
+                MockLogger.injectExternalMessage("CHIP", spiffy(line));
             }
-
-            MockLogger.injectExternalMessage("CHIP", spiffy(line));
+        } finally {
+            // A failing run reports its own count, not the one an earlier run left on the descriptor
+            this.descriptor.skippedSteps = skippedSteps.size;
         }
 
-        if (!passed) {
-            throw new Error("Python test exited without error but did not indicate successful test");
+        if (outcome.skipped) {
+            throw new ChipTestSkippedError(this.descriptor.name);
+        }
+
+        if (!outcome.passed) {
+            throw new ChipTestNoVerdictError("Python", this.descriptor.name);
         }
     }
 }
@@ -276,7 +296,7 @@ export async function createCommand(
     // Uncommissioned subjects read the setup code in setup_class (self-commission, or assert it like TC_SC_7_1).
     // The QR pairing code encodes discriminator + passcode, so it satisfies both get_setup_payload_info_config and
     // setup-code tests that reject bare discriminator/passcode.
-    if (uncommissioned && !command.includes("--qr-code")) {
+    if (uncommissioned && !SETUP_CODE_ARGS.some(arg => command.includes(arg))) {
         command.push("--qr-code", subject.commissioning.qrPairingCode);
     }
 
@@ -284,12 +304,24 @@ export async function createCommand(
         command.push("--PICS", await PicsSource.install(container, subject.pics));
     }
 
-    const qrCodePos = command.indexOf("--qr-code");
-    if (qrCodePos !== -1) {
-        command[qrCodePos + 1] = subject.commissioning.qrPairingCode;
-    }
+    // CHIP's arguments carry the setup codes of CHIP's apps; the subject commissions with its own
+    replaceArgValue(command, ["--qr-code", "-q"], subject.commissioning.qrPairingCode);
+    replaceArgValue(command, ["--manual-code"], subject.commissioning.manualPairingCode);
 
     return command;
+}
+
+const SETUP_CODE_ARGS = ["--qr-code", "-q", "--manual-code"];
+
+function replaceArgValue(command: string[], names: string[], value: string | undefined) {
+    if (value === undefined) {
+        return;
+    }
+    for (let i = 0; i < command.length - 1; i++) {
+        if (names.includes(command[i])) {
+            command[i + 1] = value;
+        }
+    }
 }
 
 async function isExecutable(container: Container, path: string) {

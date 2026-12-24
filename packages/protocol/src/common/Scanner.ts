@@ -5,21 +5,21 @@
  */
 
 import {
-    AddressLifespan,
+    type AddressLifespan,
     BasicSet,
     ChannelType,
     Diagnostic,
     Duration,
-    Environment,
+    type Environment,
     Environmental,
     Millis,
-    ServerAddress,
-    ServerAddressIp,
+    type ServerAddress,
+    type ServerAddressIp,
     UINT16_MAX,
     UINT32_MAX,
 } from "@matter/general";
-import { DiscoveryCapabilitiesBitmap, TypeFromPartialBitSchema, VendorId } from "@matter/types";
-import { SupportedTransportsBitmap, SupportedTransportsSchema } from "./SupportedTransportsBitmap.js";
+import type { DiscoveryCapabilitiesBitmap, TypeFromPartialBitSchema, VendorId } from "@matter/types";
+import { type SupportedTransportsBitmap, SupportedTransportsSchema } from "./SupportedTransportsBitmap.js";
 
 /**
  * All information exposed by a device via announcements.

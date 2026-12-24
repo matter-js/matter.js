@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Diagnostic, InternalError, LogDestination, Logger, LogLevel, Millis } from "@matter/general";
+import { type Diagnostic, InternalError, LogDestination, Logger, LogLevel, Millis } from "@matter/general";
 import type { CertNodeRef, CommissioningTarget, ControllerAdapter } from "@matter/testing";
 import { LineQueue, LogFollower, UnsupportedByControllerError } from "@matter/testing";
 import { CommissioningAttempts } from "../cert/tc-sc-3.5-support.js";

@@ -4,23 +4,25 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { Transitions } from "#behavior/Transitions.js";
 import { ColorControlServer } from "#behaviors/color-control";
 import { GeneralDiagnosticsBehavior } from "#behaviors/general-diagnostics";
 import { OnOffServer } from "#behaviors/on-off";
 import { ScenesManagementServer } from "#behaviors/scenes-management";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { AggregatorEndpoint } from "#endpoints/aggregator";
 import { ServerNode } from "#node/ServerNode.js";
 import {
     AsyncObservable,
     cropValueRange,
-    Identity,
+    type Duration,
+    type Identity,
     Logger,
     MaybePromise,
     Millis,
+    Seconds,
     type Transaction,
     type Timestamp,
 } from "@matter/general";
@@ -41,11 +43,10 @@ const logger = Logger.get("LevelControlServer");
 interface CouplingParticipant extends Transaction.Participant {
     turnsOff: boolean;
     colorTemperature: boolean;
-    blocksOnOffReaction: boolean;
 }
 
 function isCoupling(participant: Transaction.Participant): participant is CouplingParticipant {
-    return "turnsOff" in participant && "colorTemperature" in participant && "blocksOnOffReaction" in participant;
+    return "turnsOff" in participant && "colorTemperature" in participant;
 }
 
 const LevelControlBase = LevelControlBehavior.with(LevelControl.Feature.OnOff, LevelControl.Feature.Lighting);
@@ -76,7 +77,7 @@ const LevelControlBase = LevelControlBehavior.with(LevelControl.Feature.OnOff, L
  * * {@link LevelControlBaseServer.stepLogic} steps the value up or down with a defined step size and transition
  * * {@link LevelControlBaseServer.stopLogic} stops any currently running transitions
  * * {@link LevelControlBaseServer.couple} couples the current level with other clusters (e.g. ColorControl)
- * * {@link LevelControlBaseServer.handleOnOffChange} transition to onLevel when device turns on or off
+ * * {@link LevelControlBaseServer.handleOnOffChange} applies the effect of a change of the OnOff attribute on the level
  *
  * All overridable methods may be implemented sync or async by returning a Promise.
  */
@@ -98,7 +99,7 @@ export class LevelControlBaseServer extends LevelControlBase {
     /**
      * The current level value as number.
      *
-     * Throws a StatusResponse Error when null.
+     * Throws a {@link StatusResponseError} with FAILURE when CurrentLevel is null.
      */
     get currentLevel(): number {
         if (this.state.currentLevel === null) {
@@ -137,6 +138,8 @@ export class LevelControlBaseServer extends LevelControlBase {
             this.initializeLighting();
         }
 
+        this.#limitCurrentLevelToRange();
+
         // Configure on/off feature
         if (this.features.onOff && this.agent.has(OnOffServer)) {
             this.initializeOnOff();
@@ -153,7 +156,8 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * You may override this method to replace the {@link Transitions} implementation customized for your application.
      * The provided configuration object is the default one used for Level Control transitions, but can be adjusted
-     * if needed.
+     * if needed.  Commands wait for an asynchronous {@link Transitions#applyUpdates} and hold their transaction
+     * meanwhile.
      */
     protected createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
         return new Transitions(this.endpoint, config);
@@ -203,11 +207,6 @@ export class LevelControlBaseServer extends LevelControlBase {
      * This only applies if the Level Control cluster has the "LT" feature enabled.
      */
     protected initializeLighting() {
-        if (this.state.currentLevel === 0) {
-            logger.warn(
-                `The currentLevel value of ${this.state.currentLevel} is invalid according to Matter specification. The value must not be 0.`,
-            );
-        }
         if (this.minLevel !== 1) {
             logger.warn(
                 `The minLevel value of ${this.minLevel} is invalid according to Matter specification. The value should be 1.`,
@@ -221,6 +220,7 @@ export class LevelControlBaseServer extends LevelControlBase {
 
         if (
             this.#getBootReason() !== GeneralDiagnostics.BootReason.SoftwareUpdateCompleted &&
+            // An endpoint under an aggregator belongs to a bridged device, which applies its own startup state
             !this.endpoint.ownerOfType(AggregatorEndpoint)
         ) {
             const startUpLevelValue = this.state.startUpCurrentLevel ?? null;
@@ -246,12 +246,42 @@ export class LevelControlBaseServer extends LevelControlBase {
     }
 
     /**
+     * Limit CurrentLevel to MinLevel and MaxLevel, the constraint in the attribute table of §1.6.6, on every startup.
+     * This also applies to a retained CurrentLevel and after an OTA reboot, where StartUpCurrentLevel is not applied.
+     * A null CurrentLevel stays null.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.6.15
+     */
+    #limitCurrentLevelToRange() {
+        const { currentLevel } = this.state;
+        if (currentLevel === null) {
+            return;
+        }
+
+        const limited = cropValueRange(currentLevel, this.minLevel, this.maxLevel);
+        if (limited !== currentLevel) {
+            logger.debug(
+                `Limiting CurrentLevel ${currentLevel} to ${limited} (MinLevel ${this.minLevel}, MaxLevel ${this.maxLevel})`,
+            );
+            this.state.currentLevel = limited;
+        }
+    }
+
+    /**
      * Initialize On/Off cluster integration.
      *
      * This only applies if the Level Control cluster has the "OO" feature enabled.
      */
     protected initializeOnOff() {
-        this.reactTo(this.agent.get(OnOffServer).events.onOff$Changed, this.handleOnOffChange);
+        this.reactTo(this.agent.get(OnOffServer).events.onOff$Changed, this.#reactToOnOffChange);
+    }
+
+    #reactToOnOffChange(onOff: boolean, _previous: boolean, context?: ActionContext) {
+        if (context !== undefined && this.internal.onOffChangesOfLevelCommands.delete(context.transaction)) {
+            return;
+        }
+
+        return this.handleOnOffChange(onOff);
     }
 
     /**
@@ -274,7 +304,7 @@ export class LevelControlBaseServer extends LevelControlBase {
         level = cropValueRange(level, this.minLevel, this.maxLevel);
 
         this.#invalidateScenes();
-        return this.moveToLevelLogic(level, transitionTime, false, effectiveOptions);
+        return this.moveToLevelLogic(level, transitionTimeOf(transitionTime), false, effectiveOptions);
     }
 
     /**
@@ -293,7 +323,7 @@ export class LevelControlBaseServer extends LevelControlBase {
         this.#invalidateScenes();
         return this.moveToLevelLogic(
             level,
-            transitionTime,
+            transitionTimeOf(transitionTime),
             true,
             this.#calculateEffectiveOptions(optionsMask, optionsOverride),
         );
@@ -313,28 +343,62 @@ export class LevelControlBaseServer extends LevelControlBase {
     }
 
     /**
+     * A StepSize of 0 is answered with INVALID_COMMAND before any Options processing.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.3.4
+     */
+    #assertStepSize(stepSize: number) {
+        if (stepSize === 0) {
+            throw new StatusResponseError(`Illegal step size of 0`, Status.InvalidCommand);
+        }
+    }
+
+    /**
+     * Move and Step change the level relative to CurrentLevel.  The specification defines no behavior while
+     * CurrentLevel is null, so this server answers FAILURE before Options processing.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.2.3
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.3.4
+     */
+    #assertCurrentLevelKnown(command: string) {
+        if (this.state.currentLevel === null) {
+            throw new StatusResponseError(
+                `Cannot execute ${command}: CurrentLevel is null, so there is no level to move from`,
+                Status.Failure,
+            );
+        }
+    }
+
+    /**
      * Default "MoveToLevel" implementation.
      *
-     * When a transition time is not null the implementation uses a step based logic to manage the move. It also checks
-     * if the level is within min/max range and sets the level accordingly.
+     * A null transition time takes the OnOffTransitionTime. Where that is also missing or 0 the level is set at once;
+     * otherwise the implementation uses a step based logic to manage the move. It also checks if the level is within
+     * min/max range and sets the level accordingly.
+     *
+     * If CurrentLevel is null, there is no level to start a transition from, so the
+     * level is set at once and the transition time is ignored.  The specification does not define this case.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.1.1
      *
      * @param level Level to set
-     * @param transitionTime transition time
+     * @param transitionTime Time of the move, or null to use OnOffTransitionTime
      * @param withOnOff true if the method is called by a "WithOnOff" command variant
      * @param options Options for the command
      */
     protected moveToLevelLogic(
         level: number,
-        transitionTime: number | null,
+        transitionTime: Duration | null,
         withOnOff: boolean,
         options: LevelControl.Options = {},
     ): MaybePromise {
-        const effectiveTransitionTime = transitionTime ?? this.state.onOffTransitionTime ?? null;
+        const effectiveTransitionTime = transitionTime ?? transitionTimeOf(this.state.onOffTransitionTime ?? null);
 
         let effectiveRate;
         if (effectiveTransitionTime) {
-            // Delay the calculation of the effective rate because the coupling to OnOff might change the currentLevel
-            effectiveRate = (currentLevel: number) => ((level - currentLevel) / effectiveTransitionTime) * 10;
+            // The rate is computed after the coupling: an override of couple() or of OnOffServer.on() may change
+            // CurrentLevel
+            effectiveRate = (currentLevel: number) => changePerS(level - currentLevel, effectiveTransitionTime);
         }
 
         this.#invalidateScenes();
@@ -346,10 +410,12 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * After checking input we use {@link moveLogic} method to set the level.
      *
-     * To replace default behavior, override {@link moveLogic} which also implements {@link moveWithOnOff}.
+     * To replace default behavior, override {@link moveLogic} which also implements {@link moveWithOnOff}.  While
+     * CurrentLevel is null this handler answers FAILURE before Options processing and does not call {@link moveLogic}.
      */
     override move({ moveMode, rate, optionsMask, optionsOverride }: LevelControl.MoveRequest): MaybePromise {
         rate = this.#assertRateValue(rate);
+        this.#assertCurrentLevelKnown("Move");
 
         const effectiveOptions = this.#calculateEffectiveOptions(optionsMask, optionsOverride);
         if (!this.#optionsAllowExecution(effectiveOptions)) {
@@ -365,10 +431,12 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * We use {@link moveLogic} method to set the level.
      *
-     * To replace default behavior, override {@link moveLogic} which also implements {@link move}.
+     * To replace default behavior, override {@link moveLogic} which also implements {@link move}.  While CurrentLevel
+     * is null this handler answers FAILURE and does not call {@link moveLogic}.
      */
     override moveWithOnOff({ moveMode, rate, optionsMask, optionsOverride }: LevelControl.MoveRequest): MaybePromise {
         rate = this.#assertRateValue(rate);
+        this.#assertCurrentLevelKnown("MoveWithOnOff");
 
         this.#invalidateScenes();
         return this.moveLogic(moveMode, rate, true, this.#calculateEffectiveOptions(optionsMask, optionsOverride));
@@ -409,7 +477,9 @@ export class LevelControlBaseServer extends LevelControlBase {
      *
      * After checking options we use {@link stepLogic} to set the level.
      *
-     * To replace default beahavior, override {@link stepLogic} which also implements {@link stepWithOnOff}.
+     * To replace default behavior, override {@link stepLogic} which also implements {@link stepWithOnOff}.  A StepSize
+     * of 0 is answered with INVALID_COMMAND, and while CurrentLevel is null this handler answers FAILURE.  Both checks
+     * run before Options processing and before {@link stepLogic} is called.
      */
     override step({
         stepMode,
@@ -418,19 +488,24 @@ export class LevelControlBaseServer extends LevelControlBase {
         optionsMask,
         optionsOverride,
     }: LevelControl.StepRequest): MaybePromise {
+        this.#assertStepSize(stepSize);
+        this.#assertCurrentLevelKnown("Step");
+
         const effectiveOptions = this.#calculateEffectiveOptions(optionsMask, optionsOverride);
         if (!this.#optionsAllowExecution(effectiveOptions)) {
             return;
         }
 
         this.#invalidateScenes();
-        return this.stepLogic(stepMode, stepSize, transitionTime, false, effectiveOptions);
+        return this.stepLogic(stepMode, stepSize, transitionTimeOf(transitionTime), false, effectiveOptions);
     }
 
     /**
      * Default command implementation.
      *
-     * To replace default beahavior, override {@link stepLogic} which also implements {@link step}.
+     * To replace default behavior, override {@link stepLogic} which also implements {@link step}.  A StepSize of 0 is
+     * answered with INVALID_COMMAND, and while CurrentLevel is null this handler answers FAILURE.  In both cases
+     * {@link stepLogic} is not called.
      */
     override stepWithOnOff({
         stepMode,
@@ -439,11 +514,14 @@ export class LevelControlBaseServer extends LevelControlBase {
         optionsMask,
         optionsOverride,
     }: LevelControl.StepRequest): MaybePromise {
+        this.#assertStepSize(stepSize);
+        this.#assertCurrentLevelKnown("StepWithOnOff");
+
         this.#invalidateScenes();
         return this.stepLogic(
             stepMode,
             stepSize,
-            transitionTime,
+            transitionTimeOf(transitionTime),
             true,
             this.#calculateEffectiveOptions(optionsMask, optionsOverride),
         );
@@ -452,19 +530,21 @@ export class LevelControlBaseServer extends LevelControlBase {
     /**
      * Default step implementation.
      *
-     * When transition time is null, we move immediately to the min or max level. Otherwise we increase or decrease the
-     * level by the step size for each step.
+     * When transition time is null, the level changes at once to CurrentLevel plus or minus the step size, limited to
+     * MinLevel and MaxLevel.  Otherwise we increase or decrease the level by the step size for each step.
+     *
+     * The default command handlers never call this while CurrentLevel is null.
      *
      * @param stepMode Mode (Up/Down) of the step action
      * @param stepSize Size of the step action
-     * @param transitionTime Time of the step action in 10th of a second
+     * @param transitionTime Time of the step action, or null to step as fast as possible
      * @param withOnOff true if the method is called by a *WithOnOff command
      * @param options Options for the command
      */
     protected stepLogic(
         stepMode: LevelControl.StepMode,
         stepSize: number,
-        transitionTime: number | null,
+        transitionTime: Duration | null,
         withOnOff: boolean,
         options: LevelControl.Options = {},
     ): MaybePromise {
@@ -472,7 +552,7 @@ export class LevelControlBaseServer extends LevelControlBase {
 
         let effectiveRate;
         if (transitionTime !== null) {
-            effectiveRate = (stepSize / transitionTime) * 10 * direction;
+            effectiveRate = changePerS(stepSize * direction, transitionTime);
         }
 
         return this.transition(this.currentLevel + stepSize * direction, effectiveRate, withOnOff, options);
@@ -503,7 +583,7 @@ export class LevelControlBaseServer extends LevelControlBase {
      * Default stop logic. This aborts any level transition currently underway and sets the remaining time to 0.
      */
     protected stopLogic(_options: LevelControl.Options = {}): MaybePromise {
-        this.internal.transitions?.cancel();
+        this.internal.transitions?.cancel(this);
 
         // Where the application manages transitions it states the end time, and the remaining time is computed from it
         // until it passes
@@ -522,7 +602,9 @@ export class LevelControlBaseServer extends LevelControlBase {
      * Change to a designated level.
      *
      * @param targetLevel the new level once transition completes; if omitted transition will stop at min or max value
-     * @param changePerS the move rate; 0 or nullish means transition instantly; use function to calculate rate based on current level after coupling logics
+     * @param changePerS the move rate; 0 or nullish means transition instantly.  A function computes the rate from the
+     * current level after coupling.  A rate function is not called while CurrentLevel is null; the change is then
+     * instant.
      * @param withOnOff if true follows rules for On/Off command variants
      * @param options additional options supplied by the client
      */
@@ -532,11 +614,17 @@ export class LevelControlBaseServer extends LevelControlBase {
         withOnOff = false,
         options: LevelControl.Options = {},
     ): MaybePromise {
-        return MaybePromise.then(this.couple(withOnOff, options, targetLevel), () => {
+        const coupled = MaybePromise.then(this.couple(withOnOff, options, targetLevel), () =>
+            this.#turnOnForLevel(withOnOff),
+        );
+
+        return MaybePromise.then(coupled, () => {
             if (typeof changePerS === "function") {
-                changePerS = changePerS(this.currentLevel);
+                const { currentLevel } = this.state;
+                changePerS = currentLevel === null ? undefined : changePerS(currentLevel);
             }
-            this.internal.transitions?.start({
+            const { endpoint } = this;
+            return this.internal.transitions?.start({
                 name: "currentLevel",
                 owner: this,
                 changePerS,
@@ -545,6 +633,13 @@ export class LevelControlBaseServer extends LevelControlBase {
                 onStep() {
                     return this.couple(withOnOff, options, targetLevel);
                 },
+
+                onEnd: this.#couplesColorTemperature(options)
+                    ? () =>
+                          endpoint.behaviors
+                              .internalsOf(ColorControlServer)
+                              .transitions?.reportNow("colorTemperatureMireds")
+                    : undefined,
             });
         });
     }
@@ -552,12 +647,20 @@ export class LevelControlBaseServer extends LevelControlBase {
     /**
      * Configure the current transaction to synchronize state with other clusters.
      *
-     * This handles of on/off state in the On/Off cluster and color temperature in the Color Control cluster.
+     * This handles the on/off state in the On/Off cluster and color temperature in the Color Control cluster.
+     *
+     * {@link transition} calls this method at its start and again in the transaction of every transition step.  The
+     * coupling turns the On/Off cluster off when the transaction commits with the level at the minimum.  It never
+     * turns the On/Off cluster on: {@link transition} does that once, at its start.
+     *
+     * A "with On/Off" command couples the On/Off cluster whenever the endpoint has that cluster, also without the "OO"
+     * feature.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.6
      */
     couple(withOnOff: boolean, options: LevelControl.Options = {}, targetLevel?: number): MaybePromise {
-        const coupleOnOff = this.features.onOff && withOnOff && this.agent.has(OnOffServer);
-        const coupleColorTemperature =
-            this.features.lighting && !!options.coupleColorTempToLevel && this.agent.has(ColorControlServer);
+        const coupleOnOff = this.#couplesOnOff(withOnOff);
+        const coupleColorTemperature = this.#couplesColorTemperature(options);
 
         const { transaction } = this.context;
 
@@ -586,35 +689,30 @@ export class LevelControlBaseServer extends LevelControlBase {
             resources.push(this.agent.get(ColorControlServer));
         }
 
-        return MaybePromise.then(transaction.lock(...resources), () =>
-            coupleOnOff && !coupling.turnsOff ? this.#turnOnForLevel(coupling) : undefined,
-        );
+        return transaction.lock(...resources);
     }
 
     /**
-     * Moving toward on takes effect immediately, which the CHIP tests require.
+     * Turns the On/Off cluster on before a "with On/Off" level change that ends above the minimum level.  Moving
+     * toward on takes effect immediately, which the CHIP tests require.
+     *
+     * Requires the coupling of {@link couple} in the current transaction.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} §1.6.7.6
      */
-    #turnOnForLevel(coupling: CouplingParticipant): MaybePromise {
+    #turnOnForLevel(withOnOff: boolean): MaybePromise {
+        const coupling = this.#coupling(this.context.transaction);
+        if (coupling === undefined || coupling.turnsOff || !this.#couplesOnOff(withOnOff)) {
+            return;
+        }
+
         const onOff = this.agent.get(OnOffServer);
         if (onOff.state.onOff) {
             return;
         }
 
-        onOff.state.onOff = true;
-
-        if (this.state.onLevel === null) {
-            return;
-        }
-
-        // Ensure we move to "on" level before initiating any transition
-        const result = this.handleOnOffChange(true);
-
-        // The reaction this blocks answers `onOff$Changed`, which fires after the commit, so the block cannot live in
-        // this transaction
-        this.internal.blockOnOffCouplingOnce = true;
-        coupling.blocksOnOffReaction = true;
-
-        return result;
+        this.#expectOnOffChange();
+        return onOff.on();
     }
 
     /**
@@ -622,33 +720,63 @@ export class LevelControlBaseServer extends LevelControlBase {
      * actually reached the minimum, and color temperature follows whatever level the transition arrived at.
      */
     #coupleOnCommit(coupling: CouplingParticipant): MaybePromise<boolean> {
-        let changed = false;
-
-        if (coupling.turnsOff && this.currentLevel === this.minLevel) {
-            const onOff = this.agent.get(OnOffServer);
-            if (onOff.state.onOff) {
-                onOff.state.onOff = false;
-                changed = true;
+        return MaybePromise.then(this.#turnOffAtMinLevel(coupling), turnedOff => {
+            if (!coupling.colorTemperature) {
+                return turnedOff;
             }
+
+            const colorControl = this.agent.get(ColorControlServer);
+            const previousMireds = colorControl.mireds;
+
+            return MaybePromise.then(
+                colorControl.syncColorTemperatureWithLevel(this.currentLevel),
+                () => turnedOff || colorControl.mireds !== previousMireds,
+            );
+        });
+    }
+
+    /**
+     * Calls {@link OnOffServer.off} at most once per transaction, because an override may leave the OnOff attribute
+     * to hardware feedback.
+     *
+     * @returns whether the OnOff attribute changed
+     */
+    #turnOffAtMinLevel(coupling: CouplingParticipant): MaybePromise<boolean> {
+        if (!coupling.turnsOff || this.currentLevel !== this.minLevel) {
+            return false;
+        }
+        coupling.turnsOff = false;
+
+        const onOff = this.agent.get(OnOffServer);
+        if (!onOff.state.onOff) {
+            return false;
         }
 
-        if (!coupling.colorTemperature) {
-            return changed;
-        }
+        this.#expectOnOffChange();
+        return MaybePromise.then(onOff.off(), () => !onOff.state.onOff);
+    }
 
-        const colorControl = this.agent.get(ColorControlServer);
-        const previousMireds = colorControl.mireds;
-
-        return MaybePromise.then(
-            colorControl.syncColorTemperatureWithLevel(this.currentLevel),
-            () => changed || colorControl.mireds !== previousMireds,
-        );
+    /**
+     * Records that a level command changes the OnOff attribute in the current transaction, so that
+     * {@link handleOnOffChange} is not called for the OnOff change of this transaction.
+     */
+    #expectOnOffChange() {
+        this.internal.onOffChangesOfLevelCommands.add(this.context.transaction);
     }
 
     /**
      * Implement mandatory interaction with the OnOff cluster on the same endpoint when "OnOff" feature is enabled
      *
-     * By default we set the current level to the onLevel value when the device is turned on.
+     * With the "OO" feature, called after every change of the OnOff attribute, except a change that a "with On/Off"
+     * level command of this endpoint made.  The cause may be an On/Off cluster command, a local write, a scene recall
+     * or a timer of the On/Off cluster.  A level command made the change only if the change is part of the
+     * transaction in which the level command called {@link OnOffServer.on} or {@link OnOffServer.off}; a later write
+     * of hardware feedback is not.
+     *
+     * | OnOff | Default effect                                                     |
+     * | ----- | ------------------------------------------------------------------ |
+     * | on    | sets the current level to the onLevel value, unless that is null   |
+     * | off   | stops a running level transition with {@link stopLogic}            |
      *
      * Other fading up/down logic required by the {@link MatterSpecification.v161.Cluster} §1.6.4.1.1 needs to be
      * implemented in a specialized implementation if needed.
@@ -656,12 +784,11 @@ export class LevelControlBaseServer extends LevelControlBase {
      * @param onOff The new onOff state
      */
     protected handleOnOffChange(onOff: boolean): MaybePromise {
-        if (this.internal.blockOnOffCouplingOnce) {
-            this.internal.blockOnOffCouplingOnce = false;
-            return;
+        if (!onOff) {
+            return this.stopLogic();
         }
 
-        if (!onOff || this.state.onLevel === null) {
+        if (this.state.onLevel === null) {
             return;
         }
 
@@ -687,23 +814,28 @@ export class LevelControlBaseServer extends LevelControlBase {
 
             turnsOff: false,
             colorTemperature: false,
-            blocksOnOffReaction: false,
 
             toString: () => `${this.endpoint} level coupling`,
 
             preCommit: () => this.#coupleOnCommit(coupling),
 
-            // The block covers one on/off reaction, so it must lift however the transaction ends
+            // A transaction that rolls back or ends without an OnOff change emits no change to match the record
             conclusion: () => {
-                if (coupling.blocksOnOffReaction) {
-                    this.internal.blockOnOffCouplingOnce = false;
-                }
+                this.internal.onOffChangesOfLevelCommands.delete(transaction);
             },
         };
 
         transaction.addParticipants(coupling);
 
         return coupling;
+    }
+
+    #couplesOnOff(withOnOff: boolean) {
+        return withOnOff && this.agent.has(OnOffServer);
+    }
+
+    #couplesColorTemperature(options: LevelControl.Options) {
+        return this.features.lighting && !!options.coupleColorTempToLevel && this.agent.has(ColorControlServer);
     }
 
     #coupling(transaction: Transaction) {
@@ -727,12 +859,7 @@ export class LevelControlBaseServer extends LevelControlBase {
     }
 
     #optionsAllowExecution(options: LevelControl.Options) {
-        return (
-            options.executeIfOff ||
-            !this.features.onOff ||
-            !this.agent.has(OnOffServer) ||
-            this.agent.get(OnOffServer).state.onOff
-        );
+        return options.executeIfOff || !this.agent.has(OnOffServer) || this.agent.get(OnOffServer).state.onOff;
     }
 
     #getBootReason() {
@@ -743,18 +870,14 @@ export class LevelControlBaseServer extends LevelControlBase {
     }
 
     /** Apply Scene values when requested from ScenesManagement cluster */
-    #applySceneValues(values: Val.Struct, transitionTime: number): MaybePromise {
+    #applySceneValues(values: Val.Struct, transitionTimeMs: number): MaybePromise {
         const level = values.currentLevel;
-        // If no number (including null), or already current level or outside our range, ignore
+        // If no number (including null) or outside our range, ignore
         // This is the only supported sceneable attribute in Level Control, so ignore all others for now
-        if (
-            typeof level !== "number" ||
-            this.state.currentLevel === level ||
-            cropValueRange(level, this.minLevel, this.maxLevel) !== level
-        ) {
+        if (typeof level !== "number" || cropValueRange(level, this.minLevel, this.maxLevel) !== level) {
             return;
         }
-        return this.moveToLevelLogic(level, transitionTime / 100, false, { executeIfOff: true });
+        return this.moveToLevelLogic(level, Millis(transitionTimeMs), false, { executeIfOff: true });
     }
 
     /** Invalidate all stored scenes manually for this endpoint in the Scenesmanagement cluster because SDK behavior. */
@@ -776,8 +899,11 @@ export namespace LevelControlBaseServer {
         /** Transition management. */
         transitions?: Transitions<LevelControlBaseServer>;
 
-        /** Internal flag to avoid on/off coupling during transitions */
-        blockOnOffCouplingOnce = false;
+        /**
+         * The transactions in which a level command of this endpoint turned the On/Off cluster on or off.  The entry
+         * of a transaction ends with the OnOff change event of its commit, at the latest with its conclusion.
+         */
+        onOffChangesOfLevelCommands = new WeakSet<Transaction>();
     }
 
     export class State extends LevelControlBase.State {
@@ -837,7 +963,7 @@ export namespace LevelControlBaseServer {
         ): MaybePromise;
         moveToLevelLogic(
             level: number,
-            transitionTime: number | null,
+            transitionTime: Duration | null,
             withOnOff: boolean,
             options?: LevelControl.Options,
         ): MaybePromise;
@@ -850,7 +976,7 @@ export namespace LevelControlBaseServer {
         stepLogic(
             stepMode: LevelControl.StepMode,
             stepSize: number,
-            transitionTime: number | null,
+            transitionTime: Duration | null,
             withOnOff: boolean,
             options?: LevelControl.Options,
         ): MaybePromise;
@@ -863,6 +989,15 @@ export namespace LevelControlBaseServer {
 
 // Drop the features the base implementation enables internally so consumers select their own
 export class LevelControlServer extends LevelControlBaseServer.with() {}
+
+/** The duration of a transition time that a command gives in 1/10 s, or null where it gives none. */
+function transitionTimeOf(tenthsOfSecond: number | null) {
+    return tenthsOfSecond === null ? null : Millis(tenthsOfSecond * 100);
+}
+
+function changePerS(distance: number, transitionTime: Duration) {
+    return distance / Seconds.fractionalOf(transitionTime);
+}
 
 function asIntOrNull(value: number | null) {
     if (value === null) {

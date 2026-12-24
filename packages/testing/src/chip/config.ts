@@ -7,7 +7,7 @@
 import { env } from "node:process";
 import { resolveChipBinsSource } from "./chip-bins.js";
 import { FIFO_PATH } from "./container-command-pipe.js";
-import { PicsSource } from "./pics/source.js";
+import type { PicsSource } from "./pics/source.js";
 
 /**
  * Significant locations within the test container.

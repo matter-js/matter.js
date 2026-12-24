@@ -8,7 +8,7 @@
 
 import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const OperationalCredentialsClientConstructor = ClientBehavior(OperationalCredentials);
 export interface OperationalCredentialsClient extends InstanceType<typeof OperationalCredentialsClientConstructor> {}

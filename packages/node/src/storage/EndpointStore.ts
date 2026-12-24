@@ -5,8 +5,8 @@
  */
 
 import type { Datasource } from "#behavior/state/managed/Datasource.js";
-import { MaybePromise, StorageContext, StorageDriver, SupportedStorageTypes } from "@matter/general";
-import { Val } from "@matter/protocol";
+import { MaybePromise, StorageContext, type StorageDriver, type SupportedStorageTypes } from "@matter/general";
+import type { Val } from "@matter/protocol";
 
 /**
  * Persistence for state values associated with a specific endpoint.

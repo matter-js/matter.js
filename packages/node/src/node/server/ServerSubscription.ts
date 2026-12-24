@@ -17,7 +17,7 @@ import {
     hex,
     Hours,
     InternalError,
-    Lifetime,
+    type Lifetime,
     Logger,
     MatterError,
     Millis,
@@ -27,7 +27,7 @@ import {
     ObserverGroup,
     Seconds,
     Time,
-    Timer,
+    type Timer,
     Timestamp,
 } from "@matter/general";
 import { Specification } from "@matter/model";
@@ -37,22 +37,22 @@ import {
     AttributeSubscriptionResponse,
     EventReadResponse,
     InteractionServerMessenger,
-    NumberedOccurrence,
+    type NumberedOccurrence,
     Read,
-    ReadResult,
+    type ReadResult,
     SessionClosedError,
-    Subscription,
+    type Subscription,
     TransientPeerCommunicationError,
 } from "@matter/protocol";
 import {
-    AttributeId,
+    type AttributeId,
     ClusterId,
     EndpointNumber,
     EventNumber,
     INTERACTION_PROTOCOL_ID,
     Status,
     StatusResponseError,
-    SubscribeRequest,
+    type SubscribeRequest,
 } from "@matter/types";
 
 const logger = Logger.get("ServerSubscription");

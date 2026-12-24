@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Crypto, DataWriter, Endian, HashAlgorithmId, IdentifiedHashAlgorithm } from "@matter/general";
+import { Bytes, type Crypto, DataWriter, Endian, HashAlgorithmId, type IdentifiedHashAlgorithm } from "@matter/general";
 import { TlvOtaImageHeader } from "./OtaImageHeader.js";
 
 /**

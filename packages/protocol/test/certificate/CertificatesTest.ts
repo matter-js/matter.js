@@ -22,7 +22,7 @@ import {
     ContextTagged,
     DerBitString,
     DerCodec,
-    DerNode,
+    type DerNode,
     DerTag,
     DerType,
     EcdsaSignature,

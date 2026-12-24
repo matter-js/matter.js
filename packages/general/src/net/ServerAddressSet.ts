@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AddressStatus, ServerAddress } from "./ServerAddress.js";
+import { type AddressStatus, ServerAddress } from "./ServerAddress.js";
 
 /**
  * A set of server addresses ordered by a comparator.

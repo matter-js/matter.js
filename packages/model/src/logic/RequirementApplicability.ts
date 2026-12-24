@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Conformance } from "../aspects/index.js";
-import { RequirementModel } from "../models/index.js";
+import type { Conformance } from "../aspects/index.js";
+import type { RequirementModel } from "../models/index.js";
 
 /**
  * Evaluate a requirement's conformance against the names that are true for an endpoint.

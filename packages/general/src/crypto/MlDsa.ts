@@ -4,7 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DerBitString, DerCodec, DerNode, DerObject, DerSequenceDefinition, DerType } from "#codec/DerCodec.js";
+import {
+    DerBitString,
+    DerCodec,
+    type DerNode,
+    DerObject,
+    type DerSequenceDefinition,
+    DerType,
+} from "#codec/DerCodec.js";
 import { Bytes } from "#util/Bytes.js";
 import type { MaybePromise } from "#util/Promises.js";
 import { KeyInputError, SignatureEncodingError } from "./CryptoError.js";

@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, DataReader, DataWriter, Endian } from "@matter/general";
+import { type Bytes, DataReader, DataWriter, Endian } from "@matter/general";
 import type { Constraint, FieldElement, Quality } from "@matter/model";
 import { Schema } from "../schema/Schema.js";
-import { TlvCodec, TlvTag, TlvToPrimitive, TlvTypeLength } from "./TlvCodec.js";
+import { TlvCodec, type TlvTag, type TlvToPrimitive, type TlvTypeLength } from "./TlvCodec.js";
 
 export type TlvEncodingOptions = {
     /**

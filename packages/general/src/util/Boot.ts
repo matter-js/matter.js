@@ -20,15 +20,15 @@ export namespace Boot {
     }
 
     /**
-     * Invoke all boot callbacks.  This signals singletons to revert to "first loaded" state.
+     * Invoke boot callbacks in the order they were registered.  This signals singletons to revert to "first loaded"
+     * state.
+     *
+     * A "platform" reboot (the default) invokes every callback.  A "state" reboot invokes only the callbacks registered
+     * with kind "state".
      */
-    export function reboot(kind?: Boot.Kind) {
+    export function reboot(kind: Boot.Kind = "platform") {
         for (const initializer of initializers) {
-            if (initializer.kind === "platform" && kind === "state") {
-                continue;
-            }
-
-            if (kind === "state") {
+            if (kind === "state" && initializer.kind === "platform") {
                 continue;
             }
 

@@ -18,15 +18,15 @@ import {
 } from "@matter/general";
 import {
     EventNumber,
-    EventPath,
-    FabricIndex,
+    type EventPath,
+    type FabricIndex,
     Priority,
     resolveEventName,
-    TlvEventFilter,
-    TypeFromSchema,
+    type TlvEventFilter,
+    type TypeFromSchema,
 } from "@matter/types";
-import { EventStore, OccurrenceSummary } from "./EventStore.js";
-import { NumberedOccurrence, Occurrence } from "./Occurrence.js";
+import type { EventStore, OccurrenceSummary } from "./EventStore.js";
+import type { NumberedOccurrence, Occurrence } from "./Occurrence.js";
 
 const logger = Logger.get("OccurrenceManager");
 

@@ -7,7 +7,14 @@
 import { ImplementationError, UnexpectedDataError } from "@matter/general";
 import { Bytes, camelize, isObject } from "@matter/main";
 import { MATTER_EPOCH_OFFSET_S, MATTER_EPOCH_OFFSET_US } from "@matter/main/types";
-import { ClusterModel, FieldModel, FieldValue, Metatype, SchemaImplementationError, ValueModel } from "@matter/model";
+import {
+    type ClusterModel,
+    type FieldModel,
+    FieldValue,
+    Metatype,
+    SchemaImplementationError,
+    type ValueModel,
+} from "@matter/model";
 
 /** Octet-string prefix: chip-tool's own results always carry `base64:`; `CustomArgument` input accepts `hex:`. */
 export type OctetEncoding = "hex" | "base64";

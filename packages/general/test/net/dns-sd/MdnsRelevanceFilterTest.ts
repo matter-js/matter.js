@@ -9,7 +9,7 @@ import {
     ARecord,
     DnsCodec,
     DnsMessageType,
-    DnsRecord,
+    type DnsRecord,
     DnsRecordClass,
     DnsRecordType,
     MdnsRelevanceFilter,

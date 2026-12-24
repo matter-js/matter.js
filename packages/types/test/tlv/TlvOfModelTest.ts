@@ -8,7 +8,7 @@ import { ModelBounds } from "#common/ModelBounds.js";
 import { MATTER_EPOCH_OFFSET_S, MATTER_EPOCH_OFFSET_US } from "#tlv/TlvNumber.js";
 import { TlvOfModel } from "#tlv/TlvOfModel.js";
 import { ImplementationError } from "@matter/general";
-import { AttributeModel, ClusterModel, Matter, ValueModel } from "@matter/model";
+import { AttributeModel, ClusterModel, Matter, type ValueModel } from "@matter/model";
 
 const grpKeyMgmt = Matter.clusters("GroupKeyManagement")!;
 const groupKeySetStruct = grpKeyMgmt.datatypes("GroupKeySetStruct")!;

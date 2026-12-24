@@ -6,7 +6,7 @@
  */
 
 import { ServerNode, VendorId } from "@matter/main";
-import { MovementDirection, MovementType, WindowCoveringServer } from "@matter/main/behaviors/window-covering";
+import { MovementDirection, type MovementType, WindowCoveringServer } from "@matter/main/behaviors/window-covering";
 import { OnOffLightDevice, OnOffLightRequirements } from "@matter/main/devices/on-off-light";
 import { WindowCoveringDevice } from "@matter/main/devices/window-covering";
 

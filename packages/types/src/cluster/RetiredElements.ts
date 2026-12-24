@@ -13,13 +13,13 @@
  * @deprecated Scheduled for removal in 0.19; use generated cluster namespaces or the decorator system instead.
  */
 
-import { Priority } from "#globals/Priority.js";
+import type { Priority } from "#globals/Priority.js";
 import { AccessLevel } from "@matter/model";
 import { AttributeId } from "../datatype/AttributeId.js";
 import { CommandId } from "../datatype/CommandId.js";
 import { EventId } from "../datatype/EventId.js";
-import { BitSchema } from "../schema/BitmapSchema.js";
-import { TlvSchema } from "../tlv/TlvSchema.js";
+import type { BitSchema } from "../schema/BitmapSchema.js";
+import type { TlvSchema } from "../tlv/TlvSchema.js";
 
 /* Attribute interfaces */
 

@@ -5,7 +5,7 @@
  */
 
 import { PersistedFileDesignator } from "#bdx/PersistedFileDesignator.js";
-import { Bytes, MemoryBlobStorageDriver } from "@matter/general";
+import { type Bytes, MemoryBlobStorageDriver } from "@matter/general";
 
 function streamOf(text: string) {
     return new ReadableStream<Bytes>({

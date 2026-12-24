@@ -11,9 +11,9 @@ import { isIPv4, isIPv6 } from "#util/Ip.js";
 import { BasicMultiplex } from "#util/Multiplex.js";
 import { ObserverGroup } from "#util/Observable.js";
 import { BasicSet } from "#util/Set.js";
-import { DnssdName } from "./DnssdName.js";
+import type { DnssdName } from "./DnssdName.js";
 import type { DnssdSolicitor } from "./DnssdSolicitor.js";
-import { IpService } from "./IpService.js";
+import type { IpService } from "./IpService.js";
 
 /**
  * Discovers new IP addresses for an {@link IpService}.

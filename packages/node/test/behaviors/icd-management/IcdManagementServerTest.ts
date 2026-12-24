@@ -19,7 +19,7 @@ import {
     FabricManager,
     type IcdCheckInRequest,
     IcdCheckInSender,
-    ServiceDescription,
+    type ServiceDescription,
     SessionManager,
 } from "@matter/protocol";
 import { FabricIndex, NodeId } from "@matter/types";

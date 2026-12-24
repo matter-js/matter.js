@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { ServerNode } from "#node/ServerNode.js";
 import {
     asyncNew,
     type BlobStorageDriver,
     type BlobStorageHandle,
     DatafileRoot,
-    Destructable,
+    type Destructable,
     Diagnostic,
-    Environment,
+    type Environment,
     ImplementationError,
     Logger,
     MatterAggregateError,

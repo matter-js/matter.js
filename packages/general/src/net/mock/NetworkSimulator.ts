@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes } from "#util/Bytes.js";
+import type { Bytes } from "#util/Bytes.js";
 import { hex } from "#util/String.js";
 import { MockNetwork } from "./MockNetwork.js";
 import { MockRouter } from "./MockRouter.js";

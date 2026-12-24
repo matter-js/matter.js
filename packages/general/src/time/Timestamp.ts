@@ -5,7 +5,7 @@
  */
 
 import { UnexpectedDataError } from "#MatterError.js";
-import { Branded } from "#util/Type.js";
+import type { Branded } from "#util/Type.js";
 import type { Duration } from "./Duration.js";
 import { Time } from "./Time.js";
 
@@ -70,6 +70,13 @@ export namespace Timestamp {
      */
     export function fromSeconds(source: number) {
         return Math.floor(source * 1000);
+    }
+
+    /**
+     * Convert a timestamp to whole Unix-epoch seconds, rounding down, e.g. for a `TlvEpochS` field.
+     */
+    export function toSeconds(timestamp: Timestamp) {
+        return Math.floor(timestamp / 1000);
     }
 
     /**

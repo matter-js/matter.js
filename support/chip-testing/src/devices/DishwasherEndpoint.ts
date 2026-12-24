@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint, ServerNode } from "@matter/main";
+import { Endpoint } from "@matter/main";
 import { DishwasherMode, OperationalState } from "@matter/main/clusters";
 import { DishwasherDevice } from "@matter/main/devices/dishwasher";
-import { EndpointNumber } from "@matter/main/types";
-import { BackchannelCommand } from "@matter/testing";
+import type { EndpointNumber } from "@matter/main/types";
+import type { BackchannelCommand } from "@matter/testing";
 import { TestDishwasherModeServer } from "../cluster/TestDishwasherModeServer.js";
 import { TestOperationalStateServer } from "../cluster/TestOperationalStateServer.js";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
@@ -17,7 +17,7 @@ const Dishwasher = DishwasherDevice.with(TestOperationalStateServer, TestDishwas
 
 registerDeviceType({
     name: "dishwasher",
-    async create(serverNode: ServerNode, endpoint: EndpointNumber) {
+    async create(parent: Endpoint, endpoint: EndpointNumber) {
         const ep = new Endpoint(Dishwasher, {
             number: endpoint,
             operationalState: {
@@ -44,7 +44,7 @@ registerDeviceType({
                 currentMode: 0,
             },
         });
-        await serverNode.add(ep);
+        await parent.add(ep);
 
         return {
             endpoint: ep,

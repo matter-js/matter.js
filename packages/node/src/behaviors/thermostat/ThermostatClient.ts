@@ -8,7 +8,7 @@
 
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ThermostatClientConstructor = ClientBehavior(Thermostat);
 export interface ThermostatClient extends InstanceType<typeof ThermostatClientConstructor> {}

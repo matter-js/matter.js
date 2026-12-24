@@ -4,12 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { GlobalAttributeState } from "#behavior/cluster/ClusterState.js";
+import type { GlobalAttributeState } from "#behavior/cluster/ClusterState.js";
 import { Datasource } from "#behavior/state/managed/Datasource.js";
-import { SupportedElements } from "#endpoint/properties/Behaviors.js";
-import { MaybePromise } from "@matter/general";
-import { ClusterModel } from "@matter/model";
-import { AttributeId, CommandId } from "@matter/types";
+import type { SupportedElements } from "#endpoint/properties/Behaviors.js";
+import type { ClusterModel } from "@matter/model";
+import type { AttributeId, CommandId } from "@matter/types";
 import { BehaviorBacking } from "./BehaviorBacking.js";
 
 /**
@@ -75,14 +74,20 @@ export class ClientBehaviorBacking extends BehaviorBacking {
         super.broadcastChanges(props.map(id => idToName.get(id) ?? id));
     }
 
-    override close(): MaybePromise {
-        // Prepare the store for reuse in the case of reset
+    /**
+     * Hand the values back to the store, which seeds the next backing of the same cluster.  The datasource is empty
+     * afterwards, so it is released here too.
+     */
+    protected override beginDestruction() {
         const { store } = this;
         if (Datasource.ExternallyMutableStore.is(store)) {
             store.reclaimValues?.();
         }
-
-        // Omit the agent to skip disposal logic as client behaviors have none
-        return super.close();
+        this.releaseDatasource();
     }
+
+    /**
+     * Client behaviors have no disposal logic.
+     */
+    protected override async disposeBehavior() {}
 }

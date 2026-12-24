@@ -8,7 +8,7 @@
 
 import { RvcOperationalState } from "@matter/types/clusters/rvc-operational-state";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * RvcOperationalStateBehavior is the base class for objects that support interaction with

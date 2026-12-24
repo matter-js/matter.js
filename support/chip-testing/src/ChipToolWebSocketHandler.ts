@@ -9,7 +9,7 @@ import {
     AbortedError,
     Bytes,
     causedBy,
-    Diagnostic,
+    type Diagnostic,
     Duration,
     ImplementationError,
     InternalError,
@@ -33,7 +33,7 @@ import {
     isObject,
     LogFormat,
     NodeId,
-    Observable,
+    type Observable,
 } from "@matter/main";
 import {
     EndpointNumber,
@@ -47,17 +47,17 @@ import {
     AcceptedCommandList,
     AttributeList,
     AttributeModel,
-    ClusterModel,
+    type ClusterModel,
     ClusterRevision,
     CommandModel,
     EventModel,
     FeatureMap,
     GeneratedCommandList,
     MatterModel,
-    ValueModel,
+    type ValueModel,
 } from "@matter/model";
 import {
-    CommissionableDeviceIdentifiers,
+    type CommissionableDeviceIdentifiers,
     RetransmissionLimitReachedError,
     TransientPeerCommunicationError,
 } from "@matter/protocol";
@@ -65,7 +65,7 @@ import { NodeNotConnectedError } from "@project-chip/matter.js/device";
 import { WebSocketServer } from "ws";
 import { decodeBitmap, encodeBitmap, stringifyChipJson } from "./chip-tool/json-codec.js";
 import { log } from "./GenericTestApp.js";
-import {
+import type {
     AttributeResponseData,
     CommandHandler,
     DiscoveryResponse,
@@ -492,7 +492,7 @@ function loggerSetup(): {
     startRecording: () => void;
     stopRecording: () => { module: string; category: string; message: string }[];
 } {
-    Logger.format = LogFormat.ANSI;
+    Logger.destinations.default.format = LogFormat(LogFormat.ANSI);
 
     let messageBuffer: { module: string; category: string; message: string }[] | undefined;
 
@@ -561,8 +561,9 @@ export class ChipToolWebSocketHandler {
     #commandHandlers?: Map<string, CommandHandler>;
     #startRecording?: () => void;
     #stopRecording?: () => { module: string; category: string; message: string }[];
+    // One buffer for every controller and node: the YAML tests wait on one subscription at a time
     readonly #subscriptionData = new Array<AttributeResponseData | EventResponseData>();
-    #subscriptionUpdated?: Observable<[void]>; // Tests basically just have one subscription, so this is fine
+    #subscriptionUpdated?: Observable<[void]>;
 
     constructor(wsPort: number) {
         this.#wsPort = wsPort;

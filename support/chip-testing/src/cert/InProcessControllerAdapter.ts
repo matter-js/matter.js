@@ -33,7 +33,7 @@ import {
     ServerNode,
     Time,
     TimeoutError,
-    Timer,
+    type Timer,
     UnexpectedDataError,
 } from "@matter/main";
 import { BasicInformationClient } from "@matter/main/behaviors/basic-information";
@@ -44,7 +44,12 @@ import {
 } from "@matter/main/behaviors/ota-software-update-provider";
 import { OtaSoftwareUpdateRequestorClient } from "@matter/main/behaviors/ota-software-update-requestor";
 import { WebRtcTransportRequestorServer } from "@matter/main/behaviors/web-rtc-transport-requestor";
-import { GeneralCommissioning, OtaSoftwareUpdateProvider, OtaSoftwareUpdateRequestor } from "@matter/main/clusters";
+import {
+    GeneralCommissioning,
+    OtaSoftwareUpdateProvider,
+    OtaSoftwareUpdateRequestor,
+    WebRtcTransportDefinitions,
+} from "@matter/main/clusters";
 import { CameraControllerDevice } from "@matter/main/devices";
 import { OtaProviderEndpoint } from "@matter/main/endpoints/ota-provider";
 import type { BdxInit, StorageScope } from "@matter/main/protocol";
@@ -53,13 +58,13 @@ import {
     assertRemoteActor,
     type AttestationFinding,
     BdxProtocol,
-    BdxSession,
+    type BdxSession,
     DclCertificateService,
-    ClientRead,
-    ClientSubscribe,
+    type ClientRead,
+    type ClientSubscribe,
     Flow,
-    CommissionableDeviceIdentifiers,
-    Fabric,
+    type CommissionableDeviceIdentifiers,
+    type Fabric,
     FabricAuthority,
     BDX_VERSION,
     getOperationalDeviceQname,
@@ -72,10 +77,10 @@ import {
     TestCert_PAA_FFF1_SKID,
     TestCert_PAA_NoVID_Cert,
     TestCert_PAA_NoVID_SKID,
-    Peer as ProtocolPeer,
+    type Peer as ProtocolPeer,
     PeerSet,
     Read,
-    ReadResult,
+    type ReadResult,
     SessionClosedError,
     Subscribe,
     ResultStatus,
@@ -148,9 +153,10 @@ import type {
     SubscribeEventOptions,
     SubscribeOptions,
     TimedInteractionOptions,
+    WebRtcIceCandidate,
+    WebRtcOfferRequest,
     WebRtcRequestorApi,
     WebRtcSessionRecord,
-    WebRtcSessionSpec,
     WebRtcSignalRecord,
 } from "@matter/testing";
 import { LineQueue, LogFollower } from "@matter/testing";
@@ -347,11 +353,14 @@ export const MATTERJS_CONTROLLER_PICS: PicsValues = {
     "DGWIFI.C": 1,
     "DGWIFI.C.C00.Tx": 1,
 
-    // The DoorLock client commands TC-DRLK-3.2 sends, and the WDSCH and USR features its steps name. CHIP's PICS file
-    // answers these 1 already; the overlay states the controller's client surface for this case.
+    // The DoorLock client commands TC-DRLK-3.2 sends, and the WDSCH, YDSCH, HDSCH and USR features its steps use.
+    // CHIP's PICS file answers these 1 already, except YDSCH and HDSCH; the overlay states the controller's client
+    // surface.
     "DRLK.C": 1,
     "DRLK.C.F04": 1,
     "DRLK.C.F08": 1,
+    "DRLK.C.F0a": 1,
+    "DRLK.C.F0b": 1,
     "DRLK.C.C00.Tx": 1,
     "DRLK.C.C01.Tx": 1,
     "DRLK.C.C03.Tx": 1,
@@ -401,13 +410,12 @@ export const MATTERJS_CONTROLLER_PICS: PicsValues = {
 
     // The Switch client flags TC-SWTCH-3.2 rests on. The CHIP PICS file answers 0 for `SWTCH.C` and
     // declares F00..F04 for a *device*; here the switch client is the controller, and this overlay is
-    // the DUT-as-client declaration the plan's steps 0a-0h check for self-consistency.
+    // the DUT-as-client declaration the plan's steps 0a-0g check for self-consistency.
     "SWTCH.C": 1,
 
-    // CHIP's PICS file has no entry for the action-switch client flag, and it answers 1 for the release
-    // flag, which the cluster forbids alongside an action switch (Application Clusters § 1.13.4). The
-    // switch this controller observes is an action switch, so that is what it declares.
-    "SWTCH.C.F02": 0,
+    // The controller handles switches with momentary switch release and action switches alike. CHIP's PICS file
+    // answers 1 for the release flag and has no entry for the action-switch flag; both are stated here.
+    "SWTCH.C.F02": 1,
     "SWTCH.C.F05": 1,
 
     // BDX roles the controller takes when it serves an OTA image (TC-BDX-1.4, TC-BDX-2.1). The CHIP
@@ -675,7 +683,7 @@ class RecordingOtaProviderServer extends OtaSoftwareUpdateProviderServer {
         const scripted = this.#scriptFor(peer).queryImage.shift();
 
         // A scripted status is answered without asking `super` at all. Its answer is a side effect as
-        // much as a value — it stages an in-progress entry and registers the peer for BDX — and a
+        // much as a value — it records an offer for the peer and registers the peer for BDX — and a
         // status written over the top afterwards would leave the provider expecting a transfer the
         // requestor was just told not to start.
         const response: OtaSoftwareUpdateProvider.QueryImageResponse =
@@ -749,10 +757,10 @@ class RecordingOtaProviderServer extends OtaSoftwareUpdateProviderServer {
         // this states directly — and the only one whose side effects must not happen, because the
         // requestor's next attempt needs the BDX registration and the image it already downloaded.
         //
-        // A refusal it does have a path to: it answers Discontinue for an update it holds no consent
-        // for. Withdrawing the consent and letting it answer is what keeps the state it is left in
-        // agreeing with the answer the requestor received; overlaying Discontinue on a successful
-        // apply would record the update as applying and report it to this controller as allowed.
+        // A refusal it does have a path to: it answers Discontinue under a known update token once
+        // removeConsent() removed the version. Letting it answer keeps the state agreeing with the answer the
+        // requestor received; overlaying Discontinue on a successful apply would record the update as applying.
+        // Under an unknown token (a scripted offer it did not make) the apply of a version above 0 proceeds.
         const scriptedAction = scripted?.action;
         let response: OtaSoftwareUpdateProvider.ApplyUpdateResponse;
         if (scriptedAction === OtaSoftwareUpdateProvider.ApplyUpdateAction.AwaitNextAction) {
@@ -760,7 +768,11 @@ class RecordingOtaProviderServer extends OtaSoftwareUpdateProviderServer {
         } else {
             if (scriptedAction === OtaSoftwareUpdateProvider.ApplyUpdateAction.Discontinue) {
                 const peerAddress = this.#commandPeerAddress;
-                await this.agent.get(SoftwareUpdateManager).removeConsent(peerAddress, request.newVersion);
+                const manager = this.agent.get(SoftwareUpdateManager);
+                const version = manager.appliedVersionOf(peerAddress, request.updateToken, request.newVersion);
+                if (version !== undefined) {
+                    await manager.removeConsent(peerAddress, version);
+                }
             }
             // Only for the answer the script named: the base provider sends its delay only where it allows the apply,
             // so a Discontinue never names a time for something that is not going to happen
@@ -2075,7 +2087,8 @@ class InProcessCertNodeApi implements CertNodeApi {
         // A BDX transfer is not the end of the exchange: the peer answers a completed download with
         // ApplyUpdateRequest, and a provider that goes away before answering leaves the peer waiting
         // out its own unreachable-peer budget. The caller tears this controller down when the case
-        // ends, so the exchange has to be over before this resolves.
+        // ends, so this waits for the provider's answer to that request, at most the apply timeout, unless the
+        // caller expects no apply.
         const applyAcknowledged =
             options?.expectApply === false
                 ? false
@@ -2203,8 +2216,21 @@ class InProcessCertNodeApi implements CertNodeApi {
         // after that would then reject it with nobody listening
         promise.catch(() => {});
 
+        const bdx = this.#controller.env.get(BdxProtocol);
         let transfer: BdxSession | undefined;
-        observers.on(this.#controller.env.get(BdxProtocol).sessionStarted, (session, sessionScope) => {
+        const follow = (session: BdxSession) => {
+            transfer = session;
+            observers.on(session.progressFinished, () => resolver(session));
+            observers.on(session.closed, () =>
+                rejecter(
+                    new OtaTransferError(
+                        `BDX transfer to node id ${this.#nodeId} ended after ${session.transferredBytes} of ` +
+                            `${session.dataLength ?? "an indefinite number of"} bytes without completing`,
+                    ),
+                ),
+            );
+        };
+        observers.on(bdx.sessionStarted, (session, sessionScope) => {
             const { fabricIndex, nodeId } = session.peerAddress;
 
             // Scope as well as peer: this controller may hold another BDX transfer with the same node —
@@ -2218,29 +2244,34 @@ class InProcessCertNodeApi implements CertNodeApi {
             ) {
                 return;
             }
-            transfer = session;
-            observers.on(session.progressFinished, () => resolver(session));
-            observers.on(session.closed, () =>
-                rejecter(
-                    new OtaTransferError(
-                        `BDX transfer to node id ${this.#nodeId} ended after ${session.transferredBytes} of ` +
-                            `${session.dataLength ?? "an indefinite number of"} bytes without completing`,
-                    ),
-                ),
-            );
+            follow(session);
         });
+
+        // A forceUpdate() trigger succeeds while a transfer of its version already runs, and that transfer
+        // started before the listener above
+        const followRunning = () => {
+            const running = bdx.sessionFor(peerAddress, scope);
+            if (transfer === undefined && running !== undefined) {
+                follow(running);
+            }
+        };
 
         const expiry = Time.sleep("cert OTA transfer", timeout);
 
-        // Anything but a completed transfer leaves the update queued, and a later forceUpdate() for this
-        // node then finds an active session and declines to start a replacement. Tracked here rather than
-        // per failure branch: a throw from the announce, a session that closed, and the budget expiring all
-        // have to undo it, and attaching that to one branch is what let two of them escape before.
+        // Anything but a completed transfer leaves the update queued, and a later forceUpdate() for another
+        // version of this node then finds an active session and refuses to start a replacement. Tracked
+        // here rather than per failure branch: a throw from the trigger, a session that closed, and the
+        // budget expiring all have to undo it.
         let served = false;
         try {
-            // The announce is inside the race, not before it: it waits on the peer, so a provider the node
-            // never answers would otherwise hold this call open past the budget it documents.
-            const completed = await Promise.race([trigger().then(() => promise), expiry.then(() => undefined)]);
+            // The budget this call documents covers the trigger as well as the transfer
+            const completed = await Promise.race([
+                trigger().then(() => {
+                    followRunning();
+                    return promise;
+                }),
+                expiry.then(() => undefined),
+            ]);
             if (completed === undefined) {
                 throw new OtaTransferError(
                     `Node id ${this.#nodeId} did not take the offered OTA image within ${Duration.format(timeout)}` +
@@ -2541,16 +2572,50 @@ async function settlePeer(peer: ClientNode) {
 }
 
 /**
+ * A session as the requestor cluster tracks it. The provider allocates the session's id, so the session is
+ * registered once the provider's response names it.
+ *
+ * @see {@link MatterSpecification.v161.Cluster} § 11.4.5.5
+ */
+export interface WebRtcSessionSpec {
+    id: number;
+
+    /** The provider, as {@link ControllerAdapter.commission} named it. */
+    peer: CertNodeRef;
+
+    /** The endpoint of the provider cluster the session was solicited from. */
+    peerEndpointId: number;
+
+    streamUsage: number;
+    videoStreamId?: number | null;
+    audioStreamId?: number | null;
+
+    /** Defaults to false, which is what a session carrying no metadata stream states. */
+    metadataEnabled?: boolean;
+}
+
+/**
  * Endpoint the controller's requestor cluster lives on. Fixed: a provider addresses its `Offer` at
  * whatever endpoint the solicitation named, and a case states that endpoint when it solicits.
  */
 const WEBRTC_REQUESTOR_ENDPOINT = EndpointNumber(1);
 
+function sessionIdOf(response: unknown, command: string): number {
+    const id: unknown =
+        typeof response === "object" && response !== null ? Reflect.get(response, "webRtcSessionId") : undefined;
+    if (typeof id !== "number") {
+        throw new UnexpectedDataError(
+            `The response to ${command} carried no webRtcSessionId: ${Diagnostic.json(response)}`,
+        );
+    }
+    return id;
+}
+
 /**
  * Exposes the controller's {@link WebRtcTransportRequestorServer} to a cert test: which sessions it
  * tracks, and which signaling it accepted or refused.
  */
-class InProcessWebRtcRequestorApi implements WebRtcRequestorApi {
+export class InProcessWebRtcRequestorApi implements WebRtcRequestorApi {
     readonly endpoint = Number(WEBRTC_REQUESTOR_ENDPOINT);
 
     readonly #adapterId: string;
@@ -2561,6 +2626,8 @@ class InProcessWebRtcRequestorApi implements WebRtcRequestorApi {
     readonly #waiters = new Set<(signal: WebRtcSignalRecord | undefined) => void>();
     readonly #observers = new ObserverGroup();
     readonly #dispatch = new Array<WebRtcSignalRecord>();
+    readonly #nodeOf: (peer: CertNodeRef) => CertNodeApi;
+
     #dispatching?: Timer;
     #closed = false;
 
@@ -2569,8 +2636,10 @@ class InProcessWebRtcRequestorApi implements WebRtcRequestorApi {
         endpoint: Endpoint<typeof CameraControllerDevice>,
         controller: ServerNode,
         fabric: Fabric,
+        nodeOf: (peer: CertNodeRef) => CertNodeApi,
     ) {
         this.#adapterId = adapterId;
+        this.#nodeOf = nodeOf;
         this.#node = endpoint;
         this.#controller = controller;
         this.#fabric = fabric;
@@ -2593,38 +2662,79 @@ class InProcessWebRtcRequestorApi implements WebRtcRequestorApi {
         this.#observers.on(events.refused, (signal, sessionId) => this.#record(signal, sessionId, "refused"));
     }
 
-    async upsertSession(session: WebRtcSessionSpec): Promise<void> {
-        const peerNodeId = this.#peerNodeIdOf(session.peer);
-        const videoStreams =
-            session.videoStreamId === undefined || session.videoStreamId === null ? undefined : [session.videoStreamId];
-        const audioStreams =
-            session.audioStreamId === undefined || session.audioStreamId === null ? undefined : [session.audioStreamId];
+    async solicitOffer(request: WebRtcOfferRequest): Promise<number> {
+        return this.#establish(request, "solicitOffer", {});
+    }
 
-        await runTagged(this.#adapterId, async () =>
-            this.#node.act(agent =>
-                agent.get(WebRtcTransportRequestorServer).upsertSession({
-                    id: session.id,
-                    peerNodeId,
-                    peerEndpointId: EndpointNumber(session.peerEndpointId),
-                    streamUsage: session.streamUsage,
-                    metadataEnabled: session.metadataEnabled ?? false,
-                    videoStreams,
-                    audioStreams,
-                    fabricIndex: this.#fabric.fabricIndex,
-                }),
-            ),
+    async provideOffer({ sdp, ...request }: WebRtcOfferRequest & { sdp: string }): Promise<number> {
+        return this.#establish(request, "provideOffer", { webRtcSessionId: null, sdp });
+    }
+
+    async provideAnswer(peer: CertNodeRef, endpoint: number, id: number, sdp: string): Promise<void> {
+        await this.#nodeOf(peer).invoke(
+            "WebRtcTransportProvider",
+            "provideAnswer",
+            { webRtcSessionId: id, sdp },
+            endpoint,
         );
+    }
+
+    async provideIceCandidates(
+        peer: CertNodeRef,
+        endpoint: number,
+        id: number,
+        candidates: readonly WebRtcIceCandidate[],
+    ): Promise<void> {
+        await this.#nodeOf(peer).invoke(
+            "WebRtcTransportProvider",
+            "provideIceCandidates",
+            { webRtcSessionId: id, iceCandidates: candidates },
+            endpoint,
+        );
+    }
+
+    async endSession(peer: CertNodeRef, endpoint: number, id: number, reason: number): Promise<void> {
+        await this.#nodeOf(peer).invoke(
+            "WebRtcTransportProvider",
+            "endSession",
+            { webRtcSessionId: id, reason },
+            endpoint,
+        );
+
+        // The cluster drops a session by itself only when the peer ends it
+        await this.removeSession(peer, id);
+    }
+
+    async upsertSession(session: WebRtcSessionSpec): Promise<void> {
+        const tracked = this.#sessionOf(this.#peerNodeIdOf(session.peer), session);
+        await runTagged(this.#adapterId, async () => {
+            await this.#node.act(agent => agent.get(WebRtcTransportRequestorServer).upsertSession(tracked));
+        });
+    }
+
+    #sessionOf(peerNodeId: NodeId, session: WebRtcSessionSpec): WebRtcTransportDefinitions.WebRtcSession {
+        const { videoStreamId, audioStreamId } = session;
+        return {
+            id: session.id,
+            peerNodeId,
+            peerEndpointId: EndpointNumber(session.peerEndpointId),
+            streamUsage: session.streamUsage,
+            metadataEnabled: session.metadataEnabled ?? false,
+            videoStreams: videoStreamId === undefined || videoStreamId === null ? undefined : [videoStreamId],
+            audioStreams: audioStreamId === undefined || audioStreamId === null ? undefined : [audioStreamId],
+            fabricIndex: this.#fabric.fabricIndex,
+        };
     }
 
     async removeSession(peer: CertNodeRef, id: number): Promise<void> {
         const peerNodeId = this.#nodeIdOf(peer);
-        await runTagged(this.#adapterId, async () =>
-            this.#node.act(agent =>
+        await runTagged(this.#adapterId, async () => {
+            await this.#node.act(agent =>
                 agent
                     .get(WebRtcTransportRequestorServer)
                     .removeSession({ id, fabricIndex: this.#fabric.fabricIndex, peerNodeId }),
-            ),
-        );
+            );
+        });
     }
 
     async sessions(): Promise<readonly WebRtcSessionRecord[]> {
@@ -2677,6 +2787,72 @@ class InProcessWebRtcRequestorApi implements WebRtcRequestorApi {
         });
     }
 
+    /**
+     * Asks for a new session and registers the id the provider names. The provider's signaling for it can
+     * arrive before its response (chip's camera app sends its `Offer` and `Answer` from its local-SDP callback,
+     * which it schedules apart from the response); a {@link WebRtcTransportRequestorServer.holdUnknownSignals}
+     * hold keeps that signaling waiting until the session is registered.
+     */
+    async #establish(
+        request: WebRtcOfferRequest,
+        command: "solicitOffer" | "provideOffer",
+        fields: object,
+    ): Promise<number> {
+        const { peer, endpoint, streamUsage, videoStreamId, audioStreamId } = request;
+        const peerNodeId = this.#peerNodeIdOf(peer);
+        return runTagged(this.#adapterId, async () => {
+            let unregistered: number | undefined;
+            try {
+                using _hold = WebRtcTransportRequestorServer.holdUnknownSignals(
+                    this.#node,
+                    PeerAddress({ fabricIndex: this.#fabric.fabricIndex, nodeId: peerNodeId }),
+                );
+                const response = await this.#nodeOf(peer).invoke(
+                    "WebRtcTransportProvider",
+                    command,
+                    {
+                        ...fields,
+                        streamUsage,
+                        originatingEndpointId: this.endpoint,
+                        ...(videoStreamId === undefined ? {} : { videoStreamId }),
+                        ...(audioStreamId === undefined ? {} : { audioStreamId }),
+                    },
+                    endpoint,
+                );
+                const session = this.#sessionOf(peerNodeId, {
+                    id: sessionIdOf(response, command),
+                    peer,
+                    peerEndpointId: endpoint,
+                    streamUsage,
+                    videoStreamId,
+                    audioStreamId,
+                });
+                unregistered = session.id;
+                await this.#node.act(agent => agent.get(WebRtcTransportRequestorServer).upsertSession(session));
+                return session.id;
+            } catch (e) {
+                if (unregistered !== undefined) {
+                    await this.#endUntracked(peer, endpoint, unregistered);
+                }
+                throw e;
+            }
+        });
+    }
+
+    /** Ends a session the provider holds but this requestor could not register, so it does not stay allocated. */
+    async #endUntracked(peer: CertNodeRef, endpoint: number, id: number) {
+        try {
+            await this.#nodeOf(peer).invoke(
+                "WebRtcTransportProvider",
+                "endSession",
+                { webRtcSessionId: id, reason: WebRtcTransportDefinitions.WebRtcEndReason.OutOfResources },
+                endpoint,
+            );
+        } catch (e) {
+            logger.warn(`Could not end WebRTC session ${id} that the requestor did not register:`, e);
+        }
+    }
+
     /** Settles every wait: a controller that has closed will never see the signal one is waiting for. */
     close() {
         this.#closed = true;
@@ -2724,8 +2900,8 @@ class InProcessWebRtcRequestorApi implements WebRtcRequestorApi {
         const signal: WebRtcSignalRecord = { kind, sessionId, outcome, ...payload, at: Time.nowUs };
         this.#signals.push(signal);
 
-        // These events fire inside the transaction handling the peer's command, which holds the
-        // cluster's state lock; a waiter resumed here writes to that state and fails to lock it
+        // These events fire inside the transaction of the peer's command, which holds the cluster's lock until it
+        // commits; waiters run from a timer, outside this call; their own writes wait for the lock
         this.#dispatch.push(signal);
         if (this.#dispatching === undefined) {
             this.#dispatching = Time.getTimer("webrtc signal dispatch", Millis(0), () => {
@@ -2840,7 +3016,7 @@ export class InProcessControllerAdapter implements ControllerAdapter {
 
                         // Outgoing only: this controller is a TCP client, and `tcp: true` would also have it
                         // listen and advertise as a TCP server, which no cert test asks of a controller.
-                        ...(this.#transport === "tcp"
+                        ...(this.#transport === "tcp" || this.#hostsWebRtcRequestor
                             ? { tcp: { outgoing: true }, transportPreference: "tcp" as const }
                             : {}),
                     },
@@ -2864,6 +3040,7 @@ export class InProcessControllerAdapter implements ControllerAdapter {
                     endpoint,
                     controller,
                     this.#adminFabric,
+                    ref => this.node(ref),
                 );
             }
 
@@ -2975,7 +3152,7 @@ export class InProcessControllerAdapter implements ControllerAdapter {
         });
     }
 
-    get webRtcRequestor(): WebRtcRequestorApi | undefined {
+    get webRtcRequestor(): InProcessWebRtcRequestorApi | undefined {
         return this.#webRtcRequestor;
     }
 

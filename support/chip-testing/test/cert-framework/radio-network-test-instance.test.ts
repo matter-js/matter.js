@@ -15,7 +15,7 @@ import {
     TestWiFiNetworkCommissioningServer,
 } from "../../src/cluster/TestNetworkCommissioningServer.js";
 import {
-    RadioNetworkTestInstance,
+    type RadioNetworkTestInstance,
     ThreadNetworkTestInstance,
     WiFiNetworkTestInstance,
 } from "../../src/RadioNetworkTestInstance.js";

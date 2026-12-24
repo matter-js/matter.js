@@ -17,7 +17,7 @@ import {
     Seconds,
     Time,
     TimeoutError,
-    Timer,
+    type Timer,
 } from "@matter/general";
 import type { DtlsChannel } from "../dtls/channel/DtlsChannel.js";
 import { CoapError, CoapMessage } from "./CoapMessage.js";

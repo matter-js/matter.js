@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import {
     Bytes,
     Crypto,
     EcdsaSignature,
     ImplementationError,
-    MockCrypto,
+    type MockCrypto,
     PublicKey,
     Seconds,
     Time,

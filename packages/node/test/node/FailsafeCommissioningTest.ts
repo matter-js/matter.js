@@ -21,8 +21,8 @@
 
 import { AccessControlServer } from "#behaviors/access-control";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { ServerNode } from "#node/ServerNode.js";
-import { Crypto, Lifecycle, MockCrypto, Seconds } from "@matter/general";
+import type { ServerNode } from "#node/ServerNode.js";
+import { Crypto, Lifecycle, type MockCrypto, Seconds } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import {
     Advertiser,

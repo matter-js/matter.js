@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, CertificateError, Crypto, Diagnostic, PublicKey } from "@matter/general";
+import { Bytes, CertificateError, type Crypto, Diagnostic, PublicKey } from "@matter/general";
 import { CaseAuthenticatedTag, FabricId, NodeId } from "@matter/types";
 import { Certificate } from "./Certificate.js";
 import { OperationalCertificate } from "./definitions/operational.js";

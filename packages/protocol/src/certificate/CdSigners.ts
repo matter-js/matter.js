@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, CertificateError, Crypto, EcdsaSignature, InternalError, PublicKey } from "@matter/general";
+import { Bytes, CertificateError, type Crypto, EcdsaSignature, InternalError, PublicKey } from "@matter/general";
 import { Certificate } from "./kinds/Certificate.js";
 import { CertificationDeclaration } from "./kinds/CertificationDeclaration.js";
 

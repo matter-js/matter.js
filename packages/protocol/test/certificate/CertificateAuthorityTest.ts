@@ -17,7 +17,7 @@ import {
     MemoryStorageDriver,
     PrivateKey,
     StandardCrypto,
-    StorageContext,
+    type StorageContext,
     StorageManager,
     Time,
 } from "@matter/general";
