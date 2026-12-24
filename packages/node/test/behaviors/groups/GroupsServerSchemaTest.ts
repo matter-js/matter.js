@@ -14,11 +14,11 @@ import {
     Status,
     TlvEnum,
     TlvField,
-    TlvInvokeResponseData,
+    type TlvInvokeResponseData,
     TlvObject,
     TlvString,
     TlvUInt16,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { Groups } from "@matter/types/clusters/groups";
 

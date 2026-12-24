@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Observable } from "../util/Observable.js";
+import type { Observable } from "../util/Observable.js";
 import type { Environment } from "./Environment.js";
 
 export namespace Environmental {

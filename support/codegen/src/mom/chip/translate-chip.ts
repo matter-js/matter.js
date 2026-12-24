@@ -7,20 +7,20 @@
 import { Logger } from "#general";
 import {
     Access,
-    AnyElement,
-    AnyValueElement,
+    type AnyElement,
+    type AnyValueElement,
     AttributeElement,
     ClusterElement,
     CommandElement,
     Conformance,
-    Constraint,
+    type Constraint,
     DatatypeElement,
-    ElementTag,
+    type ElementTag,
     EventElement,
     FieldElement,
     list,
     string,
-    ValueElement,
+    type ValueElement,
 } from "#model";
 import { ModelBounds } from "@matter/types";
 import { camelize } from "../../util/string.js";

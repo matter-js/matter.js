@@ -8,17 +8,17 @@ import { ansi } from "@nacho-iot/js-tools";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BackchannelCommand } from "../device/backchannel.js";
-import { Subject } from "../device/subject.js";
-import { Test } from "../device/test.js";
-import { Container } from "../docker/container.js";
+import type { BackchannelCommand } from "../device/backchannel.js";
+import type { Subject } from "../device/subject.js";
+import type { Test } from "../device/test.js";
+import type { Container } from "../docker/container.js";
 import { Docker } from "../docker/docker.js";
 import { edit } from "../docker/edit.js";
 import { Image } from "../docker/image.js";
 import { Volume } from "../docker/volume.js";
 import { afterRun, beforeRun } from "../mocha.js";
 import { TestRunner } from "../runner.js";
-import { RootTestDescriptor, TestDescriptor, TestFileDescriptor } from "../test-descriptor.js";
+import { type RootTestDescriptor, TestDescriptor, type TestFileDescriptor } from "../test-descriptor.js";
 import { AccessoryServer } from "./accessory-server.js";
 import { normalizeAppReferences } from "./app-reference.js";
 import { createRegisteredCertTest } from "./cert/cert-test.js";
@@ -34,9 +34,10 @@ import {
 import { ContainerCommandPipe } from "./container-command-pipe.js";
 import { acquireHarnessLock } from "./harness-lock.js";
 import { MdnsWithdrawal } from "./mdns-withdrawal.js";
-import { PicsFile, PicsUnavailableError } from "./pics/file.js";
+import { type PicsFile, PicsUnavailableError } from "./pics/file.js";
 import { PicsSource } from "./pics/source.js";
 import { PythonTest } from "./python-test.js";
+import { TestEvidenceWriter } from "./test-evidence.js";
 import { YamlTest } from "./yaml-test.js";
 
 /**
@@ -64,6 +65,7 @@ const Values = {
     commandPipe: undefined as ContainerCommandPipe | undefined,
     localControllerPort: undefined as number | undefined,
     restartFlagHostDir: undefined as string | undefined,
+    chipRef: undefined as string | undefined,
     mdnsWithdrawal: new MdnsWithdrawal(),
 };
 
@@ -162,6 +164,11 @@ export const State = {
         return Values.isInitialized;
     },
 
+    /** The CHIP commit of the image the tests run in, once the containers are initialized. */
+    get chipRef() {
+        return Values.chipRef;
+    },
+
     /**
      * Setup.
      */
@@ -179,7 +186,8 @@ export const State = {
             const image = await State.container.image;
             const info = await image.inspect();
             const labels = info.Config?.Labels;
-            const chipCommit = formatSha(labels?.["org.opencontainers.image.revision"] ?? "(unknown)");
+            Values.chipRef = labels?.["org.opencontainers.image.revision"];
+            const chipCommit = formatSha(Values.chipRef ?? "(unknown)");
             const imageVersion = labels?.["org.opencontainers.image.version"] ?? "(unknown)";
             const arch = info.Architecture || "(unknown)";
 
@@ -246,6 +254,7 @@ export const State = {
 
         try {
             Values.test = test;
+            TestEvidenceWriter.current?.setApp(subject.app);
             await beforeTest(subject, test);
             await test.invoke(subject, reporter.beginStep.bind(reporter), args, Values.singleUseSubject);
         } finally {

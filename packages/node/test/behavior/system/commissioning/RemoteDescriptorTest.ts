@@ -5,8 +5,8 @@
  */
 
 import { RemoteDescriptor } from "#behavior/system/commissioning/RemoteDescriptor.js";
-import { Hours, Millis, ServerAddressUdp, Time, Timestamp } from "@matter/general";
-import { CommissionableDevice } from "@matter/protocol";
+import { Hours, Millis, type ServerAddressUdp, Time, Timestamp } from "@matter/general";
+import type { CommissionableDevice } from "@matter/protocol";
 import { FabricIndex, NodeId } from "@matter/types";
 
 function udp(ip: string, port = 5540): ServerAddressUdp {

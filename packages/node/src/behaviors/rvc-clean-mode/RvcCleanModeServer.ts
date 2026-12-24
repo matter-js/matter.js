@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { RvcCleanMode } from "@matter/types/clusters/rvc-clean-mode";
 import { RvcCleanModeBehavior } from "./RvcCleanModeBehavior.js";

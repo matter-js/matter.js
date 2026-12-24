@@ -6,7 +6,7 @@
 
 import { Environment } from "#environment/Environment.js";
 import { Environmental } from "#environment/Environmental.js";
-import { SharedEnvironmentServices } from "#environment/SharedEnvironmentServices.js";
+import type { SharedEnvironmentServices } from "#environment/SharedEnvironmentServices.js";
 import { Logger } from "#log/Logger.js";
 import { LogLevel } from "#log/LogLevel.js";
 

@@ -14,12 +14,12 @@ import {
     ModeBase,
     FeatureMap as RealFeatureMap,
     struct as realStruct,
-    Scope,
+    type Scope,
     uint16,
     uint32,
     uint8,
 } from "#index.js";
-import { AttributeModel, ClusterModel, DatatypeModel, MatterModel, Model } from "#models/index.js";
+import { AttributeModel, ClusterModel, DatatypeModel, MatterModel, type Model } from "#models/index.js";
 
 const struct = realStruct.clone();
 const FeatureMap = RealFeatureMap.clone();

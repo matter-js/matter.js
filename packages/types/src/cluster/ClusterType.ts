@@ -8,7 +8,7 @@ import { camelize, capitalize, decamelize, ImplementationError } from "@matter/g
 import type { AttributeModel, CommandModel, EventModel } from "@matter/model";
 import {
     ClusterModel,
-    ClusterModifier,
+    type ClusterModifier,
     FeatureSet,
     FieldModel,
     GeneratorScope,

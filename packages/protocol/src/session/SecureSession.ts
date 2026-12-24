@@ -9,7 +9,7 @@ import type { Message } from "#codec/MessageCodec.js";
 import type { Fabric } from "#fabric/Fabric.js";
 import type { PeerAddress } from "#peer/PeerAddress.js";
 import {
-    Bytes,
+    type Bytes,
     CRYPTO_AEAD_MAX_AAD_LENGTH_BYTES,
     CRYPTO_AEAD_MAX_CIPHERTEXT_LENGTH_BYTES,
     CRYPTO_AEAD_MIC_LENGTH_BYTES,

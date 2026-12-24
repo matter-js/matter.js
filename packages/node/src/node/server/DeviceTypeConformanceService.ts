@@ -10,10 +10,17 @@ import { DescriptorServer } from "#behaviors/descriptor";
 import type { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointLifecycle } from "#endpoint/properties/EndpointLifecycle.js";
 import type { ServerNode } from "#node/ServerNode.js";
-import { Diagnostic, Environment, ImplementationError, InternalError, Logger, ObserverGroup } from "@matter/general";
-import { DeviceTypeConformance, DeviceTypeValidationPass, DeviceTypeViolation, MatterModel } from "@matter/model";
+import {
+    Diagnostic,
+    type Environment,
+    ImplementationError,
+    InternalError,
+    type Logger,
+    ObserverGroup,
+} from "@matter/general";
+import { DeviceTypeConformance, DeviceTypeValidationPass, DeviceTypeViolation, type MatterModel } from "@matter/model";
 import { DeviceTypeConformanceError, DeviceTypeViolationError } from "./DeviceTypeConformanceError.js";
-import { DeviceTypeValidation } from "./DeviceTypeValidation.js";
+import type { DeviceTypeValidation } from "./DeviceTypeValidation.js";
 import { NodeScopeIndex } from "./NodeScopeIndex.js";
 import { Presence, ServerEndpointFacts } from "./ServerEndpointFacts.js";
 

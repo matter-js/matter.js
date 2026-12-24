@@ -16,7 +16,7 @@ import {
 } from "../behaviors/scenes-management/ScenesManagementClient.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * An On/Off Light Switch is a controller device that, when bound to a lighting device such as an On/Off Light, is

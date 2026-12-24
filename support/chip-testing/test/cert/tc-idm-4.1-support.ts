@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, ImplementationError, isDeepEqual, Millis, Seconds, Time } from "@matter/main";
+import { type Duration, ImplementationError, isDeepEqual, Millis, Seconds, Time } from "@matter/main";
 import type { AttributePathSpec, CertNodeRef, CertStepContext } from "@matter/testing";
 import {
     CertCheckFailedError,

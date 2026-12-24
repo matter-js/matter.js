@@ -5,7 +5,7 @@
  */
 
 import { Logger } from "#general";
-import { ClusterModel, ClusterVariance } from "#model";
+import type { ClusterModel, ClusterVariance } from "#model";
 import { TsFile } from "../util/TsFile.js";
 
 const logger = Logger.get("BehaviorServerFile");

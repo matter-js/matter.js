@@ -5,11 +5,11 @@
  */
 
 import { SecureSession } from "#session/SecureSession.js";
-import { AsyncObservable, Bytes, ClassExtends, Diagnostic, Logger, Observable } from "@matter/general";
+import { AsyncObservable, Bytes, type ClassExtends, Diagnostic, Logger, Observable } from "@matter/general";
 import { BdxMessageType, BdxStatusCode } from "@matter/types";
 import { bdxSessionInitiator } from "./bdx-session-initiator.js";
 import { BdxError } from "./BdxError.js";
-import { BdxMessenger } from "./BdxMessenger.js";
+import type { BdxMessenger } from "./BdxMessenger.js";
 import { BdxSessionConfiguration } from "./BdxSessionConfiguration.js";
 import { DrivenSendingFlow } from "./flow/DrivenSendingFlow.js";
 import { DrivingReceivingFlow } from "./flow/DrivingReceivingFlow.js";

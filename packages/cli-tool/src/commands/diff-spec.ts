@@ -5,7 +5,7 @@
  */
 
 import { ImplementationError, ImportError, LogFormat } from "@matter/general";
-import { AnyElement, ElementTag, Model, ModelDiff, Specification } from "@matter/model";
+import { type AnyElement, ElementTag, Model, ModelDiff, Specification } from "@matter/model";
 import { Command } from "./command.js";
 
 Command({

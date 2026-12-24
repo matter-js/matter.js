@@ -13,21 +13,21 @@ import { ChangeNotificationService } from "#node/integration/ChangeNotificationS
 import { ProtocolService } from "#node/integration/ProtocolService.js";
 import {
     Construction,
-    Duration,
+    type Duration,
     Entropy,
-    EventEmitter,
+    type EventEmitter,
     ImplementationError,
     InternalError,
     Lifetime,
     Logger,
     MaybePromise,
-    Observable,
-    Timer,
+    type Observable,
+    type Timer,
 } from "@matter/general";
 import type { ClusterId } from "@matter/types";
 import { Behavior } from "../Behavior.js";
 import { LocalActorContext } from "../context/server/LocalActorContext.js";
-import { Reactor } from "../Reactor.js";
+import type { Reactor } from "../Reactor.js";
 import { Datasource } from "../state/managed/Datasource.js";
 import { BackingEvents } from "./BackingEvents.js";
 import { BehaviorTimer } from "./BehaviorTimer.js";

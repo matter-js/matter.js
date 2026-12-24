@@ -8,7 +8,7 @@
 
 import { FixedLabel } from "@matter/types/clusters/fixed-label";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const FixedLabelClientConstructor = ClientBehavior(FixedLabel);
 export interface FixedLabelClient extends InstanceType<typeof FixedLabelClientConstructor> {}

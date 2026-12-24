@@ -5,13 +5,13 @@
  */
 
 import { Bytes, Crypto, Diagnostic, Environment } from "@matter/general";
-import { OtaImageReader, PersistedFileDesignator } from "@matter/protocol";
-import { VendorId } from "@matter/types";
-import { createReadStream, createWriteStream, statSync, WriteStream } from "node:fs";
+import { OtaImageReader, type PersistedFileDesignator } from "@matter/protocol";
+import type { VendorId } from "@matter/types";
+import { createReadStream, createWriteStream, statSync, type WriteStream } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 import { noteSkippedStoredImages, resolveDclMode, withDclModeOption } from "./ota-dcl-mode.js";
 
 /**

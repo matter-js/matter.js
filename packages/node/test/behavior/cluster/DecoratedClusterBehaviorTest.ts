@@ -26,7 +26,7 @@ import {
     uint8,
     writable,
 } from "@matter/model";
-import { NumberedOccurrence, OccurrenceManager } from "@matter/protocol";
+import { type NumberedOccurrence, OccurrenceManager } from "@matter/protocol";
 import { ClusterType, Priority } from "@matter/types";
 import { MockEndpoint } from "../../endpoint/mock-endpoint.js";
 import { MockEndpointType } from "../mock-behavior.js";

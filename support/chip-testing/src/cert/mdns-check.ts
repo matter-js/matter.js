@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Abort, Duration, Environment, ImplementationError, Millis } from "@matter/main";
+import { type Abort, type Duration, Environment, ImplementationError, Millis } from "@matter/main";
 import { CommissionableMdnsScanner, MdnsService, type CommissionableDevice } from "@matter/main/protocol";
 import type { CertDevice, CheckRecord } from "@matter/testing";
 import {

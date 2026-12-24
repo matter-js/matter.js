@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { VariableService } from "@matter/general";
+import type { VariableService } from "@matter/general";
 import { Command } from "./command.js";
 
 Command({

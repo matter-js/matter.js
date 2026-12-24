@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Location } from "#location.js";
+import type { Location } from "#location.js";
 import { Command } from "./command.js";
 
 Command({

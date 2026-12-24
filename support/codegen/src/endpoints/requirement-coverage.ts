@@ -5,8 +5,8 @@
  */
 
 import { InternalError, Logger } from "#general";
-import { ClusterModel, RequirementElement, RequirementModel } from "#model";
-import { EndpointFile } from "./EndpointFile.js";
+import { type ClusterModel, RequirementElement, type RequirementModel } from "#model";
+import type { EndpointFile } from "./EndpointFile.js";
 
 const logger = Logger.get("requirement-coverage");
 

@@ -15,7 +15,7 @@ import { EndpointPartsError } from "#endpoint/errors.js";
 import { AggregatorEndpoint } from "#endpoints/aggregator";
 import { DeviceTypeConformanceError } from "#node/server/DeviceTypeConformanceError.js";
 import { DeviceTypeConformanceService } from "#node/server/DeviceTypeConformanceService.js";
-import { DeviceTypeValidation } from "#node/server/DeviceTypeValidation.js";
+import type { DeviceTypeValidation } from "#node/server/DeviceTypeValidation.js";
 import { Environment, ImplementationError, ObserverGroup } from "@matter/general";
 import {
     ClusterModel,

@@ -6,17 +6,17 @@
 
 import type { SustainedClientSubscribe } from "#action/client/subscription/ClientSubscribe.js";
 import { ClientSubscription } from "#action/client/subscription/ClientSubscription.js";
-import { PeerSubscription } from "#action/client/subscription/PeerSubscription.js";
+import type { PeerSubscription } from "#action/client/subscription/PeerSubscription.js";
 import { SustainedSubscription } from "#action/client/subscription/SustainedSubscription.js";
 import { Subscribe } from "#action/request/Subscribe.js";
-import { ReadResult } from "#action/response/ReadResult.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
 import { IcdPeerSchedule } from "#icd/IcdPeerSchedule.js";
 import { IcdPeerWakefulness } from "#icd/IcdPeerWakefulness.js";
 import { PeerAddress } from "#peer/PeerAddress.js";
 import { PeerUnresponsiveError } from "#peer/PeerCommunicationError.js";
 import {
-    Diagnostic,
-    Entropy,
+    type Diagnostic,
+    type Entropy,
     Hours,
     Lifetime,
     LogDestination,
@@ -39,8 +39,8 @@ import {
     NodeId,
     Priority,
     TlvAny,
-    TypeFromSchema,
-    TlvEventFilter,
+    type TypeFromSchema,
+    type TlvEventFilter,
 } from "@matter/types";
 
 const LIT_TIMINGS: IcdPeerSchedule.Timings = {

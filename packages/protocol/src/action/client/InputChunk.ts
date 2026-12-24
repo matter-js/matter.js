@@ -4,39 +4,39 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ReadResult } from "#action/response/ReadResult.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
 import { decodeAttributeValueWithSchema, decodeUnknownAttributeValue } from "#interaction/AttributeDataDecoder.js";
 import { decodeUnknownEventValue } from "#interaction/EventDataDecoder.js";
 import { Diagnostic, Logger, UnexpectedDataError } from "@matter/general";
 import {
     AcceptedCommandList,
     AttributeList,
-    ClusterModel,
+    type ClusterModel,
     ClusterRevision,
     EventList,
     FeatureMap,
     GeneratedCommandList,
     Matter,
-    MatterModel,
+    type MatterModel,
 } from "@matter/model";
 import {
-    AttributeId,
-    ClusterId,
-    DataReport,
-    EndpointNumber,
-    NodeId,
+    type AttributeId,
+    type ClusterId,
+    type DataReport,
+    type EndpointNumber,
+    type NodeId,
     Status,
     TlvAny,
-    TlvAttributeData,
-    TlvAttributeReport,
-    TlvAttributeStatus,
-    TlvDecodingOptions,
-    TlvEventData,
-    TlvEventStatus,
+    type TlvAttributeData,
+    type TlvAttributeReport,
+    type TlvAttributeStatus,
+    type TlvDecodingOptions,
+    type TlvEventData,
+    type TlvEventStatus,
     TlvOfModel,
-    TlvSchema,
+    type TlvSchema,
     TlvType,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 
 const logger = Logger.get("InputChunk");

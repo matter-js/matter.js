@@ -6,8 +6,8 @@
 
 import { DeviceClassification } from "@matter/model";
 import { DeviceTypeId } from "@matter/types";
-import { SupportedBehaviors } from "../properties/SupportedBehaviors.js";
-import { SupportedClientClusters } from "../properties/SupportedClientClusters.js";
+import type { SupportedBehaviors } from "../properties/SupportedBehaviors.js";
+import type { SupportedClientClusters } from "../properties/SupportedClientClusters.js";
 
 /**
  * An EndpointType defines functionality for an endpoint.

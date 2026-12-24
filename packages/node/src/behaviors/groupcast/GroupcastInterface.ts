@@ -6,8 +6,8 @@
 
 /*** THIS FILE IS GENERATED, DO NOT EDIT ***/
 
-import { MaybePromise } from "@matter/general";
-import { Groupcast } from "@matter/types/clusters/groupcast";
+import type { MaybePromise } from "@matter/general";
+import type { Groupcast } from "@matter/types/clusters/groupcast";
 
 export namespace GroupcastInterface {
     export interface Base {

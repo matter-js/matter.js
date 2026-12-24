@@ -5,7 +5,7 @@
  */
 
 import { Diagnostic, ImplementationError, Logger, Seconds } from "@matter/general";
-import { ClientNode, CommissioningClient } from "@matter/node";
+import type { ClientNode, CommissioningClient } from "@matter/node";
 import { BasicInformationClient } from "@matter/node/behaviors/basic-information";
 import { DescriptorClient } from "@matter/node/behaviors/descriptor";
 import {
@@ -18,7 +18,7 @@ import {
 } from "@matter/types";
 import { GeneralCommissioning } from "@matter/types/clusters";
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 import { awaitSeeded } from "../util/awaitSeeded.js";
 
 const logger = Logger.get("Commission");

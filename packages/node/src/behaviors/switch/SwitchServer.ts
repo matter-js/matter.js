@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
-import { Duration, Logger, MaybePromise, Millis, Observable, Seconds, Time, Timer } from "@matter/general";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
+import { type Duration, Logger, MaybePromise, Millis, Observable, Seconds, Time, type Timer } from "@matter/general";
 import { FieldElement } from "@matter/model";
 import { Status, StatusResponseError } from "@matter/types";
 import { Switch } from "@matter/types/clusters/switch";

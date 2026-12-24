@@ -83,15 +83,16 @@
         "validate-chipdm-model": "nacho-run support/codegen/bin/validate-chipdm-model.js",
         "shell": "nacho-run packages/nodejs-shell/src/app.ts",
         "relock": "nacho-build relock && npm install",
-        "cycles": "nacho-build cycles"
+        "cycles": "nacho-build cycles",
+        "load-check": "nacho-build load-check"
     },
     "devDependencies": {
         "c8": "^12.0.0",
-        "oxfmt": "^0.81.0",
-        "oxlint": "^1.96.0",
-        "oxlint-tsgolint": "^7.0.2009",
+        "oxfmt": "^0.83.0",
+        "oxlint": "^1.98.0",
+        "oxlint-tsgolint": "^7.1.2000",
         "semver": "^7.8.6",
-        "typescript": "~7.0.2"
+        "typescript": "~7.1.2"
     },
     "overrides": {
         "brorand": "npm:@matter.js/brorand@1.1.0",
@@ -101,24 +102,24 @@
         }
     },
     "dependencies": {
-        "@nacho-iot/js-tools": "^0.2.0",
+        "@nacho-iot/js-tools": "^0.3.1",
         "memlab": "^2.0.6"
     },
     "allowScripts": {
-        "bufferutil@4.1.0": true,
+        "bufferutil@4.3.0": true,
         "cpu-features@0.0.10": true,
         "esbuild@0.28.2": true,
-        "memlab@2.0.5": true,
+        "memlab@2.0.7": true,
         "protobufjs@7.6.6": true,
         "puppeteer@24.31.0": true,
         "sleep@6.1.0": true,
         "ssh2@1.17.0": true,
-        "@memlab/cli@2.0.5": true,
+        "@memlab/cli@2.0.7": true,
         "@serialport/bindings-cpp@12.0.1": true,
         "@stoprocent/bleno@0.13.1": true,
         "@stoprocent/bluetooth-hci-socket@2.3.0": true,
         "@stoprocent/noble@2.8.0": true,
-        "usb@2.19.1": true,
+        "usb@2.19.2": true,
         "fsevents@2.3.2": true
     }
 }

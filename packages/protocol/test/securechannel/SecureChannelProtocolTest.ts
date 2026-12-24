@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message } from "#codec/MessageCodec.js";
+import type { Message } from "#codec/MessageCodec.js";
 import { FabricManager } from "#fabric/FabricManager.js";
 import { CheckInMessage } from "#icd/CheckInMessage.js";
-import { FabricIcd } from "#icd/FabricIcd.js";
+import type { FabricIcd } from "#icd/FabricIcd.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
 import { SecureChannelProtocol } from "#securechannel/SecureChannelProtocol.js";
 import { SessionManager } from "#session/SessionManager.js";

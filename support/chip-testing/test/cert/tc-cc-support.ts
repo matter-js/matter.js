@@ -13,7 +13,7 @@ import type { CommandPayload, RecordedCheck } from "./tc-support.js";
 import {
     attempt,
     chipCommandField,
-    CommissionedRefs,
+    type CommissionedRefs,
     describeValue,
     expectAttributePathIB,
     LOG_TIMEOUT,

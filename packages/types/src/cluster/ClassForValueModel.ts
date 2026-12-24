@@ -5,7 +5,7 @@
  */
 
 import { GeneratedClass, ImplementationError } from "@matter/general";
-import { DecodedBitmap, DefaultValue, EncodedBitmap, Metatype, Schema, Scope, ValueModel } from "@matter/model";
+import { DecodedBitmap, DefaultValue, EncodedBitmap, Metatype, Schema, Scope, type ValueModel } from "@matter/model";
 
 type ValueClass = new (values?: Record<string, unknown> | number | bigint) => Record<string, unknown>;
 

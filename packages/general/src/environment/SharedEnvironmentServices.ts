@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment } from "#environment/Environment.js";
-import { Environmental } from "#environment/Environmental.js";
-import { ServiceProvider } from "#environment/ServiceProvider.js";
+import type { Environment } from "#environment/Environment.js";
+import type { Environmental } from "#environment/Environmental.js";
+import type { ServiceProvider } from "#environment/ServiceProvider.js";
 import { SharedServicesManager } from "#environment/SharedServicesManager.js";
 import { ImplementationError } from "#MatterError.js";
 import { MaybePromise } from "#util/Promises.js";

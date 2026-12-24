@@ -5,7 +5,7 @@
  */
 
 import { ScopedStorage } from "#bdx/ScopedStorage.js";
-import { BlobStorageDriver, Bytes, ImplementationError, Logger } from "@matter/general";
+import { type BlobStorageDriver, Bytes, ImplementationError, Logger } from "@matter/general";
 import { FileDesignator } from "./FileDesignator.js";
 
 const logger = Logger.get("PersistedFileDesignator");

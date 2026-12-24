@@ -5,18 +5,18 @@
  */
 
 import { Logger } from "#general";
-import { AnyElement, DatatypeElement, FabricIndex, FieldElement, Metatype } from "#model";
+import { type AnyElement, DatatypeElement, FabricIndex, FieldElement, Metatype } from "#model";
 import { addDocumentation } from "./add-documentation.js";
 import { repairConstraint } from "./repairs/aspect-repairs.js";
 import { repairDefaultValue } from "./repairs/default-value-repairs.js";
 import { repairType, repairTypeIdentifier } from "./repairs/type-repairs.js";
-import { SpecReference, Table } from "./spec-types.js";
+import type { SpecReference, Table } from "./spec-types.js";
 import {
     Alias,
     chooseIdentityAliases,
     Details,
     Optional,
-    TableRecord,
+    type TableRecord,
     translateRecordsToMatter,
     translateTable,
 } from "./translate-table.js";

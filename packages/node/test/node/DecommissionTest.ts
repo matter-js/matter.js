@@ -8,19 +8,19 @@ import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js
 import { CommissioningClient } from "#behavior/system/commissioning/CommissioningClient.js";
 import { BasicInformationClient, BasicInformationServer } from "#behaviors/basic-information";
 import { OperationalCredentialsClient } from "#behaviors/operational-credentials";
-import { ClientNodeInteraction } from "#node/client/ClientNodeInteraction.js";
+import type { ClientNodeInteraction } from "#node/client/ClientNodeInteraction.js";
 import { FabricOperationInProgressError } from "#node/client/Peers.js";
 import type { ClientNode } from "#node/ClientNode.js";
 import {
     CrashedDependencyError,
     Crypto,
     DestroyedDependencyError,
-    Diagnostic,
+    type Diagnostic,
     Lifecycle,
     LogDestination,
     Logger,
     LogLevel,
-    MockCrypto,
+    type MockCrypto,
     Minutes,
     Seconds,
 } from "@matter/general";
@@ -31,7 +31,7 @@ import {
     PeerSet,
     PeerUnresponsiveError,
     Read,
-    ReadResult,
+    type ReadResult,
     Subscribe,
 } from "@matter/protocol";
 import { EndpointNumber, EventId, EventNumber, FabricIndex, Priority, TlvAny } from "@matter/types";

@@ -10,7 +10,7 @@ import {
     TotalVolatileOrganicCompoundsConcentrationMeasurement
 } from "@matter/types/clusters/total-volatile-organic-compounds-concentration-measurement";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * TotalVolatileOrganicCompoundsConcentrationMeasurementBehavior is the base class for objects that support interaction

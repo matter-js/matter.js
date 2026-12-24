@@ -23,7 +23,7 @@ import {
     TlvUInt32,
     TlvUInt64,
     TlvUInt8,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { TlvDistinguishedName } from "../DistinguishedName.js";
 import { ExtensionKeyUsageBitmap } from "./base.js";

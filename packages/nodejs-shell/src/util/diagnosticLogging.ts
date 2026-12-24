@@ -4,8 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Diagnostic, Duration, Millis, ObserverGroup } from "@matter/general";
-import { ChangeNotificationService, ClientNode, ClusterBehavior, NodeConnectionState, ServerNode } from "@matter/node";
+import { Diagnostic, Duration, Millis, type ObserverGroup } from "@matter/general";
+import {
+    ChangeNotificationService,
+    ClientNode,
+    ClusterBehavior,
+    NodeConnectionState,
+    type ServerNode,
+} from "@matter/node";
 import { Priority } from "@matter/types";
 
 function occurredAt({ timestamp, timestampKind, resolvedTimestamp }: ChangeNotificationService.OccurrenceProperties) {

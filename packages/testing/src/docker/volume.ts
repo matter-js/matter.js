@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Docker } from "./docker.js";
+import type { Docker } from "./docker.js";
 import { DockerError } from "./errors.js";
 
 export interface Volume {

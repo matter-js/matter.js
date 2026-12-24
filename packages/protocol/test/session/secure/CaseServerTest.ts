@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message, SessionType } from "#codec/MessageCodec.js";
+import { type Message, SessionType } from "#codec/MessageCodec.js";
 import { FabricManager } from "#fabric/FabricManager.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
 import { TlvCaseSigma1 } from "#session/case/CaseMessages.js";
 import { CaseServer } from "#session/case/CaseServer.js";
 import { SessionIntervals } from "#session/SessionIntervals.js";
 import { SessionManager } from "#session/SessionManager.js";
-import { Bytes, MemoryStorageDriver, StandardCrypto, StorageContext } from "@matter/general";
+import { type Bytes, MemoryStorageDriver, StandardCrypto, StorageContext } from "@matter/general";
 import { SECURE_CHANNEL_PROTOCOL_ID, SecureMessageType } from "@matter/types";
 
 const crypto = new StandardCrypto();

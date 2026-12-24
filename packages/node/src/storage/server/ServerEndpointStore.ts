@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointStore } from "#storage/EndpointStore.js";
-import { ImplementationError, StorageContext } from "@matter/general";
+import { ImplementationError, type StorageContext } from "@matter/general";
 import { DatasourceStore } from "./DatasourceStore.js";
 
 const NUMBER_KEY = "__number__";

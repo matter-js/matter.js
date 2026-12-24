@@ -5,16 +5,16 @@
  */
 
 import { Domain } from "#domain.js";
-import { IncompleteError } from "#errors.js";
+import type { IncompleteError } from "#errors.js";
 import { isCommand } from "#parser.js";
 import { Environment, Filesystem, InternalError, Millis, Observable, RuntimeService, Time } from "@matter/general";
 import colors from "ansi-colors";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { exit, stderr, stdout } from "node:process";
-import { AsyncCompleter, CompleterResult, Key } from "node:readline";
-import { Recoverable, REPLEval, ReplOptions, REPLServer, start } from "node:repl";
-import { Context } from "node:vm";
+import type { AsyncCompleter, CompleterResult, Key } from "node:readline";
+import { Recoverable, type REPLEval, type ReplOptions, type REPLServer, start } from "node:repl";
+import type { Context } from "node:vm";
 import "./commands/index.js";
 import "./providers/index.js";
 

@@ -5,7 +5,7 @@
  */
 
 import { EventElement } from "../../elements/index.js";
-import { EventModel, FieldModel } from "../../models/index.js";
+import { type EventModel, FieldModel } from "../../models/index.js";
 import { ModelValidator } from "./ModelValidator.js";
 import { ValueValidator } from "./ValueValidator.js";
 

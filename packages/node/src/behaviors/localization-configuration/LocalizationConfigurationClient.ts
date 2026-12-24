@@ -8,7 +8,7 @@
 
 import { LocalizationConfiguration } from "@matter/types/clusters/localization-configuration";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const LocalizationConfigurationClientConstructor = ClientBehavior(LocalizationConfiguration);
 export interface LocalizationConfigurationClient extends InstanceType<typeof LocalizationConfigurationClientConstructor> {}

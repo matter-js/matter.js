@@ -8,10 +8,10 @@ import {
     Bytes,
     CertificateError,
     ContextTaggedBytes,
-    Crypto,
+    type Crypto,
     DerCodec,
     DerError,
-    DerNode,
+    type DerNode,
     DerTag,
     DerType,
     EcdsaSignature,
@@ -20,7 +20,7 @@ import {
     Shs,
     X962,
 } from "@matter/general";
-import { TypeFromBitmapSchema, VendorId } from "@matter/types";
+import type { TypeFromBitmapSchema, VendorId } from "@matter/types";
 import { assertCertificateDerSize } from "./common.js";
 import {
     CertificationDeclaration as CertificationDeclarationDef,

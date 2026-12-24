@@ -5,7 +5,7 @@
  */
 
 import { UnexpectedDataError } from "#MatterError.js";
-import { Branded } from "#util/Type.js";
+import type { Branded } from "#util/Type.js";
 import type { Millis, Seconds, TimeUnit } from "./TimeUnit.js";
 
 /**

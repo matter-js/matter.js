@@ -5,7 +5,7 @@
  */
 
 import { FabricElement } from "../../elements/index.js";
-import { FabricModel, FieldModel } from "../../models/index.js";
+import { type FabricModel, FieldModel } from "../../models/index.js";
 import { ModelValidator } from "./ModelValidator.js";
 
 ModelValidator.validators[FabricElement.Tag] = class AttributeValidator extends ModelValidator<FabricModel> {

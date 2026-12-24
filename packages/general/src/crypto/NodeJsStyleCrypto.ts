@@ -11,7 +11,7 @@ import { ImplementationError } from "#MatterError.js";
 import { Bytes } from "#util/Bytes.js";
 import { Entropy } from "#util/Entropy.js";
 import { asError } from "#util/Error.js";
-import { MaybePromise } from "#util/Promises.js";
+import type { MaybePromise } from "#util/Promises.js";
 import { assertAeadInput } from "./AeadInput.js";
 import {
     Crypto,
@@ -22,12 +22,12 @@ import {
     CRYPTO_HASH_ALGORITHM,
     CRYPTO_SYMMETRIC_KEY_LENGTH,
     ec,
-    HashAlgorithm,
+    type HashAlgorithm,
 } from "./Crypto.js";
 import { CRYPTO_AEAD_NONCE_LENGTH_BYTES } from "./CryptoConstants.js";
 import { CryptoDecryptError, CryptoError, CryptoInputError, CryptoVerifyError } from "./CryptoError.js";
 import { EcdsaSignature } from "./EcdsaSignature.js";
-import { PrivateKey, PublicKey } from "./Key.js";
+import { PrivateKey, type PublicKey } from "./Key.js";
 import { MlDsa } from "./MlDsa.js";
 
 const logger = Logger.get("NodeJsStyleCrypto");

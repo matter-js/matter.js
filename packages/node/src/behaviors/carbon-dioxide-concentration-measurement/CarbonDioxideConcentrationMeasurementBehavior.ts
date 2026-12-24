@@ -8,7 +8,7 @@
 
 import { CarbonDioxideConcentrationMeasurement } from "@matter/types/clusters/carbon-dioxide-concentration-measurement";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * CarbonDioxideConcentrationMeasurementBehavior is the base class for objects that support interaction with

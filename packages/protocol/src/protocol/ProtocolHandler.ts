@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message } from "../codec/MessageCodec.js";
-import { MessageExchange } from "./MessageExchange.js";
+import type { Message } from "../codec/MessageCodec.js";
+import type { MessageExchange } from "./MessageExchange.js";
 
 export interface ProtocolHandler {
     /** Protocol ID that this handler implements */

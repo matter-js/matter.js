@@ -24,7 +24,7 @@ import {
 } from "@matter/main/clusters";
 import { getOperationalDeviceQname, OperationalCertificateUpdateError, ResultStatus } from "@matter/main/protocol";
 import { FabricId, GlobalFabricId, NodeId, statedIdentifier, Status, StatusResponseError } from "@matter/main/types";
-import { ClusterModel, CommandModel, ValueModel } from "@matter/model";
+import type { ClusterModel, CommandModel, ValueModel } from "@matter/model";
 import type {
     AnnounceOtaProviderOptions,
     AttributePathSpec,

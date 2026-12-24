@@ -17,9 +17,9 @@ import {
     Status,
     TlvEnum,
     TlvField,
-    TlvInvokeResponseData,
+    type TlvInvokeResponseData,
     TlvObject,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { Identify } from "@matter/types/clusters/identify";
 

@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionSession } from "#action/Interactable.js";
-import { AttributeTypeProtocol, ClusterProtocol, EndpointProtocol, NodeProtocol } from "#action/protocols.js";
-import { ReadResult } from "#action/response/ReadResult.js";
+import type { InteractionSession } from "#action/Interactable.js";
+import type { AttributeTypeProtocol, ClusterProtocol, EndpointProtocol, NodeProtocol } from "#action/protocols.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
 import { InternalError } from "@matter/general";
-import { AttributeId, AttributePath, ClusterId, EndpointNumber } from "@matter/types";
+import type { AttributeId, AttributePath, ClusterId, EndpointNumber } from "@matter/types";
 import { AttributeReadResponse } from "./AttributeReadResponse.js";
 
 export namespace DirtyState {

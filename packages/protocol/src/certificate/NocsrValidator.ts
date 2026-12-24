@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { asError, Bytes, Crypto, EcdsaSignature, MaybePromise, PublicKey } from "@matter/general";
-import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
+import { asError, Bytes, type Crypto, EcdsaSignature, type MaybePromise, type PublicKey } from "@matter/general";
+import type { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
 import { OPERATIONAL_CREDENTIALS_RESP_MAX, TlvCertSigningRequest } from "../common/OperationalCredentialsTypes.js";
 import { CommissioningError } from "../peer/CommissioningError.js";
 import { Certificate } from "./kinds/Certificate.js";

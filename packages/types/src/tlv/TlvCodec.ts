@@ -6,9 +6,9 @@
 
 import {
     Bytes,
-    DataReader,
-    DataWriter,
-    Endian,
+    type DataReader,
+    type DataWriter,
+    type Endian,
     INT16_MAX,
     INT16_MIN,
     INT32_MAX,

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionServer, PeerSubscription } from "#node/server/InteractionServer.js";
+import { InteractionServer, type PeerSubscription } from "#node/server/InteractionServer.js";
 import { ServerSubscription } from "#node/server/ServerSubscription.js";
 import {
     causedBy,
@@ -13,7 +13,7 @@ import {
     Logger,
     MatterAggregateError,
     MatterError,
-    MaybePromise,
+    type MaybePromise,
     NetworkError,
     NoResponseTimeoutError,
     Seconds,

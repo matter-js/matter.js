@@ -8,7 +8,7 @@
 
 import { FanControl } from "@matter/types/clusters/fan-control";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const FanControlClientConstructor = ClientBehavior(FanControl);
 export interface FanControlClient extends InstanceType<typeof FanControlClientConstructor> {}

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { SemanticNamespaceModel } from "#model";
+import type { SemanticNamespaceModel } from "#model";
 import { camelize } from "../util/string.js";
 import { TsFile } from "../util/TsFile.js";
 

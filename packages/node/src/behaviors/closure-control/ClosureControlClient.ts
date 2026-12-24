@@ -8,7 +8,7 @@
 
 import { ClosureControl } from "@matter/types/clusters/closure-control";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ClosureControlClientConstructor = ClientBehavior(ClosureControl);
 export interface ClosureControlClient extends InstanceType<typeof ClosureControlClientConstructor> {}

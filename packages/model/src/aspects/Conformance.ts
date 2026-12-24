@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { type Model } from "#models/Model.js";
+import type { Model } from "#models/Model.js";
 import { asError, InternalError } from "@matter/general";
-import { FeatureSet, FieldValue } from "../common/index.js";
-import { BasicToken, Lexer, TokenStream } from "../parser/index.js";
+import { type FeatureSet, FieldValue } from "../common/index.js";
+import { type BasicToken, Lexer, TokenStream } from "../parser/index.js";
 import { Aspect } from "./Aspect.js";
 
 /**

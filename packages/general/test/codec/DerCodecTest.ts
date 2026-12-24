@@ -99,6 +99,70 @@ describe("DerCodec", () => {
         });
     });
 
+    describe("decodeDate", () => {
+        const time = (tag: DerType, text: string) => ({ _tag: tag, _bytes: Bytes.fromString(text) });
+
+        for (const [text, iso] of [
+            ["491231235959Z", "2049-12-31T23:59:59.000Z"],
+            ["500101000000Z", "1950-01-01T00:00:00.000Z"],
+        ]) {
+            it(`decodes UTCTime ${text}`, () => {
+                expect(DerCodec.decodeDate(time(DerType.UtcDate, text)).toISOString()).equals(iso);
+            });
+        }
+
+        it("decodes GeneralizedTime", () => {
+            expect(DerCodec.decodeDate(time(DerType.GeneralizedTime, "99991231235959Z")).toISOString()).equals(
+                "9999-12-31T23:59:59.000Z",
+            );
+        });
+
+        it("decodes a GeneralizedTime year below 100 as itself", () => {
+            expect(DerCodec.decodeDate(time(DerType.GeneralizedTime, "00490101000000Z")).getUTCFullYear()).equals(49);
+        });
+
+        for (const [iso, tag] of [
+            ["1949-12-31T23:59:59Z", DerType.GeneralizedTime],
+            ["1950-01-01T00:00:00Z", DerType.UtcDate],
+            ["2049-12-31T23:30:00Z", DerType.UtcDate],
+            ["2050-01-01T00:30:00Z", DerType.GeneralizedTime],
+        ] as const) {
+            it(`encodes ${iso} as ${DerType[tag]} and decodes it back`, () => {
+                const node = DerCodec.decode(DerCodec.encode(new Date(iso)));
+                expect(node._tag).equals(tag);
+                expect(DerCodec.decodeDate(node).getTime()).equals(new Date(iso).getTime());
+            });
+        }
+
+        it("decodes what encode wrote", () => {
+            const date = new Date("2031-02-03T04:05:06Z");
+            expect(DerCodec.decodeDate(DerCodec.decode(DerCodec.encode(date))).getTime()).equals(date.getTime());
+        });
+
+        for (const [description, tag, text] of [
+            ["UTCTime without seconds", DerType.UtcDate, "2501010000Z"],
+            ["UTCTime with a time zone offset", DerType.UtcDate, "250101000000+0100"],
+            ["GeneralizedTime with fractional seconds", DerType.GeneralizedTime, "20250101000000.5Z"],
+            ["a four-digit year in UTCTime", DerType.UtcDate, "20250101000000Z"],
+            ["a day the month lacks", DerType.UtcDate, "250230000000Z"],
+            ["an hour past 23", DerType.UtcDate, "250101240000Z"],
+            ["month 00", DerType.UtcDate, "250001000000Z"],
+            ["month 13", DerType.UtcDate, "251301000000Z"],
+            ["day 00", DerType.UtcDate, "250100000000Z"],
+            ["a minute past 59", DerType.UtcDate, "250101006000Z"],
+            ["a second past 59", DerType.UtcDate, "250101000060Z"],
+            ["another tag", DerType.OctetString, "250101000000Z"],
+        ] as const) {
+            it(`rejects ${description}`, () => {
+                expect(() => DerCodec.decodeDate(time(tag, text))).throws(DerError);
+            });
+        }
+
+        it("rejects a missing node", () => {
+            expect(() => DerCodec.decodeDate(undefined)).throws(DerError, /Missing time/);
+        });
+    });
+
     describe("decode", () => {
         it("rejects empty data", () => {
             expect(() => DerCodec.decode(new Uint8Array(0))).throws(DerError, /DER data is truncated/);

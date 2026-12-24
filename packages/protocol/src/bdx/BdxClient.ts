@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BdxMessenger } from "./BdxMessenger.js";
+import type { BdxMessenger } from "./BdxMessenger.js";
 import { BdxSession } from "./BdxSession.js";
-import { BdxSessionConfiguration } from "./BdxSessionConfiguration.js";
+import type { BdxSessionConfiguration } from "./BdxSessionConfiguration.js";
 
 /**
  * BDX Client to initiate a BDX transfer.

@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ansi, Printer, STATUS_ICON_FAILURE } from "@nacho-iot/js-tools";
-import { FailureDetail } from "./failure-detail.js";
+import { ansi, type Printer, STATUS_ICON_FAILURE } from "@nacho-iot/js-tools";
+import type { FailureDetail } from "./failure-detail.js";
 import { TextDiff } from "./text-diff.js";
 
 const BEGIN_ERROR = `${ansi.red}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┅${ansi.not.red}`;

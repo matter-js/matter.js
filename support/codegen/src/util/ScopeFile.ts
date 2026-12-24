@@ -5,7 +5,7 @@
  */
 
 import { decamelize, InternalError } from "#general";
-import { ClusterModel, DatatypeModel, GeneratorScope, Model } from "#model";
+import { ClusterModel, DatatypeModel, GeneratorScope, type Model } from "#model";
 import { camelize } from "./string.js";
 import { TsFile } from "./TsFile.js";
 
@@ -52,7 +52,7 @@ export class ScopeFile extends TsFile {
      * @param tlv in the case of structs we define both "TlvFoo" and "Foo".  This designates which to import
      * @param specific designates the specific instance of the model rather than any scope override
      */
-    reference(model: Model, tlv = false, specific = false) {
+    reference(model: Model, tlv = false, specific = false, typeOnly = false) {
         let sourceScope;
         const location = this.#scope.locationOf(model, specific);
         if (location.isLocal) {
@@ -87,7 +87,7 @@ export class ScopeFile extends TsFile {
         }
         this.addImport(
             ScopeFile.filenameFor(sourceScope.owner),
-            importExpr,
+            typeOnly ? `type ${importExpr}` : importExpr,
             ScopeFile.externalNameFor(sourceScope.owner),
         );
 

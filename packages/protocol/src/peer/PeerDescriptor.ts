@@ -4,10 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DiscoveryData } from "#common/Scanner.js";
-import { SessionParameters } from "#session/SessionParameters.js";
-import { isDeepEqual, ServerAddress, ServerAddressIp, ServerAddressTcp, ServerAddressUdp } from "@matter/general";
-import { CaseAuthenticatedTag } from "@matter/types";
+import type { DiscoveryData } from "#common/Scanner.js";
+import type { SessionParameters } from "#session/SessionParameters.js";
+import {
+    isDeepEqual,
+    ServerAddress,
+    type ServerAddressIp,
+    type ServerAddressTcp,
+    type ServerAddressUdp,
+} from "@matter/general";
+import type { CaseAuthenticatedTag } from "@matter/types";
 import { PeerAddress } from "./PeerAddress.js";
 
 /** Address persisted alongside a peer; transport type is required so storage stays schema-conformant. */

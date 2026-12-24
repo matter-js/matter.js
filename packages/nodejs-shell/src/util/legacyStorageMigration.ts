@@ -4,16 +4,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, isObject, Logger, StorageManager, StorageService, SupportedStorageTypes } from "@matter/general";
 import {
-    ClientNode,
+    type Environment,
+    isObject,
+    Logger,
+    type StorageManager,
+    StorageService,
+    type SupportedStorageTypes,
+} from "@matter/general";
+import {
+    type ClientNode,
     CommissioningClient,
     NetworkClient,
     RemoteDescriptor,
-    ServerNode,
+    type ServerNode,
     ServerNodeStore,
 } from "@matter/node";
-import { DiscoveryData, OperationalAddress, PeerAddress } from "@matter/protocol";
+import { type DiscoveryData, type OperationalAddress, PeerAddress } from "@matter/protocol";
 import { EventNumber, FabricIndex, NodeId } from "@matter/types";
 
 const logger = Logger.get("LegacyStorageMigration");

@@ -8,7 +8,7 @@
 
 import { TlsCertificateManagement } from "@matter/types/clusters/tls-certificate-management";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const TlsCertificateManagementClientConstructor = ClientBehavior(TlsCertificateManagement);
 export interface TlsCertificateManagementClient extends InstanceType<typeof TlsCertificateManagementClientConstructor> {}

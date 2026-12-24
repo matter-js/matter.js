@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { RvcRunMode } from "@matter/types/clusters/rvc-run-mode";
 import { RvcRunModeBehavior } from "./RvcRunModeBehavior.js";

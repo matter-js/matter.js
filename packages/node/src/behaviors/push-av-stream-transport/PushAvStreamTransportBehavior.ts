@@ -8,7 +8,7 @@
 
 import { PushAvStreamTransport } from "@matter/types/clusters/push-av-stream-transport";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * PushAvStreamTransportBehavior is the base class for objects that support interaction with

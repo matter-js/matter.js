@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Read } from "#action/request/Read.js";
-import { ClusterId, EndpointNumber } from "@matter/types";
+import type { Read } from "#action/request/Read.js";
+import type { ClusterId, EndpointNumber } from "@matter/types";
 
 /**
  * This utility tells you whether a given endpoint/cluster is in scope for a read.

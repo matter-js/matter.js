@@ -8,7 +8,7 @@ import type { Environment } from "#environment/Environment.js";
 import { Diagnostic } from "#log/Diagnostic.js";
 import { Logger } from "#log/Logger.js";
 import { Bytes } from "#util/Bytes.js";
-import { MaybePromise } from "#util/Promises.js";
+import type { MaybePromise } from "#util/Promises.js";
 import * as mod from "@noble/curves/abstract/modular.js";
 import { p256 } from "@noble/curves/nist.js";
 import * as utils from "@noble/curves/utils.js";
@@ -20,7 +20,7 @@ import type {
     cryptoAeadMaxPlaintextLength,
 } from "./CryptoConstants.js";
 import { CryptoVerifyError, KeyInputError } from "./CryptoError.js";
-import { EcdsaSignature } from "./EcdsaSignature.js";
+import type { EcdsaSignature } from "./EcdsaSignature.js";
 import type { PrivateKey, PublicKey } from "./Key.js";
 import { MlDsa } from "./MlDsa.js";
 

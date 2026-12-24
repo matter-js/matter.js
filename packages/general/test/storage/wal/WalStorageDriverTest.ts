@@ -6,7 +6,7 @@
 
 import type { Directory } from "#fs/Directory.js";
 import { MockFilesystem } from "#fs/MockFilesystem.js";
-import { Diagnostic } from "#log/Diagnostic.js";
+import type { Diagnostic } from "#log/Diagnostic.js";
 import { LogDestination } from "#log/LogDestination.js";
 import { Logger } from "#log/Logger.js";
 import { LogLevel } from "#log/LogLevel.js";

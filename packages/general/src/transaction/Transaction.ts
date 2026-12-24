@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Lifetime } from "#util/Lifetime.js";
-import { MaybePromise } from "#util/Promises.js";
-import { Participant } from "./Participant.js";
+import type { Lifetime } from "#util/Lifetime.js";
+import type { MaybePromise } from "#util/Promises.js";
+import type { Participant } from "./Participant.js";
 import { Resource } from "./Resource.js";
-import { ResourceSet } from "./ResourceSet.js";
+import type { ResourceSet } from "./ResourceSet.js";
 import { Status } from "./Status.js";
 import { open } from "./Tx.js";
 

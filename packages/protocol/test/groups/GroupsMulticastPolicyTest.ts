@@ -6,7 +6,7 @@
 
 import { Fabric } from "#fabric/Fabric.js";
 import { IANA_GROUPCAST_MULTICAST_ADDRESS } from "#groups/Groups.js";
-import { Bytes, Key, PrivateKey, StandardCrypto } from "@matter/general";
+import { Bytes, Key, type PrivateKey, StandardCrypto } from "@matter/general";
 import { FabricId, FabricIndex, GlobalFabricId, GroupId, NodeId, VendorId } from "@matter/types";
 
 const SEC1_KEY = Bytes.fromHex(

@@ -6,7 +6,7 @@
 
 import { MessageCodec, SessionType } from "#codec/MessageCodec.js";
 import { MessagePrivacy } from "#codec/MessagePrivacy.js";
-import { Fabric } from "#fabric/Fabric.js";
+import type { Fabric } from "#fabric/Fabric.js";
 import { MessageCounter } from "#protocol/MessageCounter.js";
 import { GroupSession } from "#session/GroupSession.js";
 import { Bytes, DataWriter, Endian } from "@matter/general";

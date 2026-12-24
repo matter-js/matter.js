@@ -16,7 +16,7 @@ import {
     MaybePromise,
 } from "@matter/general";
 import { hasRemoteActor } from "@matter/protocol";
-import { ActionContext } from "../context/ActionContext.js";
+import type { ActionContext } from "../context/ActionContext.js";
 import { Contextual } from "../context/Contextual.js";
 import { NodeActivity } from "../context/NodeActivity.js";
 import { LocalActorContext } from "../context/server/LocalActorContext.js";

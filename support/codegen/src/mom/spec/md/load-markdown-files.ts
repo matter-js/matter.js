@@ -8,7 +8,7 @@ import { Diagnostic, Logger } from "#general";
 import { Specification } from "#model";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SpecReference } from "../spec-types.js";
+import type { SpecReference } from "../spec-types.js";
 import { parseFrontmatter } from "./md-utils.js";
 
 export const DEFAULT_MATTER_VERSION = Specification.REVISION;

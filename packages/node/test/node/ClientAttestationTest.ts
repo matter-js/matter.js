@@ -11,7 +11,7 @@ import {
     DerCodec,
     DerType,
     ImplementationError,
-    MockCrypto,
+    type MockCrypto,
     MockFetch,
     Pem,
     PrivateKey,
@@ -23,12 +23,12 @@ import {
 } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import {
-    AttestationFinding,
+    type AttestationFinding,
     CommissioningError,
     DclCertificateService,
     DeviceAttestationCheck,
     DeviceAttestationError,
-    DeviceAttestationValidator,
+    type DeviceAttestationValidator,
     Paa,
     TestCert_PAA_FFF1_Cert,
     TestCert_PAA_NoVID_Cert,
@@ -40,7 +40,7 @@ import { VendorId } from "@matter/types";
 
 /**
  * Build a CRL of the CHIP test PAA without vendor ID with the given revoked serial numbers (hex strings), signed and
- * naming the PAA in its Authority Key Identifier as Matter Core §6.2.6.1 requires.
+ * naming the PAA in its Authority Key Identifier as Matter Core §6.2.4.1 requires.
  */
 async function buildTestCrl(revokedSerialHexes: string[], issuerDnDer?: Bytes): Promise<Uint8Array> {
     const entries: Record<string, any> = {};

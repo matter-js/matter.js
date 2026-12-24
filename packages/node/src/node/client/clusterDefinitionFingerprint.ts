@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterModel, Metatype, ValueModel } from "@matter/model";
+import { type ClusterModel, Metatype, type ValueModel } from "@matter/model";
 import { ModelBounds, type TlvOfModel } from "@matter/types";
 
 const fingerprints = new WeakMap<ClusterModel, number>();

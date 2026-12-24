@@ -6,7 +6,7 @@
 
 import { Endpoint } from "@matter/main";
 import { ChimeDevice } from "@matter/main/devices/chime";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 registerDeviceType({

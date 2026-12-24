@@ -16,13 +16,13 @@ import {
     TlvFloat,
     TlvInt64,
     TlvInt8,
-    TlvNumberSchema,
-    TlvNumericSchema,
+    type TlvNumberSchema,
+    type TlvNumericSchema,
     TlvUInt32,
     TlvUInt64,
     TlvUInt8,
 } from "#tlv/TlvNumber.js";
-import { TlvByteArrayReader, TlvSchema } from "#tlv/TlvSchema.js";
+import { TlvByteArrayReader, type TlvSchema } from "#tlv/TlvSchema.js";
 import { Bytes, ImplementationError } from "@matter/general";
 
 type CodecVectorNumber<I, E> = {

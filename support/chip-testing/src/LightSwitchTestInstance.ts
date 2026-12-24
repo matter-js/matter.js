@@ -23,12 +23,12 @@ import { BindingServer, type BindingResolution } from "@matter/main/behaviors/bi
 import { GroupsServer } from "@matter/main/behaviors/groups";
 import { OnOffClient } from "@matter/main/behaviors/on-off";
 import { BasicInformation } from "@matter/main/clusters";
-import { Binding } from "@matter/main/clusters/binding";
+import type { Binding } from "@matter/main/clusters/binding";
 import { OnOff } from "@matter/main/clusters/on-off";
 import { OnOffLightSwitchDevice } from "@matter/main/devices/on-off-light-switch";
 import { DeviceTypeId, EndpointNumber, VendorId } from "@matter/main/types";
-import { BackchannelCommand } from "@matter/testing";
-import { DeviceTestInstanceConfig } from "./GenericTestApp.js";
+import type { BackchannelCommand } from "@matter/testing";
+import type { DeviceTestInstanceConfig } from "./GenericTestApp.js";
 import { NodeTestInstance } from "./NodeTestInstance.js";
 
 const logger = Logger.get("LightSwitchTestInstance");

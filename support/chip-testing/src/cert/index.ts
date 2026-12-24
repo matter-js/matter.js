@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Boot, Environment, InternalError, Logger, RuntimeService } from "@matter/main";
+import { Boot, Environment, InternalError, Logger, type RuntimeService } from "@matter/main";
 import type {
     BackchannelCommand,
     CertDevice,
@@ -25,11 +25,11 @@ import { join } from "node:path";
 import { env } from "node:process";
 import { AllClustersNoGroupcastTestInstance, AllClustersTestInstance } from "../AllClustersTestInstance.js";
 import { BridgeTestInstance } from "../BridgeTestInstance.js";
-import { DeviceTestInstanceConstructor } from "../GenericTestApp.js";
+import type { DeviceTestInstanceConstructor } from "../GenericTestApp.js";
 import { IcdTestInstance } from "../IcdTestInstance.js";
 import { LightSwitchNoGroupcastTestInstance, LightSwitchTestInstance } from "../LightSwitchTestInstance.js";
 import { LockTestInstance } from "../LockTestInstance.js";
-import { NodeTestInstance } from "../NodeTestInstance.js";
+import type { NodeTestInstance } from "../NodeTestInstance.js";
 import { OtaProviderTestInstance } from "../OtaProviderTestInstance.js";
 import { OtaRequestorTestInstance } from "../OtaRequestorTestInstance.js";
 import { ThreadNetworkTestInstance, WiFiNetworkTestInstance } from "../RadioNetworkTestInstance.js";

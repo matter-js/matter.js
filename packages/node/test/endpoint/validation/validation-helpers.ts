@@ -19,18 +19,18 @@ import { MutableEndpoint } from "#endpoint/type/MutableEndpoint.js";
 import { ServerEndpointFacts } from "#node/server/ServerEndpointFacts.js";
 import {
     Bytes,
-    Diagnostic,
+    type Diagnostic,
     Environment,
     ImplementationError,
     LogDestination,
     Logger,
     LogFormat,
     LogLevel,
-    Transport,
+    type Transport,
 } from "@matter/general";
 import { DeviceTypeConformance, DeviceTypeModel, DeviceTypeValidationPass, Matter, MatterModel } from "@matter/model";
 import { MockServerNode } from "@matter/node/testing";
-import { Ble, BlePeripheralInterface, Scanner } from "@matter/protocol";
+import { Ble, type BlePeripheralInterface, type Scanner } from "@matter/protocol";
 import { DeviceTypeId } from "@matter/types";
 import { NetworkCommissioning } from "@matter/types/clusters/network-commissioning";
 

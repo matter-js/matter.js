@@ -10,7 +10,7 @@ import {
     TotalVolatileOrganicCompoundsConcentrationMeasurement
 } from "@matter/types/clusters/total-volatile-organic-compounds-concentration-measurement";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const TotalVolatileOrganicCompoundsConcentrationMeasurementClientConstructor = ClientBehavior(
     TotalVolatileOrganicCompoundsConcentrationMeasurement

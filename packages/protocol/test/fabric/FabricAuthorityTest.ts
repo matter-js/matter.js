@@ -18,7 +18,7 @@ import {
     StandardCrypto,
     StorageError,
     StorageManager,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
 } from "@matter/general";
 import { CaseAuthenticatedTag, FabricId, GroupId, NodeId, VendorId } from "@matter/types";
 import { GroupKeyManagement } from "@matter/types/clusters/group-key-management";

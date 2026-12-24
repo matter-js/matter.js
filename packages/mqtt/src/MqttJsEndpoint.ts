@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Abort, Gate, MqttEndpoint, Mutex } from "@matter/general";
-import { IPublishPacket, ISubscriptionGrant, MqttClient, OnMessageCallback } from "mqtt";
+import { Abort, Gate, type MqttEndpoint, Mutex } from "@matter/general";
+import type { IPublishPacket, ISubscriptionGrant, MqttClient, OnMessageCallback } from "mqtt";
 import { MqttJsMessage } from "./MqttJsMessage.js";
 
 /**

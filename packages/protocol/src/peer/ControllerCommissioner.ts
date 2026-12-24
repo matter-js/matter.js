@@ -7,39 +7,44 @@
 import { ClientInteraction } from "#action/client/ClientInteraction.js";
 import { BleChannel, BleChannelClosedError } from "#ble/Ble.js";
 import { CertificateAuthority } from "#certificate/CertificateAuthority.js";
-import { DeviceAttestationValidator } from "#certificate/DeviceAttestationValidator.js";
-import { CommissionableDevice, DiscoveryData, DiscoveryDataDiagnostics, ScannerSet } from "#common/Scanner.js";
-import { Fabric } from "#fabric/Fabric.js";
+import type { DeviceAttestationValidator } from "#certificate/DeviceAttestationValidator.js";
+import {
+    type CommissionableDevice,
+    type DiscoveryData,
+    DiscoveryDataDiagnostics,
+    ScannerSet,
+} from "#common/Scanner.js";
+import type { Fabric } from "#fabric/Fabric.js";
 import { CommissioningConnection } from "#peer/CommissioningConnection.js";
 import { CommissioningError, PairRetransmissionLimitReachedError } from "#peer/CommissioningError.js";
 import {
     ControllerCommissioningFlow,
-    ControllerCommissioningFlowOptions,
+    type ControllerCommissioningFlowOptions,
     NodeIdConflictError,
 } from "#peer/ControllerCommissioningFlow.js";
 import { ExchangeManager } from "#protocol/ExchangeManager.js";
 import { DedicatedChannelExchangeProvider } from "#protocol/ExchangeProvider.js";
 import { ChannelStatusResponseError } from "#securechannel/SecureChannelMessenger.js";
-import { NodeSession } from "#session/NodeSession.js";
+import type { NodeSession } from "#session/NodeSession.js";
 import { PaseClient } from "#session/pase/PaseClient.js";
-import { Session } from "#session/Session.js";
+import type { Session } from "#session/Session.js";
 import { SessionManager } from "#session/SessionManager.js";
-import { SessionParameters } from "#session/SessionParameters.js";
+import type { SessionParameters } from "#session/SessionParameters.js";
 import {
     Abort,
     asError,
-    Bytes,
+    type Bytes,
     causedBy,
-    Channel,
+    type Channel,
     ChannelType,
-    ClassExtends,
+    type ClassExtends,
     Duration,
-    Environment,
+    type Environment,
     Environmental,
     ImplementationError,
     isIPv6,
     Logger,
-    MaybePromise,
+    type MaybePromise,
     Millis,
     NoResponseTimeoutError,
     Seconds,
@@ -51,10 +56,10 @@ import { FabricIndex, NodeId, SECURE_CHANNEL_PROTOCOL_ID, SecureChannelStatusCod
 import { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";
 import { DclCertificateService } from "../dcl/DclCertificateService.js";
 import { OperationalCertificateUpdate } from "./OperationalCertificateUpdate.js";
-import { PeerAddress } from "./PeerAddress.js";
+import type { PeerAddress } from "./PeerAddress.js";
 import { CommissioningTransitionError, PeerCommunicationError } from "./PeerCommunicationError.js";
 import { PeerSet } from "./PeerSet.js";
-import { PeerTimingParameters } from "./PeerTimingParameters.js";
+import type { PeerTimingParameters } from "./PeerTimingParameters.js";
 
 const logger = Logger.get("ControllerCommissioner");
 

@@ -9,7 +9,7 @@
 import { TlvField, TlvObject } from "../tlv/TlvObject.js";
 import { TlvInt64 } from "../tlv/TlvNumber.js";
 import { TlvCurrency } from "./Currency.js";
-import { TypeFromSchema } from "../tlv/TlvSchema.js";
+import type { TypeFromSchema } from "../tlv/TlvSchema.js";
 
 /**
  * Price

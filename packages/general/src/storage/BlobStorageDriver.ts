@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes } from "#util/Bytes.js";
+import type { Bytes } from "#util/Bytes.js";
 import type { Directory } from "../fs/Directory.js";
 import { ImplementationError } from "../MatterError.js";
-import { MaybePromise } from "../util/Promises.js";
+import type { MaybePromise } from "../util/Promises.js";
 import { BaseStorageDriver, type StorageType } from "./BaseStorageDriver.js";
 import { DatafileRoot } from "./DatafileRoot.js";
 import type { DataNamespace } from "./DataNamespace.js";

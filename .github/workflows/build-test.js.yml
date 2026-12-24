@@ -54,6 +54,18 @@ jobs:
           node-version: ${{ matrix.node-version }}
           os: ${{ matrix.os }}
 
+  # Loads every module of the library packages as the first module of a fresh process, so an import cycle that
+  # fails at load time turns the pull request red.
+  load-check:
+    needs: [ check-and-lint ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare testing environment
+        uses: ./.github/actions/prepare-env
+      - name: Load each module first
+        run: npm run load-check
+
   # The test types run as separate jobs so they run in parallel. ESM runs on every supported Node.js version. CJS
   # runs on the oldest version and the current LTS. Web tests do not depend on the Node.js version and run once.
   # Branch protection requires the "test (<version>)" checks by name, so keep that job name.

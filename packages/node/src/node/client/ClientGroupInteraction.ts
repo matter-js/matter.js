@@ -6,7 +6,7 @@
 
 import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { InvalidGroupOperationError } from "#endpoint/errors.js";
-import {
+import type {
     ClientInvoke,
     ClientSubscription,
     DecodedInvokeResult,

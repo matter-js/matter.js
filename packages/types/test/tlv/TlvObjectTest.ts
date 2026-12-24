@@ -19,7 +19,7 @@ import {
     TlvTaggedList,
     TlvTaggedListPreservingOrder,
 } from "#tlv/TlvObject.js";
-import { TypeFromSchema } from "#tlv/TlvSchema.js";
+import type { TypeFromSchema } from "#tlv/TlvSchema.js";
 import { TlvString } from "#tlv/TlvString.js";
 import { Bytes, UnexpectedDataError } from "@matter/general";
 

@@ -8,7 +8,7 @@
 
 import { ElectricalGridConditions } from "@matter/types/clusters/electrical-grid-conditions";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ElectricalGridConditionsBehavior is the base class for objects that support interaction with

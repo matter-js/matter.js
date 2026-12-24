@@ -6,7 +6,7 @@
 
 import { Logger } from "@matter/general";
 import { IdentifyServer } from "@matter/main/behaviors/identify";
-import { Identify } from "@matter/main/clusters/identify";
+import type { Identify } from "@matter/main/clusters/identify";
 
 const logger = Logger.get("TestIdentifyServer");
 

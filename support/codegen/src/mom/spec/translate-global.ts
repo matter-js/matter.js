@@ -5,12 +5,12 @@
  */
 
 import { camelize, InternalError } from "#general";
-import { AttributeElement, DatatypeElement, FieldElement, Metatype, ValueElement } from "#model";
+import { AttributeElement, DatatypeElement, FieldElement, Metatype, type ValueElement } from "#model";
 import { GlobalDatatypeAliases } from "../../util/global-datatype-aliases.js";
 import { repairTypeIdentifier } from "./repairs/type-repairs.js";
-import { GlobalReference } from "./spec-types.js";
+import type { GlobalReference } from "./spec-types.js";
 import {
-    FieldRecord,
+    type FieldRecord,
     selectMetatype,
     translateDatatype,
     translateFields,

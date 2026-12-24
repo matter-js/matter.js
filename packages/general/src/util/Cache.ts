@@ -7,11 +7,11 @@
  */
 
 import { ClosedError, MatterAggregateError } from "#MatterError.js";
-import { Duration } from "#time/Duration.js";
+import type { Duration } from "#time/Duration.js";
 import { Diagnostic } from "../log/Diagnostic.js";
 import { Logger } from "../log/Logger.js";
-import { Time, Timer } from "../time/Time.js";
-import { Lifetime } from "./Lifetime.js";
+import { Time, type Timer } from "../time/Time.js";
+import type { Lifetime } from "./Lifetime.js";
 
 /** ASCII Unit Separator — unlikely to appear in the interface names, IPs, or booleans current callers pass. */
 const KEY_SEPARATOR = "\x1F";

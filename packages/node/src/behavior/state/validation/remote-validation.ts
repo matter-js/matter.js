@@ -11,7 +11,7 @@ import {
     ConstraintError,
     DatatypeError,
     UnknownEnumValueError,
-    ValidateError,
+    type ValidateError,
 } from "@matter/protocol";
 import { Status } from "@matter/types";
 import type { RootSupervisor } from "../../supervision/RootSupervisor.js";

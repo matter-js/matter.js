@@ -5,7 +5,7 @@
  */
 
 import { Bytes } from "@matter/general";
-import { ValueModel } from "@matter/model";
+import type { ValueModel } from "@matter/model";
 import { ValidationDatatypeMismatchError } from "@matter/types";
 
 function jsonTypeOf(data: unknown) {

@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Diagnostic, ImplementationError, Logger, MatterAggregateError, Observable } from "@matter/general";
-import { ClusterModel, CommandElement, Conformance, FeatureSelectionErrors, Schema } from "@matter/model";
+import { Diagnostic, ImplementationError, Logger, MatterAggregateError, type Observable } from "@matter/general";
+import { type ClusterModel, CommandElement, Conformance, FeatureSelectionErrors, Schema } from "@matter/model";
 import { AttributeId, ClusterId, type ClusterType, CommandId, EventId, ValidationError } from "@matter/types";
 import { Behavior } from "../Behavior.js";
 import { introspectionInstanceOf } from "./cluster-behavior-utils.js";
-import { ClusterBehavior } from "./ClusterBehavior.js";
+import type { ClusterBehavior } from "./ClusterBehavior.js";
 import { resolveInterElementConformance } from "./inter-element-conformance.js";
 import { NameDependentElements } from "./NameDependentElements.js";
 

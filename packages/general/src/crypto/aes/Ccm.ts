@@ -15,7 +15,7 @@
 import { assertAeadInput } from "#crypto/AeadInput.js";
 import { CRYPTO_AEAD_MIC_LENGTH_BYTES } from "#crypto/CryptoConstants.js";
 import { CryptoDecryptError } from "#crypto/CryptoError.js";
-import { Bytes } from "#util/Bytes.js";
+import type { Bytes } from "#util/Bytes.js";
 import { Aes } from "./Aes.js";
 import { WordArray } from "./WordArray.js";
 

@@ -15,7 +15,7 @@ import type { ServerNode } from "#node/ServerNode.js";
 import {
     Crypto,
     CRYPTO_PBKDF_ITERATIONS_MIN,
-    Duration,
+    type Duration,
     Hours,
     MatterFlowError,
     Millis,

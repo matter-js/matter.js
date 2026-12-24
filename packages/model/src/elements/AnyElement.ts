@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { SemanticNamespaceElement, SemanticTagElement } from "../index.js";
-import { AnyValueElement } from "./AnyValueElement.js";
-import { BaseElement } from "./BaseElement.js";
-import { ClusterElement } from "./ClusterElement.js";
-import { DeviceTypeElement } from "./DeviceTypeElement.js";
-import { EndpointElement } from "./EndpointElement.js";
-import { FabricElement } from "./FabricElement.js";
-import { MatterElement } from "./MatterElement.js";
-import { NodeElement } from "./NodeElement.js";
-import { RequirementElement } from "./RequirementElement.js";
+import type { SemanticNamespaceElement, SemanticTagElement } from "../index.js";
+import type { AnyValueElement } from "./AnyValueElement.js";
+import type { BaseElement } from "./BaseElement.js";
+import type { ClusterElement } from "./ClusterElement.js";
+import type { DeviceTypeElement } from "./DeviceTypeElement.js";
+import type { EndpointElement } from "./EndpointElement.js";
+import type { FabricElement } from "./FabricElement.js";
+import type { MatterElement } from "./MatterElement.js";
+import type { NodeElement } from "./NodeElement.js";
+import type { RequirementElement } from "./RequirementElement.js";
 
 /**
  * Any Matter element.

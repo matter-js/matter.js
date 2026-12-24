@@ -9,7 +9,7 @@ import { LaundryWasherControlsServer } from "@matter/main/behaviors/laundry-wash
 import { LaundryWasherModeServer } from "@matter/main/behaviors/laundry-washer-mode";
 import { LaundryWasherControls, LaundryWasherMode, OperationalState } from "@matter/main/clusters";
 import { LaundryWasherDevice } from "@matter/main/devices/laundry-washer";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { TestOperationalStateServer } from "../cluster/TestOperationalStateServer.js";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 

@@ -6,7 +6,7 @@
 
 import { RetrySchedule } from "#net/RetrySchedule.js";
 import { Millis, Minutes, Seconds } from "#time/TimeUnit.js";
-import { Bytes } from "#util/Bytes.js";
+import type { Bytes } from "#util/Bytes.js";
 import { Entropy } from "#util/Entropy.js";
 
 // Test entropy implementation with predictable values

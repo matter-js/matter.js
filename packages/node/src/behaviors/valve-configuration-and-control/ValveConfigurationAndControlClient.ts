@@ -8,7 +8,7 @@
 
 import { ValveConfigurationAndControl } from "@matter/types/clusters/valve-configuration-and-control";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ValveConfigurationAndControlClientConstructor = ClientBehavior(ValveConfigurationAndControl);
 export interface ValveConfigurationAndControlClient extends InstanceType<typeof ValveConfigurationAndControlClientConstructor> {}

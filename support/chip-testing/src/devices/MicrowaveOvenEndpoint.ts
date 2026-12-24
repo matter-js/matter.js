@@ -9,7 +9,7 @@ import { MicrowaveOvenControlServer } from "@matter/main/behaviors/microwave-ove
 import { MicrowaveOvenModeServer } from "@matter/main/behaviors/microwave-oven-mode";
 import { MicrowaveOvenMode, OperationalState } from "@matter/main/clusters";
 import { MicrowaveOvenDevice } from "@matter/main/devices/microwave-oven";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { TestOperationalStateServer } from "../cluster/TestOperationalStateServer.js";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 

@@ -12,7 +12,7 @@ import { OnOffServer } from "#behaviors/on-off";
 import { ExtendedColorLightDevice } from "#devices/extended-color-light";
 import { OnOffLightDevice } from "#devices/on-off-light";
 import { MutableEndpoint } from "#endpoint/type/MutableEndpoint.js";
-import { ImplementationError, LogLevel, MaybePromise } from "@matter/general";
+import { ImplementationError, LogLevel, type MaybePromise } from "@matter/general";
 import {
     AcceptedCommandList,
     AttributeElement,
@@ -25,7 +25,7 @@ import {
     Specification,
 } from "@matter/model";
 import { captureLog, interaction, MockServerNode } from "@matter/node/testing";
-import { AccessControl as ProtocolAccessControl, Fabric, Subject } from "@matter/protocol";
+import { AccessControl as ProtocolAccessControl, type Fabric, Subject } from "@matter/protocol";
 import {
     AttributeId,
     BitmapSchema,
@@ -41,16 +41,16 @@ import {
     TlvBoolean,
     TlvEnum,
     TlvField,
-    TlvInvokeResponseData,
+    type TlvInvokeResponseData,
     TlvNullable,
     TlvObject,
     TlvOfModel,
-    TlvSchema,
+    type TlvSchema,
     TlvString,
     TlvSubjectId,
     TlvUInt16,
     TlvUInt8,
-    TypeFromSchema,
+    type TypeFromSchema,
     WildcardPathFlagsBitmap,
 } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";

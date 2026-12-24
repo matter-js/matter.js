@@ -13,7 +13,7 @@ import type { ClientNode } from "#node/ClientNode.js";
 import { NodeConnectionState } from "#node/ClientNodeLifecycle.js";
 import { Node } from "#node/Node.js";
 import { ClientCacheBuffer } from "#storage/client/ClientCacheBuffer.js";
-import { ChannelType, InternalError, Logger, MaybePromise, Mutex, Observable } from "@matter/general";
+import { ChannelType, InternalError, Logger, type MaybePromise, Mutex, Observable } from "@matter/general";
 import { DatatypeModel, FieldElement } from "@matter/model";
 import {
     ClientSubscription,
@@ -23,13 +23,13 @@ import {
     SustainedSubscription,
     type SustainedClientSubscribe,
     type Peer,
-    Val,
+    type Val,
 } from "@matter/protocol";
 import { EventNumber } from "@matter/types";
 import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
 
 const logger = Logger.get("NetworkClient");
-import { ClientNetworkRuntime } from "./ClientNetworkRuntime.js";
+import type { ClientNetworkRuntime } from "./ClientNetworkRuntime.js";
 import { NetworkBehavior } from "./NetworkBehavior.js";
 
 export class NetworkClient extends NetworkBehavior {

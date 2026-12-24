@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { NodeId, ServerNode } from "@matter/main";
+import type { NodeId, ServerNode } from "@matter/main";
 import { ParentProcess } from "../common/process-parent.js";
 
 /**

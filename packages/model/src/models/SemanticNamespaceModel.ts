@@ -5,7 +5,7 @@
  */
 
 import { SemanticNamespaceElement } from "../elements/index.js";
-import { SemanticTagModel } from "../index.js";
+import type { SemanticTagModel } from "../index.js";
 import { Model } from "./Model.js";
 
 export class SemanticNamespaceModel

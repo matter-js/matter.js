@@ -7,16 +7,16 @@
 import { BasicInformationBehavior } from "#behaviors/basic-information";
 import { DescriptorServer } from "#behaviors/descriptor";
 import { OtaSoftwareUpdateProviderClient } from "#behaviors/ota-software-update-provider";
-import { Endpoint } from "#endpoint/Endpoint.js";
-import { ClientNodeInteraction } from "#node/client/ClientNodeInteraction.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
+import type { ClientNodeInteraction } from "#node/client/ClientNodeInteraction.js";
 import type { ClientNode } from "#node/ClientNode.js";
 import { Node } from "#node/Node.js";
 import type { ServerNode } from "#node/ServerNode.js";
 import { ServerNodeStore } from "#storage/server/ServerNodeStore.js";
 import {
     AsyncObservable,
-    Bytes,
-    CancelablePromise,
+    type Bytes,
+    type CancelablePromise,
     Crypto,
     Diagnostic,
     Duration,
@@ -25,12 +25,12 @@ import {
     InternalError,
     Logger,
     MatterError,
-    MaybePromise,
+    type MaybePromise,
     Millis,
     Minutes,
     Seconds,
     Time,
-    Timer,
+    type Timer,
 } from "@matter/general";
 import { FieldElement } from "@matter/model";
 import {
@@ -41,12 +41,12 @@ import {
     FileDesignator,
     Flow,
     OtaImageError,
-    OtaImageHeader,
+    type OtaImageHeader,
     OtaImageReader,
     PeerAddress,
     PersistedFileDesignator,
 } from "@matter/protocol";
-import { BdxStatusCode, FabricIndex, NodeId, StatusResponse } from "@matter/types";
+import { BdxStatusCode, type FabricIndex, NodeId, StatusResponse } from "@matter/types";
 import { OtaSoftwareUpdateProvider } from "@matter/types/clusters/ota-software-update-provider";
 import { OtaSoftwareUpdateRequestor } from "@matter/types/clusters/ota-software-update-requestor";
 import { OtaSoftwareUpdateRequestorBehavior } from "./OtaSoftwareUpdateRequestorBehavior.js";

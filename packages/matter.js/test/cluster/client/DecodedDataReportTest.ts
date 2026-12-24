@@ -8,7 +8,7 @@ import { decodeDataReport } from "#cluster/client/DecodedDataReport.js";
 import {
     AttributeId,
     ClusterId,
-    DataReport,
+    type DataReport,
     EndpointNumber,
     EventId,
     EventNumber,

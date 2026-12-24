@@ -5,7 +5,7 @@
  */
 
 import { DclBehavior } from "#behavior/system/dcl/DclBehavior.js";
-import { Diagnostic, Environment, LogDestination, Logger, LogLevel, MockFetch } from "@matter/general";
+import { type Diagnostic, Environment, LogDestination, Logger, LogLevel, MockFetch } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { DclVendorInfoService } from "@matter/protocol";
 import { MockEndpoint } from "../../../endpoint/mock-endpoint.js";

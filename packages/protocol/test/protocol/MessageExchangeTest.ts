@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message } from "#codec/MessageCodec.js";
-import { NetworkProfile } from "#peer/NetworkProfile.js";
+import type { Message } from "#codec/MessageCodec.js";
+import type { NetworkProfile } from "#peer/NetworkProfile.js";
 import { MessageExchange } from "#protocol/MessageExchange.js";
 import { MRP } from "#protocol/MRP.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
@@ -14,7 +14,7 @@ import {
     AbortedError,
     Bytes,
     createPromise,
-    Duration,
+    type Duration,
     MatterFlowError,
     Millis,
     NetworkError,

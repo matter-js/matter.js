@@ -9,7 +9,7 @@ The Available Tests in Chip tool are listed in the [Chip tool test catalog](http
 
 In order to execute the tests you need to have used the connectedhomeip repository and have build a "chip-tool" binary. This binary and a lot more from the matter SDK is needed to execute the tests. This is because we use the same Python based test runner and framework.
 
-Currently the tests are designed to work with a chip-tool and test framework compiled from the "master" of the connectedhomeip repository. This is needed because only this version includes all needed features and fixes. But this also means that the YAML files and PICS file used in master branch is not compliant with matter.js for now (unless we update to Matter 1.2+).
+Currently the tests are designed to work with a chip-tool and test framework compiled from the connectedhomeip commit in `support/chip/sha.txt`, a recent commit of its "master" branch. This is needed because only this version includes all needed features and fixes. But this also means that the YAML files and PICS file used in master branch is not compliant with matter.js for now (unless we update to Matter 1.2+).
 
 Please follow these steps to setup all this locally:
 
@@ -55,13 +55,43 @@ These tests are executed against the main branch of matter.js at the following c
 
 -   every night by schedule
 -   can also be triggered on the main branch by using the "Chip Tool tests" workflow on GitHub.
--   When files are changed in some relevant folders (clusters, tlv) or in the chip-testing directory itself
+-   when a change affects the tests: source code or build configuration of most packages, `support/chip-testing`, `support/chip/sha.txt` or the test workflow itself
 
 Additionally, the tests can be triggered when the commit contains special keywords in the commit message. The following keywords are supported:
 
 -   `[execute-chiptests]` to execute the tests on the current branch
 -   `[execute-chiptests-long]` to execute the tests on the current branch including the long running tests
--   `[rebuild-chip]` to rebuild the chip-tool executable from the connectedhomeip repository used by the CI (Attention: this needs morre time!) The chip binaries are cached and only built once a day.
+
+The CI uses the CHIP commit in `support/chip/sha.txt`. It caches the CHIP binaries and the Python environment, and builds them again only when that commit or the build steps in `.github/actions/prepare-chip-testing` change.
+
+## Device test evidence
+
+The python and YAML tests that run against matter.js devices keep per-test evidence when `MATTER_TEST_EVIDENCE_DIR`
+names a folder. The CI workflows set it to `build/device-test-evidence` and upload the folder as
+`device-test-evidence-<job>` artifacts on scheduled, push and release runs, and on pull request runs only when a job
+fails. Certification tests keep their own evidence, see [Evidence](#evidence).
+
+Each test gets `<dir>/<group>/<test>/` with:
+
+-   `device.log`: the lines of the matter.js device. With the in-process matter.js controller
+    (`MATTER_LOCAL_CONTROLLER`) it also holds the controller's lines: most components log through a shared logger,
+    so a line does not say which of the two nodes wrote it.
+-   `chip.log`: the lines of the test side: the CHIP test script, commissioning and the runner
+-   `result.json`: verdict, error, the steps the script announced, the skipped steps (python: by id, YAML: as a
+    count), app, matter.js commit (`GITHUB_SHA`) and CHIP commit
+
+`<dir>/<group>/summary.json` lists every test with its verdict and step counts. A test the harness skips before it
+starts, because it names an app that matter.js does not provide, has no evidence. Both logs carry the same step banner
+where a step starts, so a step can be found in either log by the same text.
+
+-   **matter-test harness** (`npm run test-*` in this package): the group is `MATTER_TEST_EVIDENCE_GROUP`, by default
+    `chip`. Example: `MATTER_TEST_EVIDENCE_DIR=/tmp/ev npm test -- --spec=test/core/BINFO.test.ts esm`.
+-   **CHIP's `run_test_suite.py`**: run it through `.github/scripts/chip-suite-evidence.sh <group> <debug|info>
+    <command...>` with `--log-level debug`; at `info` the runner drops the stdout of the app and of the test script.
+    The script keeps the whole output as `<group>/run_test_suite.log` and splits it per test afterwards. Its second
+    argument sets the level the console shows.
+
+The python REPL tests (`run_python_test.py`) have no evidence yet.
 
 ## Choosing a CHIP binary source
 

@@ -6,21 +6,21 @@
 
 import { Behavior } from "#behavior/Behavior.js";
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { NodeActivity } from "#behavior/context/NodeActivity.js";
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
-import { Events } from "#behavior/Events.js";
-import { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
-import { Datasource } from "#behavior/state/managed/Datasource.js";
+import type { Events } from "#behavior/Events.js";
+import type { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
+import type { Datasource } from "#behavior/state/managed/Datasource.js";
 import {
-    BasicObservable,
+    type BasicObservable,
     camelize,
     createPromise,
     Construction,
-    DetachedObservers,
+    type DetachedObservers,
     Diagnostic,
-    EventEmitter,
-    Immutable,
+    type EventEmitter,
+    type Immutable,
     ImplementationError,
     Lifecycle,
     Logger,
@@ -28,7 +28,7 @@ import {
     UnexpectedDataError,
 } from "@matter/general";
 import { ClusterModel, SecretRedaction } from "@matter/model";
-import { ClusterTypeProtocol, Val } from "@matter/protocol";
+import type { ClusterTypeProtocol, Val } from "@matter/protocol";
 import type { ClusterId, ClusterType } from "@matter/types";
 import type { Agent } from "../Agent.js";
 import type { Endpoint } from "../Endpoint.js";

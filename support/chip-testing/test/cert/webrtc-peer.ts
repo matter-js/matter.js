@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, InternalError, Millis, Time } from "@matter/main";
+import { type Duration, InternalError, Millis, Time } from "@matter/main";
 import type { WebRtcIceCandidate } from "@matter/testing";
 import { fork, type ChildProcess } from "node:child_process";
 

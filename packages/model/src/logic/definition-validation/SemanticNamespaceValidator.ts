@@ -5,7 +5,7 @@
  */
 
 import { SemanticNamespaceElement } from "../../elements/index.js";
-import { SemanticNamespaceModel, SemanticTagModel } from "../../models/index.js";
+import { type SemanticNamespaceModel, SemanticTagModel } from "../../models/index.js";
 import { ModelValidator } from "./ModelValidator.js";
 
 ModelValidator.validators[SemanticNamespaceElement.Tag] =

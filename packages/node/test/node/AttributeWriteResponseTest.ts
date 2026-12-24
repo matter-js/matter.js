@@ -6,8 +6,8 @@
 
 import { AccessLevel } from "@matter/model";
 import { MockServerNode } from "@matter/node/testing";
-import { AttributeWriteResponse, hasRemoteActor, Subject, Write, WriteResult } from "@matter/protocol";
-import { AttributeId, EndpointNumber, GroupId, Status, TlvString, WriteRequest } from "@matter/types";
+import { AttributeWriteResponse, hasRemoteActor, Subject, Write, type WriteResult } from "@matter/protocol";
+import { AttributeId, EndpointNumber, GroupId, Status, TlvString, type WriteRequest } from "@matter/types";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 
 describe("AttributeWriteRequest", () => {

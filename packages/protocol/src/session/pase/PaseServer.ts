@@ -5,28 +5,28 @@
  */
 
 import { Mark } from "#common/Mark.js";
-import { SessionManager } from "#session/SessionManager.js";
+import type { SessionManager } from "#session/SessionManager.js";
 import {
     asError,
     Bytes,
     causedBy,
-    Channel,
+    type Channel,
     ClosedError,
-    Crypto,
+    type Crypto,
     Diagnostic,
     Logger,
     Observable,
-    PbkdfParameters,
+    type PbkdfParameters,
     Seconds,
     Spake2p,
     Time,
     TimeoutError,
-    Timer,
+    type Timer,
     UnexpectedDataError,
 } from "@matter/general";
 import { NodeId, SECURE_CHANNEL_PROTOCOL_ID, SecureChannelStatusCode } from "@matter/types";
-import { MessageExchange } from "../../protocol/MessageExchange.js";
-import { ProtocolHandler } from "../../protocol/ProtocolHandler.js";
+import type { MessageExchange } from "../../protocol/MessageExchange.js";
+import type { ProtocolHandler } from "../../protocol/ProtocolHandler.js";
 import { ChannelStatusResponseError } from "../../securechannel/SecureChannelMessenger.js";
 import { DEFAULT_PASSCODE_ID, PaseServerMessenger, SPAKE_CONTEXT } from "./PaseMessenger.js";
 

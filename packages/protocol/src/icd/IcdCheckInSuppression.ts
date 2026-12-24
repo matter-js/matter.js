@@ -6,8 +6,8 @@
 
 import { Subject } from "#action/server/Subject.js";
 import { subjectMatches } from "#interaction/subjectMatches.js";
-import { SessionManager } from "#session/SessionManager.js";
-import { FabricIndex, NodeId, SubjectId } from "@matter/types";
+import type { SessionManager } from "#session/SessionManager.js";
+import type { FabricIndex, NodeId, SubjectId } from "@matter/types";
 
 /** A subscription's subject as exposed by NodeSession.subjectFor(). */
 export interface SubscriptionSubject {

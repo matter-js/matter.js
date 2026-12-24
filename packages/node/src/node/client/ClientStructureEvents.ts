@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import { DescriptorClient } from "#behaviors/descriptor";
-import { Endpoint } from "#endpoint/Endpoint.js";
-import { EndpointType } from "#endpoint/type/EndpointType.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
+import type { EndpointType } from "#endpoint/type/EndpointType.js";
 import type { Node } from "#node/Node.js";
-import { Environment, Environmental, Logger, Observable } from "@matter/general";
-import { DeviceTypeId } from "@matter/types";
+import { type Environment, Environmental, Logger, Observable } from "@matter/general";
+import type { DeviceTypeId } from "@matter/types";
 
 const logger = Logger.get("ClientStructureEvents");
 

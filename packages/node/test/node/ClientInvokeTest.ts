@@ -13,17 +13,17 @@ import {
     InternalError,
     MockNetwork,
     Network,
-    Duration,
+    type Duration,
     Minutes,
     Seconds,
-    ServerAddressIp,
-    ServerAddressUdp,
+    type ServerAddressIp,
+    type ServerAddressUdp,
     Time,
 } from "@matter/general";
 import { MockSite } from "@matter/node/testing";
 import {
     ClientInteraction,
-    ClientInvoke,
+    type ClientInvoke,
     ExchangeManager,
     Invoke,
     MessageChannel,

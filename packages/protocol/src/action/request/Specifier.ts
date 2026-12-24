@@ -7,7 +7,7 @@
 import { camelize } from "@matter/general";
 import { DataModelPath } from "@matter/model";
 import type { ClusterId, CommandId } from "@matter/types";
-import { ClusterType, EndpointNumber, Global, TlvSchema } from "@matter/types";
+import { type ClusterType, type EndpointNumber, Global, type TlvSchema } from "@matter/types";
 import { MalformedRequestError } from "./MalformedRequestError.js";
 
 /**

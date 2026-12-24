@@ -5,7 +5,7 @@
  */
 
 import { JSDOM } from "jsdom";
-import { Table } from "../spec-types.js";
+import type { Table } from "../spec-types.js";
 import { stripMarkdown } from "./md-utils.js";
 
 /**

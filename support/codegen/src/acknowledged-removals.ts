@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { LossKind } from "#util/model-digest.js";
+import type { LossKind } from "#util/model-digest.js";
 
 /**
  * Removals from the generated model that we have looked at and accepted.

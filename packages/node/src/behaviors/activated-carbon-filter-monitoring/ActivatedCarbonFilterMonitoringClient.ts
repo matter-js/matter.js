@@ -8,7 +8,7 @@
 
 import { ActivatedCarbonFilterMonitoring } from "@matter/types/clusters/activated-carbon-filter-monitoring";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ActivatedCarbonFilterMonitoringClientConstructor = ClientBehavior(ActivatedCarbonFilterMonitoring);
 export interface ActivatedCarbonFilterMonitoringClient extends InstanceType<typeof ActivatedCarbonFilterMonitoringClientConstructor> {}

@@ -8,7 +8,7 @@ import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js
 import type { ValidationLocation } from "#behavior/state/validation/location.js";
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
 import { GlobalConfig } from "#behavior/supervision/SupervisionConfig.js";
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import { LogLevel } from "@matter/general";
 import {
     AttributeModel,
@@ -30,7 +30,7 @@ import {
     IntegerRangeError,
     Subject,
     UnknownEnumValueError,
-    Val,
+    type Val,
 } from "@matter/protocol";
 import { BitmapEncodedValue, FabricIndex, NodeId } from "@matter/types";
 

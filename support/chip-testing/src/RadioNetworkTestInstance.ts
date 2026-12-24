@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint, Node, ServerNode } from "@matter/main";
+import { Endpoint, type Node, ServerNode } from "@matter/main";
 import { BasicInformation, NetworkCommissioning } from "@matter/main/clusters";
 import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
 import { DeviceTypeId, EndpointNumber, VendorId } from "@matter/main/types";

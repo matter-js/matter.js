@@ -5,7 +5,7 @@
  */
 
 import { AudioOutputServer } from "@matter/main/behaviors/audio-output";
-import { AudioOutput } from "@matter/main/clusters/audio-output";
+import type { AudioOutput } from "@matter/main/clusters/audio-output";
 import { StatusResponse } from "@matter/main/types";
 
 /**

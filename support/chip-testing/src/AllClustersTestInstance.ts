@@ -98,7 +98,7 @@ import {
 import { GenericSwitchDevice, OnOffLightDevice } from "@matter/main/devices";
 import { MdnsAdvertiser } from "@matter/main/protocol";
 import { CommissioningFlowType, DeviceTypeId, EndpointNumber, VendorId } from "@matter/main/types";
-import { BackchannelCommand } from "@matter/testing";
+import type { BackchannelCommand } from "@matter/testing";
 import { argValue } from "./app-args.js";
 import { UnitTestingServer } from "./cert/unit-testing-cluster.js";
 import { TEST_SCENE_TABLE_SIZE } from "./cluster/scene-table.js";
@@ -112,7 +112,7 @@ import { TestOperationalStateServer } from "./cluster/TestOperationalStateServer
 import { TestOvenCavityOperationalStateServer } from "./cluster/TestOvenCavityOperationalStateServer.js";
 import { TestWindowCoveringServer } from "./cluster/TestWindowCoveringServer.js";
 import { thermostatScheduleState } from "./devices/thermostat-schedules.js";
-import { DeviceTestInstanceConfig } from "./GenericTestApp.js";
+import type { DeviceTestInstanceConfig } from "./GenericTestApp.js";
 import { disableEndpointValidation, NodeTestInstance } from "./NodeTestInstance.js";
 import { SwitchSimulator } from "./simulators/SwitchSimulator.js";
 

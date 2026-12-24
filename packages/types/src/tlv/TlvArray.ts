@@ -11,8 +11,15 @@ import {
     ValidationError,
     ValidationOutOfBoundsError,
 } from "../common/ValidationError.js";
-import { TlvTag, TlvType, TlvTypeLength } from "./TlvCodec.js";
-import { TlvDecodingOptions, TlvEncodingOptions, TlvReader, TlvSchema, TlvStream, TlvWriter } from "./TlvSchema.js";
+import { type TlvTag, TlvType, type TlvTypeLength } from "./TlvCodec.js";
+import {
+    type TlvDecodingOptions,
+    type TlvEncodingOptions,
+    type TlvReader,
+    TlvSchema,
+    type TlvStream,
+    type TlvWriter,
+} from "./TlvSchema.js";
 
 export type LengthConstraints = {
     minLength?: number;

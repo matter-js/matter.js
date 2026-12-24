@@ -6,7 +6,7 @@
 
 import { Logger } from "#general";
 import { LocalMatter } from "#intermediate-models";
-import { MatterElement, MatterModel, MergedModel, Specification, TraverseMap } from "#model";
+import { type MatterElement, MatterModel, MergedModel, type Specification, type TraverseMap } from "#model";
 import { finalizeModel } from "../util/finalize-model.js";
 
 const logger = Logger.get("build-models");

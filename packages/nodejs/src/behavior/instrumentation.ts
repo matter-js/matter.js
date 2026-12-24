@@ -5,7 +5,7 @@
  */
 
 import { Instrumentation } from "@matter/node";
-import { Val } from "@matter/protocol";
+import type { Val } from "@matter/protocol";
 import { inspect } from "node:util";
 
 /**

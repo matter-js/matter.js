@@ -7,7 +7,7 @@
 import type { Schema } from "@matter/model";
 import { Metatype } from "@matter/model";
 import type { RootSupervisor } from "../../../supervision/RootSupervisor.js";
-import { ValueSupervisor } from "../../../supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "../../../supervision/ValueSupervisor.js";
 import { BitmapManager } from "./BitmapManager.js";
 import { ListManager } from "./ListManager.js";
 import { PrimitiveManager } from "./PrimitiveManager.js";

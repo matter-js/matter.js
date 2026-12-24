@@ -5,7 +5,7 @@
  */
 
 import { isDeepEqual, serialize } from "@matter/general";
-import { DefinitionError } from "../common/DefinitionError.js";
+import type { DefinitionError } from "../common/DefinitionError.js";
 
 const empty = new Map<new (definition?: any) => Aspect, Aspect>();
 

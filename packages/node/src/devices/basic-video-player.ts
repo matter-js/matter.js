@@ -19,7 +19,7 @@ import { AudioOutputServer as BaseAudioOutputServer } from "../behaviors/audio-o
 import { ContentControlServer as BaseContentControlServer } from "../behaviors/content-control/ContentControlServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * This defines conformance to the Basic Video Player device type.

@@ -5,7 +5,7 @@
  */
 
 import { GeneratedClass } from "@matter/general";
-import { Val } from "@matter/protocol";
+import type { Val } from "@matter/protocol";
 
 /**
  * State is a plain JS object.

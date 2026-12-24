@@ -5,18 +5,18 @@
  */
 
 import { InteractionServer } from "#node/server/InteractionServer.js";
-import { Bytes, Diagnostic, InternalError, LogDestination, LogFormat, Logger } from "@matter/general";
+import { type Bytes, type Diagnostic, InternalError, LogDestination, LogFormat, Logger } from "@matter/general";
 import { Specification } from "@matter/model";
 import { MockServerNode } from "@matter/node/testing";
 import {
-    InteractionRecipient,
+    type InteractionRecipient,
     InteractionServerMessenger,
-    InvokeRequest,
-    Message,
-    MessageExchange,
+    type InvokeRequest,
+    type Message,
+    type MessageExchange,
     MessageType,
     SessionType,
-    WriteRequest,
+    type WriteRequest,
 } from "@matter/protocol";
 import {
     AttributeId,

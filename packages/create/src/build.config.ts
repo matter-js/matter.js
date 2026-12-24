@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Project } from "@nacho-iot/js-tools";
+import type { Project } from "@nacho-iot/js-tools";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname } from "node:path";
-import { Config, Template } from "./config.js";
+import type { Config, Template } from "./config.js";
 
 /**
  * Install "templates" to dist so we can install without external dependencies.

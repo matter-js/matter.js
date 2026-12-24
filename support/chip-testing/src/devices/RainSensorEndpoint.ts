@@ -7,8 +7,8 @@
 import { Endpoint } from "@matter/main";
 import { BooleanStateServer } from "@matter/main/behaviors";
 import { RainSensorDevice } from "@matter/main/devices/rain-sensor";
-import { EndpointNumber } from "@matter/main/types";
-import { BackchannelCommand } from "@matter/testing";
+import type { EndpointNumber } from "@matter/main/types";
+import type { BackchannelCommand } from "@matter/testing";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 registerDeviceType({

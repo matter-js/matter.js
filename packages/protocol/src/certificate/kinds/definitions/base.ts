@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, MlDsa } from "@matter/general";
-import { BitFlag, BitmapSchema, encodedBitmapValue, TypeFromPartialBitSchema } from "@matter/types";
+import type { Bytes, MlDsa } from "@matter/general";
+import { BitFlag, BitmapSchema, encodedBitmapValue, type TypeFromPartialBitSchema } from "@matter/types";
 
 export const ExtensionKeyUsageBitmap = {
     digitalSignature: BitFlag(0),

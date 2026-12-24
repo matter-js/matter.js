@@ -6,17 +6,17 @@
 
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
-import { Properties } from "@matter/general";
+import type { Properties } from "@matter/general";
 import {
     AttributeModel,
     ClusterModel,
     DataModelPath,
     FeatureMap,
-    FeatureSet,
-    FieldElement,
+    type FeatureSet,
+    type FieldElement,
     FieldModel,
 } from "@matter/model";
-import { StatusResponseError } from "@matter/types";
+import type { StatusResponseError } from "@matter/types";
 
 export function Fields(
     ...definition: {

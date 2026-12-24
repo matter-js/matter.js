@@ -5,7 +5,7 @@
  */
 
 import { UnexpectedDataError } from "@matter/main";
-import { ReadResult, ResultStatus } from "@matter/main/protocol";
+import { type ReadResult, ResultStatus } from "@matter/main/protocol";
 import type { AttributePathSpec } from "@matter/testing";
 
 /**

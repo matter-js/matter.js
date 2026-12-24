@@ -5,7 +5,7 @@
  */
 
 import { looksLikeListItem } from "@matter/general";
-import { SpecReference, Table } from "../spec-types.js";
+import type { SpecReference, Table } from "../spec-types.js";
 import { parseHeadingLine, stripMarkdown } from "./md-utils.js";
 import { parseHtmlTableBlock, parsePipeTable } from "./parse-tables.js";
 

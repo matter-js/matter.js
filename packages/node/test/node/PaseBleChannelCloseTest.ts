@@ -5,17 +5,17 @@
  */
 
 import { ControllerBehavior } from "#behavior/system/controller/ControllerBehavior.js";
-import { ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import {
-    Bytes,
+    type Bytes,
     causedBy,
-    Channel,
+    type Channel,
     ChannelType,
     Crypto,
-    MockCrypto,
+    type MockCrypto,
     Seconds,
     Time,
-    Transport,
+    type Transport,
     TransportSet,
 } from "@matter/general";
 import { MockSite } from "@matter/node/testing";
@@ -24,7 +24,7 @@ import {
     BleChannelClosedError,
     ControllerCommissioner,
     FabricAuthority,
-    NodeSession,
+    type NodeSession,
     SessionManager,
 } from "@matter/protocol";
 

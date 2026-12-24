@@ -12,12 +12,12 @@ import { WalBlobStorageDriver } from "#storage/fs/WalBlobStorageDriver.js";
 import { SqliteStorageDriver } from "#storage/sqlite/SqliteStorageDriver.js";
 import { supportsSqlite } from "#util/runtimeChecks.js";
 import {
-    BlobStorageDriver,
-    Bytes,
+    type BlobStorageDriver,
+    type Bytes,
     DatafileRoot,
     Environment,
     Filesystem,
-    StorageDriver,
+    type StorageDriver,
     StorageLockError,
     StorageMigration,
     StorageService,

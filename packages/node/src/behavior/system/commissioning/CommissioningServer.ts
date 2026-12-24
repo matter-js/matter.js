@@ -5,14 +5,14 @@
  */
 
 import { SubscriptionsServer } from "#behavior/system/subscriptions/SubscriptionsServer.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointType } from "#endpoint/type/EndpointType.js";
 import type { Node } from "#node/Node.js";
-import { NodeLifecycle } from "#node/NodeLifecycle.js";
+import type { NodeLifecycle } from "#node/NodeLifecycle.js";
 import type { ServerNode } from "#node/ServerNode.js";
 import {
     AsyncObservable,
-    Bytes,
+    type Bytes,
     Crypto,
     Diagnostic,
     EventEmitter,
@@ -26,14 +26,14 @@ import {
 } from "@matter/general";
 import { DatatypeModel, FieldElement } from "@matter/model";
 import {
-    BleAdvertiser,
+    type BleAdvertiser,
     CommissioningConfigProvider,
     DeviceAdvertiser,
     DeviceCommissioner,
-    ExposedFabricInformation,
+    type ExposedFabricInformation,
     FabricManager,
     FailsafeContext,
-    MdnsAdvertiser,
+    type MdnsAdvertiser,
     PaseClient,
     Val,
 } from "@matter/protocol";
@@ -41,7 +41,7 @@ import {
     CommissioningFlowType,
     CommissioningOptions,
     DiscoveryCapabilitiesSchema,
-    FabricIndex,
+    type FabricIndex,
     ManualPairingCodeCodec,
     QrCode,
     QrPairingCodeCodec,
@@ -49,7 +49,7 @@ import {
 import { BasicInformationBehavior } from "../../../behaviors/basic-information/BasicInformationBehavior.js";
 import { OperationalCredentialsBehavior } from "../../../behaviors/operational-credentials/OperationalCredentialsBehavior.js";
 import { Behavior } from "../../Behavior.js";
-import { ActionContext } from "../../context/ActionContext.js";
+import type { ActionContext } from "../../context/ActionContext.js";
 import { NetworkServer } from "../network/NetworkServer.js";
 import { ProductDescriptionServer } from "../product-description/ProductDescriptionServer.js";
 import { SessionsBehavior } from "../sessions/SessionsBehavior.js";

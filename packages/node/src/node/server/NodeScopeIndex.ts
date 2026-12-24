@@ -5,8 +5,8 @@
  */
 
 import type { Endpoint } from "#endpoint/Endpoint.js";
-import { DeviceTypeScopeIndex, DeviceTypeValidationPass, ReachingEndpoints } from "@matter/model";
-import { Presence, ServerEndpointFacts } from "./ServerEndpointFacts.js";
+import { type DeviceTypeScopeIndex, DeviceTypeValidationPass, ReachingEndpoints } from "@matter/model";
+import { Presence, type ServerEndpointFacts } from "./ServerEndpointFacts.js";
 
 /**
  * What the device type validation of one server node keeps of its tree across passes: the recorded entry of each

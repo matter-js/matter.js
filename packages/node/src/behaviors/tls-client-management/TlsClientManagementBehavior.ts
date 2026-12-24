@@ -8,7 +8,7 @@
 
 import { TlsClientManagement } from "@matter/types/clusters/tls-client-management";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * TlsClientManagementBehavior is the base class for objects that support interaction with

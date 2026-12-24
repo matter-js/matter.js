@@ -4,13 +4,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientSubscriptions } from "#action/client/subscription/ClientSubscriptions.js";
+import type { ClientSubscriptions } from "#action/client/subscription/ClientSubscriptions.js";
 import { PeerAddress, PeerAddressMap } from "#peer/PeerAddress.js";
 import { PeerUnresponsiveError } from "#peer/PeerCommunicationError.js";
 import type { NodeSession } from "#session/NodeSession.js";
 import type { SecureSession } from "#session/SecureSession.js";
-import { SessionManager } from "#session/SessionManager.js";
-import { Duration, Hours, Logger, Millis, Minutes, ObserverGroup, Seconds, Time, Timer } from "@matter/general";
+import type { SessionManager } from "#session/SessionManager.js";
+import {
+    type Duration,
+    Hours,
+    Logger,
+    Millis,
+    Minutes,
+    ObserverGroup,
+    Seconds,
+    Time,
+    type Timer,
+} from "@matter/general";
 
 const logger = Logger.get("RebootResubscribeArmer");
 

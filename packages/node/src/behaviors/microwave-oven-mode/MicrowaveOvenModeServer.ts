@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { MicrowaveOvenMode } from "@matter/types/clusters/microwave-oven-mode";
 import { MicrowaveOvenModeBehavior } from "./MicrowaveOvenModeBehavior.js";
 

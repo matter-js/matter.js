@@ -8,7 +8,7 @@
 
 import { ClosureControl } from "@matter/types/clusters/closure-control";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ClosureControlBehavior is the base class for objects that support interaction with {@link ClosureControl.Cluster}.

@@ -6,7 +6,7 @@
 
 import { ElementTag, FieldValue } from "../../common/index.js";
 import { RequirementElement } from "../../elements/index.js";
-import { FieldModel, Model, RequirementModel } from "../../models/index.js";
+import { FieldModel, type Model, RequirementModel } from "../../models/index.js";
 import { RequirementResolver } from "../RequirementResolver.js";
 import { ModelValidator } from "./ModelValidator.js";
 

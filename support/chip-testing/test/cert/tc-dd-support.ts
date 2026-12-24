@@ -17,7 +17,7 @@ import {
     Time,
     Verhoeff,
 } from "@matter/main";
-import { Base38, DiscoveryCapabilitiesBitmap, DiscoveryCapabilitiesSchema } from "@matter/main/types";
+import { Base38, type DiscoveryCapabilitiesBitmap, DiscoveryCapabilitiesSchema } from "@matter/main/types";
 import type {
     CertNodeRef,
     CertStepContext,
@@ -45,7 +45,7 @@ import {
     attempt,
     CertCheckFailedError,
     CertCleanupError,
-    CommissionedRefs,
+    type CommissionedRefs,
     expectDeviceLog,
     expectRejection,
     expectSequence,
@@ -55,7 +55,7 @@ import {
     readOwnFabricIndex,
     record,
     recordAll,
-    RecordedCheck,
+    type RecordedCheck,
     removeFabricSucceeded,
     settleWithin,
     theTh,

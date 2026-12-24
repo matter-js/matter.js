@@ -5,7 +5,7 @@
  */
 
 import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
-import { Agent } from "#endpoint/Agent.js";
+import type { Agent } from "#endpoint/Agent.js";
 import { camelize } from "@matter/general";
 import { ApiResource } from "../ApiResource.js";
 import { BehaviorResource } from "./BehaviorResource.js";

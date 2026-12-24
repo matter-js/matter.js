@@ -5,7 +5,7 @@
  */
 
 import { Buffer } from "@craftzdog/react-native-buffer";
-import { Crypto, Entropy, Environment, StandardCrypto, WebCrypto } from "@matter/general";
+import { Crypto, Entropy, Environment, StandardCrypto, type WebCrypto } from "@matter/general";
 import QuickCrypto from "react-native-quick-crypto";
 
 // The default export from QuickCrypto should be compatible with the standard `crypto` object but the type system

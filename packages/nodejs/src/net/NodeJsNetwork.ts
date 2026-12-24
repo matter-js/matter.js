@@ -13,20 +13,20 @@ import {
     Minutes,
     Network,
     NetworkError,
-    NetworkInterface,
-    NetworkInterfaceDetails,
+    type NetworkInterface,
+    type NetworkInterfaceDetails,
     onSameNetwork,
     TCP_CONNECTION_TIMEOUT_MS,
-    TcpConnection,
-    TcpConnectOptions,
-    TcpListener,
-    TcpListenerOptions,
-    UdpSocket,
-    UdpSocketOptions,
+    type TcpConnection,
+    type TcpConnectOptions,
+    type TcpListener,
+    type TcpListenerOptions,
+    type UdpSocket,
+    type UdpSocketOptions,
 } from "@matter/general";
 import { createConnection } from "node:net";
 // Called through the module object so tests can replace networkInterfaces in every runtime, Bun included
-import os, { NetworkInterfaceInfo } from "node:os";
+import os, { type NetworkInterfaceInfo } from "node:os";
 import { NodeJsTcpConnection } from "./NodeJsTcpConnection.js";
 import { NodeJsTcpListener } from "./NodeJsTcpListener.js";
 import { NodeJsUdpSocket } from "./NodeJsUdpSocket.js";

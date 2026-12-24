@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Decorator } from "@matter/general";
+import type { Decorator } from "@matter/general";
 import { element } from "./element.js";
 
 /**

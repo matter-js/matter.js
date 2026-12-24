@@ -5,12 +5,12 @@
  */
 
 import type { PairingHintBitmap } from "#advertisement/PairingHintBitmap.js";
-import { SupportedTransportsBitmap } from "#common/SupportedTransportsBitmap.js";
+import type { SupportedTransportsBitmap } from "#common/SupportedTransportsBitmap.js";
 import type { Fabric } from "#fabric/Fabric.js";
-import { SessionIntervals } from "#session/SessionIntervals.js";
+import type { SessionIntervals } from "#session/SessionIntervals.js";
 import type { ProductDescription, TypeFromPartialBitSchema } from "@matter/types";
-import { IcdManagement } from "@matter/types/clusters/icd-management";
-import { CommissioningMode } from "./CommissioningMode.js";
+import type { IcdManagement } from "@matter/types/clusters/icd-management";
+import type { CommissioningMode } from "./CommissioningMode.js";
 
 export type ServiceDescription =
     | ServiceDescription.Operational

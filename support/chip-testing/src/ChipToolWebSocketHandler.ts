@@ -9,7 +9,7 @@ import {
     AbortedError,
     Bytes,
     causedBy,
-    Diagnostic,
+    type Diagnostic,
     Duration,
     ImplementationError,
     InternalError,
@@ -33,7 +33,7 @@ import {
     isObject,
     LogFormat,
     NodeId,
-    Observable,
+    type Observable,
 } from "@matter/main";
 import {
     EndpointNumber,
@@ -47,17 +47,17 @@ import {
     AcceptedCommandList,
     AttributeList,
     AttributeModel,
-    ClusterModel,
+    type ClusterModel,
     ClusterRevision,
     CommandModel,
     EventModel,
     FeatureMap,
     GeneratedCommandList,
     MatterModel,
-    ValueModel,
+    type ValueModel,
 } from "@matter/model";
 import {
-    CommissionableDeviceIdentifiers,
+    type CommissionableDeviceIdentifiers,
     RetransmissionLimitReachedError,
     TransientPeerCommunicationError,
 } from "@matter/protocol";
@@ -65,7 +65,7 @@ import { NodeNotConnectedError } from "@project-chip/matter.js/device";
 import { WebSocketServer } from "ws";
 import { decodeBitmap, encodeBitmap, stringifyChipJson } from "./chip-tool/json-codec.js";
 import { log } from "./GenericTestApp.js";
-import {
+import type {
     AttributeResponseData,
     CommandHandler,
     DiscoveryResponse,

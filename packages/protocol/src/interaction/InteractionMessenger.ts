@@ -6,16 +6,16 @@
 
 import type { RequestFlagsOptions } from "#action/client/RequestFlagsOptions.js";
 import { isAclOrExtensionPath } from "#action/request/Write.js";
-import { ReadResult } from "#action/response/ReadResult.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
 import { Mark } from "#common/Mark.js";
 import { PeerAckMissingError, PeerMessageMissingError, PeerUnresponsiveError } from "#peer/PeerCommunicationError.js";
 import { UnexpectedMessageError } from "#protocol/errors.js";
 import {
     asError,
-    Bytes,
+    type Bytes,
     causedBy,
     Diagnostic,
-    Duration,
+    type Duration,
     InternalError,
     Logger,
     MatterFlowError,
@@ -25,8 +25,8 @@ import {
 } from "@matter/general";
 import { Specification } from "@matter/model";
 import {
-    AttributeData,
-    AttributePath,
+    type AttributeData,
+    type AttributePath,
     ReceivedStatusResponseError,
     Status,
     StatusResponseError,
@@ -43,32 +43,32 @@ import {
     TlvObject,
     TlvOptionalField,
     TlvReadRequest,
-    TlvSchema,
+    type TlvSchema,
     TlvStatusResponse,
-    TlvStream,
+    type TlvStream,
     TlvSubscribeRequest,
-    TlvSubscribeResponse,
+    type TlvSubscribeResponse,
     TlvTimedRequest,
     TlvType,
     TlvWriteRequest,
     TlvWriteResponse,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
-import { Message, SessionType } from "../codec/MessageCodec.js";
-import { ExchangeProvider, NewExchangeOptions } from "../protocol/ExchangeProvider.js";
-import { ExchangeReceiveOptions, ExchangeSendOptions, MessageExchange } from "../protocol/MessageExchange.js";
+import { type Message, SessionType } from "../codec/MessageCodec.js";
+import type { ExchangeProvider, NewExchangeOptions } from "../protocol/ExchangeProvider.js";
+import type { ExchangeReceiveOptions, ExchangeSendOptions, MessageExchange } from "../protocol/MessageExchange.js";
 import {
-    AttributeReportPayload,
-    BaseDataReport,
+    type AttributeReportPayload,
+    type BaseDataReport,
     canAttributePayloadBeChunked,
     chunkAttributePayload,
-    DataReportPayloadIterator,
+    type DataReportPayloadIterator,
     encodeAttributePayload,
     encodeAttributePayloadData,
     encodeEventPayload,
-    EventReportPayload,
+    type EventReportPayload,
 } from "./AttributeDataEncoder.js";
-import { Subscription, SubscriptionId } from "./Subscription.js";
+import { Subscription, type SubscriptionId } from "./Subscription.js";
 
 export enum MessageType {
     StatusResponse = 0x01,

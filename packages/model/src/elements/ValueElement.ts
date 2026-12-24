@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Access, Conformance, Constraint, Quality } from "../aspects/index.js";
-import { ElementTag, FieldValue } from "../common/index.js";
+import type { Access, Conformance, Constraint, Quality } from "../aspects/index.js";
+import type { ElementTag, FieldValue } from "../common/index.js";
 import { BaseElement } from "./BaseElement.js";
 
 /**

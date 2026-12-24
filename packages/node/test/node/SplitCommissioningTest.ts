@@ -7,7 +7,7 @@
 import { BasicInformationClient } from "#behaviors/basic-information";
 import { GeneralCommissioningServer } from "#behaviors/general-commissioning";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import {
     AbortedError,
     Crypto,
@@ -24,13 +24,13 @@ import {
     CertificateAuthority,
     CommissioningError,
     DeviceCommissioner,
-    DiscoveryData,
+    type DiscoveryData,
     Fabric,
     FabricAuthority,
     FabricManager,
     ObservablePeerDescriptor,
     Peer,
-    SessionParameters,
+    type SessionParameters,
 } from "@matter/protocol";
 import { NodeId, ReceivedStatusResponseError, Status, StatusResponse } from "@matter/types";
 import { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";

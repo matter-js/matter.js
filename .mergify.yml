@@ -20,6 +20,31 @@ pull_request_rules:
       update:
       merge:
         method: squash
+  - name: Automatic merge CHIP SHA updates when approved and tested
+    conditions:
+      - "author=Automator77"
+      - "head=chip-image"
+      - "label=automated-chip-image-release"
+      - "#files=1"
+      - "files=support/chip/sha.txt"
+      - "#approved-reviews-by>=1"
+      - "#review-threads-unresolved=0"
+      - "-draft"
+      - "#check-failure=0"                 # Don't auto merge with a failure
+      - "#check-pending=0"                 # Don't auto merge with anything pending
+      # Jobs that wait for a build job do not exist before it ends. Branch protection does not list these, so name them
+      - "check-success=chip-tests-core"
+      - "check-success=chip-tests-app-fast"
+      - "check-success=matterjs-tests-core"
+      - "check-success=matterjs-tests-core-tcp"
+      - "check-success=matterjs-tests-app-fast"
+      - "check-success=python-repl-tests-core"
+      - "check-success=test-core-arm64 (core)"
+      - "check-success=test-core-arm64 (core-security)"
+    actions:
+      update:
+      merge:
+        method: squash
   - name: Automatic merge non-dependabot PRs when approved and tested
     conditions:
       - "author!=dependabot[bot]"          # dependabot PRs are handled above

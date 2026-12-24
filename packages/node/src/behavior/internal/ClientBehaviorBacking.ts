@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { GlobalAttributeState } from "#behavior/cluster/ClusterState.js";
+import type { GlobalAttributeState } from "#behavior/cluster/ClusterState.js";
 import { Datasource } from "#behavior/state/managed/Datasource.js";
-import { SupportedElements } from "#endpoint/properties/Behaviors.js";
-import { ClusterModel } from "@matter/model";
-import { AttributeId, CommandId } from "@matter/types";
+import type { SupportedElements } from "#endpoint/properties/Behaviors.js";
+import type { ClusterModel } from "@matter/model";
+import type { AttributeId, CommandId } from "@matter/types";
 import { BehaviorBacking } from "./BehaviorBacking.js";
 
 /**

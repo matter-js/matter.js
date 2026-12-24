@@ -6,7 +6,7 @@
 
 import { Duration } from "#time/Duration.js";
 import { Time } from "#time/Time.js";
-import { Timestamp } from "#time/Timestamp.js";
+import type { Timestamp } from "#time/Timestamp.js";
 import { Millis } from "#time/TimeUnit.js";
 import { Bytes } from "#util/Bytes.js";
 import { asError } from "#util/Error.js";

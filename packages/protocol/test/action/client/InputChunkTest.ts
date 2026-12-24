@@ -5,7 +5,7 @@
  */
 
 import { InputChunk } from "#action/client/InputChunk.js";
-import { ReadResult } from "#action/response/ReadResult.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
 import {
     AttributeElement,
     ClusterElement,
@@ -19,25 +19,25 @@ import {
 import {
     AttributeId,
     ClusterId,
-    DataReport,
+    type DataReport,
     encodedBitmapValue,
     EndpointNumber,
     EventId,
     EventNumber,
     Status,
     TlvArray,
-    TlvAttributeReport,
+    type TlvAttributeReport,
     TlvBoolean,
-    TlvEventData,
+    type TlvEventData,
     TlvField,
     TlvInt32,
     TlvObject,
     TlvOfModel,
-    TlvStream,
+    type TlvStream,
     TlvUInt32,
     TlvUInt8,
     TlvVoid,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 import { OnOff } from "@matter/types/clusters/on-off";

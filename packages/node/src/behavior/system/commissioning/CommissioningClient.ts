@@ -18,12 +18,12 @@ import { IdentityService } from "#node/server/IdentityService.js";
 import type { ServerNode } from "#node/ServerNode.js";
 import {
     causedBy,
-    ClassExtends,
+    type ClassExtends,
     Crypto,
     CRYPTO_PBKDF_ITERATIONS_MIN,
     deepCopy,
     Diagnostic,
-    Duration,
+    type Duration,
     ImplementationError,
     isObject,
     Logger,
@@ -35,7 +35,7 @@ import {
     Seconds,
     ServerAddress,
     Time,
-    Timestamp,
+    type Timestamp,
 } from "@matter/general";
 import {
     bool,
@@ -58,17 +58,17 @@ import {
 } from "@matter/model";
 import type { ClientInteraction, PeerDescriptor, SupportedTransportsBitmap, Val } from "@matter/protocol";
 import {
-    CommissioningMode,
+    type CommissioningMode,
     ControllerCommissioner,
-    ControllerCommissioningFlow,
-    ControllerCommissioningFlowOptions,
-    DeviceAttestationValidator,
-    DiscoveryData,
-    Fabric,
+    type ControllerCommissioningFlow,
+    type ControllerCommissioningFlowOptions,
+    type DeviceAttestationValidator,
+    type DiscoveryData,
+    type Fabric,
     FabricAuthority,
     FabricManager,
     FabricRemovedError,
-    LocatedNodeCommissioningOptions,
+    type LocatedNodeCommissioningOptions,
     OperationalAddress,
     OperationalCertificateUpdateError,
     PaseClient,
@@ -78,25 +78,25 @@ import {
     PeerLeftError,
     PeerMessageMissingError,
     PeerSet,
-    PeerTimingParameters,
+    type PeerTimingParameters,
     PeerAddress as ProtocolPeerAddress,
-    SessionParameters as ProtocolSessionParameters,
+    type SessionParameters as ProtocolSessionParameters,
     Read,
     SessionIntervals,
-    Subscribe,
+    type Subscribe,
 } from "@matter/protocol";
 import {
-    CaseAuthenticatedTag,
+    type CaseAuthenticatedTag,
     CommissioningFlowType,
-    DeviceTypeId,
+    type DeviceTypeId,
     DiscoveryCapabilitiesSchema,
     FabricIndex,
     ManualPairingCodeCodec,
-    NodeId,
+    type NodeId,
     QrPairingCodeCodec,
     Status,
     StatusResponseError,
-    VendorId,
+    type VendorId,
 } from "@matter/types";
 import { AdministratorCommissioning } from "@matter/types/clusters/administrator-commissioning";
 import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";

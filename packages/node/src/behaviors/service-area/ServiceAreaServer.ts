@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { isDeepEqual, MaybePromise } from "@matter/general";
+import { isDeepEqual, type MaybePromise } from "@matter/general";
 import { ValidationError } from "@matter/types";
 import { ServiceArea } from "@matter/types/clusters/service-area";
 import { ServiceAreaBehavior } from "./ServiceAreaBehavior.js";

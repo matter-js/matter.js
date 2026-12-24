@@ -6,7 +6,7 @@
 
 import { MatterController } from "#MatterController.js";
 import { ChannelType, ImplementationError, Millis, TransportSet } from "@matter/general";
-import { CertificateAuthority, DiscoveryData, PeerAddress, SessionParameters } from "@matter/protocol";
+import { CertificateAuthority, type DiscoveryData, PeerAddress, type SessionParameters } from "@matter/protocol";
 import { FabricIndex, NodeId } from "@matter/types";
 import { LegacyControllerSite } from "./util/LegacyControllerSite.js";
 

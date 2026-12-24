@@ -7,23 +7,23 @@
 import { OtaUpdateStatus } from "#behavior/system/software-update/OtaProgress.js";
 import type { OtaUpdateAttempt } from "#behavior/system/software-update/OtaUpdateAttempts.js";
 import {
-    OtaUpdateAvailableDetails,
+    type OtaUpdateAvailableDetails,
     SoftwareUpdateManager,
 } from "#behavior/system/software-update/SoftwareUpdateManager.js";
 import { AccessControlServer } from "#behaviors/access-control";
 import { DescriptorServer } from "#behaviors/descriptor";
 import { Node } from "#node/Node.js";
 import type { ServerNode } from "#node/ServerNode.js";
-import { Bytes, Crypto, Duration, Logger, MatterError, MaybePromise, Minutes, Seconds } from "@matter/general";
+import { Bytes, Crypto, type Duration, Logger, MatterError, MaybePromise, Minutes, Seconds } from "@matter/general";
 import {
     assertRemoteActor,
     BdxProtocol,
-    BdxSession,
+    type BdxSession,
     FabricAuthority,
     Flow,
     NodeSession,
     PeerAddress,
-    ScopedStorage,
+    type ScopedStorage,
 } from "@matter/protocol";
 import { BdxMessageType } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";

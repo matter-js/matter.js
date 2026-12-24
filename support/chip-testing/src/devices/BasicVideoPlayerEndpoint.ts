@@ -11,7 +11,7 @@ import { OnOffServer } from "@matter/main/behaviors/on-off";
 import { KeypadInput } from "@matter/main/clusters/keypad-input";
 import { MediaPlayback } from "@matter/main/clusters/media-playback";
 import { BasicVideoPlayerDevice } from "@matter/main/devices/basic-video-player";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 /**

@@ -10,7 +10,7 @@ import { OnOffBehavior } from "#behaviors/on-off";
 import { PeerBehavior } from "#node/client/PeerBehavior.js";
 import { AttributeModel, ClusterModel, DataModelPath, FeatureMap, Matter } from "@matter/model";
 import { ConformanceError } from "@matter/protocol";
-import { AttributeId, ClusterId, CommandId } from "@matter/types";
+import { AttributeId, ClusterId, type CommandId } from "@matter/types";
 
 // NetworkCommissioning (0x31) with the EthernetNetworkInterface feature (bit 2).
 const NETWORK_COMMISSIONING = ClusterId(0x31);

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, type Duration, ImplementationError, Millis, Seconds, Time, Timer } from "@matter/general";
+import { Bytes, type Duration, ImplementationError, Millis, Seconds, Time, type Timer } from "@matter/general";
 import { OperationalDataset } from "@matter/protocol";
 import { detectKeyFormat, normalizeKeys } from "./caseNormalizer.js";
 import { OtbrRestError, type OtbrRestErrorCode } from "./OtbrRestError.js";

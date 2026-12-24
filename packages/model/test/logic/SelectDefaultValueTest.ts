@@ -12,7 +12,7 @@ import {
     SelectDefaultValue,
     StoredDefaultValue,
 } from "#index.js";
-import { DatatypeModel, FieldModel } from "#models/index.js";
+import { DatatypeModel, type FieldModel } from "#models/index.js";
 
 function memberFor(definition: Parameters<typeof FieldElement>[0] & { children?: FieldElement[] }) {
     const parent = new DatatypeModel(

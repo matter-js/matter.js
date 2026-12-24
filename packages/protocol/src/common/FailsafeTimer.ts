@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MessageExchange } from "#protocol/MessageExchange.js";
-import { Duration, Logger, MatterFlowError, Time, Timer } from "@matter/general";
-import { Fabric } from "../fabric/Fabric.js";
+import type { MessageExchange } from "#protocol/MessageExchange.js";
+import { type Duration, Logger, MatterFlowError, Time, type Timer } from "@matter/general";
+import type { Fabric } from "../fabric/Fabric.js";
 import type { FailsafeContext } from "./FailsafeContext.js";
 
 export class MatterFabricConflictError extends MatterFlowError {}

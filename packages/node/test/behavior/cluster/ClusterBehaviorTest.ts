@@ -6,11 +6,11 @@
 
 import { Behavior } from "#behavior/Behavior.js";
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { GlobalAttributeState } from "#behavior/cluster/ClusterState.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { GlobalAttributeState } from "#behavior/cluster/ClusterState.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { QuietEvent } from "#behavior/Events.js";
 import { FeatureMismatchError } from "#behavior/internal/ServerBehaviorBacking.js";
-import { StateType } from "#behavior/state/StateType.js";
+import type { StateType } from "#behavior/state/StateType.js";
 import { BasicInformationBehavior } from "#behaviors/basic-information";
 import { CommodityPriceServer } from "#behaviors/commodity-price";
 import { DeviceEnergyManagementServer } from "#behaviors/device-energy-management";
@@ -19,12 +19,12 @@ import { NetworkCommissioningServer } from "#behaviors/network-commissioning";
 import { OnOffServer } from "#behaviors/on-off";
 import { BehaviorInitializationError } from "#endpoint/errors.js";
 import {
-    AsyncObservable,
+    type AsyncObservable,
     BasicObservable,
-    EventEmitter,
+    type EventEmitter,
     ImplementationError,
     MatterAggregateError,
-    MaybePromise,
+    type MaybePromise,
     Observable,
 } from "@matter/general";
 import { AttributeElement, ClusterModel, CommandElement, EventElement, MatterModel } from "@matter/model";

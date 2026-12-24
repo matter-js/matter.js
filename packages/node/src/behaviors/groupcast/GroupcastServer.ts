@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { AccessControlServer } from "#behaviors/access-control";
 import { GroupKeyManagementServer } from "#behaviors/group-key-management";
 import type { Endpoint } from "#endpoint/Endpoint.js";
-import { NodeLifecycle } from "#node/NodeLifecycle.js";
+import type { NodeLifecycle } from "#node/NodeLifecycle.js";
 import {
     Bytes,
     deepCopy,
-    Immutable,
+    type Immutable,
     ImplementationError,
     ipv6ToBytes,
     isIPv6,
@@ -20,23 +20,23 @@ import {
     ObservableValue,
     Seconds,
     SynchronousTransactionConflictError,
-    Timer,
-    Transaction,
+    type Timer,
+    type Transaction,
 } from "@matter/general";
 import { AccessLevel, DataModelPath, DatatypeElement, FieldElement } from "@matter/model";
 import {
     AccessControl,
     assertRemoteActor,
-    Fabric,
+    type Fabric,
     FabricManager,
-    GroupMessageEventInfo,
+    type GroupMessageEventInfo,
     GroupMessageRejection,
     IANA_GROUPCAST_MULTICAST_ADDRESS,
     SessionManager,
 } from "@matter/protocol";
-import { EndpointNumber, FabricIndex, GroupId, NodeId, Status, StatusResponseError } from "@matter/types";
+import { type EndpointNumber, FabricIndex, GroupId, NodeId, Status, StatusResponseError } from "@matter/types";
 import { AccessControl as AccessControlTypes } from "@matter/types/clusters/access-control";
-import { GroupKeyManagement } from "@matter/types/clusters/group-key-management";
+import type { GroupKeyManagement } from "@matter/types/clusters/group-key-management";
 import { Groupcast } from "@matter/types/clusters/groupcast";
 import { GroupcastBehavior } from "./GroupcastBehavior.js";
 

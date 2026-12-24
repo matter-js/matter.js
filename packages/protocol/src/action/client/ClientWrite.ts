@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Write } from "#action/request/Write.js";
-import { ClientRequest } from "./ClientRequest.js";
-import { RequestFlagsOptions } from "./RequestFlagsOptions.js";
+import type { Write } from "#action/request/Write.js";
+import type { ClientRequest } from "./ClientRequest.js";
+import type { RequestFlagsOptions } from "./RequestFlagsOptions.js";
 
 export interface ClientWrite extends Write, ClientRequest, RequestFlagsOptions {}

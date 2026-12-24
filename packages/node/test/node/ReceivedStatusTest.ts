@@ -11,7 +11,7 @@ import { VendorIdVerification } from "#behaviors/operational-credentials";
 import { OnOffLightDevice } from "#devices/on-off-light";
 import { EndpointReadFailedError } from "#endpoint/errors.js";
 import { ServerNode } from "#node/ServerNode.js";
-import { Crypto, Environment, Seconds } from "@matter/general";
+import { Crypto, type Environment, Seconds } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import { CommissioningError } from "@matter/protocol";
 import {
@@ -22,7 +22,7 @@ import {
     StatusResponse,
     StatusResponseError,
 } from "@matter/types";
-import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
+import type { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
 
 let rejectIdentify: StatusResponseError | undefined;
 

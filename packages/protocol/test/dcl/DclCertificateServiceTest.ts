@@ -19,11 +19,8 @@ import {
     CertificateError,
     ClosedError,
     Crypto,
-    Diagnostic,
-    EcdsaSignature,
+    type EcdsaSignature,
     Environment,
-    LogFormat,
-    Logger,
     LogLevel,
     Minutes,
     MockFetch,
@@ -33,7 +30,13 @@ import {
 } from "@matter/general";
 import { ChipCsaSignedCdVector } from "../certificate/ChipCdTestVectors.js";
 import { CsaCdSigningKey001 } from "../certificate/CsaCdCertificates.js";
-import { buildSignedTestCrl, buildTestCrl, chipTestPaaCrlSigner, pemEncode } from "../certificate/TestHelpers.js";
+import {
+    buildSignedTestCrl,
+    buildTestCrl,
+    captureLogs,
+    chipTestPaaCrlSigner,
+    pemEncode,
+} from "../certificate/TestHelpers.js";
 
 // Mock DCL responses - using colon format as returned by real DCL API
 const mockDclRootCertificateList = {
@@ -105,23 +108,6 @@ const mockGitHubFileList = [
     { name: "dcld_mirror_test.der", type: "file" }, // Should be filtered out
     { name: "README.md", type: "file" },
 ];
-
-async function captureLogs(fn: () => Promise<unknown>) {
-    const dest = Logger.destinations.default;
-    const { format, write } = dest;
-    const captured = new Array<{ level: LogLevel; message: string }>();
-    try {
-        dest.format = LogFormat.formats.plain;
-        dest.write = (message: string, { level }: Diagnostic.Message) => {
-            captured.push({ level, message });
-        };
-        await fn();
-        return captured;
-    } finally {
-        dest.format = format;
-        dest.write = write;
-    }
-}
 
 /** Replaces the installed fetch mock by one that holds every request until `settle` is called. */
 function gateFetch() {

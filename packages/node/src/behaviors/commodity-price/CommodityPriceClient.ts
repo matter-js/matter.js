@@ -8,7 +8,7 @@
 
 import { CommodityPrice } from "@matter/types/clusters/commodity-price";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const CommodityPriceClientConstructor = ClientBehavior(CommodityPrice);
 export interface CommodityPriceClient extends InstanceType<typeof CommodityPriceClientConstructor> {}

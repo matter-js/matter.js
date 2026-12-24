@@ -13,11 +13,11 @@ import { SessionIntervals } from "#session/SessionIntervals.js";
 import {
     AAAARecord,
     ARecord,
-    DnsRecord,
+    type DnsRecord,
     DnsRecordType,
     Duration,
     Logger,
-    NetworkInterfaceDetails,
+    type NetworkInterfaceDetails,
     ServerAddress,
     SrvRecord,
     Time,

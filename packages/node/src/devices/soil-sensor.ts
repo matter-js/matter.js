@@ -13,7 +13,7 @@ import {
 } from "../behaviors/temperature-measurement/TemperatureMeasurementServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Soil Sensor device reports measurements of soil values, such as moisture and (optionally) temperature.

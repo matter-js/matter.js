@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ExchangeSendOptions } from "#protocol/MessageExchange.js";
+import type { ExchangeSendOptions } from "#protocol/MessageExchange.js";
 import { MatterFlowError } from "@matter/general";
-import { SecureMessageType, TypeFromSchema } from "@matter/types";
+import { SecureMessageType, type TypeFromSchema } from "@matter/types";
 import { SecureChannelMessenger } from "../../securechannel/SecureChannelMessenger.js";
 import {
-    CaseSigma1,
-    CaseSigma2,
-    CaseSigma2Resume,
+    type CaseSigma1,
+    type CaseSigma2,
+    type CaseSigma2Resume,
     TlvCaseSigma1,
     TlvCaseSigma2,
     TlvCaseSigma2Resume,

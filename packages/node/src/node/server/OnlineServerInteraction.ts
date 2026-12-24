@@ -1,18 +1,18 @@
 import { RemoteActorContext } from "#behavior/context/server/RemoteActorContext.js";
 import { NotImplementedError } from "@matter/general";
 import {
-    AttributeWriteResponse,
-    Interactable,
-    Invoke,
-    InvokeResult,
-    NodeProtocol,
-    Read,
-    ReadResult,
+    type AttributeWriteResponse,
+    type Interactable,
+    type Invoke,
+    type InvokeResult,
+    type NodeProtocol,
+    type Read,
+    type ReadResult,
     ServerInteraction,
-    Subscribe,
-    SubscribeResult,
-    Write,
-    WriteResult,
+    type Subscribe,
+    type SubscribeResult,
+    type Write,
+    type WriteResult,
 } from "@matter/protocol";
 
 export class OnlineServerInteraction implements Interactable<RemoteActorContext.Options> {

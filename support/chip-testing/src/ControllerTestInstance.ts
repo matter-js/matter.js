@@ -17,7 +17,7 @@ import {
     hasParameter,
     startTestApp,
     TestInstance,
-    TestInstanceConfig,
+    type TestInstanceConfig,
 } from "./GenericTestApp.js";
 import { LegacyControllerCommandHandler } from "./handler/LegacyControllerCommandHandler.js";
 import { StorageBackendAsyncJsonFile } from "./storage/StorageBackendAsyncJsonFile.js";

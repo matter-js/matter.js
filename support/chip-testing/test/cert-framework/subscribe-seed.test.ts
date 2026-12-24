@@ -5,7 +5,7 @@
  */
 
 import { AttributeId, ClusterId, EndpointNumber, UnexpectedDataError } from "@matter/main";
-import { ReadResult } from "@matter/main/protocol";
+import type { ReadResult } from "@matter/main/protocol";
 import { Status, StatusResponseError, TlvBoolean } from "@matter/main/types";
 import { concreteSubscribeSeed } from "../../src/cert/subscribe-seed.js";
 

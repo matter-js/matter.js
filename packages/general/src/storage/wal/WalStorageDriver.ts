@@ -14,7 +14,7 @@ import { BasicMultiplex } from "#util/Multiplex.js";
 import { Mutex } from "#util/Mutex.js";
 import type { Directory } from "../../fs/Directory.js";
 import type { DataNamespace } from "../DataNamespace.js";
-import { type CloneableStorage, FilesystemStorageDriver, StorageDriver, StorageError } from "../StorageDriver.js";
+import { type CloneableStorage, FilesystemStorageDriver, type StorageDriver, StorageError } from "../StorageDriver.js";
 import type { SupportedStorageTypes } from "../StringifyTools.js";
 import { type StoreData, type WalCommitId, compareCommitIds } from "./WalCommit.js";
 import { WalReader } from "./WalReader.js";

@@ -10,7 +10,7 @@ import { ClusterImplementationError, ValidatedElements } from "#behavior/cluster
 import { GroupKeyManagementServer } from "#behaviors/group-key-management";
 import { GroupsServer } from "#behaviors/groups";
 import { ScenesManagementServer } from "#behaviors/scenes-management";
-import { MatterAggregateError, MaybePromise } from "@matter/general";
+import { MatterAggregateError, type MaybePromise } from "@matter/general";
 import type { Model } from "@matter/model";
 import { AttributeElement, ClusterModel, CommandElement, EventElement, FieldElement } from "@matter/model";
 import { ClusterType } from "@matter/types";

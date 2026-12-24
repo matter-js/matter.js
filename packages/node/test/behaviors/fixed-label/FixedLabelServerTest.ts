@@ -9,7 +9,7 @@ import { OnOffLightDevice } from "#devices/on-off-light";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { ServerNode } from "#node/ServerNode.js";
 import { MockSite } from "@matter/node/testing";
-import { Read, ReadResult, Write } from "@matter/protocol";
+import { Read, type ReadResult, Write } from "@matter/protocol";
 import { EndpointNumber, Status } from "@matter/types";
 import { FixedLabel } from "@matter/types/clusters/fixed-label";
 

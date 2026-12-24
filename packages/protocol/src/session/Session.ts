@@ -5,7 +5,7 @@
  */
 
 import type { SupportedTransportsBitmap } from "#common/SupportedTransportsBitmap.js";
-import { PeerLossContext } from "#peer/PeerLossContext.js";
+import type { PeerLossContext } from "#peer/PeerLossContext.js";
 import { SessionClosedError } from "#protocol/errors.js";
 import { MessageChannel } from "#protocol/MessageChannel.js";
 import type { MessageExchange } from "#protocol/MessageExchange.js";
@@ -13,10 +13,10 @@ import type { MRP } from "#protocol/MRP.js";
 import { SessionIntervals } from "#session/SessionIntervals.js";
 import {
     AsyncObservable,
-    Bytes,
-    Channel,
+    type Bytes,
+    type Channel,
     DataWriter,
-    Duration,
+    type Duration,
     Endian,
     hex,
     ImplementationError,

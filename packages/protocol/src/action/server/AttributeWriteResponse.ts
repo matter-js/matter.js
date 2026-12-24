@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionSession } from "#action/Interactable.js";
-import { AttributeTypeProtocol, ClusterProtocol, EndpointProtocol, NodeProtocol } from "#action/protocols.js";
-import { Write } from "#action/request/Write.js";
-import { WriteResult } from "#action/response/WriteResult.js";
+import type { InteractionSession } from "#action/Interactable.js";
+import type { AttributeTypeProtocol, ClusterProtocol, EndpointProtocol, NodeProtocol } from "#action/protocols.js";
+import type { Write } from "#action/request/Write.js";
+import type { WriteResult } from "#action/response/WriteResult.js";
 import { AccessControl, hasRemoteActor } from "#action/server/AccessControl.js";
 import { DataResponse, FallbackLimits } from "#action/server/DataResponse.js";
 import { Diagnostic, InternalError, Logger, serialize, toHex } from "@matter/general";
 import {
     AccessLevel,
-    AttributeModel,
+    type AttributeModel,
     DataModelPath,
     ElementTag,
     FabricIndex as FabricIndexField,
@@ -21,13 +21,13 @@ import {
 } from "@matter/model";
 import {
     ArraySchema,
-    AttributePath,
-    EndpointNumber,
+    type AttributePath,
+    type EndpointNumber,
     FabricIndex,
     Status,
     StatusResponseError,
-    TlvSchema,
-    TlvStream,
+    type TlvSchema,
+    type TlvStream,
 } from "@matter/types";
 import { Subject } from "./Subject.js";
 

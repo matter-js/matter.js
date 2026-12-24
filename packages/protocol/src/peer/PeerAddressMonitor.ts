@@ -9,13 +9,13 @@ import {
     Abort,
     ChannelType,
     Diagnostic,
-    Duration,
+    type Duration,
     isIpNetworkChannel,
     Logger,
     ServerAddress,
-    ServerAddressUdp,
+    type ServerAddressUdp,
     Time,
-    Timer,
+    type Timer,
     Timestamp,
 } from "@matter/general";
 import type { Peer } from "./Peer.js";

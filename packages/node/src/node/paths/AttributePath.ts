@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AttributeId, EntryIndex, FieldId } from "@matter/types";
-import { BasePath } from "./BasePath.js";
+import type { AttributeId, EntryIndex, FieldId } from "@matter/types";
+import type { BasePath } from "./BasePath.js";
 
 export namespace AttributePath {
     /**
