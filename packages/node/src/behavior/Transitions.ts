@@ -47,6 +47,14 @@ function isCommandEnd(participant: Transaction.Participant): participant is Comm
 }
 
 /**
+ * Where a transition starts: a value and the time the transition holds it.
+ */
+interface Start {
+    value: number;
+    at: Timestamp;
+}
+
+/**
  * Attribute transition management.
  *
  * This utility supports updates of one or more attributes of a single behavior when the change occurs gradually over
@@ -74,12 +82,15 @@ function isCommandEnd(participant: Transaction.Participant): participant is Comm
  *    overriding {@link applyUpdates} (and use `determineUpdates()` if needed) or {@link step}.  This is useful if your
  *    device does not support transitions natively, but you want to ensure that matter.js does not report values that
  *    do not reflect hardware state.  The timer ends a transition after its last step only if the state then holds the
- *    target value.  Otherwise the transition awaits feedback.  Once no transition steps, the timer stops, and a
- *    remaining time of zero is reported unless zero is the last reported value.  The transition then ends when a
- *    write from outside the timer, such as hardware feedback, sets the state to the exact target value, or when a new
- *    command, {@link stop}, {@link cancel} or {@link finish} ends it.  An override of {@link step} that does not call
- *    the default implementation ends a transition when the state reaches the target value, or when you invoke
- *    {@link finish}.
+ *    target value.  Otherwise the transition awaits feedback.  Once every transition awaits feedback or has ended,
+ *    the timer stops, and a remaining time of zero is reported unless zero is the last reported value.  The
+ *    transition then ends when a write from outside the timer, such as hardware feedback, sets the state to the exact
+ *    target value (at the conclusion of the writing transaction), or when a new command, {@link stop},
+ *    {@link cancel} or {@link finish} ends it.  An override of {@link step} that does not call the default
+ *    implementation ends a transition when the state reaches the target value, or when you invoke {@link finish}.
+ *
+ * With approaches 2 to 4, {@link Transitions.Transition.onStep} also runs in the transaction of each write of the
+ * property from outside the timer while the transition runs, so state coupled to the property follows the hardware.
  *
  * Whichever approach you take, matter.js attempts to implement the Matter protocol as accurately as possible with the
  * information available.
@@ -94,6 +105,21 @@ export class Transitions<B extends Behavior> {
     #prevPublishedRemainingTime = 0;
     #propertyStates = {} as Record<string, Transitions.PropertyState<B>>;
     #stepContexts = new WeakSet<ActionContext>();
+    /**
+     * The properties of running transitions that a transaction from outside the timer wrote, until the transaction
+     * concludes.
+     */
+    #outsideWritesOf = new WeakMap<Transaction, Set<Transitions.PropertyOf<B>>>();
+    /**
+     * Transitions that the default {@link transitionGradually} started.  The timer steps only these.
+     */
+    #timerDriven = new WeakSet<Transitions.PropertyState<B>>();
+    /**
+     * Transitions whose latest tick ran the default {@link step}, or that the default {@link transitionGradually}
+     * started with no tick since, so their {@link Transitions.PropertyState.currentValue} and time are where the timer
+     * put them.
+     */
+    #trackedPositions = new WeakSet<Transitions.PropertyState<B>>();
     #reachedTargets = new Array<Transitions.PropertyState<B>>();
     #observers?: ObserverGroup;
     #instrumentedProperties?: Set<string>;
@@ -146,16 +172,104 @@ export class Transitions<B extends Behavior> {
      * The {@link Transitions.Transition.onEnd} hook of the transition that ends runs at the conclusion of the owner's
      * transaction, after the values and before the remaining time where those are reported.  A gradual transition with
      * its own hook takes over the end instead.
+     *
+     * A transition starts from the position of the transition it replaces and the time that transition held it, its
+     * last step or its start, but at most one step interval ago, where all of these hold:
+     *
+     * - the latest tick ran the default {@link step}, or the default {@link transitionGradually} started the replaced
+     *   transition and no tick ran since
+     * - the replaced transition does not {@link Transitions.PropertyState.awaitingFeedback await feedback}
+     * - the state shows the position, rounded
+     *
+     * Otherwise the transition starts from the state, now.
+     *
+     * | Promised                                                       | Not promised                                |
+     * |----------------------------------------------------------------|---------------------------------------------|
+     * | The time since the last step counts for the new transition, so | That the new transition takes its full time |
+     * | commands that repeat faster than the state changes move it     | from the command: it ends earlier by the    |
+     * |                                                                | time since the last step, at most one step  |
+     * |                                                                | interval                                    |
+     * | The start value rounds to the state a client sees              |                                             |
+     * | A write that changes the state makes the transition start from | That a write of the value the state already |
+     * | the state                                                      | shows does so                               |
+     *
+     * Where the new transition fails to start, the replaced transition ends as on a replacement without a gradual
+     * transition, and `start()` rethrows the error.
+     *
+     * @throws ImplementationError where the rate is a function and the state is not numeric
      */
-    start(transition: Transitions.Transition<B>) {
-        const { name, owner } = transition;
+    start(request: Transitions.Request<B>) {
+        const { name, owner } = request;
 
+        // The step timer runs on until the command end below, so commands that follow each other faster than the step
+        // interval do not hold back the steps
         const replaced = this.#propertyStates[name];
-        this.#remove(name);
+        delete this.#propertyStates[name];
 
-        const currentValue = (owner.state as Record<string, number>)[name];
-        const result = currentValue === transition.targetValue ? undefined : this.#begin(transition, currentValue);
+        const stateValue = this.#stateValueOf(owner, name);
+        let result;
+        try {
+            const start = this.#startOf(replaced, stateValue);
+            const transition = this.#resolve(request, start.value);
+            result = stateValue === transition.targetValue ? undefined : this.#begin(transition, start);
+        } catch (error) {
+            delete this.#propertyStates[name];
+            if (!this.#timerNeeded()) {
+                this.#stopTimer();
+            }
+            this.#endReplaced(request, replaced);
+            throw error;
+        }
 
+        this.#endReplaced(request, replaced);
+
+        return result;
+    }
+
+    #stateValueOf(owner: B, name: Transitions.PropertyOf<B>) {
+        return (owner.state as Record<string, number>)[name];
+    }
+
+    /**
+     * The position a requested transition starts from and its time, see {@link start}.
+     */
+    #startOf(replaced: Transitions.PropertyState<B> | undefined, stateValue: number): Start {
+        if (
+            replaced !== undefined &&
+            this.#trackedPositions.has(replaced) &&
+            !replaced.awaitingFeedback &&
+            this.#roundedValue(replaced.name, replaced.currentValue) === stateValue
+        ) {
+            return {
+                value: replaced.currentValue,
+                at: Timestamp(Math.max(replaced.prevStepAt, Time.nowUs - this.#stepInterval)),
+            };
+        }
+        return { value: stateValue, at: Time.nowUs };
+    }
+
+    /**
+     * The transition a request describes, with the rate computed from the value the transition starts at.
+     */
+    #resolve(request: Transitions.Request<B>, startValue: number): Transitions.Transition<B> {
+        const { changePerS, ...transition } = request;
+        if (typeof changePerS !== "function") {
+            return { ...transition, changePerS };
+        }
+        if (typeof startValue !== "number") {
+            throw new ImplementationError(
+                `Cannot compute the transition rate of ${request.name} from the non-numeric value ${startValue}`,
+            );
+        }
+        return { ...transition, changePerS: changePerS(startValue) };
+    }
+
+    /**
+     * Registers the end of the transition that {@link start} replaced, and the end report of a property that no longer
+     * transitions, with the command end of the owner's transaction.
+     */
+    #endReplaced(transition: Transitions.Request<B>, replaced: Transitions.PropertyState<B> | undefined) {
+        const { name, owner } = transition;
         const gradual = name in this.#propertyStates;
         const reportsEnd = !gradual && (replaced !== undefined || this.#prevPublishedRemainingTime > 0);
         // A gradual transition with its own end hook continues the movement, so the movement ends with it
@@ -168,8 +282,6 @@ export class Transitions<B extends Behavior> {
                 commandEnd.ends.push(replacedEnd);
             }
         }
-
-        return result;
     }
 
     /**
@@ -213,11 +325,10 @@ export class Transitions<B extends Behavior> {
      * transition.
      */
     #reportCommandEnd() {
-        if (this.#hasStepsLeft()) {
+        if (this.#anyTimeRuns()) {
             this.#updateRemainingTime(undefined, true);
-        } else {
-            this.#reportEndIfNoStepsLeft();
         }
+        this.#afterEnd();
     }
 
     /**
@@ -247,13 +358,20 @@ export class Transitions<B extends Behavior> {
     }
 
     #changedEvent(name: string) {
-        return (this.#endpoint.events as Events.Generic<ClusterEvents.ChangedObservable<any>>)[this.#config.type.id]?.[
-            `${name}$Changed`
-        ];
+        return this.#propertyEvent<ClusterEvents.ChangedObservable<any>>(`${name}$Changed`);
     }
 
-    #begin(transition: Transitions.Transition<B>, currentValue: number) {
+    #changingEvent(name: string) {
+        return this.#propertyEvent<ClusterEvents.ChangingObservable<any>>(`${name}$Changing`);
+    }
+
+    #propertyEvent<T extends AsyncObservable<any, any>>(eventName: string) {
+        return (this.#endpoint.events as Events.Generic<T>)[this.#config.type.id]?.[eventName];
+    }
+
+    #begin(transition: Transitions.Transition<B>, start: Start) {
         const { name, owner, changePerS } = transition;
+        const { value: startValue } = start;
         let { targetValue } = transition;
 
         // Handle immediate transition
@@ -285,12 +403,13 @@ export class Transitions<B extends Behavior> {
                 transition.calculateCyclicDistance = (currentValue, targetValue) =>
                     this.calculateCyclicDistance(currentValue, targetValue, changePerS, min, max);
             }
-            distanceLeft = Math.abs(transition.calculateCyclicDistance(currentValue, targetValue));
+            distanceLeft = Math.abs(transition.calculateCyclicDistance(startValue, targetValue));
             if (distanceLeft === 0) {
                 return;
             }
         } else if (!cyclic && min !== undefined && max !== undefined) {
-            if ((changePerS < 0 && currentValue === min) || (changePerS > 0 && currentValue === max)) {
+            const shownValue = this.#roundedValue(name, startValue);
+            if ((changePerS < 0 && shownValue === min) || (changePerS > 0 && shownValue === max)) {
                 return;
             }
         }
@@ -300,9 +419,9 @@ export class Transitions<B extends Behavior> {
         const attr: Transitions.PropertyState<B> = {
             name,
             configuration: transition,
-            currentValue,
+            currentValue: startValue,
             changePerMs: changePerS / 1000,
-            prevStepAt: Time.nowMs,
+            prevStepAt: start.at,
             distanceLeft,
             awaitingFeedback: false,
         };
@@ -314,7 +433,7 @@ export class Transitions<B extends Behavior> {
             "Transitioning",
             Diagnostic.strong(name),
             Diagnostic.dict({
-                from: currentValue,
+                from: startValue,
                 to: targetValue,
                 rate: `${changePerS.toFixed(3)}/s`,
                 distance: cyclic ? distanceLeft : undefined,
@@ -382,12 +501,18 @@ export class Transitions<B extends Behavior> {
     /**
      * Initiate gradual transition to a target value.
      *
-     * The default implementation starts a timer to drive transitions over time.
+     * The default implementation starts a timer to drive transitions over time.  The timer steps only transitions that
+     * the default implementation started, so an override may run some transitions natively and pass others to the
+     * default.
      */
-    protected transitionGradually(_attr: Transitions.PropertyState<B>) {
-        // Restarting a timer that is due sooner would delay the steps of the transitions already running
-        const delay = this.#nextStepDelay();
-        if (this.#timer === undefined || this.#nextStepAt > Time.nowMs + delay) {
+    protected transitionGradually(attr: Transitions.PropertyState<B>) {
+        this.#timerDriven.add(attr);
+        this.#trackedPositions.add(attr);
+
+        // Restarting a timer that is due sooner would delay the steps of the transitions already running.  A transition
+        // that continues an older position may be due at once
+        const delay = Millis(Math.min(this.#nextStepDelay(), Math.max(this.#untilTarget(attr) ?? Infinity, 0)));
+        if (this.#timer === undefined || this.#nextStepAt > Time.nowUs + delay) {
             this.#scheduleStep(delay);
         }
     }
@@ -400,7 +525,7 @@ export class Transitions<B extends Behavior> {
      */
     #scheduleStep(delay = this.#nextStepDelay()) {
         this.#stopTimer();
-        this.#nextStepAt = Time.nowMs + delay;
+        this.#nextStepAt = Time.nowUs + delay;
         this.#timer = Time.getTimer(
             `transition-${this.#endpoint}-${this.#config.type.name}`,
             delay,
@@ -409,20 +534,32 @@ export class Transitions<B extends Behavior> {
         this.#timer.start();
     }
 
+    get #stepInterval() {
+        return Millis(this.#config.stepInterval ?? Transitions.DEFAULT_STEP_INTERVAL);
+    }
+
     #nextStepDelay() {
-        const now = Time.nowMs;
-        let delay = Millis(this.#config.stepInterval ?? Transitions.DEFAULT_STEP_INTERVAL);
+        const now = Time.nowUs;
+        let delay = this.#stepInterval;
         for (const state of this) {
-            const distanceLeft = this.#determineDistanceLeft(state);
-            if (distanceLeft === undefined) {
-                continue;
-            }
-            const untilTarget = Math.ceil(Math.abs(distanceLeft / state.changePerMs) - (now - state.prevStepAt));
-            if (untilTarget > 0) {
+            const untilTarget = this.#untilTarget(state, now);
+            if (untilTarget !== undefined && untilTarget > 0) {
                 delay = Millis(Math.min(delay, untilTarget));
             }
         }
         return delay;
+    }
+
+    /**
+     * The milliseconds until a transition reaches its target value, below zero where it is overdue, or undefined where
+     * it has no target value.
+     */
+    #untilTarget(state: Transitions.PropertyState<B>, now = Time.nowUs) {
+        const distanceLeft = this.#determineDistanceLeft(state);
+        if (distanceLeft === undefined) {
+            return undefined;
+        }
+        return Math.ceil(Math.abs(distanceLeft / state.changePerMs) - (now - state.prevStepAt));
     }
 
     /**
@@ -455,22 +592,56 @@ export class Transitions<B extends Behavior> {
             delete this.#propertyStates[name];
         }
 
-        if (!this.#hasStepsLeft()) {
+        if (!this.#timerNeeded()) {
             this.#stopTimer();
         }
     }
 
     /**
-     * Whether a transition still steps.  Transitions that await feedback have no steps left but stay active until the
-     * state reaches their target values.
+     * Whether the transition time of a transition still runs.  A transition that awaits feedback, or whose target value
+     * the committed state holds ahead of its current value, stays active until it ends but its time is over.
      */
-    #hasStepsLeft() {
-        for (const name in this.#propertyStates) {
-            if (!this.#propertyStates[name].awaitingFeedback) {
-                return true;
-            }
-        }
-        return false;
+    #timeRuns(state: Transitions.PropertyState<B>) {
+        return !state.awaitingFeedback && !this.#holdsTargetAhead(state);
+    }
+
+    /**
+     * Whether the committed state holds the target value of a transition while the current value of the transition
+     * does not round to it.  This is taken as a write from outside the timer, but it also holds where an override of
+     * {@link applyUpdates} writes the target value early.  Either way the state shows the target, so the next tick ends
+     * the transition.
+     */
+    #holdsTargetAhead(state: Transitions.PropertyState<B>) {
+        const committed = this.#endpoint.stateOf(this.#config.type.id)[state.name];
+        return this.#holdsTarget(state, committed) && committed !== this.#roundedValue(state.name, state.currentValue);
+    }
+
+    #holdsTarget(state: Transitions.PropertyState<B>, value: unknown) {
+        return value === this.#determineTargetValue(state).targetValue;
+    }
+
+    /**
+     * Whether the timer steps a transition now.  An override of {@link transitionGradually} that does not call the
+     * default runs its transitions itself.
+     */
+    #timerSteps(state: Transitions.PropertyState<B>) {
+        return this.#timerTicksFor(state) && !this.#holdsTargetAhead(state);
+    }
+
+    /**
+     * Whether the timer ticks for a transition: to step it, or to end it where the committed state holds its target
+     * value ahead of its current value.  The timer runs while this holds for any transition.
+     */
+    #timerTicksFor(state: Transitions.PropertyState<B>) {
+        return this.#timerDriven.has(state) && !state.awaitingFeedback;
+    }
+
+    #anyTimeRuns() {
+        return Object.values(this.#propertyStates).some(state => this.#timeRuns(state));
+    }
+
+    #timerNeeded() {
+        return Object.values(this.#propertyStates).some(state => this.#timerTicksFor(state));
     }
 
     #stopTimer() {
@@ -481,12 +652,15 @@ export class Transitions<B extends Behavior> {
     }
 
     /**
-     * Once no transition steps, the transition time is over: stop the timer and report a remaining time of zero, which
-     * {@link #updateRemainingTime} skips when the last reported value is zero.
+     * Update the timer and the remaining time after transitions ended: stop the timer once it ticks for no transition,
+     * and report a remaining time of zero once no transition time runs, which {@link #updateRemainingTime} skips when
+     * the last reported value is zero.
      */
-    #reportEndIfNoStepsLeft() {
-        if (!this.#hasStepsLeft()) {
+    #afterEnd() {
+        if (!this.#timerNeeded()) {
             this.#stopTimer();
+        }
+        if (!this.#anyTimeRuns()) {
             this.#updateRemainingTime(0);
         }
     }
@@ -495,27 +669,26 @@ export class Transitions<B extends Behavior> {
      * Stop a transition of one or more attributes that has completed successfully.
      */
     finish(name?: Transitions.PropertyOf<B>): void {
-        const finishOne = (state: Transitions.PropertyState<B>) => {
-            const { name } = state;
+        this.#finish(
+            typeof name === "string" ? [this.#propertyStates[name]].filter(state => state !== undefined) : [...this],
+        );
+        this.#afterEnd();
+    }
+
+    /**
+     * Finish transitions without reporting the remaining time.  The caller reports it once all transitions that end
+     * together are finished, so the remaining time never reaches a client before the value of one of them.
+     */
+    #finish(states: Transitions.PropertyState<B>[]) {
+        // All end before the first hook runs, so a hook that ends or replaces another of them affects no other end
+        for (const { name } of states) {
             logger.debug(this.#logPrefix, "Transition of", Diagnostic.strong(name), "finished");
-
-            this.#remove(state.name);
-            this.#emitQuieterNow(name);
-            state.configuration.onEnd?.();
-        };
-
-        if (typeof name === "string") {
-            const state = this.#propertyStates[name];
-            if (state !== undefined) {
-                finishOne(state);
-            }
-        } else {
-            for (const state of this) {
-                finishOne(state);
-            }
+            this.#remove(name);
         }
-
-        this.#reportEndIfNoStepsLeft();
+        for (const { name, configuration } of states) {
+            this.#emitQuieterNow(name);
+            configuration.onEnd?.();
+        }
     }
 
     /**
@@ -599,9 +772,10 @@ export class Transitions<B extends Behavior> {
     }
 
     /**
-     * Determine time remaining in transition in (possibly fractional) seconds.
+     * Determine time remaining in transition in the external time unit, tenths of a second by default, counted from the
+     * last step.
      *
-     * This is computed dynamically based on the longest running individual attribute transition.
+     * This is computed dynamically based on the longest running individual attribute transition whose time still runs.
      */
     get remainingTime() {
         if (this.#config.manageTransitions === false) {
@@ -620,14 +794,13 @@ export class Transitions<B extends Behavior> {
 
         for (const name in this.#propertyStates) {
             const attrState = this.#propertyStates[name];
-
-            const distanceLeft = this.#determineDistanceLeft(attrState);
-            if (distanceLeft === undefined) {
+            if (!this.#timeRuns(attrState)) {
                 continue;
             }
-            const attrRemainingTime = Math.abs(distanceLeft / attrState.changePerMs);
-            if (attrRemainingTime > remainingTime) {
-                remainingTime = attrRemainingTime;
+
+            const untilTarget = this.#untilTarget(attrState);
+            if (untilTarget !== undefined && untilTarget > remainingTime) {
+                remainingTime = untilTarget;
             }
         }
 
@@ -651,18 +824,24 @@ export class Transitions<B extends Behavior> {
      *
      * You may override this method if you want matter.js to run a timer, but you want to handle value updates yourself.
      * Every state change in the transaction of a step that runs the default implementation counts as the timer's own,
-     * including changes an override makes before or after it.  Any other change to the target value ends the
+     * including changes an override makes before or after it.  Any other write that sets the target value ends the
      * transition.
      */
     protected async step(behavior: B) {
-        const now = Time.nowMs;
+        const now = Time.nowUs;
         this.#stepContexts.add(behavior.context);
 
         // Compute updated values for all transitioning attributes
+        const stepped = new Array<Transitions.PropertyState<B>>();
         for (const prop of this) {
-            if (prop.awaitingFeedback) {
+            if (!this.#timerTicksFor(prop)) {
                 continue;
             }
+            if (this.#holdsTargetAhead(prop)) {
+                this.#reachedTargets.push(prop);
+                continue;
+            }
+            stepped.push(prop);
             const { currentValue, name, changePerMs } = prop;
             if (typeof currentValue !== "number") {
                 this.#stepError(prop.name, "value is not numeric");
@@ -742,6 +921,10 @@ export class Transitions<B extends Behavior> {
             prop.prevStepAt = now;
         }
 
+        for (const prop of stepped) {
+            this.#trackedPositions.add(prop);
+        }
+
         const applyPromise = this.applyUpdates(behavior, this.determineUpdates(behavior));
         if (MaybePromise.is(applyPromise)) {
             await applyPromise;
@@ -750,23 +933,21 @@ export class Transitions<B extends Behavior> {
 
     /**
      * Determine the changes to be applied to the behavior and return as key-value object.  Properties that
-     * {@link Transitions.PropertyState.awaitingFeedback await feedback} are left out.
+     * {@link Transitions.PropertyState.awaitingFeedback await feedback}, whose target value the committed state holds
+     * while their current value does not round to it, or that an override of {@link transitionGradually} runs itself
+     * are left out.
      */
     protected determineUpdates(behavior: B) {
         const state = behavior.state as Record<string, number | null>;
         const changes = {} as Partial<Transitions.StateOf<B>>;
 
         for (const prop of this) {
-            if (prop.awaitingFeedback) {
+            if (!this.#timerSteps(prop)) {
                 continue;
             }
             const { name, currentValue } = prop;
 
-            const { cyclic, min, max } = this.#config.properties[name] ?? {};
-            const nextValue =
-                cyclic && min !== undefined && max !== undefined
-                    ? addValueWithOverflow(Math.round(currentValue), 0, min, max)
-                    : Math.round(currentValue);
+            const nextValue = this.#roundedValue(name, currentValue);
             if (state[name] !== nextValue && (nextValue === null || typeof nextValue === "number")) {
                 //logger.debug(this.#logPrefix, "Stepping", Diagnostic.strong(name), "to", nextValue);
                 changes[name] = nextValue as unknown as Transitions.StateOf<B>[Transitions.PropertyOf<B>];
@@ -777,10 +958,20 @@ export class Transitions<B extends Behavior> {
     }
 
     /**
+     * The state value of a transition value: rounded, and for a cyclic property wrapped into its range.
+     */
+    #roundedValue(name: Transitions.PropertyOf<B>, value: number) {
+        const { cyclic, min, max } = this.#config.properties[name] ?? {};
+        return cyclic && min !== undefined && max !== undefined
+            ? addValueWithOverflow(Math.round(value), 0, min, max)
+            : Math.round(value);
+    }
+
+    /**
      * This method is called to apply the changes to the behavior.
-     * The default implementation detects the changed attributes using the method `determineChanges()`and updates the
-     * state of the behavior.  It also returns them as an key-value object, which can be useful when just requiring the
-     * changes values in an extended class.
+     * The default implementation takes the changes from `determineUpdates()` and writes them to the state of the
+     * behavior.  It also returns them as a key-value object, which can be useful when just requiring the changed values
+     * in an extended class.
      *
      * An override that does not write the state, for example because it sends the values to hardware, gets the final
      * value once.  The transition then ends when the state reaches the target value.  The behavior stays locked while
@@ -803,6 +994,10 @@ export class Transitions<B extends Behavior> {
     }
 
     #step() {
+        if (!this.#timerNeeded()) {
+            this.#stopTimer();
+            return;
+        }
         this.#scheduleStep();
 
         // Skip steps when callbacks overrun the step interval
@@ -817,6 +1012,10 @@ export class Transitions<B extends Behavior> {
             agent.context.transaction.addResourcesSync(behavior);
             await agent.context.transaction.begin();
 
+            // Only the default step() keeps the position of a transition, so an override that skips it passes on none
+            for (const prop of this) {
+                this.#trackedPositions.delete(prop);
+            }
             await this.step(behavior);
         };
 
@@ -825,16 +1024,17 @@ export class Transitions<B extends Behavior> {
             const reached = this.#reachedTargets;
             this.#reachedTargets = [];
             const committed = this.#endpoint.stateOf(this.#config.type.id);
+            const finished = new Array<Transitions.PropertyState<B>>();
             let settled = false;
             for (const state of reached) {
                 if (this.#propertyStates[state.name] !== state) {
                     continue;
                 }
                 settled = true;
-                const { targetValue } = this.#determineTargetValue(state);
-                if (committed[state.name] === targetValue) {
-                    this.finish(state.name);
+                if (this.#holdsTarget(state, committed[state.name])) {
+                    finished.push(state);
                 } else {
+                    const { targetValue } = this.#determineTargetValue(state);
                     logger.debug(
                         this.#logPrefix,
                         "Transition of",
@@ -848,8 +1048,9 @@ export class Transitions<B extends Behavior> {
                 }
             }
 
+            this.#finish(finished);
             if (settled) {
-                this.#reportEndIfNoStepsLeft();
+                this.#afterEnd();
             }
         };
 
@@ -917,11 +1118,19 @@ export class Transitions<B extends Behavior> {
     }
 
     /**
-     * We add event handlers for any property we transition.  If the property reaches the target value through a change
-     * that a timer step did not make, we end the transition.
+     * We add event handlers for any property we transition, for changes that a timer step did not make, such as
+     * hardware feedback:
      *
-     * This detects the end of a transition that hardware or another writer performs.  The timer step ends the
-     * transitions it performs itself once its last step has committed and the state holds the target value.
+     * | Event       | Effect while a transition of the property runs                                        |
+     * |-------------|---------------------------------------------------------------------------------------|
+     * | `$Changing` | {@link Transitions.Transition.onStep} in the writer's transaction, before it commits  |
+     * | `$Changed`  | at the conclusion of the writer's transaction, ends the transitions of the written    |
+     * |             | properties where the committed state holds their target values                        |
+     *
+     * A timer step reads the committed state under its lock.  It writes nothing for a transition whose target value
+     * that state holds while the current value of the transition does not round to it, and ends that transition after
+     * it commits.  The timer step ends the transitions it performs itself once its last step has committed and the
+     * state holds the target value.
      */
     #instrumentProperty(name: Transitions.PropertyOf<B>) {
         if (this.#instrumentedProperties === undefined) {
@@ -934,8 +1143,8 @@ export class Transitions<B extends Behavior> {
 
         this.#instrumentedProperties.add(name);
 
-        const event = this.#changedEvent(name);
-        if (!event) {
+        const changing = this.#changingEvent(name);
+        if (changing === undefined) {
             return;
         }
 
@@ -943,17 +1152,63 @@ export class Transitions<B extends Behavior> {
             this.#observers = new ObserverGroup();
         }
 
-        this.#observers.on(event, (newValue, _oldValue, context) => {
-            // The timer writes rounded values, so a timer step ends its own transition only after its last step
-            if (context !== undefined && this.#stepContexts.has(context)) {
+        this.#observers.on(changing, (newValue, _oldValue, context) => {
+            if (this.#stepContexts.has(context) || typeof newValue !== "number") {
+                return;
+            }
+            const state = this.#propertyStates[name];
+            if (state === undefined) {
                 return;
             }
 
-            const state = this.#propertyStates[name];
-            if (state !== undefined && newValue === this.#determineTargetValue(state).targetValue) {
-                return this.finish(name);
-            }
+            return state.configuration.onStep?.call(this.#endpoint.agentFor(context).get(this.#config.type), newValue);
         });
+
+        const changed = this.#changedEvent(name);
+        if (changed === undefined) {
+            return;
+        }
+
+        this.#observers.on(changed, (_newValue, _oldValue, context) => {
+            if (context === undefined || this.#stepContexts.has(context) || !(name in this.#propertyStates)) {
+                return;
+            }
+            this.#noteOutsideWrite(context.transaction, name);
+        });
+    }
+
+    /**
+     * Note a committed write of a running transition's property from outside the timer.  At the conclusion of the
+     * writing transaction, the transitions then running for the written properties end where the committed state holds
+     * their target values, before the next tick would end them.  A transition that starts while the write is pending
+     * ends too, also one that the device runs natively.
+     */
+    #noteOutsideWrite(transaction: Transaction, name: Transitions.PropertyOf<B>) {
+        let written = this.#outsideWritesOf.get(transaction);
+        if (written === undefined) {
+            written = new Set<Transitions.PropertyOf<B>>();
+            const names = written;
+            this.#outsideWritesOf.set(transaction, names);
+            transaction.addParticipants({
+                toString: () => `${this.#endpoint}#${this.#config.type.name} transitions ended by write`,
+                conclusion: () => {
+                    this.#outsideWritesOf.delete(transaction);
+                    const committed = this.#endpoint.stateOf(this.#config.type.id);
+                    const reached = new Array<Transitions.PropertyState<B>>();
+                    for (const name of names) {
+                        const state = this.#propertyStates[name];
+                        if (state !== undefined && this.#holdsTarget(state, committed[name])) {
+                            reached.push(state);
+                        }
+                    }
+                    if (reached.length) {
+                        this.#finish(reached);
+                        this.#afterEnd();
+                    }
+                },
+            });
+        }
+        written.add(name);
     }
 }
 
@@ -1003,7 +1258,7 @@ export namespace Transitions {
         readonly stepInterval?: Duration;
 
         /**
-         * The end time for a transition if transition management is disabled.
+         * The end time for a transition if transition management is disabled, in wall-clock time as {@link Time.nowMs}.
          */
         readonly transitionEndTime?: Timestamp;
 
@@ -1095,9 +1350,14 @@ export namespace Transitions {
         calculateCyclicDistance?: (currentValue: number, targetValue: number) => number;
 
         /**
-         * Invoked every time the transitioning value changes before committing the mutating transaction.
+         * Invoked every time the transitioning value changes before committing the mutating transaction: in the
+         * transaction of each timer step, and in the transaction of a numeric write from outside the timer, such as
+         * hardware feedback.  A write by an override of `step()` that does not call the default counts as a write from
+         * outside the timer.  Changes made here commit with the change of the value.  An error fails the transaction
+         * that changes the value.
          *
-         * The value may be fractional.  For a cyclic property it lies in the range `min` up to, but excluding, `max + 1`.
+         * The value of a timer step may be fractional.  For a cyclic property it lies in the range `min` up to, but
+         * excluding, `max + 1`.
          */
         onStep?: (this: B, value: number) => MaybePromise<void>;
 
@@ -1106,12 +1366,15 @@ export namespace Transitions {
          *
          * | End                                   | When                                            |
          * |---------------------------------------|-------------------------------------------------|
-         * | the state reaches the target value    | after the value is reported                     |
+         * | a timer step reaches the target value | after the value is reported                     |
+         * | a write from outside the timer sets   | at the conclusion of the writing transaction,   |
+         * | the target value                      | or at the next timer tick if that comes first   |
          * | {@link Transitions.cancel}            | at the conclusion of the cancelling transaction |
          * | {@link Transitions.start} replaces it | at the conclusion of the replacing transaction  |
          * | {@link Transitions.stop}              | before `stop` returns                           |
          *
-         * A replacement that is gradual and has its own hook continues the movement, so only the replacement's hook runs.
+         * A replacement that is gradual and has its own hook continues the movement, so only the replacement's hook
+         * runs.
          *
          * {@link Transitions.close} and a failing step end a transition without invoking it.
          *
@@ -1120,6 +1383,21 @@ export namespace Transitions {
          * throw.
          */
         onEnd?: () => void;
+    }
+
+    /**
+     * A request to {@link Transitions.start} a transition.  A {@link Transition} is a valid request.
+     */
+    export interface Request<B extends Behavior> extends Omit<Transition<B>, "changePerS"> {
+        /**
+         * The amount to change the attribute per second.
+         *
+         * A function computes the rate from the value the transition starts at.  {@link Transitions.start} calls it at
+         * most once, before it returns.  The value is fractional where the transition starts from the position of the
+         * one it replaces.  An error thrown by the function fails {@link Transitions.start}, which then ends the
+         * transition it replaces.
+         */
+        readonly changePerS?: number | null | ((startValue: number) => number);
     }
 
     /**
@@ -1137,7 +1415,8 @@ export namespace Transitions {
         configuration: Transition<B>;
 
         /**
-         * The current value for the transition.
+         * The current value for the transition.  It starts at the position of a replaced transition where
+         * {@link Transitions.start} continues that one.
          *
          * We track separately from canonical value because we transition using floats but values are typically
          * integers.  This allows us to avoid rounding errors.
@@ -1155,7 +1434,9 @@ export namespace Transitions {
         distanceLeft?: number;
 
         /**
-         * The time of the last step.
+         * The time the transition held {@link currentValue}: its start, its last step, or the time the transition it
+         * started from held that value.  The time is on the monotonic clock, {@link Time.nowUs}, so a step of the wall
+         * clock does not move the transition.
          */
         prevStepAt: Timestamp;
 
