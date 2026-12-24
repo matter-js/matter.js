@@ -7,8 +7,8 @@
 import { InternalError, Observable } from "@matter/general";
 import { BdxStatusCode } from "@matter/types";
 import { BdxError } from "../BdxError.js";
-import { BdxMessenger } from "../BdxMessenger.js";
-import { PersistedFileDesignator } from "../PersistedFileDesignator.js";
+import type { BdxMessenger } from "../BdxMessenger.js";
+import type { PersistedFileDesignator } from "../PersistedFileDesignator.js";
 
 /** Base class for BDX transfer flows. */
 export abstract class Flow {
@@ -28,7 +28,7 @@ export abstract class Flow {
         this.#messenger = messenger;
         this.#transferParameters = transferParameters;
         this.#bytesLeft = transferParameters.dataLength;
-        this.#dataLength = transferParameters.dataLength; // Could be undefined when unknown, will be updated with blob size when outbound flow
+        this.#dataLength = transferParameters.dataLength; // Could be undefined when unknown; an outbound flow sets it to the bytes it sends
     }
 
     protected set dataLength(value: number) {

@@ -4,21 +4,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientRequest } from "#action/client/ClientRequest.js";
+import type { ClientRequest } from "#action/client/ClientRequest.js";
 import type { RequestFlagsOptions } from "#action/client/RequestFlagsOptions.js";
 import { SessionParameters } from "#session/SessionParameters.js";
-import { Diagnostic, Duration, isObject } from "@matter/general";
-import { CommandModel, Matter, SecretRedaction, Specification } from "@matter/model";
+import { Diagnostic, type Duration, isObject } from "@matter/general";
+import { type CommandModel, Matter, SecretRedaction, Specification } from "@matter/model";
 import {
-    ClusterType,
-    CommandData,
-    CommandId,
-    DelayReportData,
-    EndpointNumber,
-    InvokeRequest,
+    type ClusterType,
+    type CommandData,
+    type CommandId,
+    type DelayReportData,
+    type EndpointNumber,
+    type InvokeRequest,
     ObjectSchema,
     TlvOfModel,
-    TlvSchema,
+    type TlvSchema,
     TlvVoid,
 } from "@matter/types";
 import { MalformedRequestError } from "./MalformedRequestError.js";

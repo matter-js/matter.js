@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InternalError, Logger, Transaction } from "@matter/general";
-import { Val, WriteResult } from "@matter/protocol";
-import { EndpointNumber, Status } from "@matter/types";
+import { InternalError, Logger, type Transaction } from "@matter/general";
+import { type Val, WriteResult } from "@matter/protocol";
+import { type EndpointNumber, Status } from "@matter/types";
 import type { RemoteWriter } from "./RemoteWriter.js";
 
 const logger = Logger.get("RemoteWriteParticipant");

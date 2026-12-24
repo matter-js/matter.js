@@ -6,13 +6,13 @@
 
 import { FileDesignator } from "#bdx/FileDesignator.js";
 import { ImplementationError, InternalError, Logger, UINT16_MAX } from "@matter/general";
-import { BdxStatusCode, TypeFromPartialBitSchema } from "@matter/types";
+import { BdxStatusCode, type TypeFromPartialBitSchema } from "@matter/types";
 import { BdxError } from "./BdxError.js";
 import { BdxMessenger } from "./BdxMessenger.js";
-import { BdxSessionConfiguration } from "./BdxSessionConfiguration.js";
+import type { BdxSessionConfiguration } from "./BdxSessionConfiguration.js";
 import { Flow } from "./flow/Flow.js";
-import { BdxReceiveAccept, BdxSendAccept } from "./schema/BdxAcceptMessagesSchema.js";
-import { BDX_VERSION, BdxInit, BdxTransferControlBitmap } from "./schema/BdxInitMessagesSchema.js";
+import type { BdxReceiveAccept, BdxSendAccept } from "./schema/BdxAcceptMessagesSchema.js";
+import { BDX_VERSION, type BdxInit, type BdxTransferControlBitmap } from "./schema/BdxInitMessagesSchema.js";
 
 const logger = Logger.get("bdxSessionInitiator");
 
@@ -85,9 +85,14 @@ export async function bdxSessionInitiator(messenger: BdxMessenger, config: BdxSe
 
         const { length } = acceptMessage;
 
-        // If we received an Init message with a maxLength and we are the sender, we need to check if the
-        // available blob size is enough to send the requested maxLength.
         const blobToRead = await config.fileDesignator.openBlob();
+
+        if (startOffset !== undefined && startOffset > 0 && startOffset >= blobToRead.size) {
+            throw new BdxError(
+                `Start offset ${startOffset} is not below the size ${blobToRead.size} of blob ${config.fileDesignator.text}`,
+                BdxStatusCode.StartOffsetNotSupported,
+            );
+        }
 
         if (length !== undefined) {
             const availableSize = blobToRead.size - (startOffset ?? 0);

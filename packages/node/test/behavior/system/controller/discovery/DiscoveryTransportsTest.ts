@@ -5,10 +5,15 @@
  */
 
 import { ControllerBehavior } from "#behavior/system/controller/ControllerBehavior.js";
-import { Discovery } from "#behavior/system/controller/discovery/Discovery.js";
-import { ChannelType, Diagnostic, LogDestination, Logger, LogLevel, Seconds } from "@matter/general";
+import type { Discovery } from "#behavior/system/controller/discovery/Discovery.js";
+import { ChannelType, type Diagnostic, LogDestination, Logger, LogLevel, Seconds } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
-import { CommissionableDevice, CommissionableDeviceIdentifiers, Scanner, ScannerSet } from "@matter/protocol";
+import {
+    type CommissionableDevice,
+    type CommissionableDeviceIdentifiers,
+    type Scanner,
+    ScannerSet,
+} from "@matter/protocol";
 import { VendorId } from "@matter/types";
 
 const DISCRIMINATOR = 1234;

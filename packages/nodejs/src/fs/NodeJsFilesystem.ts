@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Directory, File, FileTypeError, Filesystem, type FilesystemNode } from "@matter/general";
+import { type Directory, type File, FileTypeError, Filesystem, type FilesystemNode } from "@matter/general";
 import { mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";

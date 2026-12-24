@@ -5,24 +5,21 @@
 # This workflow executes testing of matter.js using CHIP certification (and other) tests.  It also handles building of
 # new images if necessary.
 #
-# TODO - need secrets in nightly job to update CHIP SHA
+#   * It automatically runs each night at 01:00 UTC
 #
-#   * It automatically runs each night at midnight UTC
+#   * It builds a new image if:
 #
-#   * It will build a new image if:
+#     * A commit of the PR, or the head commit of a push, includes [rebuild-chip].  This builds the current CHIP master
 #
-#     * The head commit message includes [rebuild-chip] (works on both push and pull_request)
+#     * It is run manually
 #
-#     * A push or PR changes files under support/chip, unless only sha.txt moved to a SHA whose image is already
-#       published (the nightly job's SHA-bump PR and its merge)
+#     * A PR changes files under support/chip, or it runs on main, and there is no image for the content of support/chip
+#       yet, neither published nor as an artifact of an earlier run
 #
-#     * Run as part of the nightly job
+#   * It runs CHIP tests against that image.  A PR that does not change support/chip tests the latest published image
 #
-#   * It runs CHIP tests.  If a new image was built, it tests that image.  A change that only moves sha.txt to a published
-#     SHA tests the image published for it.  Otherwise it tests the latest image in the registry
-#
-#   * It publishes the new image (and PRs the new CHIP SHA) only on the nightly/manual jobs.  Builds triggered by a
-#     push or pull_request are test-only and never published.
+#   * It publishes the image on main after these tests passed.  A run on main that was cancelled or failed leaves this to
+#     the next run on main
 
 name: CHIP Image - Build and Test
 
@@ -30,27 +27,15 @@ on:
   schedule:
     - cron: 0 1 * * * # Every day at 01:00
   workflow_dispatch: # Manually on demand
-    inputs:
-      updateChipSha:
-        description: 'Update SHA'
-        required: true
-        default: true
-        type: boolean
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
   merge_group:
 
-# A run that publishes takes one global slot, because two of them would push the same `latest` manifest and open the
-# same SHA-bump branch; cancellation is off for those, so the second waits rather than overwriting the first. Every
-# other run is grouped by ref and trigger, so a push cannot cancel a manual or scheduled run on the same ref.
-#
-# The condition selecting that slot must match the one on publish-image-amd64 and publish-image-arm64 below: a run
-# that cannot publish must not hold the slot, and a run that can must not escape it. It is stated twice because
-# `concurrency` is evaluated before any job exists and so cannot read what the jobs decide — change one, change both.
+# Runs are grouped by ref and trigger, so a push cannot cancel a manual or scheduled run on the same ref
 concurrency:
-  group: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && 'chip-build-test-publish' || format('{0}-{1}-chip-build-test', github.ref, github.event_name) }}
+  group: ${{ github.ref }}-${{ github.event_name }}-chip-build-test
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
 jobs:
@@ -58,18 +43,28 @@ jobs:
   workflow-conditions:
     runs-on: ubuntu-latest
     if: github.repository == 'matter-js/matter.js' || github.repository == 'lauckhart/matter.js'
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read # Finds images that earlier runs built
     outputs:
-      build-needed: ${{ steps.check-rebuild.outputs.build-needed }}
+      build-needed: ${{ steps.image.outputs.build-needed }}
       controllers: ${{ steps.controllers.outputs.controllers }}
       chip-sha: ${{ steps.get-sha.outputs.chip-sha }}
-      image-tag: ${{ steps.image-tag.outputs.image-tag }}
+      image-tag: ${{ steps.image.outputs.tag }}
+      content-tag: ${{ steps.image.outputs.content-tag }}
+      rebuild-marker: ${{ steps.marker.outputs.present }}
+      amd64-artifact: ${{ steps.image.outputs.amd64-artifact }}
+      amd64-run: ${{ steps.image.outputs.amd64-run }}
+      arm64-artifact: ${{ steps.image.outputs.arm64-artifact }}
+      arm64-run: ${{ steps.image.outputs.arm64-run }}
     steps:
       - name: Check out matter.js
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      # "every" so the "!" pattern excludes sha.txt from the match instead of matching every other file
+      # "every" so the "!" pattern excludes documentation from the match instead of matching every other file
       - uses: dorny/paths-filter@v4
         id: changes
         with:
@@ -78,9 +73,7 @@ jobs:
           filters: |
             src:
               - "support/chip/**"
-            src-besides-sha:
-              - "support/chip/**"
-              - "!support/chip/sha.txt"
+              - "!support/chip/**/*.md"
 
       # head_commit is only populated on push events, so the marker would never match on pull_request.  Scan the PR's
       # commit messages (so any commit in the PR may carry the marker), and the head commit message on push.
@@ -102,59 +95,17 @@ jobs:
             echo "present=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # The nightly run publishes the image for a new CHIP SHA before it opens the PR that pins that SHA, so neither that
-      # PR nor its merge to main needs to build the image again
-      - name: Check for a published image of the pinned SHA
-        id: published
-        if: >-
-          steps.changes.outputs.src == 'true' &&
-          steps.changes.outputs.src-besides-sha != 'true' &&
-          steps.marker.outputs.present != 'true'
-        run: |
-          sha="$(cat support/chip/sha.txt 2> /dev/null || true)"
-          if [[ "$sha" =~ ^[0-9a-f]{40}$ ]] && docker manifest inspect "ghcr.io/matter-js/chip:$sha" > /dev/null; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Docker rebuild needed
-        if: >-
-              github.event_name == 'schedule' ||
-              (
-                (github.event_name == 'push' || github.event_name == 'pull_request') &&
-                steps.changes.outputs.src == 'true' &&
-                steps.published.outputs.exists != 'true'
-              ) ||
-              github.event_name == 'workflow_dispatch'||
-              steps.marker.outputs.present == 'true'
-        id: check-rebuild
-        run: echo "build-needed=true" >> $GITHUB_OUTPUT
-
-      # Run the additional matter.js WebSocket controller variant on scheduled/manual runs and whenever CHIP image
-      # files change; otherwise stick to chiptool only to keep PR cycles fast
-      - name: Determine controllers to test
-        id: controllers
-        run: |
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ steps.changes.outputs.src }}" = "true" ]; then
-            echo 'controllers=["chiptool","matterjs"]' >> $GITHUB_OUTPUT
-          else
-            echo 'controllers=["chiptool"]' >> $GITHUB_OUTPUT
-          fi
-
       # A [rebuild-chip] rebuild exists to test against the current CHIP master, so refresh the SHA before building.
-      # The resulting sha.txt is used only for this run's build; it is never committed on push/pull_request (see
-      # publish-manifest), so no SHA bump leaks into the PR. Computed once here (rather than once per architecture
-      # job) so the amd64 and arm64 builds compile the identical CHIP commit.
+      # The resulting sha.txt is used only for this run's build; it is never committed or published. Computed once here
+      # (rather than once per architecture job) so the amd64 and arm64 builds compile the identical CHIP commit. Staging
+      # it gives the image another content hash than the image of the committed SHA.
       - name: Increment CHIP SHA
         id: increment-sha
-        if: >-
-          github.event_name == 'schedule' ||
-          (github.event_name == 'workflow_dispatch' && inputs.updateChipSha) ||
-          steps.marker.outputs.present == 'true'
+        if: steps.marker.outputs.present == 'true'
         run: |
           cd support/chip
           ./bin/update-version
+          git add sha.txt
 
       - name: Get CHIP SHA
         id: get-sha
@@ -162,31 +113,64 @@ jobs:
           cd support/chip
           echo chip-sha=$(cat sha.txt) >> $GITHUB_OUTPUT
 
-      # A pinned SHA whose image is published is tested against that image rather than "latest", which a later nightly
-      # run may already have moved on
-      - name: Select image tag
-        id: image-tag
+      # Building takes much longer than testing, so a run uses the image of an earlier run with the same content, for
+      # example main after the merge of the automated CHIP SHA PR.
+      - name: Select or plan image
+        id: image
         env:
-          PUBLISHED: ${{ steps.published.outputs.exists }}
-          CHIP_SHA: ${{ steps.get-sha.outputs.chip-sha }}
+          GH_TOKEN: ${{ github.token }}
+          FORCE_BUILD: ${{ github.event_name == 'workflow_dispatch' || steps.marker.outputs.present == 'true' }}
+          NEEDS_CONTENT_IMAGE: ${{ steps.changes.outputs.src == 'true' || github.ref == 'refs/heads/main' }}
         run: |
-          if [ "$PUBLISHED" = "true" ]; then
-            echo "image-tag=$CHIP_SHA" >> "$GITHUB_OUTPUT"
+          content="$(.github/scripts/chip-image.sh content)"
+          echo "content-tag=content-$content" >> "$GITHUB_OUTPUT"
+
+          if [ "$FORCE_BUILD" != "true" ]; then
+            if [ "$NEEDS_CONTENT_IMAGE" != "true" ]; then
+              echo "tag=latest" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if docker manifest inspect "ghcr.io/matter-js/chip:content-$content" > /dev/null; then
+              echo "tag=content-$content" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          echo "build-needed=true" >> "$GITHUB_OUTPUT"
+          for arch in amd64 arm64; do
+            artifact="chip-image-$arch-$content"
+            echo "$arch-artifact=$artifact" >> "$GITHUB_OUTPUT"
+            if [ "$FORCE_BUILD" != "true" ]; then
+              run="$(.github/scripts/chip-image.sh find "$artifact")"
+              echo "$arch-run=$run" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
+      # Run the additional matter.js WebSocket controller variant on scheduled/manual runs, whenever CHIP image
+      # files change and for every image that is not published yet; otherwise stick to chiptool only to keep PR cycles fast
+      - name: Determine controllers to test
+        id: controllers
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ steps.changes.outputs.src }}" = "true" ] || [ "${{ steps.image.outputs.build-needed }}" = "true" ]; then
+            echo 'controllers=["chiptool","matterjs"]' >> $GITHUB_OUTPUT
           else
-            echo "image-tag=latest" >> "$GITHUB_OUTPUT"
+            echo 'controllers=["chiptool"]' >> $GITHUB_OUTPUT
           fi
 
   # Build the CHIP container if necessary. CHIP compiles natively per architecture (QEMU emulation of the toolchain
-  # is prohibitively slow), so amd64 and arm64 are separate jobs on runners native to each; publish-manifest later
+  # is prohibitively slow), so amd64 and arm64 are separate jobs on runners native to each; publish-image later
   # combines the two into a multi-arch manifest.
   chip-image-amd64:
     needs: workflow-conditions
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # Downloads the image of an earlier run
     outputs:
       source: ${{ needs.workflow-conditions.outputs.build-needed == 'true' && 'artifact' || 'repository' }}
     steps:
       - name: Maximize build space
-        if: needs.workflow-conditions.outputs.build-needed == 'true'
+        if: needs.workflow-conditions.outputs.build-needed == 'true' && !needs.workflow-conditions.outputs.amd64-run
         uses: easimon/maximize-build-space@v10
         with:
           root-reserve-mb: 4096
@@ -196,28 +180,40 @@ jobs:
           remove-haskell: 'true'
 
       - name: Check out matter.js
-        if: needs.workflow-conditions.outputs.build-needed == 'true'
+        if: needs.workflow-conditions.outputs.build-needed == 'true' && !needs.workflow-conditions.outputs.amd64-run
         uses: actions/checkout@v7
 
       - name: Build chip image (amd64)
-        if: needs.workflow-conditions.outputs.build-needed == 'true'
+        if: needs.workflow-conditions.outputs.build-needed == 'true' && !needs.workflow-conditions.outputs.amd64-run
         env:
           CHIP_COMMIT: ${{ needs.workflow-conditions.outputs.chip-sha }}
         run: |
           cd support/chip
           ./bin/build chip-artifact
 
+      - name: Get chip image of an earlier run
+        if: needs.workflow-conditions.outputs.amd64-run
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.workflow-conditions.outputs.amd64-artifact }}
+          path: /tmp
+          run-id: ${{ needs.workflow-conditions.outputs.amd64-run }}
+          github-token: ${{ github.token }}
+
       - name: Upload chip artifact
         if: needs.workflow-conditions.outputs.build-needed == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: chip-image
+          name: ${{ needs.workflow-conditions.outputs.amd64-artifact }}
           path: /tmp/chip.tar
 
   # This job must complete on every run because skipping a required dependency also skips test-core-arm64.
   chip-image-arm64:
     needs: workflow-conditions
     runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      actions: read # Downloads the image of an earlier run
     outputs:
       source: ${{ needs.workflow-conditions.outputs.build-needed == 'true' && 'artifact' || 'repository' }}
     steps:
@@ -228,11 +224,11 @@ jobs:
       # space from where it is needed and gives it to where it is not.
 
       - name: Check out matter.js
-        if: needs.workflow-conditions.outputs.build-needed == 'true'
+        if: needs.workflow-conditions.outputs.build-needed == 'true' && !needs.workflow-conditions.outputs.arm64-run
         uses: actions/checkout@v7
 
       - name: Build chip image (arm64)
-        if: needs.workflow-conditions.outputs.build-needed == 'true'
+        if: needs.workflow-conditions.outputs.build-needed == 'true' && !needs.workflow-conditions.outputs.arm64-run
         env:
           CHIP_COMMIT: ${{ needs.workflow-conditions.outputs.chip-sha }}
         run: |
@@ -245,7 +241,7 @@ jobs:
       # beyond architecture: it loads GStreamer and FFmpeg at startup, so a missing runtime package shows up here
       # rather than in a certification run.
       - name: Smoke-test arm64 image
-        if: needs.workflow-conditions.outputs.build-needed == 'true'
+        if: needs.workflow-conditions.outputs.build-needed == 'true' && !needs.workflow-conditions.outputs.arm64-run
         run: |
           df -h / | tail -1
           docker load -i /tmp/chip.tar
@@ -267,11 +263,20 @@ jobs:
             done
           '
 
+      - name: Get chip image of an earlier run
+        if: needs.workflow-conditions.outputs.arm64-run
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.workflow-conditions.outputs.arm64-artifact }}
+          path: /tmp
+          run-id: ${{ needs.workflow-conditions.outputs.arm64-run }}
+          github-token: ${{ github.token }}
+
       - name: Upload chip artifact
         if: needs.workflow-conditions.outputs.build-needed == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: chip-image-arm64
+          name: ${{ needs.workflow-conditions.outputs.arm64-artifact }}
           path: /tmp/chip.tar
 
   test-core:
@@ -288,6 +293,7 @@ jobs:
       - uses: ./.github/actions/run-chip-tests
         with:
           image-source: ${{ needs.chip-image-amd64.outputs.source }}
+          artifact-name: ${{ needs.workflow-conditions.outputs.amd64-artifact }}
           image-tag: ${{ needs.workflow-conditions.outputs.image-tag }}
           test-group: core
           use-local-controller: ${{ matrix.controller == 'matterjs' }}
@@ -306,6 +312,7 @@ jobs:
       - uses: ./.github/actions/run-chip-tests
         with:
           image-source: ${{ needs.chip-image-amd64.outputs.source }}
+          artifact-name: ${{ needs.workflow-conditions.outputs.amd64-artifact }}
           image-tag: ${{ needs.workflow-conditions.outputs.image-tag }}
           test-group: core-security
           use-local-controller: ${{ matrix.controller == 'matterjs' }}
@@ -328,7 +335,7 @@ jobs:
         with:
           image-source: ${{ needs.chip-image-arm64.outputs.source }}
           image-tag: ${{ needs.workflow-conditions.outputs.image-tag }}
-          artifact-name: chip-image-arm64
+          artifact-name: ${{ needs.workflow-conditions.outputs.arm64-artifact }}
           test-group: ${{ matrix.test-group }}
 
   test-app-fast:
@@ -345,6 +352,7 @@ jobs:
       - uses: ./.github/actions/run-chip-tests
         with:
           image-source: ${{ needs.chip-image-amd64.outputs.source }}
+          artifact-name: ${{ needs.workflow-conditions.outputs.amd64-artifact }}
           image-tag: ${{ needs.workflow-conditions.outputs.image-tag }}
           test-group: app-fast
           use-local-controller: ${{ matrix.controller == 'matterjs' }}
@@ -363,6 +371,7 @@ jobs:
       - uses: ./.github/actions/run-chip-tests
         with:
           image-source: ${{ needs.chip-image-amd64.outputs.source }}
+          artifact-name: ${{ needs.workflow-conditions.outputs.amd64-artifact }}
           image-tag: ${{ needs.workflow-conditions.outputs.image-tag }}
           test-group: app-slow
           use-local-controller: ${{ matrix.controller == 'matterjs' }}
@@ -381,6 +390,7 @@ jobs:
       - uses: ./.github/actions/run-chip-tests
         with:
           image-source: ${{ needs.chip-image-amd64.outputs.source }}
+          artifact-name: ${{ needs.workflow-conditions.outputs.amd64-artifact }}
           image-tag: ${{ needs.workflow-conditions.outputs.image-tag }}
           test-group: app-cc-1
           use-local-controller: ${{ matrix.controller == 'matterjs' }}
@@ -399,6 +409,7 @@ jobs:
       - uses: ./.github/actions/run-chip-tests
         with:
           image-source: ${{ needs.chip-image-amd64.outputs.source }}
+          artifact-name: ${{ needs.workflow-conditions.outputs.amd64-artifact }}
           image-tag: ${{ needs.workflow-conditions.outputs.image-tag }}
           test-group: app-cc-2
           use-local-controller: ${{ matrix.controller == 'matterjs' }}
@@ -417,72 +428,21 @@ jobs:
       - uses: ./.github/actions/run-chip-tests
         with:
           image-source: ${{ needs.chip-image-amd64.outputs.source }}
+          artifact-name: ${{ needs.workflow-conditions.outputs.amd64-artifact }}
           image-tag: ${{ needs.workflow-conditions.outputs.image-tag }}
           test-group: icd
           use-local-controller: ${{ matrix.controller == 'matterjs' }}
 
-  # Publish if this is nightly run or triggered manually. Each architecture pushes its natively-built image under an
-  # arch-suffixed tag (publish-arch); publish-manifest then combines those into the multi-arch "latest" and
-  # CHIP-commit tags. A PR-triggered run never reaches these jobs (see the "if" below), so it only builds and tests,
-  # never pushes.
-  publish-image-amd64:
-    name: Publish docker image (amd64)
+  # Publishes the image this run tested. The automated CHIP SHA PR is merged only when all its checks pass
+  # (.mergify.yml), so its image also passed the tests of the other workflows.
+  publish-image:
+    name: Publish docker image
     runs-on: ubuntu-latest
+    # Holds the registry token. The environment accepts only main, so branch workflows cannot use the token.
+    environment: chip-publish
     needs: [
       workflow-conditions,
       chip-image-amd64,
-      test-core,
-      test-core-security,
-      test-app-fast,
-      test-app-slow,
-      test-app-cc-1,
-      test-app-cc-2,
-      test-icd
-    ]
-    # The branch matters as much as the trigger: this gates the whole publishing chain, which pushes the shared
-    # `latest` tag and, in publish-manifest, opens the SHA-bump branch — both of which describe main and nothing else.
-    # The workflow's `concurrency` group states the same condition; the two have to agree
-    if: >-
-      needs.chip-image-amd64.outputs.source == 'artifact' &&
-      github.ref == 'refs/heads/main' &&
-      (
-        github.event_name == 'schedule' ||
-        github.event_name == 'workflow_dispatch'
-      )
-    steps:
-      - name: Check out matter.js
-        uses: actions/checkout@v7
-
-      - name: Login to GitHub Docker Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: Automator77
-          password: ${{ secrets.MATTERJS_DOCKER_TOKEN }}
-
-      - name: Load image from artifact
-        uses: ./.github/actions/load-chip
-        with:
-          artifact-name: chip-image
-
-      - name: Sync CHIP SHA with built version
-        env:
-          CHIP_SHA: ${{ needs.workflow-conditions.outputs.chip-sha }}
-        run: |
-          cd support/chip
-          echo "$CHIP_SHA" > sha.txt
-
-      - name: Publish amd64 image
-        run: |
-          cd support/chip
-          ./bin/info
-          ./bin/publish-arch amd64
-
-  publish-image-arm64:
-    name: Publish docker image (arm64)
-    runs-on: ubuntu-24.04-arm
-    needs: [
-      workflow-conditions,
       chip-image-arm64,
       test-core,
       test-core-security,
@@ -494,83 +454,68 @@ jobs:
       test-icd
     ]
     if: >-
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      github.repository == 'matter-js/matter.js' &&
       github.ref == 'refs/heads/main' &&
-      needs.chip-image-arm64.outputs.source == 'artifact'
+      needs.workflow-conditions.outputs.rebuild-marker != 'true'
+    # Two runs at the same time would both move the "latest" tag
+    concurrency:
+      group: chip-image-publish
+      cancel-in-progress: false
+    env:
+      CONTENT_TAG: ${{ needs.workflow-conditions.outputs.content-tag }}
     steps:
+      # The current main, which may be newer than the commit this run tested
       - name: Check out matter.js
         uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Check that main still needs this image
+        id: current
+        run: |
+          if [ "content-$(.github/scripts/chip-image.sh content)" = "$CONTENT_TAG" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::support/chip changed on main during this run. The run for the newer commit publishes its image"
+          fi
 
       - name: Login to GitHub Docker Registry
+        if: steps.current.outputs.needed
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: Automator77
           password: ${{ secrets.MATTERJS_DOCKER_TOKEN }}
 
-      - name: Load image from artifact
+      - name: Load amd64 image
+        if: steps.current.outputs.needed && needs.chip-image-amd64.outputs.source == 'artifact'
         uses: ./.github/actions/load-chip
         with:
-          artifact-name: chip-image-arm64
+          artifact-name: ${{ needs.workflow-conditions.outputs.amd64-artifact }}
 
-      - name: Sync CHIP SHA with built version
-        env:
-          CHIP_SHA: ${{ needs.workflow-conditions.outputs.chip-sha }}
+      - name: Publish amd64 image
+        if: steps.current.outputs.needed && needs.chip-image-amd64.outputs.source == 'artifact'
         run: |
-          cd support/chip
-          echo "$CHIP_SHA" > sha.txt
+          ./support/chip/bin/info
+          ./support/chip/bin/publish-arch amd64
+
+      - name: Load arm64 image
+        if: steps.current.outputs.needed && needs.chip-image-arm64.outputs.source == 'artifact'
+        uses: ./.github/actions/load-chip
+        with:
+          artifact-name: ${{ needs.workflow-conditions.outputs.arm64-artifact }}
 
       - name: Publish arm64 image
+        if: steps.current.outputs.needed && needs.chip-image-arm64.outputs.source == 'artifact'
         run: |
-          cd support/chip
-          ./bin/info
-          ./bin/publish-arch arm64
-
-  # TODO - create PR to commit SHA from the chip-image-amd64 job?
-  publish-manifest:
-    name: Publish multi-arch manifest
-    runs-on: ubuntu-latest
-    needs: [workflow-conditions, publish-image-amd64, publish-image-arm64]
-    steps:
-      - name: Check out matter.js
-        uses: actions/checkout@v7
-
-      - name: Login to GitHub Docker Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: Automator77
-          password: ${{ secrets.MATTERJS_DOCKER_TOKEN }}
-
-      - name: Sync CHIP SHA with built version
-        env:
-          CHIP_SHA: ${{ needs.workflow-conditions.outputs.chip-sha }}
-        run: |
-          cd support/chip
-          echo "$CHIP_SHA" > sha.txt
+          ./support/chip/bin/info
+          ./support/chip/bin/publish-arch arm64
 
       - name: Publish multi-arch manifest
-        run: |
-          cd support/chip
-          ./bin/publish-manifest amd64 arm64
+        if: steps.current.outputs.needed && needs.chip-image-amd64.outputs.source == 'artifact'
+        run: ./support/chip/bin/publish-manifest "$CONTENT_TAG" amd64 arm64
 
-      # TODO - right now we PR the CHIP SHA after publishing container.  Not exactly correct but it's not a big deal if
-      # the SHA somehow doesn't get committed.  To fix we will need to figure out how to load the tar artifact from this
-      # workflow in the PR workflow
-      - name: PR new CHIP SHA
-        uses: peter-evans/create-pull-request@v8
-        with:
-          token: ${{ secrets.PR_TOKEN }}
-          commit-message: "[CHIP BUILD] ${{ needs.workflow-conditions.outputs.chip-sha }}"
-          committer: Automator77 <github-automation@fischer-ka.de>
-          author: Automator77 <github-automation@fischer-ka.de>
-          signoff: false
-          branch: chip-image
-          delete-branch: true
-          title: "[CHIP BUILD] ${{ needs.workflow-conditions.outputs.chip-sha }}"
-          body: |
-            New CHIP SHA from CI container build
-          labels: |
-            automated-chip-image-release
-          assignees: Automator77
-          draft: false
+      # Also after a change back to content that is already published
+      - name: Point "latest" to the image
+        if: steps.current.outputs.needed
+        run: ./support/chip/bin/publish-latest "$CONTENT_TAG"

@@ -8,16 +8,16 @@ import {
     Bytes,
     CertificateError,
     ContextTagged,
-    Crypto,
+    type Crypto,
     DerBitString,
     DerCodec,
-    DerNode,
+    type DerNode,
     DerTag,
     DerType,
     Diagnostic,
     EcdsaSignature,
     ImplementationError,
-    Key,
+    type Key,
     MlDsa,
     PublicKey,
     RawBytes,
@@ -25,10 +25,10 @@ import {
     X520,
     X962,
 } from "@matter/general";
-import { CaseAuthenticatedTag, MATTER_EPOCH_OFFSET_S, TypeFromPartialBitSchema } from "@matter/types";
+import { CaseAuthenticatedTag, MATTER_EPOCH_OFFSET_S, type TypeFromPartialBitSchema } from "@matter/types";
 import {
-    CertificatePublicKey,
-    CertificateSignature,
+    type CertificatePublicKey,
+    type CertificateSignature,
     MlDsaSignature,
     verifyCertificateSignature,
 } from "./CertificateSignature.js";
@@ -36,15 +36,15 @@ import {
     assertCertificateDerSize,
     MAX_DER_CERTIFICATE_SIZE,
     MAX_PQC_DER_CERTIFICATE_SIZE,
-    Unsigned,
+    type Unsigned,
 } from "./common.js";
 import { MATTER_OID_TO_FIELD_MAP, matterToJsDate } from "./definitions/asn.js";
-import { ExtensionKeyUsageBitmap, ExtensionKeyUsageSchema, MatterCertificate } from "./definitions/base.js";
-import { CertificateExtension } from "./definitions/operational.js";
+import { type ExtensionKeyUsageBitmap, ExtensionKeyUsageSchema, type MatterCertificate } from "./definitions/base.js";
+import type { CertificateExtension } from "./definitions/operational.js";
 import {
     CertificateProfileError,
     decodeDistinguishedName,
-    DistinguishedName,
+    type DistinguishedName,
     distinguishedNameToAsn1,
     rdnOf,
 } from "./DistinguishedName.js";
@@ -599,34 +599,12 @@ export namespace Certificate {
      * Parse a date from ASN.1 DER format (UTCTime or GeneralizedTime).
      */
     function parseDate(node: DerNode): number {
-        const dateBytes = node._bytes;
-        const dateString = Bytes.toString(dateBytes);
-        const tag = node._tag;
-
-        let year: number, month: number, day: number, hour: number, minute: number, second: number;
-
-        if (tag === DerType.UtcDate) {
-            // UTCTime format: YYMMDDHHMMSSZ
-            year = parseInt(dateString.substring(0, 2));
-            year += year >= 50 ? 1900 : 2000;
-            month = parseInt(dateString.substring(2, 4));
-            day = parseInt(dateString.substring(4, 6));
-            hour = parseInt(dateString.substring(6, 8));
-            minute = parseInt(dateString.substring(8, 10));
-            second = parseInt(dateString.substring(10, 12));
-        } else if (tag === DerType.GeneralizedTime) {
-            // GeneralizedTime format: YYYYMMDDHHMMSSZ
-            year = parseInt(dateString.substring(0, 4));
-            month = parseInt(dateString.substring(4, 6));
-            day = parseInt(dateString.substring(6, 8));
-            hour = parseInt(dateString.substring(8, 10));
-            minute = parseInt(dateString.substring(10, 12));
-            second = parseInt(dateString.substring(12, 14));
-        } else {
-            throw new CertificateError(`Unsupported date type: ${tag}`);
+        let date: Date;
+        try {
+            date = DerCodec.decodeDate(node);
+        } catch (cause) {
+            throw new CertificateError("Invalid certificate validity date", { cause });
         }
-
-        const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
 
         // Check if this is the special NON_WELL_DEFINED_DATE (9999-12-31 23:59:59Z)
         // which should be represented as 0 in Matter epoch

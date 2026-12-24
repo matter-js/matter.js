@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { DeviceEnergyManagementMode } from "@matter/types/clusters/device-energy-management-mode";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { DeviceEnergyManagementModeBehavior } from "./DeviceEnergyManagementModeBehavior.js";

@@ -8,7 +8,7 @@ import { IcdClient } from "#behavior/system/icd/IcdClient.js";
 import { IcdPeerAsleepError } from "#behavior/system/icd/IcdPeerAsleepError.js";
 import { IcdManagementServer } from "#behaviors/icd-management";
 import { IcdManagementClient } from "#behaviors/icd-management";
-import { ClientNode } from "#node/ClientNode.js";
+import type { ClientNode } from "#node/ClientNode.js";
 import { ServerNode } from "#node/index.js";
 import { AbortedError, Seconds } from "@matter/general";
 import { MockSite, subscribedPeer } from "@matter/node/testing";

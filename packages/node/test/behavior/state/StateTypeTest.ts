@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DerivedState, EmptyState, StateType } from "#behavior/state/StateType.js";
+import { DerivedState, EmptyState, type StateType } from "#behavior/state/StateType.js";
 
 describe("StateType", () => {
     describe("EmptyState", () => {

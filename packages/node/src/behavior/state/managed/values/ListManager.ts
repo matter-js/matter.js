@@ -7,7 +7,14 @@
 import { InternalError, isObject, serialize } from "@matter/general";
 import type { Schema } from "@matter/model";
 import { AttributeModel, DataModelPath, ValueModel } from "@matter/model";
-import { AccessControl, hasRemoteActor, ReadError, SchemaImplementationError, Val, WriteError } from "@matter/protocol";
+import {
+    AccessControl,
+    hasRemoteActor,
+    ReadError,
+    SchemaImplementationError,
+    type Val,
+    WriteError,
+} from "@matter/protocol";
 import { Status } from "@matter/types";
 import type { RootSupervisor } from "../../../supervision/RootSupervisor.js";
 import type { ValueSupervisor } from "../../../supervision/ValueSupervisor.js";

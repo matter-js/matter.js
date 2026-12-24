@@ -10,22 +10,22 @@ import type { ExchangeLogContext, MessageExchange } from "#protocol/MessageExcha
 import type { Session } from "#session/Session.js";
 import type { SessionParameters } from "#session/SessionParameters.js";
 import {
-    Bytes,
-    Channel,
+    type Bytes,
+    type Channel,
     ChannelType,
     Diagnostic,
-    Duration,
-    IpNetworkChannel,
+    type Duration,
+    type IpNetworkChannel,
     isIpNetworkChannel,
     isUdpNetworkChannel,
     Logger,
-    MaybePromise,
+    type MaybePromise,
     Observable,
     sameIpNetworkChannel,
     ServerAddress,
-    ServerAddressIp,
-    ServerAddressUdp,
-    UdpNetworkChannel,
+    type ServerAddressIp,
+    type ServerAddressUdp,
+    type UdpNetworkChannel,
 } from "@matter/general";
 import { MessageTooLargeError } from "./errors.js";
 import { MRP } from "./MRP.js";

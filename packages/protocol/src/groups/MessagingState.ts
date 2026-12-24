@@ -6,8 +6,8 @@
 
 import { MAX_COUNTER_VALUE_32BIT } from "#protocol/MessageCounter.js";
 import { MessageReceptionStateEncryptedWithRollover } from "#protocol/MessageReceptionState.js";
-import { Bytes, InternalError, Logger, StorageContext } from "@matter/general";
-import { NodeId } from "@matter/types";
+import { Bytes, InternalError, Logger, type StorageContext } from "@matter/general";
+import type { NodeId } from "@matter/types";
 
 const logger = Logger.get("MessagingState");
 

@@ -5,7 +5,7 @@
  */
 
 import { CertificateProfileError } from "#certificate/kinds/Certificate.js";
-import { Unsigned } from "#certificate/kinds/common.js";
+import type { Unsigned } from "#certificate/kinds/common.js";
 import { jsToMatterDate } from "#certificate/kinds/definitions/asn.js";
 import { OperationalCertificate } from "#certificate/kinds/definitions/operational.js";
 import { Icac } from "#certificate/kinds/Icac.js";
@@ -16,10 +16,10 @@ import {
     Bytes,
     CertificateError,
     DerCodec,
-    DerNode,
+    type DerNode,
     DerType,
     InternalError,
-    PrivateKey,
+    type PrivateKey,
     StandardCrypto,
     Time,
 } from "@matter/general";
@@ -30,7 +30,7 @@ import {
     TlvAny,
     TlvField,
     TlvLength,
-    TlvStream,
+    type TlvStream,
     TlvTaggedList,
     TlvType,
     TlvUInt64,

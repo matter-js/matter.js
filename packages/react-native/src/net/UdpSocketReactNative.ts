@@ -8,7 +8,7 @@ import dgram from "react-native-udp";
 
 import {
     asError,
-    Bytes,
+    type Bytes,
     ChannelType,
     Diagnostic,
     isIPv4,
@@ -19,9 +19,9 @@ import {
     NetworkError,
     NoAddressAvailableError,
     repackErrorAs,
-    UdpSocket,
-    UdpSocketOptions,
-    UdpSocketType,
+    type UdpSocket,
+    type UdpSocketOptions,
+    type UdpSocketType,
 } from "@matter/general";
 import { Platform } from "react-native";
 import { NetworkReactNative } from "./NetworkReactNative.js";

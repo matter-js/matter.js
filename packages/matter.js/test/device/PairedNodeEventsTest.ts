@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { PairedNode } from "#device/PairedNode.js";
+import type { PairedNode } from "#device/PairedNode.js";
 import { Seconds, Time } from "@matter/general";
-import { DecodedEventReportValue } from "@matter/protocol";
+import type { DecodedEventReportValue } from "@matter/protocol";
 import { EndpointNumber } from "@matter/types";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 import { LegacyControllerSite } from "../util/LegacyControllerSite.js";

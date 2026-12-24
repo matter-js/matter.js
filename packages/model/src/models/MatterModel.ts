@@ -5,9 +5,9 @@
  */
 
 import { ElementTag } from "#common/ElementTag.js";
-import { Specification } from "#common/Specification.js";
+import type { Specification } from "#common/Specification.js";
 import { MatterElement } from "../elements/index.js";
-import { ModelIndex } from "../logic/ModelIndex.js";
+import type { ModelIndex } from "../logic/ModelIndex.js";
 import { ModelTraversal } from "../logic/ModelTraversal.js";
 import { AttributeModel } from "./AttributeModel.js";
 import { ClusterModel } from "./ClusterModel.js";

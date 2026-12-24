@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { LaundryWasherMode } from "@matter/types/clusters/laundry-washer-mode";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { LaundryWasherModeBehavior } from "./LaundryWasherModeBehavior.js";

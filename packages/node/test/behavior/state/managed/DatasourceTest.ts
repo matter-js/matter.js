@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
 import { Datasource } from "#behavior/state/managed/Datasource.js";
 import { Internal } from "#behavior/state/managed/Internal.js";
-import { StateType } from "#behavior/state/StateType.js";
+import type { StateType } from "#behavior/state/StateType.js";
 import { BehaviorSupervisor } from "#behavior/supervision/BehaviorSupervisor.js";
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import { AccessControlServer } from "#behaviors/access-control";
 import {
     AsyncObservable,
@@ -19,7 +19,7 @@ import {
     InternalError,
     isObject,
     LogLevel,
-    MaybePromise,
+    type MaybePromise,
     MockCrypto,
     Observable,
     StorageError,

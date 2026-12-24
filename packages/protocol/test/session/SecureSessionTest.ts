@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DecodedPacket, Message, MessageCodec, SessionType } from "#codec/MessageCodec.js";
+import { type DecodedPacket, type Message, MessageCodec, SessionType } from "#codec/MessageCodec.js";
 import { Fabric } from "#fabric/Fabric.js";
 import { FabricManager } from "#fabric/FabricManager.js";
 import { MessageCounter } from "#protocol/MessageCounter.js";
@@ -12,20 +12,20 @@ import type { MessageExchange } from "#protocol/MessageExchange.js";
 import { GroupMessageRejection, GroupSession, GroupSessionDecodeError } from "#session/GroupSession.js";
 import { NodeSession } from "#session/NodeSession.js";
 import { SecureSession } from "#session/SecureSession.js";
-import { GroupMessageEventInfo, SessionManager } from "#session/SessionManager.js";
+import { type GroupMessageEventInfo, SessionManager } from "#session/SessionManager.js";
 import { MIN_TCP_SPEC_VERSION } from "#session/SessionParameters.js";
 import {
     b$,
     Bytes,
     CryptoDecryptError,
-    Diagnostic,
+    type Diagnostic,
     InternalError,
     Key,
     LogFormat,
     Logger,
     LogLevel,
     MemoryStorageDriver,
-    PrivateKey,
+    type PrivateKey,
     StandardCrypto,
     StorageContext,
     UnexpectedDataError,

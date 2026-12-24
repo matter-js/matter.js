@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { VendorId } from "../datatype/VendorId.js";
+import type { VendorId } from "../datatype/VendorId.js";
 
 /**
  * DeviceSoftwareVersionModel Schema

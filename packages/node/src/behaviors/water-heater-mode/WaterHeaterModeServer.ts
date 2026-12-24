@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { WaterHeaterMode } from "@matter/types/clusters/water-heater-mode";
 import { WaterHeaterModeBehavior } from "./WaterHeaterModeBehavior.js";

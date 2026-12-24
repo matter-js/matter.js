@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Minutes, MockNetwork, Network, Seconds, ServerAddressIp, Time } from "@matter/general";
+import { Minutes, type MockNetwork, Network, Seconds, type ServerAddressIp, Time } from "@matter/general";
 import { MockSite, subscribedPeer } from "@matter/node/testing";
 import { Peer } from "@matter/protocol";
 

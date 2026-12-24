@@ -8,7 +8,7 @@
 
 import { BooleanState } from "@matter/types/clusters/boolean-state";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * BooleanStateBehavior is the base class for objects that support interaction with {@link BooleanState.Cluster}.

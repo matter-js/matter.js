@@ -7,14 +7,14 @@
 import type { ServerNode } from "#node/ServerNode.js";
 import { EventEmitter, Observable } from "@matter/general";
 import {
-    ExposedFabricInformation,
-    NodeSession,
-    SessionIntervals,
+    type ExposedFabricInformation,
+    type NodeSession,
+    type SessionIntervals,
     SessionManager,
-    Subscription,
+    type Subscription,
 } from "@matter/protocol";
-import { NodeId } from "@matter/types";
-import { NodeLifecycle } from "../../../node/NodeLifecycle.js";
+import type { NodeId } from "@matter/types";
+import type { NodeLifecycle } from "../../../node/NodeLifecycle.js";
 import { Behavior } from "../../Behavior.js";
 
 /**

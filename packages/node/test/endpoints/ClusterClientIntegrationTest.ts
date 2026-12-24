@@ -11,8 +11,8 @@ import { DoorbellDevice } from "#devices/doorbell";
 import { OnOffLightDevice } from "#devices/on-off-light";
 import { ServerNode } from "#node/ServerNode.js";
 import { MockSite } from "@matter/node/testing";
-import { Read, ReadResult } from "@matter/protocol";
-import { ClusterId, EndpointNumber } from "@matter/types";
+import { Read, type ReadResult } from "@matter/protocol";
+import { type ClusterId, EndpointNumber } from "@matter/types";
 import { Descriptor } from "@matter/types/clusters/descriptor";
 import { Identify } from "@matter/types/clusters/identify";
 

@@ -13,7 +13,7 @@ import { OvenMode } from "@matter/main/clusters";
 import { CookSurfaceDevice } from "@matter/main/devices/cook-surface";
 import { OvenDevice } from "@matter/main/devices/oven";
 import { TemperatureControlledCabinetDevice } from "@matter/main/devices/temperature-controlled-cabinet";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 import type { EndpointNumberAllocator } from "./EndpointNumberAllocator.js";
 

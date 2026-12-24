@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Construction, Crypto, InternalError, StorageContext, asyncNew } from "@matter/general";
+import { Construction, type Crypto, InternalError, type StorageContext, asyncNew } from "@matter/general";
 
 /** Maximum 32 bit counter value. Per Matter spec the counter wraps from 0xFFFFFFFF to 0. */
 export const MAX_COUNTER_VALUE_32BIT = 0xffffffff;

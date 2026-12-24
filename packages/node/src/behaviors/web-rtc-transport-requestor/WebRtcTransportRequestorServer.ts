@@ -9,10 +9,10 @@ import type { Endpoint } from "#endpoint/Endpoint.js";
 import { Node } from "#node/Node.js";
 import type { ServerNode } from "#node/ServerNode.js";
 import { Abort, ImplementationError, isDeepEqual, Logger, Observable, Seconds } from "@matter/general";
-import { assertRemoteActor, FabricAuthority, NodeSession, PeerAddress } from "@matter/protocol";
+import { assertRemoteActor, FabricAuthority, NodeSession, type PeerAddress } from "@matter/protocol";
 import { Status, StatusResponseError } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
-import { WebRtcTransportDefinitions } from "@matter/types/clusters/web-rtc-transport-definitions";
+import type { WebRtcTransportDefinitions } from "@matter/types/clusters/web-rtc-transport-definitions";
 import { WebRtcTransportRequestor } from "@matter/types/clusters/web-rtc-transport-requestor";
 import { WebRtcTransportRequestorBehavior } from "./WebRtcTransportRequestorBehavior.js";
 
@@ -69,8 +69,7 @@ export class WebRtcTransportRequestorServer extends WebRtcTransportRequestorBeha
      * 5 seconds cover only this wait; the signal then still waits for this behavior's lock, without a time limit.
      *
      * The holds that exist when the node goes offline end then. A hold you take while the node is offline stays until you
-     * dispose it. When the behavior closes, a waiting signal is usually refused with NotFound. In a short window during
-     * close (the datasource closes before the behavior is disposed), the signal can fail with a generic failure instead.
+     * dispose it. When the behavior closes, a signal that waits for a hold is refused with NotFound.
      *
      * Take the hold before you send the request. Dispose it after you tried to register the session and before any
      * cleanup that ends the session at the provider, so a held signal for a failed session is refused at once. Here

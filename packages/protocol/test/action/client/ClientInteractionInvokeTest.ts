@@ -9,18 +9,18 @@ import { Invoke } from "#action/request/Invoke.js";
 import { MalformedRequestError } from "#action/request/MalformedRequestError.js";
 import { Read } from "#action/request/Read.js";
 import { Write } from "#action/request/Write.js";
-import { InvokeResult } from "#action/response/InvokeResult.js";
+import type { InvokeResult } from "#action/response/InvokeResult.js";
 import { ResultStatus } from "#action/response/ResultStatus.js";
 import { MessageType } from "#interaction/InteractionMessenger.js";
-import { ExchangeManager } from "#protocol/ExchangeManager.js";
+import type { ExchangeManager } from "#protocol/ExchangeManager.js";
 import { ExchangeProvider } from "#protocol/ExchangeProvider.js";
-import { ExchangeReceiveOptions, MessageExchange } from "#protocol/MessageExchange.js";
+import type { ExchangeReceiveOptions, MessageExchange } from "#protocol/MessageExchange.js";
 import {
     AbortedError,
     ChannelType,
     ClosedError,
     createPromise,
-    Duration,
+    type Duration,
     Environment,
     InternalError,
     Seconds,
@@ -31,8 +31,8 @@ import {
     ClusterId,
     CommandId,
     EndpointNumber,
-    InvokeRequest,
-    InvokeResponse,
+    type InvokeRequest,
+    type InvokeResponse,
     ReceivedStatusResponse,
     ReceivedStatusResponseError,
     Status,
@@ -43,7 +43,7 @@ import {
     TlvUInt8,
     TlvWriteRequest,
     TlvWriteResponse,
-    WriteRequest,
+    type WriteRequest,
 } from "@matter/types";
 import { OnOff } from "@matter/types/clusters/on-off";
 import { WebRtcTransportProvider } from "@matter/types/clusters/web-rtc-transport-provider";

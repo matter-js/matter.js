@@ -6,7 +6,7 @@
 
 import { PeerAddress } from "#peer/PeerAddress.js";
 import { PeerAddressStore } from "#peer/PeerAddressStore.js";
-import { MemoryStorageDriver, StorageContext, SupportedStorageTypes } from "@matter/general";
+import { MemoryStorageDriver, StorageContext, type SupportedStorageTypes } from "@matter/general";
 import { FabricIndex, NodeId } from "@matter/types";
 
 const PEER_1 = PeerAddress({ fabricIndex: FabricIndex(1), nodeId: NodeId(0x1a) });

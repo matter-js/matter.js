@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { OperationalState } from "@matter/types/clusters/operational-state";
 import { RvcOperationalState } from "@matter/types/clusters/rvc-operational-state";
 import { RvcOperationalStateBehavior } from "./RvcOperationalStateBehavior.js";

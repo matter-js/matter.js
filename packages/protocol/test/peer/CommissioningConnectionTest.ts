@@ -5,7 +5,7 @@
  */
 
 import { BleChannelClosedError, BleError } from "#ble/Ble.js";
-import { CommissionableDevice } from "#common/Scanner.js";
+import type { CommissionableDevice } from "#common/Scanner.js";
 import { CommissioningConnection } from "#peer/CommissioningConnection.js";
 import { PairRetransmissionLimitReachedError } from "#peer/CommissioningError.js";
 import { PasscodeMismatchError } from "#session/pase/PaseClient.js";
@@ -17,8 +17,8 @@ import {
     NoResponseTimeoutError,
     Seconds,
     ServerAddress,
-    ServerAddressBle,
-    ServerAddressUdp,
+    type ServerAddressBle,
+    type ServerAddressUdp,
     Time,
     UnexpectedDataError,
 } from "@matter/general";

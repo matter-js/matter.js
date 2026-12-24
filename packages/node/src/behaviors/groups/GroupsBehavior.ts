@@ -8,7 +8,7 @@
 
 import { Groups } from "@matter/types/clusters/groups";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * GroupsBehavior is the base class for objects that support interaction with {@link Groups.Cluster}.

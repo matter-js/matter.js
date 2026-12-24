@@ -12,7 +12,7 @@ import {
 } from "../behaviors/pressure-measurement/PressureMeasurementServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Pressure Sensor device measures and reports the pressure of a fluid.

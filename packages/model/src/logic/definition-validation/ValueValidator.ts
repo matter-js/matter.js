@@ -8,10 +8,10 @@ import { EncodedConstraint } from "#logic/EncodedConstraint.js";
 import { EncodedValue } from "#logic/EncodedValue.js";
 import { ModelTraversal } from "#logic/ModelTraversal.js";
 import { camelize, FLOAT32_MAX, FLOAT32_MIN, FLOAT64_MAX, FLOAT64_MIN } from "@matter/general";
-import { Access, Aspect, Conformance, Constraint, Quality } from "../../aspects/index.js";
-import { DefinitionError, FieldValue, Metatype } from "../../common/index.js";
+import { Access, type Aspect, Conformance, Constraint, Quality } from "../../aspects/index.js";
+import { type DefinitionError, FieldValue, Metatype } from "../../common/index.js";
 import { CommandElement } from "../../elements/index.js";
-import { ClusterModel, CommandModel, FieldModel, Globals, Model, ValueModel } from "../../models/index.js";
+import { ClusterModel, CommandModel, FieldModel, Globals, type Model, ValueModel } from "../../models/index.js";
 import { ModelValidator } from "./ModelValidator.js";
 import { ValidationExceptions } from "./ValidationExceptions.js";
 

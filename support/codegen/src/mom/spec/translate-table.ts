@@ -5,9 +5,9 @@
  */
 
 import { Logger, camelize, isObject } from "#general";
-import { AnyElement, Specification } from "#model";
+import type { AnyElement, Specification } from "#model";
 import { addDocumentation } from "./add-documentation.js";
-import { SpecReference, Table } from "./spec-types.js";
+import type { SpecReference, Table } from "./spec-types.js";
 import { Str } from "./translators.js";
 
 const logger = Logger.get("translate-table");

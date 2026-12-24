@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { Observable } from "@matter/general";
 import { NodeLifecycle } from "./NodeLifecycle.js";
 

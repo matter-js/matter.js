@@ -5,16 +5,16 @@
  */
 
 import { Advertiser } from "#advertisement/Advertiser.js";
-import { ServiceDescription } from "#advertisement/ServiceDescription.js";
+import type { ServiceDescription } from "#advertisement/ServiceDescription.js";
 import type { MdnsServer } from "#mdns/MdnsServer.js";
 import {
     Bytes,
-    Crypto,
-    Duration,
+    type Crypto,
+    type Duration,
     ImplementationError,
     Instant,
     InternalError,
-    Lifetime,
+    type Lifetime,
     RetrySchedule,
     Seconds,
     STANDARD_MATTER_PORT,

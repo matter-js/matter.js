@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { StateStream } from "#node/integration/StateStream.js";
+import type { StateStream } from "#node/integration/StateStream.js";
 import { isObject } from "@matter/general";
 import { StatusResponse } from "@matter/types";
 

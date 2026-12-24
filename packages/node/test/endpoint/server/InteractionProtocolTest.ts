@@ -15,7 +15,7 @@ import { InteractionServer } from "#node/server/InteractionServer.js";
 import {
     Bytes,
     createPromise,
-    Diagnostic,
+    type Diagnostic,
     LogDestination,
     LogFormat,
     Logger,
@@ -25,23 +25,23 @@ import {
 import { Specification } from "@matter/model";
 import { interaction, MockServerNode } from "@matter/node/testing";
 import {
-    BaseDataReport,
-    DataReportPayload,
-    DataReportPayloadIterator,
+    type BaseDataReport,
+    type DataReportPayload,
+    type DataReportPayloadIterator,
     ExchangeManager,
-    GroupMessageAuthenticatedInfo,
+    type GroupMessageAuthenticatedInfo,
     GroupSession,
     InteractionServerMessenger,
-    InvokeRequest,
-    InvokeResponse,
-    InvokeResponseForSend,
+    type InvokeRequest,
+    type InvokeResponse,
+    type InvokeResponseForSend,
     MessageCounter,
     MessageType,
-    ReadRequest,
+    type ReadRequest,
     SessionManager,
-    SubscribeRequest,
-    WriteRequest,
-    WriteResponse,
+    type SubscribeRequest,
+    type WriteRequest,
+    type WriteResponse,
 } from "@matter/protocol";
 import {
     AttributeId,
@@ -71,9 +71,9 @@ import {
     TlvUInt16,
     TlvUInt8,
     TlvVendorId,
-    TypeFromPartialBitSchema,
+    type TypeFromPartialBitSchema,
     VendorId,
-    WildcardPathFlagsBitmap,
+    type WildcardPathFlagsBitmap,
 } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 import { AdministratorCommissioning } from "@matter/types/clusters/administrator-commissioning";

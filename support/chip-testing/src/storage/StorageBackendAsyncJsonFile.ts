@@ -9,7 +9,7 @@ import {
     MemoryStorageDriver,
     Storage,
     StorageError,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
     fromJson,
     toJson,
 } from "@matter/general";

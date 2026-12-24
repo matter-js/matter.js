@@ -5,11 +5,11 @@
  */
 
 import { Behavior } from "#behavior/Behavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import { OccupancySensingServer } from "#behaviors/occupancy-sensing";
 import { TemperatureMeasurementServer } from "#behaviors/temperature-measurement";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { Node } from "#node/Node.js";
 import { ServerNode } from "#node/ServerNode.js";
 import {
@@ -33,8 +33,8 @@ import {
 } from "@matter/general";
 import { FieldElement, Specification } from "@matter/model";
 import { hasLocalActor, Val } from "@matter/protocol";
-import { StatusResponse } from "@matter/types";
-import { OccupancySensing } from "@matter/types/clusters/occupancy-sensing";
+import { AtomicRequestType, StatusResponse } from "@matter/types";
+import type { OccupancySensing } from "@matter/types/clusters/occupancy-sensing";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { AtomicWriteHandler } from "./AtomicWriteHandler.js";
 import { ControlSequence } from "./ControlSequence.js";
@@ -3068,9 +3068,9 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
         const atomicWriteHandler = this.endpoint.env.get(AtomicWriteHandler);
         const { requestType } = request;
         switch (requestType) {
-            case Thermostat.RequestType.BeginWrite:
+            case AtomicRequestType.BeginWrite:
                 return atomicWriteHandler.beginWrite(request, this.context, this.endpoint, this.type);
-            case Thermostat.RequestType.CommitWrite:
+            case AtomicRequestType.CommitWrite:
                 return await atomicWriteHandler.commitWrite(
                     request,
                     this.context,
@@ -3078,7 +3078,7 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
                     this.type,
                     this.state,
                 );
-            case Thermostat.RequestType.RollbackWrite:
+            case AtomicRequestType.RollbackWrite:
                 return atomicWriteHandler.rollbackWrite(request, this.context, this.endpoint, this.type);
         }
     }

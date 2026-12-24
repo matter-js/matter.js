@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { EndpointNumber, GroupId, NodeId } from "@matter/types";
+import type { EndpointNumber, GroupId, NodeId } from "@matter/types";
 
 export type Subject = Subject.Node | Subject.Group;
 

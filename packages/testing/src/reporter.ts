@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { FailureDetail } from "./failure-detail.js";
-import { TestDescriptor } from "./test-descriptor.js";
+import type { FailureDetail } from "./failure-detail.js";
+import type { TestDescriptor } from "./test-descriptor.js";
 
 export type Stats = {
     total: number;

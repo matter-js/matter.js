@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, Transport } from "@matter/general";
-import { Ble, Scanner } from "@matter/protocol";
+import type { Environment, Transport } from "@matter/general";
+import { Ble, type Scanner } from "@matter/protocol";
 import { BlenoBleServer } from "./BlenoBleServer.js";
 import { BlenoPeripheralInterface } from "./BlenoPeripheralInterface.js";
 import { BleScanner } from "./BleScanner.js";

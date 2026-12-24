@@ -25,6 +25,10 @@ concurrency:
   group: ${{ github.ref }}-${{ github.event_name }}-chip-tool-tests
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
+# Per-test logs of the CHIP test runs (see .github/scripts/chip-suite-evidence.sh), uploaded as artifacts
+env:
+  MATTER_TEST_EVIDENCE_DIR: ${{ github.workspace }}/build/device-test-evidence
+
 jobs:
   head-commit-message:
     name: get head commit message
@@ -47,8 +51,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       chip-changes: ${{ steps.changes.outputs.src }}
-      chip-tests-required: ${{ steps.check-trigger.outputs.chip-tests-required || steps.check-rebuild.outputs.chip-tests-required || steps.check-long-tests.outputs.chip-tests-required  }}
-      chip-tool-rebuild: ${{ steps.check-rebuild.outputs.chip-tool-rebuild }}
+      chip-tests-required: ${{ steps.check-trigger.outputs.chip-tests-required || steps.check-long-tests.outputs.chip-tests-required  }}
       chip-app-tests-required: ${{ steps.check-long-tests.outputs.chip-app-tests-required }}
       chip-long-tests-required: ${{ steps.check-long-tests.outputs.chip-long-tests-required }}
       chip-slowapp-tests-required: ${{ steps.check-long-tests.outputs.chip-slowapp-tests-required || steps.check-slowapp-tests.outputs.chip-slowapp-tests-required }}
@@ -61,17 +64,18 @@ jobs:
         with:
           filters: |
             src:
-              - "chip-testing/**"
+              # A file matches if one pattern matches, so a separate "!" pattern would match almost every file
+              - "support/chip-testing/**"
+              - "support/chip/sha.txt"
+              - ".github/actions/prepare-chip-testing/**"
               - ".github/workflows/chip-tool-tests.yml"
+              - ".github/scripts/chip-suite-evidence.sh"
               - "package.json"
-              - "packages/**/package.json"
-              - "packages/**/src/**"
-              - "!packages/node/src/behaviors/"
-              - "!packages/react-native/**"
-              - "!packages/nodejs-ble/**"
-              - "!packages/nodejs-shell/**"
-              - "!examples/**"
-              - "!packages/tools/**"
+              - "package-lock.json"
+              - "tsconfig.json"
+              - "tsc/**"
+              - "packages/!(react-native|nodejs-ble|nodejs-shell)/{package,tsconfig}.json"
+              - "packages/!(react-native|nodejs-ble|nodejs-shell)/src/**"
             app-tests:
               - "packages/node/src/behaviors/"
             slowapp-tests:
@@ -112,13 +116,6 @@ jobs:
           echo "chip-app-tests-required=true" >> $GITHUB_OUTPUT
           echo "chip-slowapp-tests-required=true" >> $GITHUB_OUTPUT
 
-      - if: ${{ contains(github.event.head_commit.message, '[rebuild-chip]') == true }}
-        name: Chip Tool rebuild required?
-        id: check-rebuild
-        run: |
-          echo "chip-tests-required=true" >> $GITHUB_OUTPUT
-          echo "chip-tool-rebuild=true" >> $GITHUB_OUTPUT
-
       - name: Get Day of the week
         run: echo "DOW=$(date +%u)" >> $GITHUB_ENV
 
@@ -134,7 +131,7 @@ jobs:
   # If we need to do anything make sure that chip binaries are build and environment can be set up
   prepare-chip-build:
     needs: [chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Maximize build space
@@ -149,16 +146,15 @@ jobs:
       - name: Check out matter.js
         uses: actions/checkout@v7
 
-      - name: Prepare chip tests and rebuild chip-tool if needed
+      - name: Prepare chip tests and build chip-tool if needed
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: ${{ needs.chip-tests-needed.outputs.chip-tool-rebuild }}
           build-matter-js: "false"
 
   # Execute the core cluster tests
   chip-tests-core:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -167,7 +163,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -176,7 +171,7 @@ jobs:
         shell: bash
         run: |
           cd connectedhomeip
-          ./scripts/run_in_build_env.sh  \
+          "$GITHUB_WORKSPACE/.github/scripts/chip-suite-evidence.sh" chip-tests-core-1 debug ./scripts/run_in_build_env.sh  \
             './scripts/tests/run_test_suite.py \
               --runner chip_tool_python \
               --log-level debug \
@@ -190,10 +185,10 @@ jobs:
               --app-path tv:../support/chip-testing/dist/esm/TvTestApp.js \
               --app-path lit-icd:../support/chip-testing/AllClustersTestApp.sh \
              || (cat ./test_allclusters.log; cat ./test_alldevices.log; exit 1)'
-          ./scripts/run_in_build_env.sh  \
+          "$GITHUB_WORKSPACE/.github/scripts/chip-suite-evidence.sh" chip-tests-core-2 info ./scripts/run_in_build_env.sh  \
             './scripts/tests/run_test_suite.py \
               --runner chip_tool_python \
-              --log-level info \
+              --log-level debug \
               --target-glob "{Test_TC_ACE_*,Test_TC_ACL_*,Test_AddNewFabricFromExistingFabric,Test_TC_BINFO_*,Test_TC_BRBINFO_*,Test_TC_CADMIN_*,Test_TC_CGEN_*,Test_TC_CNET_*,Test_TC_DGGEN_*,Test_TC_OPCREDS_*,TestAccessControlC*,TestArmFailSafe,TestCASERecovery,TestCommandsById,TestCommissionerNodeId,TestCommissioningWindow,TestFabricRemovalWhileSubscribed,TestGeneralCommissioning,TestMultiAdmin,TestOperationalCredentialsCluster,TestSubscribe_*,TestDiscovery}" \
               run \
               --iterations 1 \
@@ -206,9 +201,17 @@ jobs:
             '
 
 
+      - name: Upload device test evidence
+        if: ${{ always() && (github.event_name != 'pull_request' || failure()) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-test-evidence-chip-tests-core
+          path: build/device-test-evidence/**
+          if-no-files-found: ignore
+
   matterjs-tests-core:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -217,7 +220,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -226,7 +228,7 @@ jobs:
         shell: bash
         run: |
           cd connectedhomeip
-          ./scripts/run_in_build_env.sh  \
+          "$GITHUB_WORKSPACE/.github/scripts/chip-suite-evidence.sh" matterjs-tests-core-1 debug ./scripts/run_in_build_env.sh  \
             './scripts/tests/run_test_suite.py \
               --runner chip_tool_python \
               --log-level debug \
@@ -240,10 +242,10 @@ jobs:
               --app-path tv:../support/chip-testing/dist/esm/TvTestApp.js \
               --app-path lit-icd:../support/chip-testing/AllClustersTestApp.sh \
              || (cat ./test_allclusters.log; cat ./test_alldevices.log; exit 1)'
-          ./scripts/run_in_build_env.sh  \
+          "$GITHUB_WORKSPACE/.github/scripts/chip-suite-evidence.sh" matterjs-tests-core-2 info ./scripts/run_in_build_env.sh  \
             './scripts/tests/run_test_suite.py \
               --runner chip_tool_python \
-              --log-level info \
+              --log-level debug \
               --target-glob "{Test_TC_ACE_*,Test_TC_ACL_*,Test_AddNewFabricFromExistingFabric,Test_TC_BINFO_*,Test_TC_BRBINFO_*,Test_TC_CADMIN_*,Test_TC_CGEN_*,Test_TC_CNET_*,Test_TC_DGGEN_*,Test_TC_DESC_*,Test_TC_OPCREDS_*,TestAccessControlC*,TestArmFailSafe,TestCASERecovery,TestCommandsById,TestCommissionerNodeId,TestCommissioningWindow,TestFabricRemovalWhileSubscribed,TestGeneralCommissioning,TestMultiAdmin,TestOperationalCredentialsCluster,TestSubscribe_*,TestDiscovery}" \
               --target-skip-glob "{TestCASERecovery,TestOperationalCredentialsCluster}" \
               run \
@@ -256,10 +258,18 @@ jobs:
               --app-path lit-icd:../support/chip-testing/AllClustersTestApp.sh \
             '
 
+      - name: Upload device test evidence
+        if: ${{ always() && (github.event_name != 'pull_request' || failure()) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-test-evidence-matterjs-tests-core
+          path: build/device-test-evidence/**
+          if-no-files-found: ignore
+
   # Execute core tests with TCP preferred to verify TCP transport
   matterjs-tests-core-tcp:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -268,7 +278,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -279,10 +288,10 @@ jobs:
           TEST_PREFER_TCP: "1"
         run: |
           cd connectedhomeip
-          ./scripts/run_in_build_env.sh  \
+          "$GITHUB_WORKSPACE/.github/scripts/chip-suite-evidence.sh" matterjs-tests-core-tcp info ./scripts/run_in_build_env.sh  \
             'TEST_PREFER_TCP=1 ./scripts/tests/run_test_suite.py \
               --runner chip_tool_python \
-              --log-level info \
+              --log-level debug \
               --target-glob "{Test_TC_ACE_*,Test_TC_ACL_*,Test_TC_BINFO_*,Test_TC_CADMIN_*,Test_TC_CGEN_*,Test_TC_CNET_*,Test_TC_DESC_*,Test_TC_OPCREDS_*,TestAccessControlC*,TestArmFailSafe,TestCommandsById,TestCommissionerNodeId,TestCommissioningWindow,TestGeneralCommissioning,TestMultiAdmin,TestSubscribe_*}" \
               run \
               --iterations 1 \
@@ -294,10 +303,18 @@ jobs:
               --app-path lit-icd:../support/chip-testing/AllClustersTestApp.sh \
             '
 
+      - name: Upload device test evidence
+        if: ${{ always() && (github.event_name != 'pull_request' || failure()) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-test-evidence-matterjs-tests-core-tcp
+          path: build/device-test-evidence/**
+          if-no-files-found: ignore
+
   # Execute the fast application cluster tests
   chip-tests-app-fast:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-app-tests-required == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-app-tests-required == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -306,7 +323,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -315,10 +331,10 @@ jobs:
         shell: bash
         run: |
           cd connectedhomeip
-          ./scripts/run_in_build_env.sh  \
+          "$GITHUB_WORKSPACE/.github/scripts/chip-suite-evidence.sh" chip-tests-app-fast info ./scripts/run_in_build_env.sh  \
             './scripts/tests/run_test_suite.py \
               --runner chip_tool_python \
-              --log-level info \
+              --log-level debug \
               --target-glob "{Test_TC_ACFREMON_*,Test_TC_AIRQUAL_*,Test_TC_APBSC_*,Test_TC_BOOL_*,Test_TC_*CONC_*,Test_TC_FLABEL_*,Test_TC_FLW_*,Test_TC_HEPAFREMON_*,Test_TC_I_*,Test_TC_ILL_*,Test_TC_LCFG_*,Test_TC_LOWPOWER_*,Test_TC_LTIME_*,Test_TC_LUNIT_*,Test_TC_MOD_*,Test_TC_OO_*,Test_TC_PCC_*,Test_TC_PRS_*,Test_TC_PS_*,Test_TC_RH_*,Test_TC_SWTCH_*,Test_TC_TMP_*,Test_TC_TSUIC_*,Test_TC_ULABEL_*,Test_TC_WAKEONLAN_*,TestUserLabelCluster}" \
               --target-skip-glob "{Test_TC_OO_2_7}" \
               run \
@@ -330,9 +346,17 @@ jobs:
               --app-path tv:../support/chip-testing/dist/esm/TvTestApp.js \
             '
 
+      - name: Upload device test evidence
+        if: ${{ always() && (github.event_name != 'pull_request' || failure()) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-test-evidence-chip-tests-app-fast
+          path: build/device-test-evidence/**
+          if-no-files-found: ignore
+
   matterjs-tests-app-fast:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-app-tests-required == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-app-tests-required == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -341,7 +365,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -350,10 +373,10 @@ jobs:
         shell: bash
         run: |
           cd connectedhomeip
-          ./scripts/run_in_build_env.sh  \
+          "$GITHUB_WORKSPACE/.github/scripts/chip-suite-evidence.sh" matterjs-tests-app-fast info ./scripts/run_in_build_env.sh  \
             './scripts/tests/run_test_suite.py \
               --runner chip_tool_python \
-              --log-level info \
+              --log-level debug \
               --target-glob "{Test_TC_ACFREMON_*,Test_TC_AIRQUAL_*,Test_TC_APBSC_*,Test_TC_BOOL_*,Test_TC_*CONC_*,Test_TC_DEMM_*,Test_TC_EEVSEM_*,Test_TC_FLABEL_*,Test_TC_FLW_*,Test_TC_HEPAFREMON_*,Test_TC_I_*,Test_TC_ILL_*,Test_TC_LCFG_*,Test_TC_LOWPOWER_*,Test_TC_LTIME_*,Test_TC_LUNIT_*,Test_TC_LWM_*,Test_TC_MOD_*,Test_TC_OCC_*,Test_TC_OO_*,Test_TC_OTCCM_*,Test_TC_PCC_*,Test_TC_PRS_*,Test_TC_PS_*,Test_TC_PWRTL_*,Test_TC_RH_*,Test_TC_SWTCH_*,Test_TC_TMP_*,Test_TC_TSUIC_*,Test_TC_ULABEL_*,Test_TC_WAKEONLAN_*,TestUserLabelCluster}" \
               --target-skip-glob "{Test_TC_OO_2_7}" \
               run \
@@ -367,10 +390,18 @@ jobs:
               --app-path evse:../support/chip-testing/dist/esm/AllClustersTestApp.js \
             '
 
+      - name: Upload device test evidence
+        if: ${{ always() && (github.event_name != 'pull_request' || failure()) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-test-evidence-matterjs-tests-app-fast
+          path: build/device-test-evidence/**
+          if-no-files-found: ignore
+
   # Execute the slower (because simulated) application cluster tests
   chip-tests-app-slow:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-slowapp-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-long-tests-required == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-slowapp-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-long-tests-required == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -379,7 +410,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: "false"
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -388,10 +418,10 @@ jobs:
         shell: bash
         run: |
           cd connectedhomeip
-          ./scripts/run_in_build_env.sh  \
+          "$GITHUB_WORKSPACE/.github/scripts/chip-suite-evidence.sh" chip-tests-app-slow info ./scripts/run_in_build_env.sh  \
             './scripts/tests/run_test_suite.py \
               --runner chip_tool_python \
-              --log-level info \
+              --log-level debug \
               --target-glob "{Test_TC_CC_*,Test_TC_LVL_*,Test_TC_WNCV_*}" \
               --target-skip-glob "{Test_TC_LVL_9_1,Test_TC_CC_9_1,Test_TC_CC_9_2,Test_TC_CC_9_3}" \
               --include-tags MANUAL \
@@ -404,6 +434,14 @@ jobs:
               --app-path tv:../support/chip-testing/dist/esm/TvTestApp.js \
             '
 
+      - name: Upload device test evidence
+        if: ${{ always() && (github.event_name != 'pull_request' || failure()) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-test-evidence-chip-tests-app-slow
+          path: build/device-test-evidence/**
+          if-no-files-found: ignore
+
   chip-tests-long:
     needs: [prepare-chip-build, chip-tests-needed]
     if: ${{ github.repository == 'matter-js/matter.js' && needs.chip-tests-needed.outputs.chip-long-tests-required == 'true' }}
@@ -415,7 +453,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: 'false'
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -424,10 +461,10 @@ jobs:
         shell: bash
         run: |
           cd connectedhomeip
-          ./scripts/run_in_build_env.sh  \
+          "$GITHUB_WORKSPACE/.github/scripts/chip-suite-evidence.sh" chip-tests-long info ./scripts/run_in_build_env.sh  \
             './scripts/tests/run_test_suite.py \
               --runner chip_tool_python \
-              --log-level info \
+              --log-level debug \
               --target-glob "{Test_TC_CADMIN_1_3,Test_TC_CADMIN_1_4,Test_TC_CADMIN_1_5,Test_TC_CADMIN_1_6,Test_TC_CADMIN_1_9,Test_TC_CADMIN_1_10,Test_TC_CADMIN_1_16,Test_TC_CADMIN_1_23,Test_TC_CADMIN_1_24}" \
               --include-tags MANUAL \
               run \
@@ -436,6 +473,14 @@ jobs:
               --app-path all-devices:../support/chip-testing/dist/esm/AllDevicesTestApp.js \
               --app-path bridge:../support/chip-testing/dist/esm/BridgeTestApp.js \
             '
+      - name: Upload device test evidence
+        if: ${{ always() && (github.event_name != 'pull_request' || failure()) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-test-evidence-chip-tests-long
+          path: build/device-test-evidence/**
+          if-no-files-found: ignore
+
   matterjs-tests-long:
     needs: [prepare-chip-build, chip-tests-needed]
     if: ${{ github.repository == 'matter-js/matter.js' && needs.chip-tests-needed.outputs.chip-long-tests-required == 'true' }}
@@ -447,7 +492,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: 'false'
           patch-test-yaml: "true"
           python-venv: "false"
 
@@ -456,10 +500,10 @@ jobs:
         shell: bash
         run: |
           cd connectedhomeip
-          ./scripts/run_in_build_env.sh  \
+          "$GITHUB_WORKSPACE/.github/scripts/chip-suite-evidence.sh" matterjs-tests-long info ./scripts/run_in_build_env.sh  \
             './scripts/tests/run_test_suite.py \
               --runner chip_tool_python \
-              --log-level info \
+              --log-level debug \
               --target-glob "{Test_TC_CADMIN_1_3,Test_TC_CADMIN_1_4,Test_TC_CADMIN_1_5,Test_TC_CADMIN_1_6,Test_TC_CADMIN_1_9,Test_TC_CADMIN_1_10,Test_TC_CADMIN_1_16,Test_TC_CADMIN_1_23,Test_TC_CADMIN_1_24}" \
               --include-tags MANUAL \
               run \
@@ -469,9 +513,17 @@ jobs:
               --app-path bridge:../support/chip-testing/dist/esm/BridgeTestApp.js \
             '
 
+      - name: Upload device test evidence
+        if: ${{ always() && (github.event_name != 'pull_request' || failure()) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-test-evidence-matterjs-tests-long
+          path: build/device-test-evidence/**
+          if-no-files-found: ignore
+
   python-repl-tests-core:
     needs: [prepare-chip-build, chip-tests-needed]
-    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tool-rebuild == 'true' || needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-long-tests-required == 'true') }}
+    if: ${{ github.repository == 'matter-js/matter.js' && (needs.chip-tests-needed.outputs.chip-tests-required == 'true' || needs.chip-tests-needed.outputs.chip-changes == 'true' || needs.chip-tests-needed.outputs.chip-long-tests-required == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out matter.js
@@ -480,7 +532,6 @@ jobs:
       - name: Initialize chip tests
         uses: ./.github/actions/prepare-chip-testing
         with:
-          rebuild-chip-tool: 'false'
           patch-test-yaml: "true"
 
       - name: Generate an argument environment file
@@ -533,8 +584,7 @@ jobs:
           scripts/run_in_python_env.sh out/venv './scripts/tests/run_python_test.py --load-from-env /tmp/test_env.yaml --script src/python_testing/TC_OPCREDS_3_8.py'
           scripts/run_in_python_env.sh out/venv './scripts/tests/run_python_test.py --load-from-env /tmp/test_env.yaml --script src/python_testing/TC_SC_3_6.py'
           scripts/run_in_python_env.sh out/venv './scripts/tests/run_python_test.py --load-from-env /tmp/test_env.yaml --script src/python_testing/TC_SC_7_1.py'
-          # ICD tests present on chip master but not yet in our pinned docker image; they run against the lit-icd app
-          # (LIT_ICD_APP above) via the master checkout the python-repl path uses.
+          # These tests run against the lit-icd app (LIT_ICD_APP above)
           scripts/run_in_python_env.sh out/venv './scripts/tests/run_python_test.py --load-from-env /tmp/test_env.yaml --script src/python_testing/TC_ICDB_2_1_2_2.py'
           scripts/run_in_python_env.sh out/venv './scripts/tests/run_python_test.py --load-from-env /tmp/test_env.yaml --script src/python_testing/TC_ICDB_2_3.py'
           # TC_ICDB_2_4 disabled on this python-repl path: its post-subscription-shutdown wait (one active-idle-active

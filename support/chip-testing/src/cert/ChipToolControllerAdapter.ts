@@ -24,7 +24,7 @@ import {
 } from "@matter/main/clusters";
 import { getOperationalDeviceQname, OperationalCertificateUpdateError, ResultStatus } from "@matter/main/protocol";
 import { FabricId, GlobalFabricId, NodeId, statedIdentifier, Status, StatusResponseError } from "@matter/main/types";
-import { ClusterModel, CommandModel, ValueModel } from "@matter/model";
+import type { ClusterModel, CommandModel, ValueModel } from "@matter/model";
 import type {
     AnnounceOtaProviderOptions,
     AttributePathSpec,
@@ -1919,14 +1919,15 @@ function payloadField(logs: string[], code: string, pattern: RegExp, radix = 10)
 }
 
 /**
- * The nodes a `discover` command's results report. chip-tool records each node it discovers as one entry
+ * The nodes a `discover` command's results report, one per instance name with the values chip-tool recorded last.
+ * chip-tool records a node again each time the node answers, as an entry
  * `{"value": {"instanceName", "longDiscriminator", "vendorId", "productId", "commissioningMode", …}}`
  * (`RemoteDataModelLogger::LogDiscoveredNodeData`), with 0 for a vendor or product the advertisement leaves out
  * (the defaults of `Dnssd::CommissionNodeData`). An entry naming a cluster is a subscription report that arrived
  * while the command ran.
  */
 export function discoveredCommissionableNodesOf(results: unknown[]): DiscoveredCommissionableNode[] {
-    const nodes = new Array<DiscoveredCommissionableNode>();
+    const nodes = new Map<string, DiscoveredCommissionableNode>();
     for (const result of results) {
         if (!isObject(result) || "clusterId" in result || !isObject(result.value)) {
             continue;
@@ -1950,7 +1951,7 @@ export function discoveredCommissionableNodesOf(results: unknown[]): DiscoveredC
         if (typeof instanceName !== "string") {
             throw malformed("instanceName");
         }
-        nodes.push({
+        nodes.set(instanceName, {
             instanceName,
             longDiscriminator: integer("longDiscriminator"),
             vendorId: statedIdentifier(integer("vendorId")),
@@ -1958,7 +1959,7 @@ export function discoveredCommissionableNodesOf(results: unknown[]): DiscoveredC
             commissioningMode: integer("commissioningMode"),
         });
     }
-    return nodes;
+    return [...nodes.values()];
 }
 
 /** Fail-safe armed for a whole certificate update, the new CASE session included. */
@@ -2178,15 +2179,23 @@ export class ChipToolControllerAdapter implements ControllerAdapter {
     }
 
     /**
-     * Reports one node at most: chip-tool's `discover` commands stop at the first node that matches
-     * (`--discover-once` defaults to true). A search that finds nothing ends in chip-tool's 30-second command
-     * timeout, which chip-tool reports like any other failure, so it rejects with {@link ChipToolCommandError}.
+     * Reports every node chip-tool finds, and always takes the 30 seconds of chip-tool's fixed command timeout. By
+     * default chip-tool stops at the first match, which can be an earlier TH that still advertises the same
+     * discriminator.
+     *
+     * chip-tool ends each such search with a failure status. The call rejects with {@link ChipToolCommandError} only
+     * where chip-tool recorded no node.
+     *
+     * The search stays registered in chip-tool after the timeout. A later {@link commission} by QR or manual code on
+     * this adapter can then stop its own discovery at the first node found. Commission before the search, or use a new
+     * adapter.
      */
     async discoverCommissionableNodes(filter?: CommissionableNodeFilter): Promise<DiscoveredCommissionableNode[]> {
-        const command =
+        const search =
             filter?.longDiscriminator === undefined
-                ? "discover commissionables"
-                : `discover find-commissionable-by-long-discriminator ${filter.longDiscriminator}`;
+                ? "commissionables"
+                : `find-commissionable-by-long-discriminator ${filter.longDiscriminator}`;
+        const command = `discover ${search} --discover-once false`;
         const { reply, results } = await this.executeWithLogs(command, NO_PATHS);
         const nodes = discoveredCommissionableNodesOf(results);
         if (nodes.length === 0) {

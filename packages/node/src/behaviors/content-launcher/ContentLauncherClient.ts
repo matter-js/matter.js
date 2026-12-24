@@ -8,7 +8,7 @@
 
 import { ContentLauncher } from "@matter/types/clusters/content-launcher";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ContentLauncherClientConstructor = ClientBehavior(ContentLauncher);
 export interface ContentLauncherClient extends InstanceType<typeof ContentLauncherClientConstructor> {}

@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, CertificateError, InternalError } from "@matter/general";
+import { type Bytes, CertificateError, InternalError } from "@matter/general";
 import { Specification } from "@matter/model";
 import { Certificate, CertificateProfileError } from "./Certificate.js";
-import { Unsigned } from "./common.js";
-import { AttestationCertificate } from "./definitions/attestation.js";
-import { MatterCertificate } from "./definitions/base.js";
+import type { Unsigned } from "./common.js";
+import type { AttestationCertificate } from "./definitions/attestation.js";
+import type { MatterCertificate } from "./definitions/base.js";
 
 /**
  * Base class for Attestation Certificates (PAA, PAI, DAC).

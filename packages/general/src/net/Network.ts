@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Time, Timer } from "#time/Time.js";
+import { Time, type Timer } from "#time/Time.js";
 import { Seconds } from "#time/TimeUnit.js";
 import { AsyncObservable } from "#util/Observable.js";
 import { Diagnostic } from "../log/Diagnostic.js";

@@ -28,11 +28,11 @@
 import { OnOffServer } from "#behaviors/on-off";
 import { OperationalCredentialsClient } from "#behaviors/operational-credentials";
 import { ThermostatServer } from "#behaviors/thermostat";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { SupportedBehaviors } from "#endpoint/properties/SupportedBehaviors.js";
 import { MutableEndpoint } from "#endpoint/type/MutableEndpoint.js";
-import { ClientNode } from "#node/ClientNode.js";
-import { ServerNode } from "#node/ServerNode.js";
+import type { ClientNode } from "#node/ClientNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import { DeviceClassification } from "@matter/model";
 import { DeviceTypeId, FabricIndex } from "@matter/types";
 import { Thermostat } from "@matter/types/clusters/thermostat";

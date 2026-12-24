@@ -8,7 +8,7 @@
 
 import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * OperationalCredentialsBehavior is the base class for objects that support interaction with

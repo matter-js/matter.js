@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { ClusterEvents } from "#behavior/cluster/ClusterEvents.js";
-import { Events } from "#behavior/Events.js";
+import type { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
+import type { ClusterEvents } from "#behavior/cluster/ClusterEvents.js";
+import type { Events } from "#behavior/Events.js";
 import { Supervision } from "#behavior/supervision/Supervision.js";
 import {
     BasicSet,
@@ -48,18 +48,18 @@ import {
     uint64,
     uint8,
 } from "@matter/model";
-import { assertRemoteActor, Fabric, FabricManager, GroupSession, Val } from "@matter/protocol";
+import { assertRemoteActor, type Fabric, FabricManager, GroupSession, type Val } from "@matter/protocol";
 import {
     AttributeId,
     ClusterId,
-    FabricIndex,
+    type FabricIndex,
     GroupId,
     NullableSchema,
     Status,
     StatusResponse,
     TlvNumericSchema,
     TlvOfModel,
-    TlvSchema,
+    type TlvSchema,
     ValidationOutOfBoundsError,
 } from "@matter/types";
 import { ScenesManagement } from "@matter/types/clusters/scenes-management";

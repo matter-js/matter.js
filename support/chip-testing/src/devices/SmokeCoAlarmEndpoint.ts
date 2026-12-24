@@ -7,7 +7,7 @@
 import { CommonPositionTag, Endpoint } from "@matter/main";
 import { SmokeCoAlarmServer } from "@matter/main/behaviors/smoke-co-alarm";
 import { SmokeCoAlarmDevice } from "@matter/main/devices/smoke-co-alarm";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 import type { EndpointNumberAllocator } from "./EndpointNumberAllocator.js";
 import { addBatteryPowerSource } from "./PowerSourceEndpoint.js";

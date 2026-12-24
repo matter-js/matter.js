@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Directory, File, type Filesystem, type FilesystemNode, type MaybePromise } from "@matter/general";
+import { Directory, type File, type Filesystem, type FilesystemNode, type MaybePromise } from "@matter/general";
 import { rename as fsRename, mkdir, rm, stat } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { nodeCopy, nodeEntries, nodeStat } from "./fs-utils.js";

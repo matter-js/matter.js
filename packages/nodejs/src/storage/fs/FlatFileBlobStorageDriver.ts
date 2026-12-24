@@ -6,7 +6,7 @@
 
 import {
     BaseStorageDriver,
-    BlobStorageDriver,
+    type BlobStorageDriver,
     Bytes,
     type DataNamespace,
     FilesystemBlobStorageDriver,

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, ImplementationError, InternalError, Merge, UnexpectedDataError } from "@matter/general";
+import { type Bytes, ImplementationError, InternalError, type Merge, UnexpectedDataError } from "@matter/general";
 import { FabricIndex, FieldElement } from "@matter/model";
 import {
     ValidationDatatypeMismatchError,
@@ -13,9 +13,9 @@ import {
     ValidationOutOfBoundsError,
 } from "../common/ValidationError.js";
 import { TlvAny } from "./TlvAny.js";
-import { LengthConstraints } from "./TlvArray.js";
-import { TlvTag, TlvType, TlvTypeLength } from "./TlvCodec.js";
-import { TlvEncodingOptions, TlvReader, TlvSchema, TlvWriter } from "./TlvSchema.js";
+import type { LengthConstraints } from "./TlvArray.js";
+import { type TlvTag, TlvType, type TlvTypeLength } from "./TlvCodec.js";
+import { type TlvEncodingOptions, type TlvReader, TlvSchema, type TlvWriter } from "./TlvSchema.js";
 
 export interface FieldType<T> {
     id: number;

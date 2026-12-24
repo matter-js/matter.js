@@ -6,12 +6,12 @@
 
 import { InternalError } from "@matter/general";
 import {
-    CertificateAuthority,
-    ClientInteraction,
+    type CertificateAuthority,
+    type ClientInteraction,
     ControllerCommissioningFlow,
-    ControllerCommissioningFlowOptions,
-    Fabric,
-    PeerAddress,
+    type ControllerCommissioningFlowOptions,
+    type Fabric,
+    type PeerAddress,
 } from "@matter/main/protocol";
 
 /**

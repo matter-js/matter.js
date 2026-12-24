@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { NodeActivity } from "#behavior/context/NodeActivity.js";
 import { IndexBehavior } from "#behavior/system/index/IndexBehavior.js";
 import { NetworkBehavior } from "#behavior/system/network/NetworkBehavior.js";
@@ -12,7 +12,7 @@ import { NetworkRuntime } from "#behavior/system/network/NetworkRuntime.js";
 import { PartsBehavior } from "#behavior/system/parts/PartsBehavior.js";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { Endpoints } from "#endpoint/properties/Endpoints.js";
-import { EndpointType } from "#endpoint/type/EndpointType.js";
+import type { EndpointType } from "#endpoint/type/EndpointType.js";
 import { MutableEndpoint } from "#endpoint/type/MutableEndpoint.js";
 import {
     asError,
@@ -21,13 +21,13 @@ import {
     DiagnosticPresentation,
     DiagnosticSource,
     Environment,
-    Identity,
+    type Identity,
     ImplementationError,
     Logger,
     MatterAggregateError,
 } from "@matter/general";
-import { Matter, MatterModel } from "@matter/model";
-import { Interactable } from "@matter/protocol";
+import { Matter, type MatterModel } from "@matter/model";
+import type { Interactable } from "@matter/protocol";
 import type { EndpointNumber } from "@matter/types";
 import { RootEndpoint } from "../endpoints/root.js";
 import { ProtocolService } from "./integration/ProtocolService.js";

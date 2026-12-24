@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, RuntimeService } from "@matter/main";
-import { Subject } from "@matter/testing";
+import { Boot, Environment, Logger, LogDestination, LogFormat, LogLevel, RuntimeService } from "@matter/main";
+import { type Subject, testEvidenceRoot, TestEvidenceWriter } from "@matter/testing";
 import {
     AllClustersFullMaxIntervalTestInstance,
     AllClustersNoGroupcastTestInstance,
@@ -14,7 +14,7 @@ import {
 import { AllDevicesTestInstance } from "../src/AllDevicesTestInstance.js";
 import { BridgeTestInstance } from "../src/BridgeTestInstance.js";
 import { CameraTestInstance } from "../src/CameraTestInstance.js";
-import { DeviceTestInstanceConstructor } from "../src/GenericTestApp.js";
+import type { DeviceTestInstanceConstructor } from "../src/GenericTestApp.js";
 import { IcdTestInstance } from "../src/IcdTestInstance.js";
 import { LockTestInstance } from "../src/LockTestInstance.js";
 import { NodeTestInstance } from "../src/NodeTestInstance.js";
@@ -25,6 +25,19 @@ chip.onClose(async () => {
     // Terminate and/or wait for any long-running services such as MdnsService
     await Environment.default.maybeGet(RuntimeService)?.close();
 });
+
+// The device log of a test's evidence carries what a component logs per operation, which the console level leaves out.
+// Boot.reboot() replaces Logger.destinations before every spec file, so Boot.init installs it again each time.
+if (testEvidenceRoot() !== undefined) {
+    Boot.init(() => {
+        Logger.destinations["test-evidence-device"] = LogDestination({
+            name: "test-evidence-device",
+            level: LogLevel.DEBUG,
+            format: LogFormat("plain"),
+            write: text => TestEvidenceWriter.current?.deviceLine(text),
+        });
+    });
+}
 
 NodeTestInstance.forceFastTimeouts = true;
 NodeTestInstance.nonvolatileEvents = true;

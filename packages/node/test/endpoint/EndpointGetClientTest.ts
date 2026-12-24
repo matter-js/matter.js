@@ -6,7 +6,7 @@
 
 import { BasicInformationClient } from "#behaviors/basic-information";
 import { OperationalCredentialsClient } from "#behaviors/operational-credentials";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointBehaviorNotPresentError } from "#endpoint/errors.js";
 import type { EndpointType } from "#endpoint/type/EndpointType.js";
 import { AbortedError } from "@matter/general";

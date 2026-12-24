@@ -5,11 +5,11 @@
  */
 
 import {
-    BinaryKeyPair,
+    type BinaryKeyPair,
     Bytes,
     Construction,
     Crypto,
-    Environment,
+    type Environment,
     Environmental,
     ImplementationError,
     InternalError,
@@ -22,7 +22,7 @@ import {
     asyncNew,
     toHex,
 } from "@matter/general";
-import { CaseAuthenticatedTag, FabricId, NodeId } from "@matter/types";
+import type { CaseAuthenticatedTag, FabricId, NodeId } from "@matter/types";
 import { jsToMatterDate } from "./kinds/definitions/asn.js";
 import { Icac } from "./kinds/Icac.js";
 import { Noc } from "./kinds/Noc.js";

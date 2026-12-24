@@ -8,7 +8,7 @@ import { SupportedBehaviors } from "#endpoint/properties/SupportedBehaviors.js";
 import { MutableEndpoint } from "#endpoint/type/MutableEndpoint.js";
 import { RootEndpoint } from "#endpoints/root";
 import { DeviceClassification } from "@matter/model";
-import { DeviceTypeId } from "@matter/types";
+import type { DeviceTypeId } from "@matter/types";
 import { MockBehavior1, MockBehavior2 } from "../mock-endpoint.js";
 
 const Identity = {

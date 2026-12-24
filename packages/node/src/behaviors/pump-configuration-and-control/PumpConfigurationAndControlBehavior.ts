@@ -8,7 +8,7 @@
 
 import { PumpConfigurationAndControl } from "@matter/types/clusters/pump-configuration-and-control";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * PumpConfigurationAndControlBehavior is the base class for objects that support interaction with

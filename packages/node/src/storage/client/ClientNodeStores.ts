@@ -11,7 +11,7 @@ import {
     Construction,
     MatterAggregateError,
     MemoryStorageDriver,
-    StorageContext,
+    type StorageContext,
     StorageManager,
 } from "@matter/general";
 import { ClientNodeStore } from "./ClientNodeStore.js";

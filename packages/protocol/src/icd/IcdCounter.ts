@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Crypto, ImplementationError, Observable } from "@matter/general";
+import { type Crypto, ImplementationError, Observable } from "@matter/general";
 
 /**
  * Counter advance applied on every boot. Bounds the crash window: a value can only be reused (reusing its AES-CCM

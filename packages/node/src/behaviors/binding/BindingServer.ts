@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AsyncObservable, MaybePromise } from "@matter/general";
+import { AsyncObservable, type MaybePromise } from "@matter/general";
 import { BindingBehavior } from "./BindingBehavior.js";
 import { BindingManager, type BindingResolution } from "./BindingManager.js";
 

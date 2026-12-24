@@ -16,7 +16,7 @@ import { FileDesignator, OtaImageWriter } from "@matter/main/protocol";
 import { DeviceTypeId } from "@matter/main/types";
 import { DclBehavior } from "@matter/node/behaviors/system/dcl";
 import { SoftwareUpdateManager, type OtaUpdateAvailableDetails } from "@matter/node/behaviors/system/software-update";
-import { OtaSoftwareUpdateProvider } from "@matter/types/clusters/ota-software-update-provider";
+import type { OtaSoftwareUpdateProvider } from "@matter/types/clusters/ota-software-update-provider";
 import { NodeTestInstance } from "./NodeTestInstance.js";
 import {
     OTA_TEST_CURRENT_SOFTWARE_VERSION,

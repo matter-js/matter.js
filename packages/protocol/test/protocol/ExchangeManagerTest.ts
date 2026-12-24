@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message, MessageCodec, SessionType, UNICAST_UNSECURE_SESSION_ID } from "#codec/MessageCodec.js";
+import { type Message, MessageCodec, SessionType, UNICAST_UNSECURE_SESSION_ID } from "#codec/MessageCodec.js";
 import { Fabric } from "#fabric/Fabric.js";
 import { FabricManager } from "#fabric/FabricManager.js";
 import { ExchangeIdsExhaustedError } from "#protocol/errors.js";
@@ -14,13 +14,13 @@ import type { ProtocolHandler } from "#protocol/ProtocolHandler.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
 import { GroupMessageRejection, GroupSession } from "#session/GroupSession.js";
 import { NodeSession } from "#session/NodeSession.js";
-import { GroupMessageEventInfo, SessionManager, ShutdownError } from "#session/SessionManager.js";
+import { type GroupMessageEventInfo, SessionManager, ShutdownError } from "#session/SessionManager.js";
 import {
     Bytes,
-    Channel,
+    type Channel,
     ChannelType,
     ClosedError,
-    UdpNetworkChannel,
+    type UdpNetworkChannel,
     Environment,
     InternalError,
     Key,
@@ -30,12 +30,12 @@ import {
     MockCrypto,
     NetworkError,
     Observable,
-    PrivateKey,
+    type PrivateKey,
     StandardCrypto,
     StorageContext,
-    Transport,
+    type Transport,
     TransportSet,
-    UdpSocket,
+    type UdpSocket,
     UdpTransport,
 } from "@matter/general";
 import {
@@ -50,7 +50,7 @@ import {
 } from "@matter/types";
 import { Groupcast } from "@matter/types/clusters/groupcast";
 import {
-    GroupDatagramOptions,
+    type GroupDatagramOptions,
     groupDatagram,
     groupDatagramToNode,
     groupDatagramWithPlaintext,

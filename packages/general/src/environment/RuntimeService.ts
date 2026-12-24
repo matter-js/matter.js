@@ -6,11 +6,11 @@
 
 import { DiagnosticPresentation } from "#log/DiagnosticPresentation.js";
 import { asError } from "#util/Error.js";
-import { Lifetime } from "#util/Lifetime.js";
+import type { Lifetime } from "#util/Lifetime.js";
 import { Diagnostic } from "../log/Diagnostic.js";
 import { DiagnosticSource } from "../log/DiagnosticSource.js";
 import { Logger } from "../log/Logger.js";
-import { type Constructable } from "../util/Construction.js";
+import type { Constructable } from "../util/Construction.js";
 import { type Destructable, Lifecycle } from "../util/Lifecycle.js";
 import { Observable } from "../util/Observable.js";
 import type { Environment } from "./Environment.js";

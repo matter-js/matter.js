@@ -6,7 +6,7 @@
 
 import { InternalError } from "#MatterError.js";
 import { Time } from "#time/Time.js";
-import { Bytes } from "#util/Bytes.js";
+import type { Bytes } from "#util/Bytes.js";
 import { TransportClosedError } from "../Network.js";
 import type { TcpConnection } from "../tcp/TcpConnection.js";
 import type { Transport } from "../Transport.js";

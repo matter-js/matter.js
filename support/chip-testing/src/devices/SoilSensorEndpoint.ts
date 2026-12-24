@@ -7,8 +7,8 @@
 import { Endpoint } from "@matter/main";
 import { SoilMeasurementServer } from "@matter/main/behaviors";
 import { SoilSensorDevice } from "@matter/main/devices/soil-sensor";
-import { EndpointNumber } from "@matter/main/types";
-import { BackchannelCommand } from "@matter/testing";
+import type { EndpointNumber } from "@matter/main/types";
+import type { BackchannelCommand } from "@matter/testing";
 import { MeasurementType } from "@matter/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 

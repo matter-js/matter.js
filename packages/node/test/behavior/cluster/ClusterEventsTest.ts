@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
+import type { Behavior } from "#behavior/Behavior.js";
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { ClusterEvents } from "#behavior/cluster/ClusterEvents.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
-import { OnlineEvent } from "#behavior/Events.js";
-import { BasicInformationBehavior, BasicInformationServer } from "#behaviors/basic-information";
-import { AsyncObservable, EventEmitter, MaybePromise, Observable } from "@matter/general";
-import { ClusterType } from "@matter/types";
-import { BasicInformation } from "@matter/types/clusters/basic-information";
-import { MyCluster, MyClusterTyping, MySchema } from "./cluster-behavior-test-util.js";
+import type { ClusterEvents } from "#behavior/cluster/ClusterEvents.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
+import type { OnlineEvent } from "#behavior/Events.js";
+import type { BasicInformationBehavior, BasicInformationServer } from "#behaviors/basic-information";
+import type { AsyncObservable, EventEmitter, MaybePromise, Observable } from "@matter/general";
+import type { ClusterType } from "@matter/types";
+import type { BasicInformation } from "@matter/types/clusters/basic-information";
+import { MyCluster, type MyClusterTyping, MySchema } from "./cluster-behavior-test-util.js";
 
 type MyClusterWithOptEvent = ClusterType.WithEnabledEvents<MyClusterTyping, "optEv">;
 type BiWithStartup = ClusterType.WithEnabledEvents<BasicInformation, "startUp">;

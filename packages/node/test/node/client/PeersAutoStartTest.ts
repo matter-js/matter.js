@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Crypto, Minutes, MockCrypto, Seconds, Time, Timestamp } from "@matter/general";
+import { Crypto, Minutes, type MockCrypto, Seconds, Time, Timestamp } from "@matter/general";
 import { MockSite, subscribedPeer } from "@matter/node/testing";
 import { commission } from "../icd-helpers.js";
 

@@ -5,19 +5,19 @@
  */
 
 import {
-    Diagnostic,
+    type Diagnostic,
     LogDestination,
     Logger,
     LogLevel,
     MockNetwork,
     MulticastMembershipError,
-    Network,
+    type Network,
     NetworkError,
     NetworkSimulator,
     NoAddressAvailableError,
     UdpMulticastServer,
-    UdpSocketOptions,
-    UdpSocketType,
+    type UdpSocketOptions,
+    type UdpSocketType,
 } from "#index.js";
 
 const BROADCAST_PORT = 5540;

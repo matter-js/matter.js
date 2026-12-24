@@ -5,20 +5,20 @@
  */
 
 import { OnOffClient } from "#behaviors/on-off";
-import { ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import {
     Bytes,
     ChannelType,
     Crypto,
     DnsRecordClass,
     DnsRecordType,
-    MockCrypto,
+    type MockCrypto,
     Network,
     Seconds,
     ServerAddress,
 } from "@matter/general";
 import { MockSite, subscribedPeer } from "@matter/node/testing";
-import { ExchangeManager, Peer, PeerSet, SessionManager } from "@matter/protocol";
+import { ExchangeManager, type Peer, PeerSet, SessionManager } from "@matter/protocol";
 
 /**
  * TCP transport variant tests for ClientNode integration.

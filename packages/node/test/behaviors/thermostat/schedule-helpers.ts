@@ -7,8 +7,8 @@
 import { ThermostatServer } from "#behaviors/thermostat";
 import { ThermostatDevice } from "#devices/thermostat";
 import { Endpoint } from "#endpoint/index.js";
-import { ServerNode } from "#node/ServerNode.js";
-import { AttributeId } from "@matter/types";
+import type { ServerNode } from "#node/ServerNode.js";
+import type { AttributeId } from "@matter/types";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 
 export const SchedulesThermostatServer = ThermostatServer.with(

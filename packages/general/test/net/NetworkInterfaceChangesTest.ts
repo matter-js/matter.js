@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { INTERFACE_CHECK_INTERVAL, Network, NetworkError, NetworkInterfaceDetails } from "#net/Network.js";
-import { UdpSocket } from "#net/udp/UdpSocket.js";
+import { INTERFACE_CHECK_INTERVAL, Network, NetworkError, type NetworkInterfaceDetails } from "#net/Network.js";
+import type { UdpSocket } from "#net/udp/UdpSocket.js";
 import { observant } from "#util/Observable.js";
 
 class TestNetwork extends Network {

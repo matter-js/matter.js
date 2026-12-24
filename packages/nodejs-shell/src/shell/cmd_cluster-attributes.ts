@@ -5,15 +5,15 @@
  */
 
 import { Diagnostic, ImplementationError } from "@matter/general";
-import { AttributeModel, ClusterModel, Matter } from "@matter/model";
+import { type AttributeModel, type ClusterModel, Matter } from "@matter/model";
 import { AttributeId, ClusterId, ClusterLookup, EndpointNumber, ValidationError } from "@matter/types";
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 import {
     elementKnownUnsupported,
     readAttributesRemote,
     resolveClusterEndpoint,
-    ResolvedClusterEndpoint,
+    type ResolvedClusterEndpoint,
 } from "../util/ClusterEndpoint.js";
 import { convertJsonDataWithModel } from "../util/Json.js";
 

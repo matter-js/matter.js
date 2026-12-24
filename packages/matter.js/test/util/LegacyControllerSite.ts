@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CommissioningController, CommissioningControllerOptions } from "#CommissioningController.js";
+import { CommissioningController, type CommissioningControllerOptions } from "#CommissioningController.js";
 import {
     Crypto,
     Entropy,
@@ -17,8 +17,8 @@ import {
     NetworkSimulator,
     RuntimeService,
 } from "@matter/general";
-import { ServerNode } from "@matter/node";
-import { MockServerNode, MockSite } from "@matter/node/testing";
+import type { ServerNode } from "@matter/node";
+import { type MockServerNode, MockSite } from "@matter/node/testing";
 
 /**
  * A {@link MockSite} that also hosts legacy {@link CommissioningController}s on the same simulated network, so tests

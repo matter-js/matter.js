@@ -10,7 +10,7 @@ import type { CertNodeApi, CertNodeRef, CertStepContext, CheckRecord } from "@ma
 import {
     attempt,
     CertCheckFailedError,
-    CommissionedRefs,
+    type CommissionedRefs,
     describeValue,
     expectMessageWithPath,
     invokeCommand,

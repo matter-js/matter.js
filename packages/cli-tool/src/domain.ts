@@ -7,12 +7,12 @@
 import { BadCommandError, IncompleteError, NotACommandError, NotADirectoryError, NotFoundError } from "#errors.js";
 import { bin, globals as defaultGlobals } from "#globals.js";
 import { Location, undefinedValue } from "#location.js";
-import { Input, parseInput } from "#parser.js";
+import { type Input, parseInput } from "#parser.js";
 import { Directory } from "#stat.js";
 import {
     CancelablePromise,
     Diagnostic,
-    Environment,
+    type Environment,
     InternalError,
     LogFormat,
     MaybePromise,
@@ -22,7 +22,7 @@ import {
 import { ServerNode } from "@matter/node";
 import colors from "ansi-colors";
 import { inspect } from "node:util";
-import { createContext, runInContext, RunningCodeOptions } from "node:vm";
+import { createContext, runInContext, type RunningCodeOptions } from "node:vm";
 
 export interface TextWriter {
     (...text: string[]): void;

@@ -6,7 +6,7 @@
 
 import { ValidationError } from "#common/ValidationError.js";
 import { TlvAny } from "#tlv/TlvAny.js";
-import { ArrayAsChunked, ArraySchema, TlvArray } from "#tlv/TlvArray.js";
+import { type ArrayAsChunked, ArraySchema, TlvArray } from "#tlv/TlvArray.js";
 import { TlvNullable } from "#tlv/TlvNullable.js";
 import { TlvString } from "#tlv/TlvString.js";
 import { Bytes } from "@matter/general";

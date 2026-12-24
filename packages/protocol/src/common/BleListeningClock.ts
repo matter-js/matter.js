@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, Instant, Millis, Time, Timestamp } from "@matter/general";
+import { type Duration, Instant, Millis, Time, Timestamp } from "@matter/general";
 
 /**
  * Accumulates the time a BLE client's radio scanned, which it reports as `BleScannerClient.listeningTime`.

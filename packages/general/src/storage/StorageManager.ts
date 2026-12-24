@@ -5,8 +5,8 @@
  */
 
 import { MaybePromise } from "../util/Promises.js";
-import { StorageContext, StorageContextFactory } from "./StorageContext.js";
-import { StorageDriver, StorageError } from "./StorageDriver.js";
+import { StorageContext, type StorageContextFactory } from "./StorageContext.js";
+import { type StorageDriver, StorageError } from "./StorageDriver.js";
 
 export class StorageManager implements StorageContextFactory {
     #driver: StorageDriver;

@@ -14,18 +14,18 @@ import {
     InterfaceType,
     Logger,
     Network,
-    NetworkInterface,
-    NetworkInterfaceDetailed,
+    type NetworkInterface,
+    type NetworkInterfaceDetailed,
     NoAddressAvailableError,
     ObserverGroup,
     STANDARD_MATTER_PORT,
-    Transport,
+    type Transport,
     TransportSet,
     UdpTransport,
 } from "@matter/general";
 import { DeviceClassification } from "@matter/model";
 import {
-    Advertiser,
+    type Advertiser,
     Ble,
     BleAdvertiser,
     ClientSubscriptions,

@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AppAddress, ImplementationError, MqttEndpoint, MqttEndpointFactory } from "@matter/general";
-import { connectAsync, IClientOptions } from "mqtt";
+import { AppAddress, ImplementationError, type MqttEndpoint, MqttEndpointFactory } from "@matter/general";
+import { connectAsync, type IClientOptions } from "mqtt";
 import { MqttJsEndpoint } from "./MqttJsEndpoint.js";
 import { MqttJsMessage } from "./MqttJsMessage.js";
 

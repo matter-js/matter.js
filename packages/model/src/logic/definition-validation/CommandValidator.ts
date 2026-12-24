@@ -5,7 +5,7 @@
  */
 
 import { CommandElement } from "../../elements/index.js";
-import { CommandModel, FieldModel, ValueModel } from "../../models/index.js";
+import { type CommandModel, FieldModel, ValueModel } from "../../models/index.js";
 import { ModelValidator } from "./ModelValidator.js";
 
 ModelValidator.validators[CommandElement.Tag] = class CommandValidator extends ModelValidator<CommandModel> {

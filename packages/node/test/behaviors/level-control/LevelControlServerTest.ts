@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
+import type { Behavior } from "#behavior/Behavior.js";
 import { Transitions } from "#behavior/Transitions.js";
 import { LevelControlBaseServer, LevelControlServer } from "#behaviors/level-control";
 import { ScenesManagementClient } from "#behaviors/scenes-management";
 import { DimmableLightDevice } from "#devices/dimmable-light";
 import { SpeakerDevice } from "#devices/speaker";
-import { Agent } from "#endpoint/Agent.js";
+import type { Agent } from "#endpoint/Agent.js";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { ServerNode } from "#node/ServerNode.js";
-import { MatterError, MaybePromise, Millis, Time } from "@matter/general";
+import { MatterError, type MaybePromise, Millis, Time } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import { AttributeId, ClusterId, GroupId, Status, StatusResponseError } from "@matter/types";
 import { GeneralDiagnostics } from "@matter/types/clusters/general-diagnostics";
@@ -375,6 +375,42 @@ class HardwareLevelControlServer extends LevelControlServer.with(
     }
 }
 
+class UnconfiguredLevelControlServer extends LevelControlServer.with(
+    LevelControl.Feature.Lighting,
+    LevelControl.Feature.OnOff,
+) {
+    override createTransitions<B extends Behavior>(config: Transitions.Configuration<B>) {
+        return new Transitions(this.endpoint, { ...config, properties: {} });
+    }
+}
+
+describe("LevelControl with a transition of an unconfigured property", () => {
+    before(MockTime.enable);
+
+    it("stops the transition on Stop", async () => {
+        MockTime.reset();
+        const node = await MockServerNode.createOnline(undefined, { device: undefined });
+        const endpoint = await node.add(DimmableLightDevice.with(UnconfiguredLevelControlServer), {
+            onOff: { onOff: true },
+            levelControl: { managedTransitionTimeHandling: true, currentLevel: 10 },
+        });
+        const command = (actor: (levelControl: UnconfiguredLevelControlServer) => MaybePromise) =>
+            node.online({ command: true }, agent => actor(endpoint.agentFor(agent.context).levelControl));
+
+        await command(levelControl =>
+            levelControl.moveToLevel({ level: 200, transitionTime: 100, optionsMask: {}, optionsOverride: {} }),
+        );
+        await MockTime.advance(Millis(2000));
+        await command(levelControl => levelControl.stop({ optionsMask: {}, optionsOverride: {} }));
+        const stoppedAt = endpoint.state.levelControl.currentLevel;
+        await MockTime.advance(Millis(2000));
+
+        expect(endpoint.state.levelControl.currentLevel).equals(stoppedAt);
+
+        await node.close();
+    });
+});
+
 describe("LevelControl with hardware feedback", () => {
     before(MockTime.enable);
 
@@ -626,6 +662,44 @@ describe("LevelControl coupling of the On/Off cluster", () => {
         expect(levelAtOff).greaterThan(10);
         expect(endpoint.state.levelControl.currentLevel).equals(levelAtOff);
         expect(endpoint.state.levelControl.remainingTime).equals(0);
+
+        await node.close();
+    });
+
+    it("reports a remaining time of zero when an Off command stops a running transition", async () => {
+        const { node, endpoint, moveToLevelWithOnOff, onOffCommand } = await light({ onOff: true });
+        const reports = new Array<number>();
+        endpoint.events.levelControl.remainingTime$Changed.online.on(value => {
+            reports.push(value);
+        });
+
+        await moveToLevelWithOnOff(200, 100);
+        await MockTime.advance(Millis(2000));
+        await onOffCommand("off");
+        await MockTime.yield();
+
+        expect(reports).deep.equals([100, 0]);
+
+        await node.close();
+    });
+
+    it("reports the remaining time of a transition that starts in the transaction that stopped the last one", async () => {
+        const { node, endpoint, moveToLevelWithOnOff } = await light({ onOff: true });
+        const reports = new Array<number>();
+        endpoint.events.levelControl.remainingTime$Changed.online.on(value => {
+            reports.push(value);
+        });
+
+        await moveToLevelWithOnOff(200, 100);
+        await MockTime.advance(Millis(8000));
+        await node.online({ command: true }, async agent => {
+            const levelControl = endpoint.agentFor(agent.context).levelControl;
+            await levelControl.stop({ optionsMask: {}, optionsOverride: {} });
+            await levelControl.moveToLevel({ level: 50, transitionTime: 20, optionsMask: {}, optionsOverride: {} });
+        });
+        await MockTime.yield();
+
+        expect(reports).deep.equals([100, 20]);
 
         await node.close();
     });

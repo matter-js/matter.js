@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { PicsFile } from "../chip/pics/file.js";
-import { BackchannelCommand } from "./backchannel.js";
+import type { PicsFile } from "../chip/pics/file.js";
+import type { BackchannelCommand } from "./backchannel.js";
 
 /**
  * The test subject.

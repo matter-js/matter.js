@@ -6,7 +6,7 @@
 
 import { Logger } from "#log/Logger.js";
 import { MatterAggregateError } from "#MatterError.js";
-import { HttpEndpoint } from "./HttpEndpoint.js";
+import type { HttpEndpoint } from "./HttpEndpoint.js";
 
 const logger = Logger.get("HttpEndpointGroup");
 

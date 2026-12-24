@@ -5,14 +5,14 @@
  */
 
 import {
-    DecodedMessage,
+    type DecodedMessage,
     Message,
     MessageCodec,
     SessionType,
     UNICAST_UNSECURE_SESSION_ID,
 } from "#codec/MessageCodec.js";
 import { Mark } from "#common/Mark.js";
-import { PeerAddress } from "#peer/PeerAddress.js";
+import type { PeerAddress } from "#peer/PeerAddress.js";
 import { ExchangeIdsExhaustedError } from "#protocol/errors.js";
 import { SecureChannelMessenger } from "#securechannel/SecureChannelMessenger.js";
 import { NodeSession } from "#session/NodeSession.js";
@@ -24,23 +24,23 @@ import {
     BasicMultiplex,
     Bytes,
     causedBy,
-    Channel,
+    type Channel,
     CryptoDecryptError,
     ChannelType,
     Diagnostic,
     Entropy,
-    Environment,
+    type Environment,
     Environmental,
     hex,
     ImplementationError,
     InternalError,
     isConnectionOrientedTransport,
     isIpNetworkChannel,
-    Lifetime,
+    type Lifetime,
     Logger,
     MatterFlowError,
     ObserverGroup,
-    Transport,
+    type Transport,
     TransportClosedError,
     TransportSet,
     UdpTransport,
@@ -48,10 +48,10 @@ import {
 } from "@matter/general";
 import { FabricIndex, NodeId, SECURE_CHANNEL_PROTOCOL_ID, SecureMessageType } from "@matter/types";
 import { Groupcast } from "@matter/types/clusters/groupcast";
-import { MessageExchange, MessageExchangeContext } from "./MessageExchange.js";
+import { MessageExchange, type MessageExchangeContext } from "./MessageExchange.js";
 import { DuplicateMessageError } from "./MessageReceptionState.js";
 import { MRP } from "./MRP.js";
-import { ProtocolHandler } from "./ProtocolHandler.js";
+import type { ProtocolHandler } from "./ProtocolHandler.js";
 
 /**
  * Maximum number of concurrent outgoing exchanges per session.

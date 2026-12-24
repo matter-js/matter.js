@@ -6,23 +6,23 @@
 
 import { LocalMatter } from "#intermediate-models";
 import {
-    AnyElement,
+    type AnyElement,
     ClusterModel,
     CommandModel,
-    DatatypeModel,
+    type DatatypeModel,
     ElementTag,
     EventModel,
     FieldValue,
     Metatype,
-    MatterModel,
-    Model,
+    type MatterModel,
+    type Model,
     RequirementElement,
     RequirementModel,
     ValueModel,
 } from "#model";
-import { ValidationModels } from "./build-models.js";
+import type { ValidationModels } from "./build-models.js";
 import { aliasOf, matterNameFor, reasonFor } from "./by-design.js";
-import { DataModel, DmCluster, DmElement } from "./data-model.js";
+import type { DataModel, DmCluster, DmElement } from "./data-model.js";
 import { canonicalizeName, canonicalizeValue } from "./values.js";
 
 /**

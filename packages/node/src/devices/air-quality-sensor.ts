@@ -46,7 +46,7 @@ import {
 } from "../behaviors/radon-concentration-measurement/RadonConcentrationMeasurementServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * This defines conformance for the Air Quality Sensor device type.

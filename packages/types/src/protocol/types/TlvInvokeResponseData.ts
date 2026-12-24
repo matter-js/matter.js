@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { TypeFromSchema } from "#tlv/TlvSchema.js";
+import type { TypeFromSchema } from "#tlv/TlvSchema.js";
 import { TlvObject, TlvOptionalField } from "../../tlv/TlvObject.js";
 import { TlvCommandData } from "./TlvCommandData.js";
 import { TlvCommandStatus } from "./TlvCommandStatus.js";

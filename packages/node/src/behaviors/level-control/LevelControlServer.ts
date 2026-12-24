@@ -4,21 +4,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { Transitions } from "#behavior/Transitions.js";
 import { ColorControlServer } from "#behaviors/color-control";
 import { GeneralDiagnosticsBehavior } from "#behaviors/general-diagnostics";
 import { OnOffServer } from "#behaviors/on-off";
 import { ScenesManagementServer } from "#behaviors/scenes-management";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { AggregatorEndpoint } from "#endpoints/aggregator";
 import { ServerNode } from "#node/ServerNode.js";
 import {
     AsyncObservable,
     cropValueRange,
     type Duration,
-    Identity,
+    type Identity,
     Logger,
     MaybePromise,
     Millis,
@@ -220,6 +220,7 @@ export class LevelControlBaseServer extends LevelControlBase {
 
         if (
             this.#getBootReason() !== GeneralDiagnostics.BootReason.SoftwareUpdateCompleted &&
+            // An endpoint under an aggregator belongs to a bridged device, which applies its own startup state
             !this.endpoint.ownerOfType(AggregatorEndpoint)
         ) {
             const startUpLevelValue = this.state.startUpCurrentLevel ?? null;
@@ -582,7 +583,7 @@ export class LevelControlBaseServer extends LevelControlBase {
      * Default stop logic. This aborts any level transition currently underway and sets the remaining time to 0.
      */
     protected stopLogic(_options: LevelControl.Options = {}): MaybePromise {
-        this.internal.transitions?.cancel();
+        this.internal.transitions?.cancel(this);
 
         // Where the application manages transitions it states the end time, and the remaining time is computed from it
         // until it passes
@@ -871,13 +872,9 @@ export class LevelControlBaseServer extends LevelControlBase {
     /** Apply Scene values when requested from ScenesManagement cluster */
     #applySceneValues(values: Val.Struct, transitionTimeMs: number): MaybePromise {
         const level = values.currentLevel;
-        // If no number (including null), or already current level or outside our range, ignore
+        // If no number (including null) or outside our range, ignore
         // This is the only supported sceneable attribute in Level Control, so ignore all others for now
-        if (
-            typeof level !== "number" ||
-            this.state.currentLevel === level ||
-            cropValueRange(level, this.minLevel, this.maxLevel) !== level
-        ) {
+        if (typeof level !== "number" || cropValueRange(level, this.minLevel, this.maxLevel) !== level) {
             return;
         }
         return this.moveToLevelLogic(level, Millis(transitionTimeMs), false, { executeIfOff: true });

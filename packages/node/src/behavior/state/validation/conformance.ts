@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
-import { ValueModel } from "@matter/model";
-import { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
+import type { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
+import type { ValueModel } from "@matter/model";
+import type { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
 import { astToFunction } from "./conformance-compiler.js";
 import { ValidationLocation } from "./location.js";
 import { leaveToRemote, mayLeaveToRemote } from "./remote-validation.js";

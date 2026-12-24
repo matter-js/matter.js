@@ -10,7 +10,7 @@ import { TlvField, TlvObject } from "../tlv/TlvObject.js";
 import { TlvString } from "../tlv/TlvString.js";
 import { TlvInt16, TlvUInt8 } from "../tlv/TlvNumber.js";
 import { TlvNullable } from "../tlv/TlvNullable.js";
-import { TypeFromSchema } from "../tlv/TlvSchema.js";
+import type { TypeFromSchema } from "../tlv/TlvSchema.js";
 
 /**
  * Location Descriptor

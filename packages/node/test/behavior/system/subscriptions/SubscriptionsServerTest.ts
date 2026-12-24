@@ -7,10 +7,10 @@
 import { CommissioningClient } from "#behavior/system/commissioning/CommissioningClient.js";
 import { SubscriptionStore } from "#behavior/system/subscriptions/SubscriptionStore.js";
 import type { PeerSubscription } from "#node/server/InteractionServer.js";
-import { ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import { Crypto, Entropy, Environment, Millis, MockCrypto } from "@matter/general";
 import { MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
-import { ClientSubscribe, PeerAddress, SessionManager, Subscribe } from "@matter/protocol";
+import { type ClientSubscribe, PeerAddress, SessionManager, Subscribe } from "@matter/protocol";
 import { NodeId } from "@matter/types";
 import { commission } from "../../../node/icd-helpers.js";
 

@@ -8,7 +8,7 @@
 
 import { ApplicationLauncher } from "@matter/types/clusters/application-launcher";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ApplicationLauncherBehavior is the base class for objects that support interaction with

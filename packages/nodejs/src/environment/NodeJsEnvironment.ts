@@ -27,7 +27,7 @@ import {
     ServiceBundle,
     StandardCrypto,
     StorageService,
-    VariableService,
+    type VariableService,
     WalStorageDriver,
     type DataNamespace,
 } from "@matter/general";

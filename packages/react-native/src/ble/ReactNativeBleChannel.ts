@@ -8,28 +8,28 @@ import {
     Abort,
     AbortedError,
     Bytes,
-    Channel,
+    type Channel,
     ChannelType,
     Diagnostic,
     InternalError,
     Logger,
     NetworkError,
     ServerAddress,
-    ServerAddressBle,
+    type ServerAddressBle,
     Seconds,
     Time,
-    Transport,
+    type Transport,
     createPromise,
 } from "@matter/general";
-import { Ble, BleChannel, BleError, BtpCodec, BtpFlowError, BtpSessionHandler, MatterBle } from "@matter/protocol";
+import { type Ble, BleChannel, BleError, BtpCodec, BtpFlowError, BtpSessionHandler, MatterBle } from "@matter/protocol";
 import {
     BleErrorCode,
-    Characteristic,
-    Device,
+    type Characteristic,
+    type Device,
     BleError as ReactNativeBleError,
-    Subscription,
+    type Subscription,
 } from "react-native-ble-plx";
-import { BleScanner } from "./BleScanner.js";
+import type { BleScanner } from "./BleScanner.js";
 
 const logger = Logger.get("BleChannel");
 

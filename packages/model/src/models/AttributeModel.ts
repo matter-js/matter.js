@@ -7,7 +7,7 @@
 import { Access } from "../aspects/Access.js";
 import { Metatype } from "../common/Metatype.js";
 import { AttributeElement } from "../elements/index.js";
-import { Model } from "./Model.js";
+import type { Model } from "./Model.js";
 import { PropertyModel } from "./PropertyModel.js";
 
 // Full set of global IDs per core spec 1.3

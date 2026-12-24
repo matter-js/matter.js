@@ -8,7 +8,7 @@
 
 import { ElectricalGridConditions } from "@matter/types/clusters/electrical-grid-conditions";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ElectricalGridConditionsClientConstructor = ClientBehavior(ElectricalGridConditions);
 export interface ElectricalGridConditionsClient extends InstanceType<typeof ElectricalGridConditionsClientConstructor> {}

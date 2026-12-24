@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BackchannelCommand } from "../device/backchannel.js";
+import type { BackchannelCommand } from "../device/backchannel.js";
 
 const utf8 = new TextDecoder();
 

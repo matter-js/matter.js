@@ -7,11 +7,11 @@
 import { Conformance } from "../../aspects/Conformance.js";
 import { DeviceClassification } from "../../common/DeviceClassification.js";
 import { RequirementElement } from "../../elements/RequirementElement.js";
-import { ConditionModel, DeviceTypeModel, RequirementModel } from "../../models/index.js";
+import { type ConditionModel, DeviceTypeModel, type RequirementModel } from "../../models/index.js";
 import { requirementApplicability } from "../RequirementApplicability.js";
 import type { DeviceTypeValidationPass } from "./DeviceTypeValidationPass.js";
 import { lookupsFor } from "./ModelLookups.js";
-import { FactsContribution, ReachingEndpoints } from "./ReachingEndpoints.js";
+import { type FactsContribution, ReachingEndpoints } from "./ReachingEndpoints.js";
 import { ResolvedEndpoint } from "./ResolvedEndpoint.js";
 
 /**

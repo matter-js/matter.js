@@ -6,26 +6,26 @@
 
 import { CommissioningMode } from "#advertisement/CommissioningMode.js";
 import { ServiceDescription } from "#advertisement/ServiceDescription.js";
-import { FailsafeContext } from "#common/FailsafeContext.js";
+import type { FailsafeContext } from "#common/FailsafeContext.js";
 import { FabricManager } from "#fabric/FabricManager.js";
 import { SecureChannelProtocol } from "#securechannel/SecureChannelProtocol.js";
 import { PaseServer } from "#session/pase/PaseServer.js";
 import { SessionManager } from "#session/SessionManager.js";
 import {
     CRYPTO_PBKDF_ITERATIONS_MIN,
-    Duration,
-    Environment,
+    type Duration,
+    type Environment,
     Environmental,
     Lifecycle,
     Logger,
     MatterFlowError,
-    MaybePromise,
+    type MaybePromise,
     Mutex,
     Time,
-    Timer,
+    type Timer,
 } from "@matter/general";
 import {
-    CommissioningOptions,
+    type CommissioningOptions,
     MAXIMUM_COMMISSIONING_TIMEOUT,
     STANDARD_COMMISSIONING_TIMEOUT,
     Status,

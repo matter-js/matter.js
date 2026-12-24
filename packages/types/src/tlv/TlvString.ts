@@ -6,8 +6,8 @@
 
 import { Bytes, ImplementationError, serialize, UnexpectedDataError } from "@matter/general";
 import { ValidationDatatypeMismatchError, ValidationOutOfBoundsError } from "../common/ValidationError.js";
-import { TlvCodec, TlvTag, TlvToPrimitive, TlvType, TlvTypeLength } from "./TlvCodec.js";
-import { TlvReader, TlvSchema, TlvWriter } from "./TlvSchema.js";
+import { TlvCodec, type TlvTag, type TlvToPrimitive, TlvType, type TlvTypeLength } from "./TlvCodec.js";
+import { type TlvReader, TlvSchema, type TlvWriter } from "./TlvSchema.js";
 
 type LengthConstraints = {
     minLength?: number;

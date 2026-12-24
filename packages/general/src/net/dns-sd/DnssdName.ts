@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DnsRecord, DnsRecordType, SrvRecordValue } from "#codec/DnsCodec.js";
+import { type DnsRecord, DnsRecordType, type SrvRecordValue } from "#codec/DnsCodec.js";
 import { Diagnostic } from "#log/Diagnostic.js";
 import { Logger } from "#log/Logger.js";
 import type { Duration } from "#time/Duration.js";
@@ -12,8 +12,8 @@ import { Time } from "#time/Time.js";
 import { Timestamp } from "#time/Timestamp.js";
 import { Millis } from "#time/TimeUnit.js";
 import { Bytes } from "#util/Bytes.js";
-import { AsyncObserver, BasicObservable } from "#util/Observable.js";
-import { MaybePromise } from "#util/Promises.js";
+import { type AsyncObserver, BasicObservable } from "#util/Observable.js";
+import type { MaybePromise } from "#util/Promises.js";
 import type { DnssdNames } from "./DnssdNames.js";
 import { DnssdParameters } from "./DnssdParameters.js";
 

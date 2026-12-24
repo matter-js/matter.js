@@ -9,7 +9,7 @@ import { ConditionElement, DeviceClassification, DeviceTypeElement, RequirementE
 import { camelize } from "../../util/string.js";
 import { addDeviceDocumentation } from "./add-documentation.js";
 import { repairConstraint } from "./repairs/aspect-repairs.js";
-import { DeviceReference, SpecReference } from "./spec-types.js";
+import type { DeviceReference, SpecReference } from "./spec-types.js";
 import { Alias, Constant, Optional, translateRecordsToMatter, translateTable } from "./translate-table.js";
 import {
     ConformanceCode,

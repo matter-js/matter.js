@@ -71,7 +71,7 @@ import type {
     SubscribeOptions,
     TimedInteractionOptions,
 } from "@matter/testing";
-import { capabilitiesFor, CertConfigError, LogFollower, UnsupportedByControllerError } from "@matter/testing";
+import { capabilitiesFor, CertConfigError, type LogFollower, UnsupportedByControllerError } from "@matter/testing";
 import { env } from "node:process";
 import { type CertContextFile, certContextFor } from "../matter-server/matter-server-cert-context.js";
 import { type MatterServerClient, MatterServerCommandError } from "../matter-server/matter-server-client.js";

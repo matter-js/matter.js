@@ -12,42 +12,85 @@ The main work (all changes without a GitHub username in brackets in the below li
 ## __WORK IN PROGRESS__
 
 - @matter/general
+    - Feature: `DerCodec.decodeDate()` decodes a UTCTime or GeneralizedTime in the forms RFC 5280 allows
+    - Adjustment: `UdpSocket.addMembership` fails with `MulticastMembershipError` when the group is joined on no interface
+    - Fix: `DerCodec` encodes a date as UTCTime only for the UTC years 1950 to 2049, independent of the local time zone
+    - Fix: `UdpMulticastServer` opens its listening sockets again when the network interfaces change, so mDNS is received on an interface that appeared after start
+    - Fix: `Network.interfacesChanged` reports an interface that was removed and added again with the same MAC and addresses, where the platform reports the interface index
+
+- @matter/nodejs
+    - Enhancement: `NodeJsNetwork.getIpMac` reports the interface index of an interface with a link-local IPv6 address
+    - Fix: `NodeJsUdpSocket.addMembership` reports a multicast group that it joined on no interface instead of only logging it
+
+- @matter/protocol
+    - Enhancement: (@MikeMoulder) `DclCertificateService` stores the newest CRL of each distribution point and uses it when a later download fails, is rejected or is older
+    - Enhancement: `DclCertificateService` removes the stored CRLs of an issuer after 180 days without a lookup, or when its certificate is deleted
+    - Enhancement: (@MikeMoulder) `DclCertificateService` logs a notice once per CRL that is past its next update, states none, or is dated in the future
+    - Enhancement: `DclCertificateService` logs a distribution point whose CRL it cannot use as a notice once, then at debug level, instead of a warning on every lookup
+    - Enhancement: A certificate whose validity time is not in an RFC 5280 form fails to parse
+    - Fix: `DclCertificateService` downloads the CRLs of an issuer again an hour after it loaded them, also while they are looked up more often than hourly
+    - Fix: (@MikeMoulder) `DclCertificateService` ignores a CRL without `thisUpdate` or with a time not in an RFC 5280 form
+
+- @matter/react-native
+    - Fix: A UDP socket that cannot be set up for its network interface is closed instead of staying open
+    - Fix: `UdpSocketReactNative.addMembership` reports a multicast group that it joined on no interface instead of only logging it
+
+- @matter/testing
+    - Feature: With `MATTER_TEST_EVIDENCE_DIR` set, the CHIP python and YAML tests write per-test device and test-side logs with step banners, and a JSON record of their steps and verdict
+
+## 0.18.2 (2026-12-13)
+
+- @matter/general
     - Feature: (@nagisa) The `json` log format (`MATTER_LOG_FORMAT=json`) writes each log message as one line of JSON with its dictionary entries and flags as `attributes`
     - Enhancement: `Diagnostic.flag` accepts a list of flag names; `Diagnostic.asFlags` passes its keys as such a list, so a key with a space stays one name
     - Fix: `deepCopy` copies an `ArrayBuffer` with its bytes instead of turning it into an empty object
     - Fix: `isDeepEqual` compares the bytes of two `ArrayBuffer`s instead of treating every pair as equal
     - Fix: `addValueWithOverflow` includes both `min` and `max` in the range, so one above `max` is `min`
     - Fix: The plain and ANSI log formats start a dictionary after a list item on its own line, and all log formats leave out an unset flag entry without an extra space or an empty HTML span
-    - Fix: `UdpMulticastServer` opens its listening sockets again when the network interfaces change, so mDNS is received on an interface that appeared after start
-    - Fix: `Network.interfacesChanged` reports an interface that was removed and added again with the same MAC and addresses, where the platform reports the interface index
-    - Adjustment: `UdpSocket.addMembership` fails with `MulticastMembershipError` when the group is joined on no interface
+    - Fix: A transaction participant that a post-commit handler adds without writing, or that joins without writing before the interaction fails, is rolled back and receives its `conclusion` instead of being dropped
 
 - @matter/model
+    - Adjustment: Thermostat `AtomicRequest` and `AtomicResponse` use the global `AtomicRequestTypeEnum` and `AtomicAttributeStatusStruct`; use `AtomicRequestType` and `AtomicAttributeStatus` from `@matter/types` instead of `Thermostat.RequestType` and `Thermostat.Entry`
     - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
 
 - @matter/node
     - Feature: `Transitions.Transition.onEnd` is called when a transition ends, and `Transitions.reportNow()` reports the held value of a property at once
+    - Adjustment: `ColorControlServer.stopColorTemperatureMovement()` stops a color temperature movement; MoveColorTemperature with MoveMode Stop uses it instead of `stopHueAndSaturationMovement()`
+    - Adjustment: While a color loop moves the enhanced hue (`ColorControlServer.colorLoopMovesHue`), a Move command with MoveMode Stop uses `stopMoveStepLogic()` instead of `stopHueAndSaturationMovement()`; an override of `stopMoveStepLogic()` must keep the enhanced hue moving then
+    - Adjustment: MoveColor with both rates 0 uses `ColorControlServer.stopMoveStepLogic()` instead of `stopAllColorMovement()`
+    - Adjustment: `ColorControlServer` calls `stopColorLoopLogic()` when a hue command or a color mode switch ends the movement of a color loop
+	- Adjustment: `Transitions.cancel()` takes the owner behavior and optionally the properties whose transitions end, instead of one property name, and reports at the conclusion of the owner's transaction
     - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
     - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
     - Adjustment: The OTA requestor state `maxDownloadSize` (default 102,400,000 bytes) limits BDX and HTTPS downloads; a BDX download over it ends without a retry; vendors set it to what the device can store
     - Adjustment: The `transitionTime` of the `LevelControlServer` and `ColorControlServer` `*Logic` methods is a `Duration` instead of a number in 1/10 s; an override that types it as `number` still compiles but receives milliseconds
+    - Adjustment: `LevelControlServer.couple()` no longer turns the On/Off cluster on; `transition()` does
+    - Adjustment: `LevelControlServer.handleOnOffChange()` is not called for an OnOff change that a "with On/Off" level command made
     - Fix: The `AccessControlEntryChanged` event for a removed ACL entry carries the removed entry of the writing fabric
     - Fix: `IdentifyServer` reports every `IdentifyTime` change that is not a countdown step at once, also one by a local `identify()` call
     - Fix: `IdentifyServer` applies TriggerEffect to a running Identify countdown as the CHIP SDK does: `FinishEffect` ends it at the next countdown step, `StopEffect` ends it at once, and any other effect ends it before the effect is triggered
-	  - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
-    - Adjustment: `ThermostatServer` suggestions use the host clock and ignore the UTCTime of a TimeSynchronization cluster
+    - Fix: `IdentifyServer` sets `IdentifyTime` to 0 at startup instead of keeping the stored value
     - Fix: A change of UTCTime while a command holds the thermostat no longer fails the re-evaluation of the thermostat suggestions
     - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
     - Fix: Mode Select and the Mode Base derived servers replace a mode outside `supportedModes`, for example one stored before a firmware update, with a warning at startup instead of failing the node start
     - Fix: A group invoke leaves the request object passed in unchanged
     - Fix: `ColorControlServer` defaults `colorLoopDirection` to Decrement instead of Increment
+    - Fix: `ColorControlServer` leaves the color mode unchanged on MoveHue, MoveSaturation, EnhancedMoveHue and MoveColorTemperature with MoveMode Stop
+    - Fix: `ColorControlServer` keeps a moving color loop running on a Move command with MoveMode Stop and on MoveColor with both rates 0
+    - Fix: `ColorControlServer` stops the color temperature instead of hue and saturation on MoveColorTemperature with MoveMode Stop
+    - Fix: `ColorControlServer` reports the last color values and then RemainingTime 0 when StopMoveStep, MoveColor with both rates 0 or a Move command with MoveMode Stop stops a movement
+    - Fix: `ColorControlServer` clears `transitionEndTime` when a Stop ends the movement of the current color mode
+    - Fix: `ColorControlServer` sets EnhancedColorMode to CurrentHueAndCurrentSaturation on MoveToHue, MoveHue, StepHue and MoveToHueAndSaturation
+    - Fix: `ColorControlServer` restarts the color loop on a ColorLoopSet time or direction change only while the loop moves the enhanced hue
+    - Fix: ColorLoopSet with action Deactivate restores the stored enhanced hue only in the enhanced hue color mode, as the CHIP SDK does
+    - Fix: `ColorControlServer` sets the saturation, x and y to the bound of the move direction on MoveSaturation and MoveColor without managed transitions, instead of leaving them unchanged
+    - Fix: `ColorControlServer` takes the whole transition time to reach a range bound when StepSaturation, StepColor, MoveToColorTemperature or StepColorTemperature asks for a value beyond it, with managed transitions
+    - Fix: Transitions report every change of RemainingTime to 0, also one within 1 s of the last value a command reported
     - Fix: `LevelControlServer` ignores MoveToLevel, Move, Step and Stop while the On/Off cluster of the endpoint is off and ExecuteIfOff is not set, also without the OnOff feature
     - Fix: The `LevelControlServer` "with On/Off" commands set the OnOff attribute of the On/Off cluster of the endpoint also without the OnOff feature
     - Fix: A running `LevelControlServer` "with On/Off" transition no longer turns the On/Off cluster on again after an Off command
     - Fix: The `LevelControlServer` "with On/Off" commands turn the On/Off cluster on and off through `OnOffServer.on()` and `off()`
     - Fix: A `LevelControlServer` "with On/Off" command that turns the device on starts from CurrentLevel instead of OnLevel
-    - Adjustment: `LevelControlServer.couple()` no longer turns the On/Off cluster on; `transition()` does
-    - Adjustment: `LevelControlServer.handleOnOffChange()` is not called for an OnOff change that a "with On/Off" level command made
     - Fix: `LevelControlServer` with the OnOff feature stops a running level transition when the OnOff attribute changes to off and no level command made that change
     - Fix: `ColorControlServer` starts MoveHue, EnhancedMoveHue and the color loop when the hue is at its minimum moving down or at its maximum moving up
     - Fix: `ColorControlServer` continues a hue transition from the highest hue to the lowest and back without skipping a value
@@ -73,10 +116,10 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `LevelControlServer` sets the level at once on `MoveToLevel`, `MoveToLevelWithOnOff` and scene recall with a transition time while `CurrentLevel` is null instead of answering FAILURE
     - Fix: Level Control commands of `LevelControlServer` wait for an asynchronous `Transitions.applyUpdates` override and fail when it rejects
     - Fix: A write request without AttributeDataIBs is answered with FAILURE, as the CHIP SDK does, and ends a chunked write
-
-- @matter/nodejs
-    - Enhancement: `NodeJsNetwork.getIpMac` reports the interface index of an interface with a link-local IPv6 address
-    - Fix: `NodeJsUdpSocket.addMembership` reports a multicast group that it joined on no interface instead of only logging it
+    - Fix: A command invoked through `Endpoint.commands` returns a rejected promise where it throws, instead of throwing at the call, and a failing commit closes the transaction once
+    - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
+    - Fix: `LevelControlServer` scene recall stops a transition that moves away from the scene level
+    - Fix: A behavior can read and write its state in `[Symbol.asyncDispose]`, so `IdentifyServer` emits `stopIdentifying` when its endpoint closes while identifying
 
 - @matter/protocol
     - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
@@ -96,15 +139,13 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: A BDX responder keeps the length that a SendInit announces and holds the upload to it
     - Fix: A BDX initiator rejects an Accept that chooses more than one transfer mode, a mode it did not propose, or a larger block size than it proposed
     - Fix: A BDX message with a 64-bit length of 0 counts as having no definite length
+    - Fix: A BDX responder rejects a ReceiveInit whose start offset is at or past the end of the file with START_OFFSET_NOT_SUPPORTED instead of sending an empty file
+    - Fix: The progress of a BDX transfer that starts at an offset without a definite length counts the bytes from the offset to the end of the file as total
     - Fix: BDX answers a truncated BDX message with BAD_MESSAGE_CONTENTS and a BDX message of an unexpected type with UNEXPECTED_MESSAGE instead of ending the transfer without a status
     - Fix: `BtpSessionHandler.createAsCentral()` rejects a handshake response with window size 0 or a segment size below 6 bytes
     - Fix: The CASE responder uses the session parameters of a Sigma1 only once the Sigma1 matches a fabric or a resumption record, so the error report for a rejected Sigma1 uses the default MRP timing
     - Fix: The PASE responder closes the exchange of a pairing attempt at its 60 s timeout without waiting for the peer
     - Fix: A list write with a data version sends no ADD of the list when its REPLACE fails
-
-- @matter/react-native
-    - Fix: A UDP socket that cannot be set up for its network interface is closed instead of staying open
-    - Fix: `UdpSocketReactNative.addMembership` reports a multicast group that it joined on no interface instead of only logging it
 
 - @matter/testing
     - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it

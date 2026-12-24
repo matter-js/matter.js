@@ -13,8 +13,8 @@ import { asError } from "./Error.js";
 import { Heap } from "./Heap.js";
 import { Lifetime } from "./Lifetime.js";
 import { BasicMultiplex } from "./Multiplex.js";
-import { MaybePromise } from "./Promises.js";
-import { Semaphore } from "./Semaphore.js";
+import type { MaybePromise } from "./Promises.js";
+import type { Semaphore } from "./Semaphore.js";
 
 const logger = Logger.get("Scheduler");
 

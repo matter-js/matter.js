@@ -5,9 +5,9 @@
  */
 
 import { InternalError, Logger } from "@matter/general";
-import { Conformance } from "../aspects/Conformance.js";
-import { ElementTag, Specification } from "../common/index.js";
-import { AnyElement } from "../elements/index.js";
+import type { Conformance } from "../aspects/Conformance.js";
+import { ElementTag, type Specification } from "../common/index.js";
+import type { AnyElement } from "../elements/index.js";
 import { Model, ValueModel } from "../models/index.js";
 import { ModelTraversal } from "./ModelTraversal.js";
 

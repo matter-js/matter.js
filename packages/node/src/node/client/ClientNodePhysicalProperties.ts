@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode } from "#node/ClientNode.js";
+import type { ClientNode } from "#node/ClientNode.js";
 import { NodePhysicalProperties } from "#node/NodePhysicalProperties.js";
 import { deepCopy } from "@matter/general";
-import { PhysicalDeviceProperties } from "@matter/protocol";
+import type { PhysicalDeviceProperties } from "@matter/protocol";
 import { ClientStructure } from "./ClientStructure.js";
 
 const cache = new WeakMap<ClientNode, PhysicalDeviceProperties>();

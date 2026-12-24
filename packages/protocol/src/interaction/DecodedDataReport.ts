@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DataReport, TlvAttributeReport, TypeFromSchema } from "@matter/types";
+import type { DataReport, TlvAttributeReport, TypeFromSchema } from "@matter/types";
 import {
-    DecodedAttributeReportStatus,
-    DecodedAttributeReportValue,
+    type DecodedAttributeReportStatus,
+    type DecodedAttributeReportValue,
     normalizeAndDecodeReadAttributeReport,
 } from "./AttributeDataDecoder.js";
 import {
-    DecodedEventReportStatus,
-    DecodedEventReportValue,
+    type DecodedEventReportStatus,
+    type DecodedEventReportValue,
     normalizeAndDecodeReadEventReport,
 } from "./EventDataDecoder.js";
 

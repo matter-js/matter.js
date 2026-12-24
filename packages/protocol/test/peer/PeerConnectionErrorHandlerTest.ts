@@ -9,7 +9,7 @@ import { ChannelStatusResponseError } from "#securechannel/SecureChannelMessenge
 import {
     AddressUnreachableError,
     causedBy,
-    Duration,
+    type Duration,
     MatterError,
     Minutes,
     NetworkError,

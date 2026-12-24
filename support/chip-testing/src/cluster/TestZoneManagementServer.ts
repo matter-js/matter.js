@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, Logger, Millis, Seconds, Time, Timer, Timestamp } from "@matter/general";
+import { type Duration, Logger, Millis, Seconds, Time, type Timer, Timestamp } from "@matter/general";
 import { ZoneManagementServer } from "@matter/main/behaviors/zone-management";
 import { ZoneManagement } from "@matter/main/clusters/zone-management";
 

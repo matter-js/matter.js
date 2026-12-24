@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Duration } from "@matter/general";
-import { ProductDescription } from "../common/ProductDescription.js";
-import { CommissioningFlowType, INVALID_PASSCODES } from "../schema/PairingCodeSchema.js";
+import type { Bytes, Duration } from "@matter/general";
+import type { ProductDescription } from "../common/ProductDescription.js";
+import { type CommissioningFlowType, INVALID_PASSCODES } from "../schema/PairingCodeSchema.js";
 
 /**
  * Configuration for initial node commissioning.

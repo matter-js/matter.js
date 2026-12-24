@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BleScanner as BaseBleScanner, DiscoveredBleDevice } from "@matter/protocol";
+import { BleScanner as BaseBleScanner, type DiscoveredBleDevice } from "@matter/protocol";
 import type { Peripheral } from "@stoprocent/noble";
-import { NobleBleClient } from "./NobleBleClient.js";
+import type { NobleBleClient } from "./NobleBleClient.js";
 
 export type { DiscoveredBleDevice } from "@matter/protocol";
 

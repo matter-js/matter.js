@@ -12,9 +12,9 @@ import { LevelControlClient, LevelControlServer } from "#behaviors/level-control
 import { DimmableLightDevice } from "#devices/dimmable-light";
 import type { ClientNode } from "#node/ClientNode.js";
 import { ServerNode } from "#node/ServerNode.js";
-import { MaybePromise, Millis } from "@matter/general";
+import { type MaybePromise, Millis } from "@matter/general";
 import { MockSite, seedPeerCache, settled, subscribedPeer } from "@matter/node/testing";
-import { Val, Write } from "@matter/protocol";
+import type { Val, Write } from "@matter/protocol";
 import { EndpointNumber, FabricIndex, NodeId } from "@matter/types";
 import { Binding } from "@matter/types/clusters/binding";
 import { LevelControl } from "@matter/types/clusters/level-control";

@@ -5,14 +5,19 @@
  */
 
 import { InternalError, Logger } from "@matter/general";
-import { ServerNode } from "@matter/main";
+import type { ServerNode } from "@matter/main";
 import { EndpointNumber, ValidationError } from "@matter/main/types";
-import { BackchannelCommand } from "@matter/testing";
+import type { BackchannelCommand } from "@matter/testing";
 import "./devices/all-devices.js";
-import { EndpointHandle, getDeviceType, listDeviceTypes, listLeafDeviceTypes } from "./devices/DeviceTypeRegistry.js";
+import {
+    type EndpointHandle,
+    getDeviceType,
+    listDeviceTypes,
+    listLeafDeviceTypes,
+} from "./devices/DeviceTypeRegistry.js";
 import { EndpointNumberAllocator } from "./devices/EndpointNumberAllocator.js";
 import { buildRootNode } from "./devices/RootEndpoint.js";
-import { DeviceTestInstanceConfig } from "./GenericTestApp.js";
+import type { DeviceTestInstanceConfig } from "./GenericTestApp.js";
 import { NodeTestInstance } from "./NodeTestInstance.js";
 
 const logger = Logger.get("AllDevicesTestInstance");

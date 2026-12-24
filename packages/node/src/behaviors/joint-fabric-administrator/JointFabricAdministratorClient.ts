@@ -8,7 +8,7 @@
 
 import { JointFabricAdministrator } from "@matter/types/clusters/joint-fabric-administrator";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const JointFabricAdministratorClientConstructor = ClientBehavior(JointFabricAdministrator);
 export interface JointFabricAdministratorClient extends InstanceType<typeof JointFabricAdministratorClientConstructor> {}

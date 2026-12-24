@@ -12,7 +12,7 @@ import {
 import { DeviceCertification } from "#certificate/DeviceCertification.js";
 import { Dac, Paa, Pai } from "#certificate/kinds/AttestationCertificates.js";
 import { Certificate, CertificateProfileError } from "#certificate/kinds/Certificate.js";
-import { Bytes, CertificateError, DerCodec, DerNode, DerType, StandardCrypto } from "@matter/general";
+import { Bytes, CertificateError, DerCodec, type DerNode, DerType, StandardCrypto } from "@matter/general";
 import { VendorId } from "@matter/types";
 import { AcceptedAttestationVectors, RefusedDacVectors, RefusedPaiVectors } from "./ChipAttestationProfileVectors.js";
 
@@ -342,6 +342,15 @@ describe("Attestation certificate profile", () => {
                 Bytes.fromHex(RefusedDacVectors.struct_dac_ext_key_usage_critical_wrong.dac),
             );
             expect(omitted.encoding?.extensions.find(({ name }) => name === "keyUsage")?.critical).false;
+        });
+
+        it("refuses a validity time that is not in an RFC 5280 form", () => {
+            // notBefore UTCTime with its closing "Z" rewritten in place to "+", which RFC 5280 §4.1.2.5.1 does not allow
+            const utcTime = /170d([0-9a-f]{24})5a/;
+            expect(VALID_DAC.match(utcTime)).not.null;
+            expect(() =>
+                Certificate.parseAsn1Certificate(Bytes.fromHex(VALID_DAC.replace(utcTime, "170d$12b"))),
+            ).throws(CertificateError, /Invalid certificate validity date/);
         });
 
         it("reads an explicit critical FALSE as not critical", () => {

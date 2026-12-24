@@ -14,7 +14,7 @@ import { BatteryStorageDevice } from "#devices/battery-storage";
 import { MeterReferencePointDevice } from "#devices/meter-reference-point";
 import { OnOffLightDevice } from "#devices/on-off-light";
 import { TemperatureSensorDevice } from "#devices/temperature-sensor";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { DeviceEnergyManagementEndpoint } from "#endpoints/device-energy-management";
 import { ElectricalSensorEndpoint } from "#endpoints/electrical-sensor";
 import { PowerSourceEndpoint } from "#endpoints/power-source";

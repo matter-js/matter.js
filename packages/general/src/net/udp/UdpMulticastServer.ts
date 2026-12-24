@@ -6,15 +6,15 @@
 
 import { MatterAggregateError } from "#MatterError.js";
 import { Minutes } from "#time/TimeUnit.js";
-import { Bytes } from "#util/Bytes.js";
+import type { Bytes } from "#util/Bytes.js";
 import { Lifetime } from "#util/Lifetime.js";
 import { Logger } from "../../log/Logger.js";
 import { AsyncCache } from "../../util/Cache.js";
 import { asError } from "../../util/Error.js";
 import { isIPv4 } from "../../util/Ip.js";
-import { MulticastMembershipError, Network, NetworkError, NoAddressAvailableError } from "../Network.js";
-import { Transport } from "../Transport.js";
-import { UdpSocket, UdpSocketType } from "./UdpSocket.js";
+import { MulticastMembershipError, type Network, NetworkError, NoAddressAvailableError } from "../Network.js";
+import type { Transport } from "../Transport.js";
+import type { UdpSocket, UdpSocketType } from "./UdpSocket.js";
 
 const logger = Logger.get("UdpMulticastServer");
 

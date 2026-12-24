@@ -4,21 +4,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { ControllerBehavior } from "#behavior/system/controller/ControllerBehavior.js";
 import { AccessControlClient, AccessControlServer } from "#behaviors/access-control";
 import { ServerNode } from "#node/ServerNode.js";
 import { Environment, InternalError, ObservableValue } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import {
-    AclEndpointContext,
-    AclEntry,
-    AclList,
-    Fabric,
+    type AclEndpointContext,
+    type AclEntry,
+    type AclList,
+    type Fabric,
     FabricManager,
-    IncomingSubjectDescriptor,
+    type IncomingSubjectDescriptor,
 } from "@matter/protocol";
-import { ClusterId, EndpointNumber, FabricIndex, NodeId, Status, StatusResponseError } from "@matter/types";
+import { type ClusterId, EndpointNumber, type FabricIndex, NodeId, Status, StatusResponseError } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 
 type Entry = AccessControl.AccessControlEntry;

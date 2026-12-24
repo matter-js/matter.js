@@ -7,12 +7,12 @@
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
 import { StateStream } from "#node/integration/StateStream.js";
-import { ServerNode } from "#node/ServerNode.js";
-import { Abort, InternalError } from "@matter/general";
+import type { ServerNode } from "#node/ServerNode.js";
+import { type Abort, InternalError } from "@matter/general";
 import { ApiResource } from "../ApiResource.js";
 import { Envelope } from "../Envelope.js";
-import { LocalResponse } from "../LocalResponse.js";
-import { NodeResource as ServerNodeItem } from "./NodeResource.js";
+import type { LocalResponse } from "../LocalResponse.js";
+import type { NodeResource as ServerNodeItem } from "./NodeResource.js";
 
 /**
  * An item that delivers state changes via subscription.

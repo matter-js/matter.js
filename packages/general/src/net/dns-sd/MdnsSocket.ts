@@ -6,8 +6,8 @@
 
 import {
     DnsCodec,
-    DnsMessage,
-    DnsMessagePartiallyPreEncoded,
+    type DnsMessage,
+    type DnsMessagePartiallyPreEncoded,
     DnsMessageType,
     DnsMessageTypeFlag,
     MAX_MDNS_MESSAGE_SIZE,
@@ -16,14 +16,14 @@ import { Diagnostic } from "#log/Diagnostic.js";
 import { Logger } from "#log/Logger.js";
 import { LogLevel } from "#log/LogLevel.js";
 import { MatterAggregateError } from "#MatterError.js";
-import { Network, NetworkError } from "#net/Network.js";
+import { type Network, NetworkError } from "#net/Network.js";
 import { UdpMulticastServer } from "#net/udp/UdpMulticastServer.js";
 import { Duration } from "#time/Duration.js";
 import { Time } from "#time/Time.js";
 import { Millis, Minutes } from "#time/TimeUnit.js";
-import { Bytes } from "#util/Bytes.js";
-import { Lifetime } from "#util/Lifetime.js";
-import { AsyncObservable, BasicObservable } from "#util/Observable.js";
+import type { Bytes } from "#util/Bytes.js";
+import type { Lifetime } from "#util/Lifetime.js";
+import { type AsyncObservable, BasicObservable } from "#util/Observable.js";
 import { MaybePromise } from "#util/Promises.js";
 import { MdnsRelevanceFilter } from "./MdnsRelevanceFilter.js";
 

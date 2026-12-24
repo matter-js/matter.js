@@ -14,7 +14,7 @@ import {
     ContextTaggedBytes,
     DerCodec,
     DerError,
-    DerNodeDefinition,
+    type DerNodeDefinition,
     Pkcs7,
     PrivateKey,
     Shs,

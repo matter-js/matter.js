@@ -8,12 +8,12 @@ import { ColorControlServer } from "#behaviors/color-control";
 import { ScenesManagementServer } from "#behaviors/scenes-management";
 import { ColorTemperatureLightDevice } from "#devices/color-temperature-light";
 import { ExtendedColorLightDevice } from "#devices/extended-color-light";
-import { Agent } from "#endpoint/Agent.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Agent } from "#endpoint/Agent.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { MockExchange, MockServerNode } from "@matter/node/testing";
-import { AttributeId, ClusterId, FabricIndex, GroupId, NodeId } from "@matter/types";
+import { AttributeId, ClusterId, type FabricIndex, GroupId, NodeId } from "@matter/types";
 import { ColorControl } from "@matter/types/clusters/color-control";
-import { ScenesManagement } from "@matter/types/clusters/scenes-management";
+import type { ScenesManagement } from "@matter/types/clusters/scenes-management";
 
 const COLOR_CONTROL = ClusterId(ColorControl.id);
 

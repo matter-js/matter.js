@@ -7,7 +7,7 @@
 import { DescriptorServer } from "#behaviors/descriptor";
 import { OnOffLightDevice } from "#devices/on-off-light";
 import { OnOffLightSwitchDevice } from "#devices/on-off-light-switch";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { SecondaryNetworkInterfaceEndpoint } from "#endpoints/secondary-network-interface";
 import { ServerEndpointFacts } from "#node/server/ServerEndpointFacts.js";
 import { ImplementationError } from "@matter/general";

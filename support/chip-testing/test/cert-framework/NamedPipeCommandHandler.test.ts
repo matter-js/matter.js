@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BackchannelCommand, CommandPipe } from "@matter/testing";
+import { type BackchannelCommand, CommandPipe } from "@matter/testing";
 import { access, writeFile } from "node:fs/promises";
 import { NamedPipeCommandHandler } from "../../src/NamedPipeCommandHandler.js";
 

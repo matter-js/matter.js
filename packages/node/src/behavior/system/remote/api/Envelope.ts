@@ -6,7 +6,7 @@
 
 import type { ValidationLocation } from "#behavior/state/validation/location.js";
 import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
-import { asJson, Bytes } from "@matter/general";
+import { asJson, type Bytes } from "@matter/general";
 import { DataModelPath } from "@matter/model";
 import { StatusResponse, TlvOfModel } from "@matter/types";
 

@@ -1218,7 +1218,7 @@ export interface ControllerAdapter {
      *
      * Each controller looks for as long as its own discovery does, and reports what it found then: matter.js for a
      * fixed window, matterjs-server for the window its `discover_commissionable_nodes` command uses, chip-tool until
-     * the first node that matches. A filter narrows the search where the controller can apply one; a controller that
+     * its 30-second command timeout. A filter narrows the search where the controller can apply one; a controller that
      * cannot reports every node it found, so a caller still selects the node it is looking for. Where the controller
      * found nothing, resolves with an empty list, or rejects where the controller reports such a search as a failure
      * (chip-tool).

@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Diagnostic, InternalError, LogDestination, LogFormat, LogLevel } from "@matter/main";
-import { LineQueue } from "@matter/testing";
+import { type Diagnostic, InternalError, LogDestination, LogFormat, LogLevel } from "@matter/main";
+import type { LineQueue } from "@matter/testing";
 
 /**
  * Which kind of participant a log belongs to, so a destination writes only its own.

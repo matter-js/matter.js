@@ -28,15 +28,15 @@ import {
     Minutes,
     Network,
     NetworkError,
-    NetworkInterface,
-    NetworkInterfaceDetails,
+    type NetworkInterface,
+    type NetworkInterfaceDetails,
     onSameNetwork,
-    TcpConnection,
-    TcpConnectOptions,
-    TcpListener,
-    TcpListenerOptions,
-    UdpSocket,
-    UdpSocketOptions,
+    type TcpConnection,
+    type TcpConnectOptions,
+    type TcpListener,
+    type TcpListenerOptions,
+    type UdpSocket,
+    type UdpSocketOptions,
 } from "@matter/general";
 import { fetch as fetchNetworkInfo } from "@react-native-community/netinfo";
 import { connectReactNativeTcp } from "./TcpConnectionReactNative.js";

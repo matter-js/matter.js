@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, Millis, Time, Timer, Timespan, Timestamp } from "@matter/general";
+import { Duration, Millis, Time, type Timer, Timespan, Timestamp } from "@matter/general";
 
 export enum IcdMode {
     Idle = "idle",

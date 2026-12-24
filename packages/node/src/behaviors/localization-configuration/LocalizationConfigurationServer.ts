@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Logger, MaybePromise } from "@matter/general";
+import { Logger, type MaybePromise } from "@matter/general";
 import { LocalizationConfigurationBehavior } from "./LocalizationConfigurationBehavior.js";
 
 const logger = Logger.get("LocalizationConfigurationServer");

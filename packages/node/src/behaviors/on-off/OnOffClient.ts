@@ -8,7 +8,7 @@
 
 import { OnOff } from "@matter/types/clusters/on-off";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const OnOffClientConstructor = ClientBehavior(OnOff);
 export interface OnOffClient extends InstanceType<typeof OnOffClientConstructor> {}

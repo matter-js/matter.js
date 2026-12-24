@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Subject } from "@matter/testing";
+import type { Subject } from "@matter/testing";
 import { AllDevicesApp } from "../support.js";
 
 // CHIP runs SOIL 2.2 on its all-clusters app, which matter.js's all-clusters test app has no soil sensor on

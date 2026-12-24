@@ -5,7 +5,7 @@
  */
 
 import type { Duration, OptionalKeys, RequiredKeys, WritableKeys } from "@matter/general";
-import {
+import type {
     AttributeId,
     ClusterId,
     ClusterType,
@@ -17,7 +17,7 @@ import {
     TlvEventFilter,
     TypeFromSchema,
 } from "@matter/types";
-import { DecodedEventData } from "./DecodedDataReport.js";
+import type { DecodedEventData } from "./DecodedDataReport.js";
 
 /**
  * @deprecated Scheduled for removal in 0.19.  Part of the legacy controller API superseded by `ClientNode` in `@matter/node`.

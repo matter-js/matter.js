@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { EnergyEvseMode } from "@matter/types/clusters/energy-evse-mode";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { EnergyEvseModeBehavior } from "./EnergyEvseModeBehavior.js";

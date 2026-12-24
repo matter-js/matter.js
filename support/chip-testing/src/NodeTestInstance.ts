@@ -20,8 +20,8 @@ import {
 } from "@matter/main";
 import { AdministratorCommissioningServer } from "@matter/main/behaviors/administrator-commissioning";
 import { OccurrenceManager } from "@matter/main/protocol";
-import { BackchannelCommand, chip, PicsFile, Subject } from "@matter/testing";
-import { DeviceTestInstance, DeviceTestInstanceConfig, log } from "./GenericTestApp.js";
+import { type BackchannelCommand, chip, type PicsFile, type Subject } from "@matter/testing";
+import { DeviceTestInstance, type DeviceTestInstanceConfig, log } from "./GenericTestApp.js";
 
 /**
  * Turn device type validation off for the nodes created in {@link env} only.

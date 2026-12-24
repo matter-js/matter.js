@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Schema, ValueModel } from "@matter/model";
+import { Schema, type ValueModel } from "@matter/model";
 
 /**
  * Runtime shape of a TypeScript numeric enum: name→number forward lookup, number→name reverse lookup.

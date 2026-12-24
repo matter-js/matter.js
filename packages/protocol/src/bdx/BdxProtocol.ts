@@ -7,16 +7,16 @@
 import { BdxError, BdxStatusResponseError } from "#bdx/BdxError.js";
 import { FileDesignator } from "#bdx/FileDesignator.js";
 import { PersistedFileDesignator } from "#bdx/PersistedFileDesignator.js";
-import { ScopedStorage } from "#bdx/ScopedStorage.js";
+import type { ScopedStorage } from "#bdx/ScopedStorage.js";
 import { PeerAddress } from "#peer/PeerAddress.js";
 import { ExchangeManager } from "#protocol/ExchangeManager.js";
-import { MessageExchange } from "#protocol/MessageExchange.js";
-import { ProtocolHandler } from "#protocol/ProtocolHandler.js";
+import type { MessageExchange } from "#protocol/MessageExchange.js";
+import type { ProtocolHandler } from "#protocol/ProtocolHandler.js";
 import { SecureSession } from "#session/SecureSession.js";
 import {
     AsyncObservable,
-    Duration,
-    Environment,
+    type Duration,
+    type Environment,
     Environmental,
     isDeepEqual,
     Logger,
@@ -24,10 +24,10 @@ import {
     Observable,
 } from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxMessageType, BdxStatusCode } from "@matter/types";
-import { Message } from "../codec/MessageCodec.js";
+import type { Message } from "../codec/MessageCodec.js";
 import { BdxMessenger } from "./BdxMessenger.js";
 import { BdxSession } from "./BdxSession.js";
-import { BdxSessionConfiguration } from "./BdxSessionConfiguration.js";
+import type { BdxSessionConfiguration } from "./BdxSessionConfiguration.js";
 import { BdxInitMessageSchema } from "./schema/BdxInitMessagesSchema.js";
 
 const logger = Logger.get("BdxProtocol");

@@ -11,7 +11,7 @@ import { IcdPeerAsleepError } from "#behavior/system/icd/IcdPeerAsleepError.js";
 import { NetworkClient } from "#behavior/system/network/NetworkClient.js";
 import { IcdManagementClient, IcdManagementServer } from "#behaviors/icd-management";
 import { EndpointLifecycle } from "#endpoint/properties/EndpointLifecycle.js";
-import { ClientNode } from "#node/ClientNode.js";
+import type { ClientNode } from "#node/ClientNode.js";
 import { ServerNode } from "#node/index.js";
 import {
     AbortedError,
@@ -22,22 +22,22 @@ import {
     ImplementationError,
     InternalError,
     LogLevel,
-    MaybePromise,
+    type MaybePromise,
     MemoryStorageDriver,
     Millis,
     Minutes,
     MockNetwork,
-    MockRouter,
+    type MockRouter,
     Network,
     Seconds,
-    ServerAddressIp,
+    type ServerAddressIp,
     StorageError,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
     Time,
 } from "@matter/general";
 import { captureLog, MockSite, seedPeerCache, settled, subscribedPeer } from "@matter/node/testing";
 import {
-    ClientSubscribe,
+    type ClientSubscribe,
     ClientSubscriptions,
     FabricManager,
     LIT_MIN_IDLE_INTERVAL,

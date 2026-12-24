@@ -11,7 +11,7 @@ import {
     CryptoInputError,
     DataReader,
     HASH_ALGORITHM_OUTPUT_LENGTHS,
-    HashAlgorithm,
+    type HashAlgorithm,
     Key,
     PrivateKey,
     PublicKey,

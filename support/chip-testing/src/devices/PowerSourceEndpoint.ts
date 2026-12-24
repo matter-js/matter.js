@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Seconds, Time, Timer } from "@matter/general";
+import { Seconds, Time, type Timer } from "@matter/general";
 import { CommonPositionTag, Endpoint } from "@matter/main";
 import { DescriptorServer } from "@matter/main/behaviors/descriptor";
 import { PowerSourceServer } from "@matter/main/behaviors/power-source";
 import { PowerSource } from "@matter/main/clusters/power-source";
 import { PowerSourceEndpoint } from "@matter/main/endpoints/power-source";
-import { EndpointNumber, Semtag } from "@matter/main/types";
+import type { EndpointNumber, Semtag } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 // A non-rechargeable battery with the optional BatPercentRemaining and BatVoltage, as CHIP's all-devices-app does.  Each

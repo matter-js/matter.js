@@ -8,7 +8,7 @@
 
 import { MediaPlayback } from "@matter/types/clusters/media-playback";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * MediaPlaybackBehavior is the base class for objects that support interaction with {@link MediaPlayback.Cluster}.

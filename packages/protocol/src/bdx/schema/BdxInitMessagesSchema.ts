@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, DataReader, DataWriter, Endian } from "@matter/general";
-import { BdxStatusCode, BitField, BitFlag, BitmapSchema, TypeFromPartialBitSchema } from "@matter/types";
+import { type Bytes, DataReader, DataWriter, Endian } from "@matter/general";
+import { BdxStatusCode, BitField, BitFlag, BitmapSchema, type TypeFromPartialBitSchema } from "@matter/types";
 import { BdxError } from "../BdxError.js";
 import { BdxSchema } from "./BdxSchema.js";
 

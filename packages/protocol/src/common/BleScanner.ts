@@ -11,13 +11,13 @@ import {
     Diagnostic,
     Duration,
     Logger,
-    MaybePromise,
+    type MaybePromise,
     Millis,
     Minutes,
     Seconds,
     ServerAddress,
     Time,
-    Timer,
+    type Timer,
     Timespan,
     Timestamp,
     withTimeout,
@@ -25,7 +25,7 @@ import {
 import { VendorId } from "@matter/types";
 import { BleError } from "../ble/Ble.js";
 import { BtpCodec } from "../codec/BtpCodec.js";
-import {
+import type {
     CommissionableDevice,
     CommissionableDeviceIdentifiers,
     CommissionableDeviceIdentity,

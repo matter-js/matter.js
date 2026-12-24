@@ -14,12 +14,12 @@ import {
     Crypto,
     Days,
     DerCodec,
-    DerNode,
+    type DerNode,
     DerTag,
     DerType,
     Diagnostic,
-    Duration,
-    Environment,
+    type Duration,
+    type Environment,
     Github,
     hashAlgorithmForId,
     Hours,
@@ -30,15 +30,16 @@ import {
     LogLevel,
     Pem,
     Seconds,
-    StorageContext,
-    StorageManager,
+    type StorageContext,
+    type StorageManager,
     StorageService,
     Time,
-    Timer,
+    Timestamp,
+    type Timer,
 } from "@matter/general";
 import {
-    DeviceAttestationPkiRevocationDclSchema,
-    ProductAttestationDclSchema,
+    type DeviceAttestationPkiRevocationDclSchema,
+    type ProductAttestationDclSchema,
     RevocationTypeEnum,
 } from "@matter/types";
 import { CdSigners } from "../certificate/CdSigners.js";
@@ -48,7 +49,7 @@ import { certificateSignatureOf, verifyCertificateSignature } from "../certifica
 import { CertificationDeclaration } from "../certificate/kinds/CertificationDeclaration.js";
 import { DclClient, MatterDclError, MatterDclResponseError } from "./DclClient.js";
 import { DclConfig, DclGithubConfig } from "./DclConfig.js";
-import { DclPkiRootCertificateSubjectReference } from "./DclRestApiTypes.js";
+import type { DclPkiRootCertificateSubjectReference } from "./DclRestApiTypes.js";
 import type { CertSeedEntry, SeedSource } from "./SeedTypes.js";
 
 const logger = Logger.get("DclCertificateService");
@@ -136,7 +137,7 @@ function issuerDnOf(issuerName: string | undefined) {
 
 /**
  * The URI of a CRL's Issuing Distribution Point extension (RFC 5280 §5.2.5) when the extension is critical and its
- * distributionPoint is a fullName of exactly one uniformResourceIdentifier, as Matter Core §6.2.6.1 step 7.2 requires.
+ * distributionPoint is a fullName of exactly one uniformResourceIdentifier, as Matter Core §6.2.4.1 step 7.2 requires.
  */
 function issuingDistributionPointUriOf(extension: DerNode): string | undefined {
     const [, critical, value] = extension._elements ?? [];
@@ -163,20 +164,72 @@ function issuingDistributionPointUriOf(extension: DerNode): string | undefined {
     return Bytes.toString(uri._bytes);
 }
 
+/** How long a revocation lookup is used before its CRLs are downloaded again. */
+const REVOCATION_LIFETIME = Hours(1);
+
 /** The DCL revocations of one issuer; incomplete when a distribution point failed transiently. */
 interface RevocationLookup {
     entries: DclCertificateService.RevocationEntry[];
     complete: boolean;
+    /** When the lookup was made, on the {@link Time.nowUs} clock */
+    loadedAt: Timestamp;
 }
 
-/** A distribution point's validated CRL signer and the authority (§6.2.6.1 step 9) its CRL speaks for. */
+/** How long the CRLs of an issuer stay stored after its last revocation lookup. */
+const CRL_RETENTION = Days(180);
+
+/** The CRLs stored for one issuer, by distribution point URL. */
+type StoredCrls = Record<string, Bytes>;
+
+/**
+ * The storage contexts of the CRLs, both keyed by issuer AKID.  The time of the last lookup (Unix epoch ms) is kept
+ * apart from the CRLs, so a lookup that changes no CRL writes only that time.
+ */
+interface CrlStorage {
+    crls: StorageContext;
+    lookups: StorageContext;
+}
+
+/** Precision of a stored lookup time; finer only adds writes, as CRLs are removed after {@link CRL_RETENTION}. */
+const LOOKUP_TIME_PRECISION = Days(1);
+
+/** Store the lookup time of an issuer unless the stored one is less than {@link LOOKUP_TIME_PRECISION} older. */
+async function storeLookupTime(lookups: StorageContext, akid: string, lookedUpAt: number) {
+    if (lookedUpAt - (await lookups.get<number>(akid, 0)) >= LOOKUP_TIME_PRECISION) {
+        await lookups.set(akid, lookedUpAt);
+    }
+}
+
+async function deleteIfStored(context: StorageContext, key: string) {
+    if (await context.has(key)) {
+        await context.delete(key);
+    }
+}
+
+function sameCrls(a: StoredCrls, b: StoredCrls) {
+    const urls = Object.keys(a);
+    return (
+        urls.length === Object.keys(b).length &&
+        urls.every(url => b[url] !== undefined && Bytes.areEqual(a[url], b[url]))
+    );
+}
+
+/** A CRL that passed Matter Core §6.2.4.1, with what decides which of two CRLs is newer and whether it is current. */
+interface AcceptedCrl {
+    entry: DclCertificateService.RevocationEntry;
+    der: Bytes;
+    thisUpdateMs: number;
+    nextUpdateMs?: number;
+}
+
+/** A distribution point's validated CRL signer and the authority (§6.2.4.1 step 9) its CRL speaks for. */
 interface CrlAuthority {
     signer: Paa | Pai;
-    /** DER of the authority's subject Name, the CertificateAuthorityName of §6.2.6.1. */
+    /** DER of the authority's subject Name, the CertificateAuthorityName of §6.2.4.1. */
     name: Bytes;
 }
 
-/** A distribution point Matter Core §6.2.6.1 tells to skip; unlike a download failure, retrying cannot change it. */
+/** A distribution point Matter Core §6.2.4.1 tells to skip; unlike a download failure, retrying cannot change it. */
 class CrlRejectedError extends MatterDclError {}
 
 function nameOf(certificate: Paa | Pai, field: "subject" | "issuer") {
@@ -297,15 +350,35 @@ function canonicalSerial(serial: Bytes | string) {
 
 /**
  * Implements a service to manage DCL root certificates as a singleton in the environment and so will be shared by
- * multiple nodes of relevant. It is mainly relevant for controller use cases.
- * The service supports fetching certificates from teh CSA production and test DCL instances, as well
+ * multiple nodes if relevant. It is mainly relevant for controller use cases.
+ * The service supports fetching certificates from the CSA production and test DCL instances, as well
  * as from a GitHub repository for development certificates.
+ *
+ * The "certificates" storage holds the trusted certificates and, in its "crls" context, the newest CRL of each
+ * revocation distribution point (see {@link isRevoked}).  The "crlLookups" context holds the time of each issuer's
+ * last lookup, to the day, so a lookup that changes no CRL does not write the CRLs again.  CRLs of an issuer not looked up for
+ * 180 days are removed at the next {@link update}.
  */
 export class DclCertificateService {
     readonly #construction: Construction<DclCertificateService>;
     readonly #crypto: Crypto;
     #storageManager?: StorageManager;
     #storage?: StorageContext;
+    #crlStorage?: CrlStorage;
+    /**
+     * Time of the last revocation lookup of each issuer AKID in this process.  A cache hit does not store the lookup
+     * time; {@link #removeUnusedCrls} stores it from here.
+     */
+    #crlLookups = new Map<string, number>();
+    /**
+     * The last revocation lookup of each issuer AKID, which answers while a new lookup fails.  The newest lookup is
+     * kept even if incomplete: it already holds the stored CRL of each point whose download failed.
+     */
+    #lastRevocations = new Map<string, RevocationLookup>();
+    /** Tail of the CRL storage changes {@link #changeStoredCrls} runs one after another */
+    #crlStorageChanges: Promise<void> = Promise.resolve();
+    /** Keys of the CRL conditions {@link #reportOnce} reported already */
+    #reportedCrls = new Set<string>();
     #certificateIndex = new Map<string, DclCertificateService.CertificateMetadata>();
     #updateTimer?: Timer;
     #githubRateLimited = false;
@@ -340,6 +413,10 @@ export class DclCertificateService {
         this.#construction = Construction(this, async () => {
             this.#storageManager = await environment.get(StorageService).open("certificates");
             this.#storage = this.#storageManager.createContext("root");
+            this.#crlStorage = {
+                crls: this.#storageManager.createContext("crls"),
+                lookups: this.#storageManager.createContext("crlLookups"),
+            };
             await this.#loadIndex(this.#storage);
             if (options.seed?.paaRoots) {
                 await this.#consumeCertSeed(options.seed.paaRoots, "PAA");
@@ -363,7 +440,7 @@ export class DclCertificateService {
             "CRL revocation",
             this.#construction,
             (akid: string) => this.#fetchAndValidateRevocation(akid),
-            Hours(1),
+            REVOCATION_LIFETIME,
         );
     }
 
@@ -699,7 +776,11 @@ export class DclCertificateService {
      * for the given authority key identifier.
      *
      * Lazily fetches revocation data from DCL on first access per AKID, then caches for 1 hour.
-     * Per spec Section 6.2.6.2, the revocation set is indexed by (AuthorityKeyIdentifier, IssuerDN).
+     * Per Matter Core §6.2.4.1, the revocation set is indexed by (AuthorityKeyIdentifier, IssuerDN).
+     *
+     * The newest CRL accepted from each distribution point is stored, and replaces a download that fails, is rejected
+     * or is older. The stored CRLs are only used while the DCL lists their distribution points, so not in an
+     * {@link DclCertificateService.Options.offline} service and not while the DCL cannot be reached.
      *
      * Returns true if the certificate is revoked, false otherwise.
      * If revocation data is not available for the given authority, returns false.
@@ -733,7 +814,8 @@ export class DclCertificateService {
 
         let lookup: RevocationLookup;
         try {
-            lookup = await this.#revocationCache.get(akid);
+            this.#crlLookups.set(akid, Time.nowMs);
+            lookup = await this.#currentRevocations(akid);
         } catch {
             // A failed fetch already logged its cause; an unreachable CRL counts as not revoked
             return false;
@@ -745,6 +827,31 @@ export class DclCertificateService {
         }
 
         return matchRevocation(lookup.entries, serialHex, issuerDnDerHex);
+    }
+
+    /**
+     * The cached revocation lookup of an issuer, made again once it is {@link REVOCATION_LIFETIME} old.  The cache
+     * keeps an entry while it is used, so without this a CRL looked up at least hourly is never downloaded again.
+     * While lookups fail, the last lookup of the issuer answers; throws only if there is none.
+     */
+    async #currentRevocations(akid: string) {
+        let lookup: RevocationLookup;
+        try {
+            lookup = await this.#revocationCache.get(akid);
+            if (Timestamp.delta(lookup.loadedAt, Time.nowUs) >= REVOCATION_LIFETIME) {
+                await this.#revocationCache.delete(akid);
+                lookup = await this.#revocationCache.get(akid);
+            }
+        } catch (error) {
+            const last = this.#lastRevocations.get(akid);
+            if (last === undefined) {
+                throw error;
+            }
+            // The failed lookup logged its cause
+            return last;
+        }
+        this.#lastRevocations.set(akid, lookup);
+        return lookup;
     }
 
     /**
@@ -800,7 +907,7 @@ export class DclCertificateService {
     }
 
     /**
-     * Delete a certificate from storage and index.
+     * Delete a certificate from storage and index, together with the CRLs stored for revocations it issued.
      */
     async deleteCertificate(subjectKeyId: Bytes | string) {
         this.construction.assert();
@@ -809,6 +916,12 @@ export class DclCertificateService {
 
         // Delete from storage
         await this.#storage!.delete(normalizedId);
+        this.#crlLookups.delete(normalizedId);
+        this.#lastRevocations.delete(normalizedId);
+        await this.#changeStoredCrls(async ({ crls, lookups }) => {
+            await deleteIfStored(crls, normalizedId);
+            await deleteIfStored(lookups, normalizedId);
+        });
 
         // Remove from index
         this.#certificateIndex.delete(normalizedId);
@@ -1088,6 +1201,7 @@ export class DclCertificateService {
         if (this.#closed) {
             return;
         }
+        await this.#removeUnusedCrls();
 
         const initialSize = this.#certificateIndex.size;
         this.#githubRateLimited = false;
@@ -1538,15 +1652,17 @@ export class DclCertificateService {
 
     /**
      * Fetch and validate revocation data for a single AKID on demand.
-     * Called by AsyncCache on cache miss. Queries DCL by issuer, downloads the CRL,
-     * validates the signer chain and CRL signature, then returns the parsed revocation entry.
+     * Called by AsyncCache on cache miss. Queries DCL by issuer, downloads the CRLs,
+     * validates the signer chain and CRL signature, then returns the parsed revocation entries and stores the CRLs
+     * used, as {@link #processRevocationPoint} chooses them.
      *
      * Returns the revocations of every distribution point that authenticates (cached for 1h), which is empty when
-     * points are rejected as Matter Core §6.2.6.1 requires. Throws only when transient failures (network timeout,
-     * server error) left nothing usable, so the result is NOT cached and the next call retries.
+     * points are rejected as Matter Core §6.2.4.1 requires. A point whose download failed but whose stored CRL is used
+     * counts as authenticated. Throws only when transient failures (network timeout, server error) left nothing
+     * usable, so the result is NOT cached and the next call retries.
      */
     async #fetchAndValidateRevocation(akid: string): Promise<RevocationLookup> {
-        const empty: RevocationLookup = { entries: [], complete: true };
+        const empty: RevocationLookup = { entries: [], complete: true, loadedAt: Time.nowUs };
         const revocationTimeout = Seconds(3);
 
         const config = this.#options.dclConfig ?? DclConfig.production;
@@ -1561,6 +1677,7 @@ export class DclCertificateService {
             // gRPC NOT_FOUND (5) — the issuer simply has no CRL registered, cache the empty result
             if (error instanceof MatterDclResponseError && error.response.code === 5) {
                 logger.debug(`No CRL registered in DCL for AKID ${akid}`);
+                await this.#storeCrls(akid, {});
                 return empty;
             }
             // Transient failure (timeout, network error) — throw so AsyncCache does NOT cache
@@ -1578,11 +1695,15 @@ export class DclCertificateService {
                 this.#normalizeSubjectKeyId(p.issuerSubjectKeyId) === akid,
         );
         if (crlPoints.length === 0) {
+            await this.#storeCrls(akid, {});
             return empty;
         }
 
-        // Every entry contributes: an issuer may partition its revocations over several CRLs (§6.2.6.1)
+        const stored = await this.#loadStoredCrls(akid);
+
+        // Every entry contributes: an issuer may partition its revocations over several CRLs (§6.2.4.1)
         const entries = new Array<DclCertificateService.RevocationEntry>();
+        const accepted: Record<string, Bytes> = {};
         let transientFailures = 0;
         const results = await Promise.allSettled(
             crlPoints.map(point =>
@@ -1591,41 +1712,61 @@ export class DclCertificateService {
                     point,
                     revocationTimeout,
                     crlPoints.filter(other => other.vid === point.vid).length > 1,
+                    stored[point.dataUrl],
                 ),
             ),
         );
         results.forEach((result, index) => {
+            const point = crlPoints[index];
             if (result.status === "fulfilled") {
-                entries.push(result.value);
+                entries.push(result.value.entry);
+                accepted[point.dataUrl] = result.value.der;
+                this.#reportOutdatedCrl(point.dataUrl, result.value);
                 return;
             }
-            const point = crlPoints[index];
             const rejected = result.reason instanceof CrlRejectedError;
             if (!rejected) {
                 transientFailures++;
             }
-            logger.warn(
+            this.#reportOnce(
+                `${rejected ? "rejected" : "failed"} ${point.dataUrl}`,
                 `${rejected ? "Ignoring" : "Failed to process"} revocation point for ${point.issuerSubjectKeyId} at ${point.dataUrl}:`,
-                Diagnostic.errorMessage(asError(result.reason)),
+                result.reason,
             );
         });
+
+        await this.#storeCrls(
+            akid,
+            Object.fromEntries(
+                crlPoints.flatMap(({ dataUrl }) => {
+                    const der = accepted[dataUrl] ?? stored[dataUrl];
+                    return der === undefined ? [] : [[dataUrl, der]];
+                }),
+            ),
+        );
 
         // Nothing usable because of transient failures — throw so it's not cached and will retry
         if (entries.length === 0 && transientFailures > 0) {
             throw new MatterDclError(`All CRL downloads failed for AKID ${akid}`);
         }
-        return { entries, complete: transientFailures === 0 };
+        return { entries, complete: transientFailures === 0, loadedAt: Time.nowUs };
     }
 
     /**
      * Process a single revocation distribution point: validate the signer chain, download the CRL, authenticate it and
-     * extract the revoked serial numbers.  Throws where Matter Core §6.2.6.1 stops processing the entry.
+     * extract the revoked serial numbers.  Throws where Matter Core §6.2.4.1 stops processing the entry.
+     *
+     * `stored` is the CRL accepted from this point before.  While it still authenticates, an older CRL must not undo
+     * the revocations it states, so it is used instead of a download that fails, is rejected or was issued earlier.
+     * A stored CRL dated in the future does not win over a download, so one wrongly dated CRL cannot block all
+     * later ones.
      */
     async #processRevocationPoint(
         point: DeviceAttestationPkiRevocationDclSchema,
         timeout: Duration,
         partitioned: boolean,
-    ): Promise<DclCertificateService.RevocationEntry> {
+        stored: Bytes | undefined,
+    ): Promise<AcceptedCrl> {
         let authority: CrlAuthority;
         try {
             authority = await this.#anchorCrlSigner(point);
@@ -1635,7 +1776,55 @@ export class DclCertificateService {
                 : new CrlRejectedError("CRL signer certificate is unusable", { cause: error });
         }
 
-        // Download the CRL from dataUrl
+        let previous: AcceptedCrl | undefined;
+        if (stored !== undefined) {
+            try {
+                previous = await this.#authenticateCrl(point, stored, authority, partitioned);
+            } catch (error) {
+                logger.debug(
+                    `Ignoring the stored CRL of ${point.dataUrl}, which no longer authenticates:`,
+                    Diagnostic.errorMessage(asError(error)),
+                );
+            }
+        }
+
+        let downloaded: AcceptedCrl;
+        try {
+            downloaded = await this.#downloadCrl(point, timeout, authority, partitioned);
+            this.#forgetFailures(point.dataUrl);
+        } catch (error) {
+            if (previous === undefined) {
+                throw error;
+            }
+            this.#reportOnce(
+                `fallback ${point.dataUrl}`,
+                `Using the CRL accepted before from ${point.dataUrl}, issued ${new Date(previous.thisUpdateMs).toISOString()}:`,
+                error,
+            );
+            return previous;
+        }
+
+        if (
+            previous !== undefined &&
+            previous.thisUpdateMs > downloaded.thisUpdateMs &&
+            previous.thisUpdateMs <= Time.nowMs
+        ) {
+            this.#reportOnce(
+                `older ${point.dataUrl} ${downloaded.thisUpdateMs}`,
+                `CRL downloaded from ${point.dataUrl} was issued ${new Date(downloaded.thisUpdateMs).toISOString()}, before the one accepted from there (${new Date(previous.thisUpdateMs).toISOString()}); using the newer one`,
+            );
+            return previous;
+        }
+        return downloaded;
+    }
+
+    /** Download the CRL of a distribution point and run Matter Core §6.2.4.1 on it. */
+    async #downloadCrl(
+        point: DeviceAttestationPkiRevocationDclSchema,
+        timeout: Duration,
+        authority: CrlAuthority,
+        partitioned: boolean,
+    ): Promise<AcceptedCrl> {
         const response = await fetch(point.dataUrl, {
             signal: AbortSignal.timeout(timeout),
         });
@@ -1678,14 +1867,140 @@ export class DclCertificateService {
         }
     }
 
-    /** Matter Core §6.2.6.1 steps 7-10 for a downloaded CRL. */
+    /**
+     * Report once per CRL that its revocation information may be outdated, as Matter Core §6.2.4.2 recommends: a
+     * device revoked after the CRL was issued is not detected.
+     */
+    #reportOutdatedCrl(url: string, { thisUpdateMs, nextUpdateMs }: AcceptedCrl) {
+        const now = Time.nowMs;
+        const reasons = new Array<string>();
+        if (nextUpdateMs === undefined) {
+            reasons.push("it states no next update");
+        } else if (nextUpdateMs < now) {
+            reasons.push(`its next update was due ${new Date(nextUpdateMs).toISOString()}`);
+        }
+        if (thisUpdateMs > now) {
+            reasons.push(`it is dated ${new Date(thisUpdateMs).toISOString()}, in the future (is the clock right?)`);
+        }
+        if (reasons.length > 0) {
+            this.#reportOnce(
+                `outdated ${url} ${thisUpdateMs}`,
+                `CRL from ${url} may not list recent revocations, so some revoked devices may pass attestation: ${reasons.join(", ")}`,
+            );
+        }
+    }
+
+    /** Log `message` as a notice the first time `key` is reported, and at debug level after that. */
+    #reportOnce(key: string, message: string, error?: unknown) {
+        const values = error === undefined ? [message] : [message, Diagnostic.errorMessage(asError(error))];
+        if (this.#reportedCrls.has(key)) {
+            logger.debug(...values);
+            return;
+        }
+        this.#reportedCrls.add(key);
+        logger.notice(...values);
+    }
+
+    /** Forget the failures {@link #reportOnce} reported for a distribution point, so a later failure is reported again. */
+    #forgetFailures(url: string) {
+        for (const kind of ["failed", "rejected", "fallback"]) {
+            this.#reportedCrls.delete(`${kind} ${url}`);
+        }
+    }
+
+    /** The CRLs {@link #storeCrls} last stored for an issuer, by distribution point. */
+    async #loadStoredCrls(akid: string): Promise<Record<string, Bytes>> {
+        try {
+            return (await this.#crlStorage?.crls.get<StoredCrls>(akid, {})) ?? {};
+        } catch (error) {
+            logger.warn(`Cannot read the stored CRLs of AKID ${akid}:`, Diagnostic.errorMessage(asError(error)));
+            return {};
+        }
+    }
+
+    /**
+     * Store the CRLs accepted for an issuer at a lookup, replacing those stored before, and the time of the lookup.
+     * The CRLs are written only if they differ from those stored.
+     */
+    async #storeCrls(akid: string, accepted: StoredCrls) {
+        if (this.#closed) {
+            return;
+        }
+        try {
+            await this.#changeStoredCrls(async ({ crls, lookups }) => {
+                if (Object.keys(accepted).length === 0) {
+                    await deleteIfStored(crls, akid);
+                    await deleteIfStored(lookups, akid);
+                    return;
+                }
+                // The lookup time first: CRLs without one would be removed as unused
+                await storeLookupTime(lookups, akid, Time.nowMs);
+                if (!sameCrls(await crls.get<StoredCrls>(akid, {}), accepted)) {
+                    await crls.set(akid, accepted);
+                }
+            });
+        } catch (error) {
+            logger.warn(`Cannot store the CRLs of AKID ${akid}:`, Diagnostic.errorMessage(asError(error)));
+        }
+    }
+
+    /**
+     * Remove the stored CRLs and the last lookups of issuers whose revocation was not looked up for
+     * {@link CRL_RETENTION}, and store the time of lookups this process answered from the cache.
+     */
+    async #removeUnusedCrls() {
+        const oldest = Time.nowMs - CRL_RETENTION;
+        for (const [akid, lookedUpAt] of this.#crlLookups) {
+            if (lookedUpAt < oldest) {
+                this.#crlLookups.delete(akid);
+                this.#lastRevocations.delete(akid);
+            }
+        }
+        try {
+            await this.#changeStoredCrls(async ({ crls, lookups }) => {
+                for (const akid of new Set([...(await crls.keys()), ...(await lookups.keys())])) {
+                    const lookedUpAt = Math.max(await lookups.get<number>(akid, 0), this.#crlLookups.get(akid) ?? 0);
+                    if (lookedUpAt >= oldest) {
+                        await storeLookupTime(lookups, akid, lookedUpAt);
+                    } else {
+                        await deleteIfStored(crls, akid);
+                        await deleteIfStored(lookups, akid);
+                    }
+                }
+            });
+        } catch (error) {
+            logger.warn("Cannot remove unused stored CRLs:", Diagnostic.errorMessage(asError(error)));
+        }
+    }
+
+    /**
+     * Run `change` on the CRL storage after every change started before it ended, so a read-modify-write cannot write
+     * back CRLs another change replaced meanwhile.  Rejects with the error of `change`.
+     */
+    #changeStoredCrls(change: (storage: CrlStorage) => Promise<void>) {
+        const storage = this.#crlStorage;
+        if (storage === undefined) {
+            return Promise.resolve();
+        }
+        const run = this.#crlStorageChanges.then(() => change(storage));
+        this.#crlStorageChanges = run.catch(() => {});
+        return run;
+    }
+
+    /** Matter Core §6.2.4.1 steps 7-10 for a downloaded CRL. */
     async #authenticateCrl(
         point: DeviceAttestationPkiRevocationDclSchema,
         crlBytes: Bytes,
         { signer, name }: CrlAuthority,
         partitioned: boolean,
-    ): Promise<DclCertificateService.RevocationEntry> {
+    ): Promise<AcceptedCrl> {
         const crl = DclCertificateService.parseCrl(crlBytes, name);
+
+        // RFC 5280 §5.1.2.4: thisUpdate is mandatory
+        const { thisUpdateMs, nextUpdateMs } = crl;
+        if (thisUpdateMs === undefined) {
+            throw new CrlRejectedError(`CRL from ${point.dataUrl} states no thisUpdate`);
+        }
 
         // RFC 5280 §6.3.3: delta CRLs are unsupported and other unknown critical extensions forbid use
         if (crl.unsupportedCriticalExtension !== undefined) {
@@ -1734,12 +2049,17 @@ export class DclCertificateService {
         }
 
         // Steps 9-10: the revocations belong to the authority, whatever issuer name an indirect CRL states
-        return { serials: crl.serials, issuerDnDerHex: Bytes.toHex(name).toUpperCase() };
+        return {
+            entry: { serials: crl.serials, issuerDnDerHex: Bytes.toHex(name).toUpperCase() },
+            der: crlBytes,
+            thisUpdateMs,
+            nextUpdateMs,
+        };
     }
 
     /**
      * Establish the CRL signer of a distribution point and the authority whose revocations it signs, per Matter Core
-     * §6.2.6.1 steps 2-5 and 9 and the signer forms of §11.23.11.6.
+     * §6.2.4.1 steps 2-5 and 9 and the signer forms of §11.23.11.6.
      *
      * @throws CrlRejectedError if the signer is not one the entry may name
      */
@@ -1896,7 +2216,11 @@ export class DclCertificateService {
         });
     }
 
-    /** Result of parsing a CRL. */
+    /**
+     * Parse a CRL without authenticating it.
+     *
+     * @throws {DerError} if the CRL is not DER or its thisUpdate or nextUpdate is not in an RFC 5280 time form
+     */
     static parseCrl(crlDer: Bytes, authorityName?: Bytes): DclCertificateService.CrlParseResult {
         const serials = new Set<string>();
         let unsupportedCriticalExtension: string | undefined;
@@ -1956,36 +2280,15 @@ export class DclCertificateService {
             idx++;
         }
 
-        // thisUpdate: UTCTime or GeneralizedTime — skip
-        if (tbsElements[idx]?._tag === DerType.UtcDate || tbsElements[idx]?._tag === DerType.GeneralizedTime) {
-            idx++;
+        const isTime = (node: DerNode | undefined) =>
+            node?._tag === DerType.UtcDate || node?._tag === DerType.GeneralizedTime;
+        let thisUpdateMs: number | undefined;
+        if (isTime(tbsElements[idx])) {
+            thisUpdateMs = DerCodec.decodeDate(tbsElements[idx++]).getTime();
         }
-
-        // nextUpdate: UTCTime or GeneralizedTime — parse if present
         let nextUpdateMs: number | undefined;
-        if (tbsElements[idx]?._tag === DerType.UtcDate || tbsElements[idx]?._tag === DerType.GeneralizedTime) {
-            try {
-                const dateStr = Bytes.toString(tbsElements[idx]._bytes);
-                // UTCTime: YYMMDDHHMMSSZ, GeneralizedTime: YYYYMMDDHHMMSSZ
-                let year: number;
-                let rest: string;
-                if (tbsElements[idx]._tag === DerType.UtcDate) {
-                    const yy = parseInt(dateStr.slice(0, 2));
-                    year = yy >= 50 ? 1900 + yy : 2000 + yy;
-                    rest = dateStr.slice(2);
-                } else {
-                    year = parseInt(dateStr.slice(0, 4));
-                    rest = dateStr.slice(4);
-                }
-                const month = parseInt(rest.slice(0, 2)) - 1;
-                const day = parseInt(rest.slice(2, 4));
-                const hour = parseInt(rest.slice(4, 6));
-                const min = parseInt(rest.slice(6, 8));
-                const sec = parseInt(rest.slice(8, 10));
-                nextUpdateMs = Date.UTC(year, month, day, hour, min, sec);
-            } catch {
-                // Ignore parse errors for nextUpdate
-            }
+        if (isTime(tbsElements[idx])) {
+            nextUpdateMs = DerCodec.decodeDate(tbsElements[idx++]).getTime();
         }
 
         // Extract Authority Key Identifier from CRL extensions if present
@@ -2060,6 +2363,7 @@ export class DclCertificateService {
                 signatureValue,
                 issuingDistributionPointUri,
                 unsupportedCriticalExtension,
+                thisUpdateMs,
                 nextUpdateMs,
             };
         }
@@ -2070,7 +2374,7 @@ export class DclCertificateService {
             const serialNode = entry._elements[0];
             if (serialNode._tag !== DerType.Integer) continue;
 
-            // §6.2.6.1 step 10.1: an indirect CRL's entry may name another issuer than the authority, which applies to
+            // §6.2.4.1 step 10.1: an indirect CRL's entry may name another issuer than the authority, which applies to
             // the entries after it until another certificateIssuer (RFC 5280 §5.3.3)
             const entryExtensions = entry._elements[2];
             for (const ext of entryExtensions?._tag === DerTag.Sequence ? (entryExtensions._elements ?? []) : []) {
@@ -2108,11 +2412,16 @@ export class DclCertificateService {
             signatureValue,
             issuingDistributionPointUri,
             unsupportedCriticalExtension,
+            thisUpdateMs,
             nextUpdateMs,
         };
     }
 
-    /** Convenience wrapper that returns only the revoked serial numbers from a CRL. */
+    /**
+     * Convenience wrapper that returns only the revoked serial numbers from a CRL.
+     *
+     * @throws {DerError} as {@link parseCrl} does
+     */
     static parseCrlRevokedSerials(crlDer: Bytes): Set<string> {
         return DclCertificateService.parseCrl(crlDer).serials;
     }
@@ -2270,6 +2579,9 @@ export namespace DclCertificateService {
          * RFC 5280 §6.3.3 forbids using such a CRL.
          */
         unsupportedCriticalExtension?: string;
+
+        /** Unix epoch ms of the CRL's thisUpdate field; absent only if the CRL is malformed. */
+        thisUpdateMs?: number;
 
         /** Unix epoch ms of the CRL's nextUpdate field, if present. */
         nextUpdateMs?: number;

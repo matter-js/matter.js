@@ -493,7 +493,9 @@ describe("ChipToolControllerAdapter", function () {
                     commissioningMode: 1,
                 },
             ]);
-            expect(fake.commands).deep.equal(["discover find-commissionable-by-long-discriminator 3840"]);
+            expect(fake.commands).deep.equal([
+                "discover find-commissionable-by-long-discriminator 3840 --discover-once false",
+            ]);
         });
 
         it("searches for every commissionable node without a filter", async () => {
@@ -501,7 +503,7 @@ describe("ChipToolControllerAdapter", function () {
             fake.reply = () => ({ results: [discoveredEntry()] });
 
             await started.discoverCommissionableNodes();
-            expect(fake.commands).deep.equal(["discover commissionables"]);
+            expect(fake.commands).deep.equal(["discover commissionables --discover-once false"]);
         });
 
         it("reports a vendor and product chip-tool wrote as 0 as absent", async () => {
@@ -534,12 +536,26 @@ describe("ChipToolControllerAdapter", function () {
             expect(nodes.map(node => node.instanceName)).deep.equal(["5E6B9D0C1A2F3B4C"]);
         });
 
-        it("reports the node it found even where chip-tool ends the command with a failure", async () => {
+        it("reports every node of a search that ended in chip-tool's command timeout", async () => {
             const started = await start();
-            fake.reply = () => ({ results: [discoveredEntry()], status: 1 });
+            fake.reply = () => ({
+                results: [discoveredEntry({ instanceName: "446A6C6A67A6F5C3" }), discoveredEntry()],
+                status: 1,
+            });
 
             const nodes = await started.discoverCommissionableNodes({ longDiscriminator: 3840 });
-            expect(nodes.map(node => node.instanceName)).deep.equal(["5E6B9D0C1A2F3B4C"]);
+            expect(nodes.map(node => node.instanceName)).deep.equal(["446A6C6A67A6F5C3", "5E6B9D0C1A2F3B4C"]);
+        });
+
+        it("reports a node chip-tool recorded twice once, with its last values", async () => {
+            const started = await start();
+            fake.reply = () => ({
+                results: [discoveredEntry({ commissioningMode: 1 }), discoveredEntry({ commissioningMode: 2 })],
+                status: 1,
+            });
+
+            const nodes = await started.discoverCommissionableNodes({ longDiscriminator: 3840 });
+            expect(nodes.map(node => node.commissioningMode)).deep.equal([2]);
         });
 
         it("rejects a search that ended without a node", async () => {

@@ -1,28 +1,28 @@
 import {
-    BdxClient,
+    type BdxClient,
     BdxMessage,
     BdxMessenger,
     BdxProtocol,
-    BdxSession,
+    type BdxSession,
     BdxStatusMessage,
     ScopedStorage,
 } from "#bdx/index.js";
-import { Message } from "#codec/MessageCodec.js";
-import { PeerAddress } from "#peer/PeerAddress.js";
+import type { Message } from "#codec/MessageCodec.js";
+import type { PeerAddress } from "#peer/PeerAddress.js";
 import type { ExchangeLogContext, ExchangeSendOptions } from "#protocol/MessageExchange.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
-import { SecureSession } from "#session/index.js";
+import type { SecureSession } from "#session/index.js";
 import {
-    Bytes,
+    type Bytes,
     ClosedError,
     createPromise,
-    Diagnostic,
+    type Diagnostic,
     ImplementationError,
     InternalError,
     Logger,
     LogFormat,
     LogLevel,
-    MaybePromise,
+    type MaybePromise,
     MemoryBlobStorageDriver,
 } from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxMessageType, SecureMessageType } from "@matter/types";
@@ -191,13 +191,13 @@ export async function bdxTransfer(params: {
         storage: serverStorage,
         config: serverConfig,
         registration,
-        repeatInit: async () => {
+        repeatInit: async (init = message) => {
             const exchange = createExchange(1, params.maxPayloadSize);
             repeatedExchanges.push(exchange);
-            await exchange.write(message);
+            await exchange.write(init);
             const responded = exchange.read();
             // A repeated Init that is accepted runs until the test ends, so only its first answer is awaited
-            bdxProtocol.onNewExchange(exchange, message).catch(error => logger.warn("Repeated BDX Init failed", error));
+            bdxProtocol.onNewExchange(exchange, init).catch(error => logger.warn("Repeated BDX Init failed", error));
             return parseMessage(await responded);
         },
     };
@@ -250,10 +250,10 @@ export interface ResponderContext {
     registration: BdxProtocol.Registration;
 
     /**
-     * Delivers the Init message once more, on a new exchange of the same peer, and resolves with the first message the
-     * responder sends on that exchange.
+     * Delivers the Init message once more, or `init` if given, on a new exchange of the same peer, and resolves with the
+     * first message the responder sends on that exchange.
      */
-    repeatInit: () => Promise<MessageRecords>;
+    repeatInit: (init?: Message) => Promise<MessageRecords>;
 }
 
 /** Drops a message for an exchange that its side already closed, as a real channel would. */

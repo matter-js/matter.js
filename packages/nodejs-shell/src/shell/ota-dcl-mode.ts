@@ -5,7 +5,7 @@
  */
 
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 
 export const DclQueryModes = ["auto", "prod", "test", "both"] as const;
 

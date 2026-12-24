@@ -8,7 +8,7 @@
 
 import { ColorControl } from "@matter/types/clusters/color-control";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ColorControlBehavior is the base class for objects that support interaction with {@link ColorControl.Cluster}.

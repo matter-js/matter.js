@@ -24,7 +24,7 @@ import {
 } from "../behaviors/temperature-alarm/TemperatureAlarmServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Temperature Controlled Cabinet only exists composed as part of another device type. It represents a single cabinet

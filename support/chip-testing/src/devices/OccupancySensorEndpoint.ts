@@ -8,7 +8,7 @@ import { Endpoint } from "@matter/main";
 import { OccupancySensingServer } from "@matter/main/behaviors";
 import { OccupancySensing } from "@matter/main/clusters";
 import { OccupancySensorDevice } from "@matter/main/devices/occupancy-sensor";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 registerDeviceType({

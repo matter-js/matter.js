@@ -5,14 +5,21 @@
  */
 
 import { Advertisement } from "#advertisement/Advertisement.js";
-import { Advertiser } from "#advertisement/Advertiser.js";
+import type { Advertiser } from "#advertisement/Advertiser.js";
 import { ServiceDescription } from "#advertisement/ServiceDescription.js";
-import { SupportedTransportsBitmap } from "#common/SupportedTransportsBitmap.js";
-import { Fabric } from "#fabric/Fabric.js";
+import type { SupportedTransportsBitmap } from "#common/SupportedTransportsBitmap.js";
+import type { Fabric } from "#fabric/Fabric.js";
 import { FabricManager } from "#fabric/FabricManager.js";
-import { SecureSession } from "#session/SecureSession.js";
+import type { SecureSession } from "#session/SecureSession.js";
 import { SessionManager } from "#session/SessionManager.js";
-import { Duration, Environment, Environmental, Logger, MatterAggregateError, ObserverGroup } from "@matter/general";
+import {
+    type Duration,
+    type Environment,
+    Environmental,
+    Logger,
+    MatterAggregateError,
+    ObserverGroup,
+} from "@matter/general";
 import type { IcdManagement } from "@matter/types/clusters/icd-management";
 
 const logger = Logger.get("DeviceAdvertiser");

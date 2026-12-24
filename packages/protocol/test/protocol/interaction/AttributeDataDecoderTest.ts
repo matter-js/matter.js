@@ -15,8 +15,8 @@ import {
     ClusterId,
     EndpointNumber,
     TlvArray,
-    TlvAttributeData,
-    TlvAttributeReport,
+    type TlvAttributeData,
+    type TlvAttributeReport,
     TlvBoolean,
     TlvDataReport,
     TlvField,
@@ -25,7 +25,7 @@ import {
     TlvUInt16,
     TlvUInt32,
     TlvUInt8,
-    TypeFromSchema,
+    type TypeFromSchema,
     VendorId,
 } from "@matter/types";
 import "@matter/types/clusters/window-covering";

@@ -8,7 +8,7 @@
 
 import { EnergyPreference } from "@matter/types/clusters/energy-preference";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const EnergyPreferenceClientConstructor = ClientBehavior(EnergyPreference);
 export interface EnergyPreferenceClient extends InstanceType<typeof EnergyPreferenceClientConstructor> {}

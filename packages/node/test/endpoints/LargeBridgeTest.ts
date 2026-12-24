@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { AggregatorEndpoint } from "#endpoints/aggregator";
-import { CommissioningHelper, interaction, MockServerNode } from "@matter/node/testing";
+import { CommissioningHelper, interaction, type MockServerNode } from "@matter/node/testing";
 import { FabricManager } from "@matter/protocol";
 import { FabricIndex } from "@matter/types";
 import { BridgedLightDevice, createBridge } from "./bridge-helpers.js";

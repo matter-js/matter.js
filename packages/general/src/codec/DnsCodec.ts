@@ -6,11 +6,11 @@
 
 import { Diagnostic } from "#log/Diagnostic.js";
 import { Logger } from "#log/Logger.js";
-import { Duration } from "#time/Duration.js";
+import type { Duration } from "#time/Duration.js";
 import { Seconds } from "#time/TimeUnit.js";
 import { isObject } from "#util/index.js";
 import { InternalError, NotImplementedError, UnexpectedDataError } from "../MatterError.js";
-import { Bytes, Endian } from "../util/Bytes.js";
+import { Bytes, type Endian } from "../util/Bytes.js";
 import { DataReader } from "../util/DataReader.js";
 import { DataWriter } from "../util/DataWriter.js";
 import { ipv4BytesToString, ipv4ToBytes, ipv6BytesToString, ipv6ToBytes, isIPv4, isIPv6 } from "../util/Ip.js";

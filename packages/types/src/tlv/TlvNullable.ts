@@ -7,8 +7,8 @@
 import { BitmapWrapper, TlvNumericSchema } from "#tlv/TlvNumber.js";
 import { Quality } from "@matter/model";
 import { ArraySchema } from "./TlvArray.js";
-import { TlvTag, TlvType, TlvTypeLength } from "./TlvCodec.js";
-import { TlvEncodingOptions, TlvReader, TlvSchema, TlvWriter } from "./TlvSchema.js";
+import { type TlvTag, TlvType, type TlvTypeLength } from "./TlvCodec.js";
+import { type TlvEncodingOptions, type TlvReader, TlvSchema, type TlvWriter } from "./TlvSchema.js";
 import { StringSchema } from "./TlvString.js";
 
 /**

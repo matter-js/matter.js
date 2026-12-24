@@ -6,7 +6,7 @@
 
 import type { ReportInterruption } from "#interaction/InteractionMessenger.js";
 import { Subscription } from "#interaction/Subscription.js";
-import { Diagnostic, Duration, Millis, Seconds, Timestamp } from "@matter/general";
+import { Diagnostic, Duration, Millis, Seconds, type Timestamp } from "@matter/general";
 import type { SubscribeResponse } from "@matter/types";
 import { ClientSubscription } from "./ClientSubscription.js";
 

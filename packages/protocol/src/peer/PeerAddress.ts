@@ -5,7 +5,7 @@
  */
 
 import { DiagnosticPresentation } from "@matter/general";
-import { FabricIndex, GroupId, NodeId } from "@matter/types";
+import { type FabricIndex, GroupId, type NodeId } from "@matter/types";
 
 /**
  * This is the "logical" address of a peer node consisting of a fabric and node ID.

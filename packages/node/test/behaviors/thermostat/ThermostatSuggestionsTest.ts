@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { ThermostatClient, ThermostatServer } from "#behaviors/thermostat";
 import { TimeSynchronizationServer } from "#behaviors/time-synchronization";
 import { ThermostatDevice } from "#devices/thermostat";
@@ -25,14 +25,15 @@ import {
 } from "@matter/general";
 import { captureLog, interaction, MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
 import {
+    AtomicRequestType,
     ClusterId,
     CommandId,
     EndpointNumber,
     Status,
     StatusResponse,
-    TlvInvokeResponseData,
+    type TlvInvokeResponseData,
     TlvOfModel,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { newPreset } from "./preset-helpers.js";
@@ -1710,7 +1711,7 @@ describe("Thermostat suggestions", () => {
             );
             expect(device().thermostatSuggestions.length).equals(2);
 
-            const atomic = (requestType: Thermostat.RequestType, timeout?: number) =>
+            const atomic = (requestType: AtomicRequestType, timeout?: number) =>
                 MockTime.resolve(
                     commands.atomicRequest({
                         requestType,
@@ -1719,13 +1720,13 @@ describe("Thermostat suggestions", () => {
                     }),
                     { macrotasks: true },
                 );
-            await atomic(Thermostat.RequestType.BeginWrite, 5000);
+            await atomic(AtomicRequestType.BeginWrite, 5000);
             await MockTime.resolve(
                 ep1.act(agent => {
                     agent.get(ThermostatClient).state.presets = [presets()[1]];
                 }),
             );
-            expect((await atomic(Thermostat.RequestType.CommitWrite)).statusCode).equals(Status.Success);
+            expect((await atomic(AtomicRequestType.CommitWrite)).statusCode).equals(Status.Success);
 
             expect(device().thermostatSuggestions.map(({ presetHandle }) => presetHandle)).deep.equals([PRESET_B]);
             expect(device().currentThermostatSuggestion?.presetHandle).deep.equals(PRESET_B);

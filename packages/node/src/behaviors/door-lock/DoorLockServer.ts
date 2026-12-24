@@ -15,15 +15,15 @@ import {
     Instant,
     Logger,
     MatterError,
-    MaybePromise,
+    type MaybePromise,
     Minutes,
     Seconds,
     Time,
-    Timer,
+    type Timer,
     Timestamp,
 } from "@matter/general";
 import { field, listOf, nonvolatile, octstr } from "@matter/model";
-import { FabricIndex, NodeId, Status, StatusResponseError } from "@matter/types";
+import { type FabricIndex, type NodeId, Status, StatusResponseError } from "@matter/types";
 import { DoorLock } from "@matter/types/clusters/door-lock";
 import { DoorLockBehavior } from "./DoorLockBehavior.js";
 import { LockAuth } from "./LockAuth.js";

@@ -8,7 +8,7 @@
 
 import { ContentAppObserver } from "@matter/types/clusters/content-app-observer";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ContentAppObserverClientConstructor = ClientBehavior(ContentAppObserver);
 export interface ContentAppObserverClient extends InstanceType<typeof ContentAppObserverClientConstructor> {}

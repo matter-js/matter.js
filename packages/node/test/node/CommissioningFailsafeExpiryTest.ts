@@ -6,7 +6,7 @@
 
 import { GeneralCommissioningServer } from "#behaviors/general-commissioning";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { Crypto, InternalError, MockCrypto, Seconds, Time } from "@matter/general";
+import { Crypto, InternalError, type MockCrypto, Seconds, Time } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import {
     CommissioningError,
@@ -17,7 +17,7 @@ import {
     SessionManager,
 } from "@matter/protocol";
 import { Status, StatusResponseError } from "@matter/types";
-import { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";
+import type { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";
 
 /** Number of ArmFailSafe commands with ExpiryLengthSeconds 0 that reached the device. */
 let expiryRequests = 0;

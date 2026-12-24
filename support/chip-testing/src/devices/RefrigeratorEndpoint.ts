@@ -9,7 +9,7 @@ import { IdentifyServer } from "@matter/main/behaviors/identify";
 import { TemperatureControlServer } from "@matter/main/behaviors/temperature-control";
 import { RefrigeratorDevice } from "@matter/main/devices/refrigerator";
 import { TemperatureControlledCabinetDevice } from "@matter/main/devices/temperature-controlled-cabinet";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 import type { EndpointNumberAllocator } from "./EndpointNumberAllocator.js";
 

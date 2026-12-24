@@ -13,36 +13,36 @@ import { FabricIcd } from "#icd/FabricIcd.js";
 import { FabricAccessControl } from "#interaction/FabricAccessControl.js";
 import { PeerAddress } from "#peer/PeerAddress.js";
 import { FabricChangedError, FabricRemovedError } from "#peer/PeerCommunicationError.js";
-import { MessageExchange } from "#protocol/MessageExchange.js";
-import { SecureSession } from "#session/SecureSession.js";
+import type { MessageExchange } from "#protocol/MessageExchange.js";
+import type { SecureSession } from "#session/SecureSession.js";
 import {
     AsyncObservable,
-    BinaryKeyPair,
+    type BinaryKeyPair,
     Bytes,
     CertificateError,
-    Crypto,
+    type Crypto,
     DataWriter,
     Diagnostic,
     Endian,
     ImplementationError,
     InternalError,
-    Key,
+    type Key,
     Logger,
     MatterError,
     MatterFlowError,
-    MaybePromise,
+    type MaybePromise,
     PrivateKey,
-    StorageContext,
+    type StorageContext,
 } from "@matter/general";
 import {
     CaseAuthenticatedTag,
     FabricId,
-    FabricIndex,
+    type FabricIndex,
     GlobalFabricId,
     GroupId,
     NodeId,
     StatusResponse,
-    VendorId,
+    type VendorId,
 } from "@matter/types";
 
 const logger = Logger.get("Fabric");

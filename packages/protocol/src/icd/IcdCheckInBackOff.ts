@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, Seconds } from "@matter/general";
+import { type Duration, Seconds } from "@matter/general";
 
 /**
  * Per-client ICD Check-In back-off. Consulted once per idle→active wake for each Permanent registration. Keyed by

@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Lifetime, MaybePromise } from "#util/index.js";
-import { ChannelType } from "../Channel.js";
-import { Transport } from "../Transport.js";
+import type { Bytes, Lifetime, MaybePromise } from "#util/index.js";
+import type { ChannelType } from "../Channel.js";
+import type { Transport } from "../Transport.js";
 
 /** @see {@link MatterSpecification.v161.Core} § 4.4.4 */
 export const MAX_UDP_MESSAGE_SIZE = 1280 - 48; // 48 bytes IP and UDP header size for IPv6

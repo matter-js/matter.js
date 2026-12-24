@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
 import { Datasource } from "#behavior/state/managed/Datasource.js";
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
-import { MaybePromise, MockCrypto } from "@matter/general";
+import { type MaybePromise, MockCrypto } from "@matter/general";
 import { DataModelPath, FieldElement } from "@matter/model";
 import { MockExchange } from "@matter/node/testing";
-import { ConstraintError, ExpiredReferenceError, PhantomReferenceError, Val } from "@matter/protocol";
+import { ConstraintError, ExpiredReferenceError, PhantomReferenceError, type Val } from "@matter/protocol";
 import { EndpointNumber, FabricIndex, NodeId } from "@matter/types";
 import { DeviceEnergyManagement } from "@matter/types/clusters/device-energy-management";
 import { aclEndpoint, listOf, structOf, TestStruct } from "./values/value-utils.js";

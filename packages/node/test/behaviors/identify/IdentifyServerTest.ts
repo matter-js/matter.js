@@ -7,8 +7,9 @@
 import { IdentifyServer } from "#behaviors/identify";
 import { ContactSensorDevice } from "#devices/contact-sensor";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import type { Endpoint } from "#endpoint/Endpoint.js";
-import { interaction, MockServerNode } from "@matter/node/testing";
+import { Endpoint } from "#endpoint/Endpoint.js";
+import { createPromise, LogLevel } from "@matter/general";
+import { captureLog, interaction, MockServerNode, MockSite } from "@matter/node/testing";
 import {
     ClusterId,
     CommandId,
@@ -16,9 +17,9 @@ import {
     Status,
     TlvEnum,
     TlvField,
-    TlvInvokeResponseData,
+    type TlvInvokeResponseData,
     TlvObject,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { Identify } from "@matter/types/clusters/identify";
 
@@ -299,6 +300,65 @@ describe("IdentifyServer countdown", () => {
         expect(log).deep.equals(["report 10", "start", "stop", "effect Blink", "effect Breathe", "report 0"]);
     });
 
+    it("stops identifying when the endpoint closes", async () => {
+        await identify(10);
+        using warnings = captureLog(LogLevel.WARN);
+
+        await MockTime.resolve(endpoint.close());
+
+        expect(log).deep.equals(["report 10", "start", "stop"]);
+        expect(warnings.messages).deep.equals([]);
+    });
+
+    it("stops identifying at close without waiting for a transaction that holds the lock", async () => {
+        await identify(10);
+        const { promise: finishing, resolver: finish } = createPromise<void>();
+        const holding = endpoint.act(async agent => {
+            await agent.context.transaction.lock(agent.get(IdentifyServer));
+            await finishing;
+        });
+        using warnings = captureLog(LogLevel.WARN);
+
+        await MockTime.resolve(endpoint.behaviors.close());
+        expect(log).deep.equals(["report 10", "start", "stop"]);
+        expect(warnings.messages).deep.equals([]);
+
+        finish();
+        await expect(MockTime.resolve(holding)).rejectedWith("Datasource not yet initialized");
+    });
+
+    it("stops identifying at close when the start has not finished its commit", async () => {
+        const { promise: finishing, resolver: finish } = createPromise<void>();
+        endpoint.eventsOf(IdentifyServer).identifyTime$Changed.on(() => finishing);
+        const identified = identify(10);
+        await MockTime.macrotask;
+        expect(log).deep.equals(["report 10", "start"]);
+
+        const closed = endpoint.behaviors.close();
+        await MockTime.macrotask;
+        finish();
+        await MockTime.resolve(Promise.all([identified, closed]));
+
+        expect(log).deep.equals(["report 10", "start", "stop"]);
+    });
+
+    it("stops identifying when the endpoint resets", async () => {
+        await identify(10);
+
+        await MockTime.resolve(endpoint.reset());
+
+        expect(log).deep.equals(["report 10", "start", "stop"]);
+    });
+
+    it("closes without a stop event when not identifying", async () => {
+        using warnings = captureLog(LogLevel.WARN);
+
+        await MockTime.resolve(endpoint.close());
+
+        expect(log).deep.equals([]);
+        expect(warnings.messages).deep.equals([]);
+    });
+
     it("triggers an effect that ends a countdown started in the same transaction", async () => {
         await endpoint.act(agent => {
             const identify = agent.get(IdentifyServer);
@@ -349,6 +409,72 @@ describe("IdentifyServer countdown", () => {
 
         expect(stateOf()).deep.equals({ identifyTime: 0, isIdentifying: false });
         expect(log).deep.equals(["effect FinishEffect", "effect StopEffect"]);
+    });
+});
+
+describe("IdentifyServer startup", () => {
+    const light = (identifyTime?: number) =>
+        new Endpoint(OnOffLightDevice, {
+            id: "light",
+            number: 1,
+            ...(identifyTime === undefined ? {} : { identify: { identifyTime } }),
+        });
+
+    async function start(site: MockSite, identifyTime?: number) {
+        const node = await MockTime.resolve(site.addNode(undefined, { id: "device", device: light(identifyTime) }), {
+            macrotasks: true,
+        });
+        const endpoint = node.parts.get("light")!;
+        const log = new Array<string>();
+        const events = endpoint.eventsOf(IdentifyServer);
+        events.startIdentifying.on(() => {
+            log.push("start");
+        });
+        events.stopIdentifying.on(() => {
+            log.push("stop");
+        });
+        events.identifyTime$Changed.on(identifyTime => {
+            log.push(`change ${identifyTime}`);
+        });
+
+        return {
+            node,
+            endpoint,
+            log,
+            async idle() {
+                await MockTime.advance(2000);
+                await MockTime.macrotasks;
+                return endpoint.stateOf(IdentifyServer).identifyTime;
+            },
+        };
+    }
+
+    it("resets a stored IdentifyTime to 0 on restart", async () => {
+        await using site = new MockSite();
+        const stored = () => {
+            const storage = site.storageFor("device");
+            const key = Object.keys(storage).find(key => key.endsWith(".light.identify"));
+            return key === undefined ? undefined : storage[key].identifyTime;
+        };
+
+        const first = await start(site);
+        await MockTime.resolve(first.endpoint.act(agent => agent.get(IdentifyServer).identify({ identifyTime: 30 })));
+        await MockTime.resolve(first.node.close(), { macrotasks: true });
+        expect(stored()).equals(30);
+
+        const second = await start(site);
+        expect(await second.idle()).equals(0);
+        expect(second.endpoint.stateOf(IdentifyServer).isIdentifying).equals(false);
+        expect(second.log).deep.equals([]);
+        expect(stored()).equals(0);
+    });
+
+    it("resets an IdentifyTime given at construction to 0", async () => {
+        await using site = new MockSite();
+
+        const { log, idle } = await start(site, 5);
+        expect(await idle()).equals(0);
+        expect(log).deep.equals([]);
     });
 });
 

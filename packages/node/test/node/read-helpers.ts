@@ -1,7 +1,7 @@
 import { AccessLevel, Specification } from "@matter/model";
-import { MockServerNode } from "@matter/node/testing";
-import { AttributeReadResponse, Read, ReadResult } from "@matter/protocol";
-import { ClusterId, EndpointNumber } from "@matter/types";
+import type { MockServerNode } from "@matter/node/testing";
+import { AttributeReadResponse, Read, type ReadResult } from "@matter/protocol";
+import type { ClusterId, EndpointNumber } from "@matter/types";
 
 export function readAttr(node: MockServerNode, ...args: Parameters<typeof Read>) {
     const request = Read(...args);

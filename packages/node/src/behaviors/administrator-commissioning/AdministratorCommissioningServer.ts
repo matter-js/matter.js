@@ -9,7 +9,7 @@ import { CRYPTO_PBKDF_ITERATIONS_MAX, CRYPTO_PBKDF_ITERATIONS_MIN, Duration, Log
 import {
     assertRemoteActor,
     DeviceCommissioner,
-    Fabric,
+    type Fabric,
     FabricManager,
     FailsafeContext,
     PaseServer,

@@ -6,7 +6,7 @@
 
 import { asyncNew, Construction, type Constructable } from "#util/Construction.js";
 import { Lifecycle } from "#util/Lifecycle.js";
-import { MaybePromise } from "#util/Promises.js";
+import type { MaybePromise } from "#util/Promises.js";
 
 class Subject implements Constructable {
     readonly construction: Construction<Subject>;

@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Datasource } from "#behavior/state/managed/Datasource.js";
+import type { Datasource } from "#behavior/state/managed/Datasource.js";
 import { ClientStructure } from "#node/client/ClientStructure.js";
 import { MockServerNode } from "@matter/node/testing";
-import { Val } from "@matter/protocol";
+import type { Val } from "@matter/protocol";
 import { EndpointNumber } from "@matter/types";
 
 /** Records what each behavior's store is asked to hold, and under which keys */

@@ -13,7 +13,7 @@ import {
 } from "@matter/main/behaviors";
 import { AirQuality, ConcentrationMeasurement } from "@matter/main/clusters";
 import { AirQualitySensorDevice } from "@matter/main/devices/air-quality-sensor";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 // CO2 features follow the CDOCONC overrides in matter-js-pics.properties; CHIP's device also has LevelIndication.

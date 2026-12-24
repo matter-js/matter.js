@@ -5,7 +5,7 @@
  */
 
 import { scanSpec } from "./scan-spec.js";
-import { SpecReference } from "./spec-types.js";
+import type { SpecReference } from "./spec-types.js";
 
 export function* loadNamespaces(namespaces: SpecReference) {
     let ns: SpecReference | undefined;

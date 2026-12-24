@@ -34,7 +34,7 @@ import {
     VendorId,
 } from "@matter/main";
 import { OnOffServer } from "@matter/main/behaviors";
-import { GeneralDiagnostics, NetworkCommissioning, OnOff } from "@matter/main/clusters";
+import { type GeneralDiagnostics, NetworkCommissioning, OnOff } from "@matter/main/clusters";
 import { OnOffLightDevice, OnOffPlugInUnitDevice } from "@matter/main/devices";
 import { RootRequirements } from "@matter/main/endpoints";
 import { Ble } from "@matter/main/protocol";
@@ -44,8 +44,8 @@ import { execSync } from "node:child_process";
 import { DummyThreadNetworkCommissioningServer } from "./cluster/DummyThreadNetworkCommissioningServer.js";
 import { DummyWifiNetworkCommissioningServer } from "./cluster/DummyWifiNetworkCommissioningServer.js";
 import {
-    MyFancyCommandRequest,
-    MyFancyCommandResponse,
+    type MyFancyCommandRequest,
+    type MyFancyCommandResponse,
     MyFancyOwnFunctionalityBehavior,
 } from "./cluster/MyFancyOwnFunctionality.js";
 

@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Duration, NotImplementedError, Seconds } from "@matter/general";
-import { CommonPositionTag, Endpoint } from "@matter/main";
+import { Bytes, type Duration, NotImplementedError, Seconds } from "@matter/general";
+import { CommonPositionTag, type Endpoint } from "@matter/main";
 import { BridgedDeviceBasicInformationServer } from "@matter/main/behaviors/bridged-device-basic-information";
 import { DescriptorServer } from "@matter/main/behaviors/descriptor";
 import { ElectricalEnergyMeasurementServer } from "@matter/main/behaviors/electrical-energy-measurement";

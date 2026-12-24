@@ -5,13 +5,13 @@
  */
 
 import type { Behavior } from "#behavior/Behavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
-import { GeneratedClass, MaybePromise } from "@matter/general";
-import { hasRemoteActor, Val } from "@matter/protocol";
-import { DescriptorBehavior } from "../behaviors/descriptor/DescriptorBehavior.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
+import { GeneratedClass, type MaybePromise } from "@matter/general";
+import { hasRemoteActor, type Val } from "@matter/protocol";
+import type { DescriptorBehavior } from "../behaviors/descriptor/DescriptorBehavior.js";
 import type { Endpoint } from "./Endpoint.js";
 import type { SupportedBehaviors } from "./properties/SupportedBehaviors.js";
-import { EndpointType } from "./type/EndpointType.js";
+import type { EndpointType } from "./type/EndpointType.js";
 
 export const INSTALL_BEHAVIOR = Symbol("install-behavior");
 

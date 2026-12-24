@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InternalError, Properties } from "#general";
-import { DefaultValue, Metatype, Scope, ValueModel } from "#model";
+import { InternalError, type Properties } from "#general";
+import { DefaultValue, Metatype, type Scope, type ValueModel } from "#model";
 import { serialize } from "../util/string.js";
 import { SpecializedNumbers, specializedNumberTypeFor } from "./NumberConstants.js";
-import { TlvGenerator } from "./TlvGenerator.js";
+import type { TlvGenerator } from "./TlvGenerator.js";
 
 /**
  * Generates a default value for fields based on model definitions.

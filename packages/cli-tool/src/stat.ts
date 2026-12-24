@@ -5,7 +5,7 @@
  */
 
 import { undefinedValue } from "#location.js";
-import { Bytes, MaybePromise } from "@matter/general";
+import { Bytes, type MaybePromise } from "@matter/general";
 
 /**
  * An object that does not contain subobjects in our virtual filesystem.

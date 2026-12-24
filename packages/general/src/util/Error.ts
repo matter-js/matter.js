@@ -6,7 +6,7 @@
 
 import { AbortedError } from "#MatterError.js";
 import type { Constructable } from "./Construction.js";
-import { ClassExtends } from "./Type.js";
+import type { ClassExtends } from "./Type.js";
 
 /** If the cause has a "message" field, treat as an Error */
 function considerAsError(error: unknown): error is Error {
