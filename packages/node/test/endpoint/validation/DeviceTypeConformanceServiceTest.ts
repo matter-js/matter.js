@@ -7,10 +7,10 @@
 import { OnOffLightDevice } from "#devices/on-off-light";
 import { DeviceTypeConformanceError, DeviceTypeViolationError } from "#node/server/DeviceTypeConformanceError.js";
 import { DeviceTypeConformanceService } from "#node/server/DeviceTypeConformanceService.js";
-import { DeviceTypeValidation } from "#node/server/DeviceTypeValidation.js";
+import type { DeviceTypeValidation } from "#node/server/DeviceTypeValidation.js";
 import { Environment, ImplementationError, LogLevel } from "@matter/general";
 import { ClusterModel, DeviceTypeModel, Matter, MatterModel, RequirementModel } from "@matter/model";
-import { MockServerNode } from "@matter/node/testing";
+import type { MockServerNode } from "@matter/node/testing";
 import {
     captureAllLog,
     captureLog,

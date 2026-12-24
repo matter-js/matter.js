@@ -5,7 +5,7 @@
  */
 
 import { Boot, Environment, Logger, LogDestination, LogFormat, LogLevel, RuntimeService } from "@matter/main";
-import { Subject, testEvidenceRoot, TestEvidenceWriter } from "@matter/testing";
+import { type Subject, testEvidenceRoot, TestEvidenceWriter } from "@matter/testing";
 import {
     AllClustersFullMaxIntervalTestInstance,
     AllClustersNoGroupcastTestInstance,
@@ -14,7 +14,7 @@ import {
 import { AllDevicesTestInstance } from "../src/AllDevicesTestInstance.js";
 import { BridgeTestInstance } from "../src/BridgeTestInstance.js";
 import { CameraTestInstance } from "../src/CameraTestInstance.js";
-import { DeviceTestInstanceConstructor } from "../src/GenericTestApp.js";
+import type { DeviceTestInstanceConstructor } from "../src/GenericTestApp.js";
 import { IcdTestInstance } from "../src/IcdTestInstance.js";
 import { LockTestInstance } from "../src/LockTestInstance.js";
 import { NodeTestInstance } from "../src/NodeTestInstance.js";

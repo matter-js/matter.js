@@ -14,7 +14,7 @@ import { WindowCoveringBaseServer, WindowCoveringServer } from "#behaviors/windo
 import { camelize, ImplementationError, isDeepEqual } from "@matter/general";
 import { ClusterModel } from "@matter/model";
 import { causeMessagesOf } from "@matter/node/testing";
-import { ClusterType } from "@matter/types";
+import type { ClusterType } from "@matter/types";
 import { LevelControl } from "@matter/types/clusters/level-control";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import * as behaviors from "../../../src/behaviors/index.js";

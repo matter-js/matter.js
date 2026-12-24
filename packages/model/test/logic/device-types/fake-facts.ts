@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterModel, DeviceTypeFacts, FeatureSet, Matter, NodeCondition } from "#index.js";
+import { type ClusterModel, type DeviceTypeFacts, type FeatureSet, Matter, type NodeCondition } from "#index.js";
 import { ImplementationError } from "@matter/general";
 
 /**

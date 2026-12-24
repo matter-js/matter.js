@@ -8,18 +8,18 @@ import {
     Access,
     AccessLevel,
     AttributeElement,
-    ClusterElement,
+    type ClusterElement,
     ClusterModel,
     CommandElement,
     EventElement,
     FieldElement,
     Quality,
 } from "@matter/model";
-import { BitSchema, TypeFromPartialBitSchema } from "../schema/BitmapSchema.js";
-import { TlvSchema } from "../tlv/TlvSchema.js";
+import type { BitSchema, TypeFromPartialBitSchema } from "../schema/BitmapSchema.js";
+import type { TlvSchema } from "../tlv/TlvSchema.js";
 import { TlvVoid } from "../tlv/TlvVoid.js";
 import type { ClusterTyping } from "./ClusterType.js";
-import { Attribute, Command, Event } from "./RetiredElements.js";
+import type { Attribute, Command, Event } from "./RetiredElements.js";
 
 /**
  * Types and utilities for the deprecated ClusterType factory.

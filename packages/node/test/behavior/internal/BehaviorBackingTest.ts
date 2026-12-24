@@ -10,9 +10,9 @@ import { IdentifyServer } from "#behaviors/identify";
 import { OnOffClient, OnOffServer } from "#behaviors/on-off";
 import { PowerSourceBehavior } from "#behaviors/power-source";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { ProtocolService } from "#node/integration/ProtocolService.js";
-import { createPromise, InternalError, Lifecycle, LogLevel, MaybePromise, Observable } from "@matter/general";
+import { createPromise, InternalError, Lifecycle, LogLevel, type MaybePromise, Observable } from "@matter/general";
 import { captureLog, MockSite } from "@matter/node/testing";
 
 describe("BehaviorBacking", () => {

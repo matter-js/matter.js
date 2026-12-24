@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InvokeResult } from "#action/response/InvokeResult.js";
+import type { InvokeResult } from "#action/response/InvokeResult.js";
 import { ClusterId, CommandId, EndpointNumber, StatusCode, TlvString, TlvUInt8 } from "@matter/types";
 
 describe("InvokeResult", () => {

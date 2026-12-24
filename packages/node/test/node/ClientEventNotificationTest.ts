@@ -18,24 +18,24 @@ import { ChangeNotificationService } from "#node/integration/ChangeNotificationS
 import { ServerNode } from "#node/ServerNode.js";
 import {
     Crypto,
-    Diagnostic,
+    type Diagnostic,
     isObject,
     Lifecycle,
     LogDestination,
     Logger,
     LogLevel,
     MatterError,
-    MockCrypto,
+    type MockCrypto,
     Seconds,
 } from "@matter/general";
-import { FeatureBitmap } from "@matter/model";
+import type { FeatureBitmap } from "@matter/model";
 import { clientStructureOf, MockSite, settled, subscribedPeer } from "@matter/node/testing";
 import {
-    ClientRead,
-    ClientSubscribe,
+    type ClientRead,
+    type ClientSubscribe,
     InputChunk,
     Read,
-    ReadResult,
+    type ReadResult,
     SessionManager,
     Subscribe,
     SustainedSubscription,
@@ -43,7 +43,7 @@ import {
 import {
     AttributeId,
     ClusterId,
-    CommandId,
+    type CommandId,
     EndpointNumber,
     EventId,
     EventNumber,

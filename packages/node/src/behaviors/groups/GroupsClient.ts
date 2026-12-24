@@ -8,7 +8,7 @@
 
 import { Groups } from "@matter/types/clusters/groups";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const GroupsClientConstructor = ClientBehavior(Groups);
 export interface GroupsClient extends InstanceType<typeof GroupsClientConstructor> {}

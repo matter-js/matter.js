@@ -8,7 +8,7 @@
 
 import { WakeOnLan } from "@matter/types/clusters/wake-on-lan";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const WakeOnLanClientConstructor = ClientBehavior(WakeOnLan);
 export interface WakeOnLanClient extends InstanceType<typeof WakeOnLanClientConstructor> {}

@@ -7,7 +7,7 @@
 import { Endpoint } from "@matter/main";
 import { SwitchServer } from "@matter/main/behaviors/switch";
 import { GenericSwitchDevice } from "@matter/main/devices/generic-switch";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 // LatchingSwitch and the MomentarySwitch features are mutually exclusive; CHIP's all-devices-app

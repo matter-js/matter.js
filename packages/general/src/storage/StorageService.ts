@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment } from "../environment/Environment.js";
+import type { Environment } from "../environment/Environment.js";
 import { Environmental } from "../environment/Environmental.js";
 import type { Directory } from "../fs/Directory.js";
 import { Filesystem } from "../fs/Filesystem.js";
 import { Diagnostic } from "../log/Diagnostic.js";
 import { Logger } from "../log/Logger.js";
 import { NoProviderError } from "../MatterError.js";
-import { MaybePromise } from "../util/Promises.js";
-import { type BaseStorageDriver, type StorageType } from "./BaseStorageDriver.js";
-import { BlobStorageDriver } from "./BlobStorageDriver.js";
+import type { MaybePromise } from "../util/Promises.js";
+import type { BaseStorageDriver, StorageType } from "./BaseStorageDriver.js";
+import type { BlobStorageDriver } from "./BlobStorageDriver.js";
 import { DatafileRoot } from "./DatafileRoot.js";
 import { DataNamespace } from "./DataNamespace.js";
 import { StorageDriver, StorageError } from "./StorageDriver.js";

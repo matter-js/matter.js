@@ -20,7 +20,7 @@ import {
     MlDsa,
     MockFetch,
     MockStorageService,
-    PrivateKey,
+    type PrivateKey,
     StandardCrypto,
     StorageService,
     Time,

@@ -8,7 +8,7 @@
 
 import { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const GeneralCommissioningClientConstructor = ClientBehavior(GeneralCommissioning);
 export interface GeneralCommissioningClient extends InstanceType<typeof GeneralCommissioningClientConstructor> {}

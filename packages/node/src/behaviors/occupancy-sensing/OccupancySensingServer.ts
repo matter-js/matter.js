@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Logger, MaybePromise } from "@matter/general";
-import { Val } from "@matter/protocol";
+import { Logger, type MaybePromise } from "@matter/general";
+import type { Val } from "@matter/protocol";
 import { OccupancySensing } from "@matter/types/clusters/occupancy-sensing";
 import { OccupancySensingBehavior } from "./OccupancySensingBehavior.js";
 

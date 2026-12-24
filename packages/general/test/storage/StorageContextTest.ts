@@ -8,7 +8,7 @@ import { MemoryStorageDriver } from "#storage/MemoryStorageDriver.js";
 import { StorageContext } from "#storage/StorageContext.js";
 import { StorageError } from "#storage/StorageDriver.js";
 import { StorageManager } from "#storage/StorageManager.js";
-import { SupportedStorageTypes } from "#storage/StringifyTools.js";
+import type { SupportedStorageTypes } from "#storage/StringifyTools.js";
 import { Bytes } from "#util/Bytes.js";
 
 type TestVector = { [testName: string]: { key: string; input: SupportedStorageTypes } };

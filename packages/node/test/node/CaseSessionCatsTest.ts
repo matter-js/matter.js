@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Crypto, ImplementationError, MockCrypto, Seconds } from "@matter/general";
+import { Crypto, ImplementationError, type MockCrypto, Seconds } from "@matter/general";
 import { MockSite } from "@matter/node/testing";
-import { FabricAuthority, FabricManager, NodeSession, Peer, PeerSet, SessionManager } from "@matter/protocol";
+import { FabricAuthority, FabricManager, type NodeSession, Peer, PeerSet, SessionManager } from "@matter/protocol";
 import { CaseAuthenticatedTag, NodeId } from "@matter/types";
 
 function isMockCrypto(crypto: Crypto): crypto is MockCrypto {

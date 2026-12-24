@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, CertificateError, Crypto, Diagnostic, PublicKey } from "@matter/general";
+import { Bytes, CertificateError, type Crypto, Diagnostic, PublicKey } from "@matter/general";
 import { CaseAuthenticatedTag, FabricId, NodeId } from "@matter/types";
 import { Certificate } from "./Certificate.js";
 import { OperationalCertificate } from "./definitions/operational.js";
-import { Icac } from "./Icac.js";
+import type { Icac } from "./Icac.js";
 import { OperationalBase } from "./OperationalBase.js";
-import { Rcac } from "./Rcac.js";
+import type { Rcac } from "./Rcac.js";
 
 /**
  * Thrown when the matter-node-id of a NOC is outside the Operational Node ID range.

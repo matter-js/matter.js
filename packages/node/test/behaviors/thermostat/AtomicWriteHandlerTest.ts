@@ -10,7 +10,14 @@ import { Endpoint } from "#endpoint/index.js";
 import { Bytes } from "@matter/general";
 import { AccessLevel, AttributeElement, AttributeModel } from "@matter/model";
 import { MockServerNode } from "@matter/node/testing";
-import { AttributeWriteResponse, CommandInvokeResponse, Fabric, Invoke, InvokeResult, Write } from "@matter/protocol";
+import {
+    AttributeWriteResponse,
+    CommandInvokeResponse,
+    type Fabric,
+    Invoke,
+    type InvokeResult,
+    Write,
+} from "@matter/protocol";
 import { AtomicRequestType, AttributeId, FabricIndex, NodeId, Status, TlvOfModel } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 import { Thermostat } from "@matter/types/clusters/thermostat";

@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Crypto, InternalError, MatterError } from "@matter/general";
+import { Bytes, type Crypto, InternalError, MatterError } from "@matter/general";
 import { DtlsError } from "../channel/DtlsChannel.js";
 import { AesCcm8 } from "./AesCcm8.js";
-import { ContentType, isContentType } from "./ContentType.js";
+import { type ContentType, isContentType } from "./ContentType.js";
 
 /**
  * DTLS 1.2 protocol version on the wire is `{ major: 0xfe, minor: 0xfd }`,

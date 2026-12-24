@@ -5,8 +5,8 @@
  */
 
 import { AccessLevel } from "@matter/model";
-import { MockServerNode } from "@matter/node/testing";
-import { AttributeWriteResponse, Write } from "@matter/protocol";
+import type { MockServerNode } from "@matter/node/testing";
+import { AttributeWriteResponse, type Write } from "@matter/protocol";
 
 /**
  * Processes a write the way a controller's write request is handled, so the result carries the status code the peer

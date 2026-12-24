@@ -5,8 +5,8 @@
  */
 
 import { ElementTag } from "../common/index.js";
-import { Mei } from "../common/Mei.js";
-import { BaseElement } from "./BaseElement.js";
+import type { Mei } from "../common/Mei.js";
+import type { BaseElement } from "./BaseElement.js";
 import { ValueElement } from "./ValueElement.js";
 
 /**

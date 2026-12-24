@@ -8,8 +8,8 @@ import { CommissioningClient } from "#behavior/system/commissioning/Commissionin
 import type { ClientNode } from "#node/ClientNode.js";
 import type { ServerNode } from "#node/ServerNode.js";
 import { Logger, Minutes } from "@matter/general";
-import { VendorId } from "@matter/types";
-import { Discovery } from "./Discovery.js";
+import type { VendorId } from "@matter/types";
+import type { Discovery } from "./Discovery.js";
 import { ParallelPaseDiscovery } from "./ParallelPaseDiscovery.js";
 
 const logger = Logger.get("CommissioningDiscovery");

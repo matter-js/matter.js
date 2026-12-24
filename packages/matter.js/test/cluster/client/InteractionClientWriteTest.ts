@@ -6,7 +6,7 @@
 
 import { InteractionClient } from "#cluster/client/InteractionClient.js";
 import {
-    Duration,
+    type Duration,
     Environment,
     ImplementationError,
     MatterError,
@@ -22,17 +22,17 @@ import {
     DedicatedChannelExchangeProvider,
     ExchangeManager,
     FabricManager,
-    Interactable,
-    InvokeResult,
+    type Interactable,
+    type InvokeResult,
     PeerAddress,
     ProtocolMocks,
-    ReadResult,
+    type ReadResult,
     SessionManager,
-    SubscribeResult,
-    Write,
-    WriteResult,
+    type SubscribeResult,
+    type Write,
+    type WriteResult,
 } from "@matter/protocol";
-import { ClusterId, ClusterType, EndpointNumber, FabricIndex, GroupId, NodeId } from "@matter/types";
+import { ClusterId, type ClusterType, EndpointNumber, FabricIndex, GroupId, NodeId } from "@matter/types";
 import { OnOff } from "@matter/types/clusters/on-off";
 
 class WriteCaptured extends MatterError {}

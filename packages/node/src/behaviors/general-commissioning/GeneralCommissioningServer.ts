@@ -8,7 +8,7 @@ import type { RemoteActorContext } from "#behavior/context/server/RemoteActorCon
 import { Supervision } from "#behavior/supervision/Supervision.js";
 import { BasicInformationServer } from "#behaviors/basic-information";
 import type { ServerNode } from "#node/ServerNode.js";
-import { Diagnostic, hex, Logger, MatterFlowError, MaybePromise, Seconds } from "@matter/general";
+import { Diagnostic, hex, Logger, MatterFlowError, type MaybePromise, Seconds } from "@matter/general";
 import {
     assertRemoteActor,
     DeviceCommissioner,

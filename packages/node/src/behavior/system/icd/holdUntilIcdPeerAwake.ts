@@ -5,7 +5,7 @@
  */
 
 import { Abort, Diagnostic, Duration, Logger, Millis, Time } from "@matter/general";
-import { IcdPeerWakefulness, PeerAddress } from "@matter/protocol";
+import { type IcdPeerWakefulness, PeerAddress } from "@matter/protocol";
 import { IcdPeerAsleepError } from "./IcdPeerAsleepError.js";
 
 const logger = Logger.get("IcdPeerHold");

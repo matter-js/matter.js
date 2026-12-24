@@ -6,7 +6,7 @@
 
 import { Endpoint } from "@matter/main";
 import { SpeakerDevice } from "@matter/main/devices/speaker";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 import { DimmableLevelControlServer, dimmableLevelControlState } from "./dimmable-load.js";
 

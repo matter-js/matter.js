@@ -7,12 +7,12 @@
 import { Conformance } from "#aspects/Conformance.js";
 import { ElementTag } from "#common/ElementTag.js";
 import { Specification } from "#common/Specification.js";
-import { Model } from "#models/Model.js";
+import type { Model } from "#models/Model.js";
 import { RequirementModel } from "#models/RequirementModel.js";
 import { ValueModel } from "#models/ValueModel.js";
 import { FeatureMap } from "#standard/elements/feature-map.element.js";
 import { Diagnostic, isDeepEqual, serialize } from "@matter/general";
-import { ModelVariantTraversal, VariantDetail } from "./ModelVariantTraversal.js";
+import { ModelVariantTraversal, type VariantDetail } from "./ModelVariantTraversal.js";
 import { RequirementResolver } from "./RequirementResolver.js";
 
 /**

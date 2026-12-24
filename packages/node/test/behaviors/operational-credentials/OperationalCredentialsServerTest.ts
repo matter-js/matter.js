@@ -11,15 +11,15 @@ import { GroupKeyManagementServer } from "#behaviors/group-key-management";
 import { GroupcastClient, GroupcastServer } from "#behaviors/groupcast";
 import { OperationalCredentialsClient, OperationalCredentialsServer } from "#behaviors/operational-credentials";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { ClientNode } from "#node/ClientNode.js";
-import { ServerNode } from "#node/ServerNode.js";
+import type { ClientNode } from "#node/ClientNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import { Bytes, Crypto, LogLevel } from "@matter/general";
 import { AccessLevel, DataModelPath } from "@matter/model";
 import { captureLog, FAILSAFE_LENGTH_S, MockServerNode, MockSite } from "@matter/node/testing";
 import {
     AccessControl,
     Certificate,
-    Fabric,
+    type Fabric,
     FabricAuthority,
     FabricManager,
     IANA_GROUPCAST_MULTICAST_ADDRESS,
@@ -34,7 +34,7 @@ import {
     NodeId,
     Status,
     StatusResponseError,
-    SubjectId,
+    type SubjectId,
     VendorId,
 } from "@matter/types";
 import { Groupcast } from "@matter/types/clusters/groupcast";

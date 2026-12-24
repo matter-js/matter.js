@@ -4,18 +4,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DnsRecordType, SrvRecordValue } from "#codec/DnsCodec.js";
+import { DnsRecordType, type SrvRecordValue } from "#codec/DnsCodec.js";
 import { Diagnostic } from "#log/Diagnostic.js";
-import { AddressLifespan, ServerAddress, ServerAddressIp } from "#net/ServerAddress.js";
+import { type AddressLifespan, ServerAddress, type ServerAddressIp } from "#net/ServerAddress.js";
 import { ServerAddressSet } from "#net/ServerAddressSet.js";
-import { Duration } from "#time/Duration.js";
+import type { Duration } from "#time/Duration.js";
 import { Time } from "#time/Time.js";
 import { Abort } from "#util/Abort.js";
 import { Bytes } from "#util/Bytes.js";
 import { AsyncObservable, AsyncObservableValue, ObserverGroup } from "#util/Observable.js";
-import { DnssdName } from "./DnssdName.js";
-import { DnssdNames } from "./DnssdNames.js";
-import { DnssdParameters } from "./DnssdParameters.js";
+import type { DnssdName } from "./DnssdName.js";
+import type { DnssdNames } from "./DnssdNames.js";
+import type { DnssdParameters } from "./DnssdParameters.js";
 import { IpServiceStatus } from "./IpServiceStatus.js";
 
 /**

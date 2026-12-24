@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Write } from "#action/request/Write.js";
-import { ResultStatus } from "#action/response/ResultStatus.js";
+import type { Write } from "#action/request/Write.js";
+import type { ResultStatus } from "#action/response/ResultStatus.js";
 import { ExpandedPath } from "#common/ExpandedPath.js";
 import { ExpandedStatus } from "#common/ExpandedStatus.js";
 import { PathError, ReceivedPathError } from "#common/PathError.js";

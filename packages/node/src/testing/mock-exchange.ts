@@ -5,7 +5,7 @@
  */
 
 import { AccessLevel } from "@matter/model";
-import { PeerAddress, ProtocolMocks, Session } from "@matter/protocol";
+import { type PeerAddress, ProtocolMocks, type Session } from "@matter/protocol";
 
 /**
  * A mock message exchange.

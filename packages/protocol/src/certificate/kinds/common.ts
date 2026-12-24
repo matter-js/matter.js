@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, ImplementationError } from "@matter/general";
+import { type Bytes, ImplementationError } from "@matter/general";
 
 /**
  * Matter specific Certificate Sizes

@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterModel } from "../models/index.js";
+import type { ClusterModel } from "../models/index.js";
 import { IllegalFeatureCombinations } from "./cluster-variance/IllegalFeatureCombinations.js";
-import { InferredComponent, InferredComponents } from "./cluster-variance/InferredComponents.js";
+import { type InferredComponent, InferredComponents } from "./cluster-variance/InferredComponents.js";
 import { NamedComponents } from "./cluster-variance/NamedComponents.js";
 
 /**

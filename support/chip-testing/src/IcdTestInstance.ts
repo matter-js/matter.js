@@ -26,7 +26,7 @@ import { MdnsAdvertiser } from "@matter/main/protocol";
 import { DeviceTypeId, EndpointNumber, VendorId } from "@matter/main/types";
 import { argValue } from "./app-args.js";
 import { IcdTestEventServer } from "./cluster/IcdTestEventServer.js";
-import { DeviceTestInstanceConfig } from "./GenericTestApp.js";
+import type { DeviceTestInstanceConfig } from "./GenericTestApp.js";
 import { NodeTestInstance } from "./NodeTestInstance.js";
 
 /** Parse a non-negative integer app-arg, failing loudly on a malformed value rather than silently building a broken device. */

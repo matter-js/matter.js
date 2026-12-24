@@ -8,7 +8,7 @@
 
 import { WiFiNetworkManagement } from "@matter/types/clusters/wi-fi-network-management";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const WiFiNetworkManagementClientConstructor = ClientBehavior(WiFiNetworkManagement);
 export interface WiFiNetworkManagementClient extends InstanceType<typeof WiFiNetworkManagementClientConstructor> {}

@@ -8,7 +8,7 @@
 
 import { RadonConcentrationMeasurement } from "@matter/types/clusters/radon-concentration-measurement";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const RadonConcentrationMeasurementClientConstructor = ClientBehavior(RadonConcentrationMeasurement);
 export interface RadonConcentrationMeasurementClient extends InstanceType<typeof RadonConcentrationMeasurementClientConstructor> {}

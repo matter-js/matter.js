@@ -8,7 +8,7 @@ import { GeneralDiagnosticsServer } from "#behaviors/general-diagnostics";
 import { ServerNode } from "#node/ServerNode.js";
 import { LogDestination, Logger, LogLevel } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
-import { GeneralDiagnostics } from "@matter/types/clusters/general-diagnostics";
+import type { GeneralDiagnostics } from "@matter/types/clusters/general-diagnostics";
 
 async function countAdvisories(maxPathsPerInvoke?: number) {
     const captured = new Array<string>();

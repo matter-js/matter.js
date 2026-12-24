@@ -7,9 +7,9 @@
 import { CommandPipe } from "@matter/testing";
 import {
     DeviceTestInstance,
-    DeviceTestInstanceConfig,
+    type DeviceTestInstanceConfig,
     TestInstance,
-    TestInstanceConfig,
+    type TestInstanceConfig,
 } from "../../src/GenericTestApp.js";
 
 class StubTestInstance extends TestInstance {

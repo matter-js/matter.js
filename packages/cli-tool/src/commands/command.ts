@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Domain } from "#domain.js";
+import type { Domain } from "#domain.js";
 import { bin } from "#globals.js";
-import { decamelize, FormattedText, ImplementationError, MaybePromise } from "@matter/general";
+import { decamelize, FormattedText, ImplementationError, type MaybePromise } from "@matter/general";
 import { FieldValue, Metatype } from "@matter/model";
 import colors from "ansi-colors";
 

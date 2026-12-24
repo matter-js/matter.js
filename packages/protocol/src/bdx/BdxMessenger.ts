@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message } from "#codec/MessageCodec.js";
-import { ExchangeProvider } from "#protocol/index.js";
-import { MessageExchange } from "#protocol/MessageExchange.js";
+import type { Message } from "#codec/MessageCodec.js";
+import type { ExchangeProvider } from "#protocol/index.js";
+import type { MessageExchange } from "#protocol/MessageExchange.js";
 import type { ExchangeLogContext } from "#protocol/MessageExchange.js";
 import {
     Abort,
@@ -20,8 +20,8 @@ import {
 } from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxMessageType, BdxStatusCode, GeneralStatusCode, SecureMessageType } from "@matter/types";
 import { BdxError, BdxStatusResponseError } from "./BdxError.js";
-import { BdxReceiveAccept, BdxSendAccept } from "./schema/BdxAcceptMessagesSchema.js";
-import {
+import type { BdxReceiveAccept, BdxSendAccept } from "./schema/BdxAcceptMessagesSchema.js";
+import type {
     BdxBlock,
     BdxBlockAck,
     BdxBlockAckEof,
@@ -29,7 +29,7 @@ import {
     BdxBlockQuery,
     BdxBlockQueryWithSkip,
 } from "./schema/BdxBlockMessagesSchema.js";
-import { BdxInit } from "./schema/BdxInitMessagesSchema.js";
+import type { BdxInit } from "./schema/BdxInitMessagesSchema.js";
 import { BdxMessage } from "./schema/BdxMessage.js";
 import { BdxStatusMessage } from "./schema/BdxStatusMessageSchema.js";
 

@@ -6,7 +6,7 @@
 
 import { ElementTag } from "../common/index.js";
 import { BaseElement } from "./BaseElement.js";
-import { SemanticTagElement } from "./SemanticTagElement.js";
+import type { SemanticTagElement } from "./SemanticTagElement.js";
 
 /**
  * Details a specific semantic tag.

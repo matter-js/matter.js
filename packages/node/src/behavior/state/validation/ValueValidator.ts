@@ -13,7 +13,7 @@ import {
     FeatureMap,
     FieldModel,
     Metatype,
-    ValueModel,
+    type ValueModel,
 } from "@matter/model";
 import {
     ConformanceError,
@@ -24,7 +24,7 @@ import {
     Val,
 } from "@matter/protocol";
 import { BitmapEncodedValue, FabricIndex, Status } from "@matter/types";
-import { RootSupervisor } from "../../supervision/RootSupervisor.js";
+import type { RootSupervisor } from "../../supervision/RootSupervisor.js";
 import { maybeConfigOf } from "../../supervision/SupervisionConfig.js";
 import type { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
 import { memberValueOf } from "../managed/MemberKeys.js";

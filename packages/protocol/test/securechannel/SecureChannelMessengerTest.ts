@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message } from "#codec/MessageCodec.js";
+import type { Message } from "#codec/MessageCodec.js";
 import { MessageExchange } from "#protocol/MessageExchange.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
 import { SecureChannelMessenger } from "#securechannel/SecureChannelMessenger.js";

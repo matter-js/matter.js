@@ -12,21 +12,21 @@ import {
     FeatureMap,
     FeatureSet,
     Matter,
-    Model,
-    ModelIndex,
-    Schema,
+    type Model,
+    type ModelIndex,
+    type Schema,
     Scope,
-    ValueModel,
+    type ValueModel,
 } from "@matter/model";
-import { AccessControl, Val } from "@matter/protocol";
-import { AttributeId } from "@matter/types";
+import { AccessControl, type Val } from "@matter/protocol";
+import type { AttributeId } from "@matter/types";
 import { memberKeyFor } from "../state/managed/MemberKeys.js";
 import type { ValReference } from "../state/managed/ValReference.js";
 import { ValueCaster } from "../state/managed/values/ValueCaster.js";
 import { ValueManager } from "../state/managed/values/ValueManager.js";
 import { ValuePatcher } from "../state/managed/values/ValuePatcher.js";
 import { ValueValidator } from "../state/validation/ValueValidator.js";
-import { ValueSupervisor } from "./ValueSupervisor.js";
+import type { ValueSupervisor } from "./ValueSupervisor.js";
 
 /**
  * Global attributes repeat for every cluster and for those where metadata does not change we cache supervision methods

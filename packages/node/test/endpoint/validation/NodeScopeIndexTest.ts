@@ -8,7 +8,7 @@ import { Behavior } from "#behavior/Behavior.js";
 import { BridgedDeviceBasicInformationServer } from "#behaviors/bridged-device-basic-information";
 import { DescriptorServer } from "#behaviors/descriptor";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { AggregatorEndpoint } from "#endpoints/aggregator";
 import { DeviceTypeConformanceService } from "#node/server/DeviceTypeConformanceService.js";
 import { NodeScopeIndex } from "#node/server/NodeScopeIndex.js";
@@ -20,11 +20,11 @@ import {
     DeviceTypeConformance,
     DeviceTypeModel,
     DeviceTypeValidationPass,
-    DeviceTypeViolation,
+    type DeviceTypeViolation,
     MatterModel,
     RequirementModel,
 } from "@matter/model";
-import { MockServerNode } from "@matter/node/testing";
+import type { MockServerNode } from "@matter/node/testing";
 import { NodeId } from "@matter/types";
 import {
     addCabinet,

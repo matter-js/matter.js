@@ -17,11 +17,11 @@ import {
     MemoryStorageDriver,
     MockCrypto,
     Seconds,
-    StorageDriver,
+    type StorageDriver,
     Transaction,
 } from "@matter/general";
 import { AttributeElement, ClusterModel, DataModelPath } from "@matter/model";
-import { Val, WriteError } from "@matter/protocol";
+import { type Val, WriteError } from "@matter/protocol";
 import { AttributeId, ClusterId, EndpointNumber, Status, StatusResponseError } from "@matter/types";
 import { captureWarningsOf } from "../endpoint/validation/validation-helpers.js";
 import {

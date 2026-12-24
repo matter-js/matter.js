@@ -8,7 +8,7 @@ import { FabricScopedListWrite } from "#storage/client/FabricScopedListWrite.js"
 import { LogLevel } from "@matter/general";
 import { DataModelPath, Matter } from "@matter/model";
 import { captureLog } from "@matter/node/testing";
-import { Val, WriteError } from "@matter/protocol";
+import { type Val, WriteError } from "@matter/protocol";
 import { FabricIndex, Status } from "@matter/types";
 
 const { cachedAfterWrite, isOurs, requireFabricIndex } = FabricScopedListWrite;

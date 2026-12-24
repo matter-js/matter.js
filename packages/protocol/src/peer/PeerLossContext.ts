@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MessageExchange } from "#protocol/MessageExchange.js";
-import { Timestamp } from "@matter/general";
+import type { MessageExchange } from "#protocol/MessageExchange.js";
+import type { Timestamp } from "@matter/general";
 
 /**
  * Contextual information associated with a peer loss event.

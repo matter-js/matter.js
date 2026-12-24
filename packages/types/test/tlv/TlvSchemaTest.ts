@@ -20,7 +20,7 @@ import {
     TlvUInt8,
 } from "#tlv/TlvNumber.js";
 import { TlvField, TlvObject } from "#tlv/TlvObject.js";
-import { TlvSchema } from "#tlv/TlvSchema.js";
+import type { TlvSchema } from "#tlv/TlvSchema.js";
 import { TlvString } from "#tlv/TlvString.js";
 import { TlvWrapper } from "#tlv/TlvWrapper.js";
 import { Bytes } from "@matter/general";

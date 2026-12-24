@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BasicSet, Bytes, Crypto, DataReader, MatterFlowError, Time, Timestamp } from "@matter/general";
+import { BasicSet, Bytes, type Crypto, DataReader, MatterFlowError, Time, Timestamp } from "@matter/general";
 import type { GroupKeyManagement } from "@matter/types/clusters/group-key-management";
 import { GroupKeyNotStartedError } from "./errors.js";
 

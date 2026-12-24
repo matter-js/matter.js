@@ -7,13 +7,13 @@
 import type { ServerNode } from "#node/ServerNode.js";
 import {
     Abort,
-    AppAddress,
+    type AppAddress,
     BasicMultiplex,
     decamelize,
     ImplementationError,
-    Lifetime,
+    type Lifetime,
     Logger,
-    Multiplex,
+    type Multiplex,
 } from "@matter/general";
 import { ApiPath } from "./api/ApiPath.js";
 

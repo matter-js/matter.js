@@ -9,10 +9,10 @@
 import { TlvField, TlvOptionalField, TlvObject } from "../tlv/TlvObject.js";
 import { TlvVendorId } from "../datatype/VendorId.js";
 import { TlvNullable } from "../tlv/TlvNullable.js";
-import { Namespace } from "./Namespace.js";
+import type { Namespace } from "./Namespace.js";
 import { TlvEnum, TlvUInt8 } from "../tlv/TlvNumber.js";
 import { TlvString } from "../tlv/TlvString.js";
-import { TypeFromSchema } from "../tlv/TlvSchema.js";
+import type { TypeFromSchema } from "../tlv/TlvSchema.js";
 
 /**
  * Semantic Tag

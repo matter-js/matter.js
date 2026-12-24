@@ -13,9 +13,9 @@ import { OnOffClient } from "#behaviors/on-off";
 import type { Endpoint } from "#endpoint/Endpoint.js";
 import { InvalidGroupOperationError } from "#node/client/ClientGroupInteraction.js";
 import { ClientGroup } from "#node/ClientGroup.js";
-import { MaybePromise } from "@matter/general";
+import type { MaybePromise } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
-import { Invoke, Write } from "@matter/protocol";
+import { Invoke, type Write } from "@matter/protocol";
 import { EndpointNumber, FabricIndex, GroupId, NodeId } from "@matter/types";
 
 describe("ClientGroup", () => {

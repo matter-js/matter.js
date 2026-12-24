@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, InternalError, MaybePromise } from "@matter/general";
+import { type Bytes, InternalError, type MaybePromise } from "@matter/general";
 import { BdxMessageType, BdxStatusCode } from "@matter/types";
 import { BdxError } from "../BdxError.js";
 import { Flow } from "./Flow.js";

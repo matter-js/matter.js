@@ -20,7 +20,7 @@ import { DescriptorClient } from "@matter/main/behaviors/descriptor";
 import { OnOffClient } from "@matter/main/behaviors/on-off";
 import { BasicInformationCluster, Descriptor, GeneralCommissioning } from "@matter/main/clusters";
 import { ManualPairingCodeCodec, NodeId } from "@matter/main/types";
-import { CommissioningController, NodeCommissioningOptions } from "@project-chip/matter.js";
+import { CommissioningController, type NodeCommissioningOptions } from "@project-chip/matter.js";
 import { NodeStates } from "@project-chip/matter.js/device";
 
 // This installs BLE support if configuration variable "ble.enable" is true

@@ -18,7 +18,7 @@ import { TlvAny } from "../tlv/TlvAny.js";
 import { TlvType } from "../tlv/TlvCodec.js";
 import { TlvUInt16, TlvUInt32, TlvUInt8 } from "../tlv/TlvNumber.js";
 import { TlvObject, TlvOptionalField } from "../tlv/TlvObject.js";
-import { TlvSchema } from "../tlv/TlvSchema.js";
+import type { TlvSchema } from "../tlv/TlvSchema.js";
 import { TlvByteString, TlvString } from "../tlv/TlvString.js";
 import { Base38 } from "./Base38Schema.js";
 import {
@@ -27,7 +27,7 @@ import {
     BitFlag,
     BitmapSchema,
     ByteArrayBitmapSchema,
-    TypeFromBitmapSchema,
+    type TypeFromBitmapSchema,
 } from "./BitmapSchema.js";
 import { Schema } from "./Schema.js";
 

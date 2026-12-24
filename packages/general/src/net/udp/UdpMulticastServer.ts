@@ -6,14 +6,14 @@
 
 import { MatterAggregateError } from "#MatterError.js";
 import { Minutes } from "#time/TimeUnit.js";
-import { Bytes } from "#util/Bytes.js";
+import type { Bytes } from "#util/Bytes.js";
 import { Lifetime } from "#util/Lifetime.js";
 import { Logger } from "../../log/Logger.js";
 import { AsyncCache } from "../../util/Cache.js";
 import { asError } from "../../util/Error.js";
 import { isIPv4 } from "../../util/Ip.js";
-import { Network, NetworkError, NoAddressAvailableError } from "../Network.js";
-import { UdpSocket } from "./UdpSocket.js";
+import { type Network, NetworkError, NoAddressAvailableError } from "../Network.js";
+import type { UdpSocket } from "./UdpSocket.js";
 
 const logger = Logger.get("UdpMulticastServer");
 

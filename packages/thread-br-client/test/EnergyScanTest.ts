@@ -7,7 +7,7 @@
 import { Bytes, Environment, Millis } from "@matter/general";
 import { BasicTlv, MeshCopTlvType } from "@matter/protocol";
 import type { CoapClient } from "../src/coap/CoapClient.js";
-import { CoapMessage } from "../src/coap/CoapMessage.js";
+import type { CoapMessage } from "../src/coap/CoapMessage.js";
 import type { Commissioner } from "../src/commissioner/Commissioner.js";
 import { MeshCopDiagnosticSource } from "../src/diagnostic/MeshCopDiagnosticSource.js";
 import { OtbrRestClient } from "../src/otbr-rest/OtbrRestClient.js";

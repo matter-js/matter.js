@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Duration, InternalError, Time, Timestamp } from "@matter/general";
+import { Bytes, type Duration, InternalError, Time, type Timestamp } from "@matter/general";
 import { PeerAddress } from "@matter/protocol";
 import { OTA_PROGRESS_TIMEOUT, OtaUpdateStatus } from "./OtaProgress.js";
 

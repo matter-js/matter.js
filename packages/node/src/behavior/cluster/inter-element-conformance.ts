@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterModel, Conformance } from "@matter/model";
+import { type ClusterModel, Conformance } from "@matter/model";
 import type { NameDependentElements } from "./NameDependentElements.js";
 import type { ValidatedElements } from "./ValidatedElements.js";
 

@@ -6,10 +6,10 @@
 
 import { InternalError } from "@matter/general";
 import { Constraint, Quality } from "../aspects/index.js";
-import { ElementTag, Metatype, Specification } from "../common/index.js";
-import { AnyElement } from "../elements/index.js";
+import { ElementTag, Metatype, type Specification } from "../common/index.js";
+import type { AnyElement } from "../elements/index.js";
 import { Model, ValueModel } from "../models/index.js";
-import { ModelVariantTraversal, TraverseMap, VariantDetail } from "./ModelVariantTraversal.js";
+import { ModelVariantTraversal, type TraverseMap, type VariantDetail } from "./ModelVariantTraversal.js";
 
 /**
  * Merge multiple variants of an element into a single element.

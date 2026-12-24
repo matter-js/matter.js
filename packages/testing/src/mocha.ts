@@ -6,13 +6,13 @@
 
 // Can't import Mocha in the browser so just import type here
 import type MochaType from "mocha";
-import { Test } from "mocha";
+import type { Test } from "mocha";
 import { FailureDetail } from "./failure-detail.js";
 import { Boot } from "./mocks/boot.js";
 import { LoggerHooks } from "./mocks/logging.js";
 import { TestTimeoutError } from "./mocks/time.js";
 import { TestOptions } from "./options.js";
-import { Reporter } from "./reporter.js";
+import type { Reporter } from "./reporter.js";
 import type { TestDescriptor } from "./test-descriptor.js";
 import { TextDiff } from "./text-diff.js";
 import { wtf } from "./util/wtf.js";

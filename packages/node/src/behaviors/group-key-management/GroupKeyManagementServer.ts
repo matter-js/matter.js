@@ -4,22 +4,22 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
-import { NodeLifecycle } from "#node/NodeLifecycle.js";
-import { deepCopy, Immutable, ImplementationError, isDeepEqual, Logger, Observable } from "@matter/general";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
+import type { NodeLifecycle } from "#node/NodeLifecycle.js";
+import { deepCopy, type Immutable, ImplementationError, isDeepEqual, Logger, Observable } from "@matter/general";
 import { FieldElement } from "@matter/model";
 import {
     assertRemoteActor,
-    Fabric,
-    FabricGroups,
+    type Fabric,
+    type FabricGroups,
     FabricManager,
-    GroupMulticastPolicy,
+    type GroupMulticastPolicy,
     hasRemoteActor,
     IPK_DEFAULT_EPOCH_START_TIME,
 } from "@matter/protocol";
 import {
-    EndpointNumber,
-    FabricIndex,
+    type EndpointNumber,
+    type FabricIndex,
     GroupId,
     MATTER_EPOCH_OFFSET_US,
     Status,

@@ -10,9 +10,9 @@ import { Thermostat } from "#clusters/thermostat.js";
 import { ImplementationError } from "@matter/general";
 import {
     ClusterModel,
-    DatatypeElement,
+    type DatatypeElement,
     DatatypeModel,
-    FieldElement,
+    type FieldElement,
     FieldElement as Field,
     Matter,
     MatterModel,

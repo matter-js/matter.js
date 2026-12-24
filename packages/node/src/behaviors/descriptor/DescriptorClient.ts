@@ -8,7 +8,7 @@
 
 import { Descriptor } from "@matter/types/clusters/descriptor";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const DescriptorClientConstructor = ClientBehavior(Descriptor);
 export interface DescriptorClient extends InstanceType<typeof DescriptorClientConstructor> {}

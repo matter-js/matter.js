@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Diagnostic, Duration, MaybePromise, Observable, Time, Timer } from "@matter/general";
+import { type Diagnostic, type Duration, MaybePromise, Observable, Time, type Timer } from "@matter/general";
 import type { Behavior } from "../Behavior.js";
 import type { Reactor } from "../Reactor.js";
 import type { BehaviorBacking } from "./BehaviorBacking.js";

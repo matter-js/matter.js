@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import Dockerode, { ExecCreateOptions } from "dockerode";
-import { ReadStream } from "node:fs";
+import Dockerode, { type ExecCreateOptions } from "dockerode";
+import type { ReadStream } from "node:fs";
 import { finished } from "node:stream/promises";
 import { base64Of } from "../util/text.js";
 import type { Docker } from "./docker.js";
-import { edit } from "./edit.js";
+import type { edit } from "./edit.js";
 import { DockerError, NonZeroExitError } from "./errors.js";
 import { Image } from "./image.js";
-import { Network } from "./network.js";
+import type { Network } from "./network.js";
 import { Terminal } from "./terminal.js";
 
 /**

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { getLineInfo, Options, parse, parseExpressionAt } from "acorn";
+import { getLineInfo, type Options, parse, parseExpressionAt } from "acorn";
 import { generate } from "escodegen";
 
 /**

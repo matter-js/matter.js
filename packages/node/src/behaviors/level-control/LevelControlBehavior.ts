@@ -8,7 +8,7 @@
 
 import { LevelControl } from "@matter/types/clusters/level-control";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * LevelControlBehavior is the base class for objects that support interaction with {@link LevelControl.Cluster}.

@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment } from "#environment/Environment.js";
-import { AppAddress } from "#net/AppAddress.js";
-import { Abort } from "#util/Abort.js";
-import { Bytes } from "#util/Bytes.js";
-import { MaybePromise } from "#util/Promises.js";
+import type { Environment } from "#environment/Environment.js";
+import type { AppAddress } from "#net/AppAddress.js";
+import type { Abort } from "#util/Abort.js";
+import type { Bytes } from "#util/Bytes.js";
+import type { MaybePromise } from "#util/Promises.js";
 
 export interface MqttEndpoint {
     subscribe(

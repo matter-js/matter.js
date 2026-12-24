@@ -11,21 +11,21 @@ import {
     Construction,
     Crypto,
     Diagnostic,
-    Environment,
+    type Environment,
     Environmental,
     ImplementationError,
-    Key,
+    type Key,
     Logger,
     MatterError,
     MatterFlowError,
     MaybePromise,
     Observable,
-    Observer,
+    type Observer,
     ObserverGroup,
-    StorageContext,
+    type StorageContext,
     StorageManager,
 } from "@matter/general";
-import { FabricId, FabricIndex, GlobalFabricId, NodeId } from "@matter/types";
+import { type FabricId, FabricIndex, GlobalFabricId, NodeId } from "@matter/types";
 import { Fabric } from "./Fabric.js";
 
 const logger = Logger.get("FabricManager");

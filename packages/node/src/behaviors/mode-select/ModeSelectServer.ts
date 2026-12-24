@@ -8,7 +8,7 @@ import { GeneralDiagnosticsBehavior } from "#behaviors/general-diagnostics";
 import { ModeUtils } from "#behaviors/mode-base";
 import { OnOffServer } from "#behaviors/on-off";
 import { ServerNode } from "#node/ServerNode.js";
-import { Logger, MaybePromise } from "@matter/general";
+import { Logger, type MaybePromise } from "@matter/general";
 import { Status, StatusResponseError } from "@matter/types";
 import { GeneralDiagnostics } from "@matter/types/clusters/general-diagnostics";
 import { ModeSelect } from "@matter/types/clusters/mode-select";

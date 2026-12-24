@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, Millis, Seconds, Timestamp } from "@matter/general";
+import { type Duration, Millis, Seconds, Timestamp } from "@matter/general";
 
 /**
  * When a LIT (Long Idle Time) ICD peer is in Active Mode and when its next Check-In is due, derived from the peer's

@@ -5,11 +5,11 @@
  */
 
 import { Supervision } from "#behavior/supervision/Supervision.js";
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import { CommissioningServer } from "#behavior/system/commissioning/CommissioningServer.js";
 import { ProductDescriptionServer } from "#behavior/system/product-description/ProductDescriptionServer.js";
 import { AccessControlServer } from "#behaviors/access-control";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { Node } from "#node/Node.js";
 import {
     CertificateError,
@@ -17,14 +17,14 @@ import {
     CryptoVerifyError,
     Logger,
     MatterFlowError,
-    MaybePromise,
+    type MaybePromise,
     UnexpectedDataError,
 } from "@matter/general";
 import {
     assertRemoteActor,
     DeviceCertification,
     DeviceCommissioner,
-    Fabric,
+    type Fabric,
     FabricManager,
     FabricTableFullError,
     MatterFabricConflictError,

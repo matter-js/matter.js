@@ -5,15 +5,15 @@
  */
 
 import { BleError } from "#ble/Ble.js";
-import { CommissionableDevice } from "#common/Scanner.js";
+import type { CommissionableDevice } from "#common/Scanner.js";
 import { CommissioningError, PairRetransmissionLimitReachedError } from "#peer/CommissioningError.js";
-import { NodeSession } from "#session/NodeSession.js";
+import type { NodeSession } from "#session/NodeSession.js";
 import { PasscodeMismatchError } from "#session/pase/PaseClient.js";
 import {
     Abort,
     asError,
     causedBy,
-    Duration,
+    type Duration,
     Logger,
     MatterAggregateError,
     NetworkError,
@@ -22,7 +22,7 @@ import {
     Seconds,
     ServerAddress,
     Time,
-    Timer,
+    type Timer,
     Timestamp,
     TimeoutError,
     UnexpectedDataError,

@@ -5,8 +5,8 @@
  */
 
 import { Bytes, Diagnostic, Logger, MatterError } from "@matter/general";
-import { BlePeripheral, MatterBle } from "@matter/protocol";
-import { BleError, BleErrorCode, BleManager, State as BluetoothState, Device } from "react-native-ble-plx";
+import { type BlePeripheral, MatterBle } from "@matter/protocol";
+import { BleError, BleErrorCode, BleManager, State as BluetoothState, type Device } from "react-native-ble-plx";
 
 export interface ReactNativeBlePeripheral extends BlePeripheral {
     readonly device: Device;

@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { RefrigeratorAndTemperatureControlledCabinetMode } from "@matter/types/clusters/refrigerator-and-temperature-controlled-cabinet-mode";
 import { RefrigeratorAndTemperatureControlledCabinetModeBehavior } from "./RefrigeratorAndTemperatureControlledCabinetModeBehavior.js";

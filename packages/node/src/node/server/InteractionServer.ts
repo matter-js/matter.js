@@ -5,7 +5,7 @@
  */
 
 import { NodeActivity } from "#behavior/context/NodeActivity.js";
-import { RemoteActorContext } from "#behavior/context/server/RemoteActorContext.js";
+import type { RemoteActorContext } from "#behavior/context/server/RemoteActorContext.js";
 import { AccessControlServer } from "#behaviors/access-control";
 import {
     Crypto,
@@ -13,7 +13,7 @@ import {
     Duration,
     Entropy,
     InternalError,
-    Lifetime,
+    type Lifetime,
     Logger,
     MatterError,
     MaybePromise,
@@ -23,59 +23,59 @@ import {
 } from "@matter/general";
 import { GLOBAL_IDS, Specification } from "@matter/model";
 import {
-    DataReport,
-    DataReportPayloadIterator,
+    type DataReport,
+    type DataReportPayloadIterator,
     ExchangeManager,
     GroupSession,
-    InteractionRecipient,
+    type InteractionRecipient,
     InteractionServerMessenger,
-    Invoke,
-    InvokeRequest,
-    InvokeResponseForSend,
-    InvokeResult,
+    type Invoke,
+    type InvokeRequest,
+    type InvokeResponseForSend,
+    type InvokeResult,
     Mark,
-    Message,
-    MessageExchange,
+    type Message,
+    type MessageExchange,
     MessageType,
     NodeSession,
     PeerAddress,
-    ProtocolHandler,
-    ReadRequest,
-    Session,
-    SessionManager,
+    type ProtocolHandler,
+    type ReadRequest,
+    type Session,
+    type SessionManager,
     SessionType,
     Subject,
-    SubscribeRequest,
+    type SubscribeRequest,
     Subscription,
-    TimedRequest,
-    WriteRequest,
-    WriteResponse,
-    WriteResult,
+    type TimedRequest,
+    type WriteRequest,
+    type WriteResponse,
+    type WriteResult,
 } from "@matter/protocol";
 import {
-    AttributeData,
-    AttributePath,
+    type AttributeData,
+    type AttributePath,
     DEFAULT_MAX_PATHS_PER_INVOKE,
-    DelayReportData,
-    EndpointNumber,
-    EventPath,
+    type DelayReportData,
+    type EndpointNumber,
+    type EventPath,
     GroupId,
     INTERACTION_PROTOCOL_ID,
-    InvokeResponseData,
+    type InvokeResponseData,
     ReceivedStatusResponseError,
     Status,
     StatusResponseError,
     TlvAny,
-    TlvClusterPath,
+    type TlvClusterPath,
     TlvInvokeResponseData,
     TlvInvokeResponseForSend,
     TlvSubscribeResponse,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { Groupcast } from "@matter/types/clusters/groupcast";
-import { ServerNode } from "../ServerNode.js";
+import type { ServerNode } from "../ServerNode.js";
 import { OnlineServerInteraction } from "./OnlineServerInteraction.js";
-import { ServerSubscription, ServerSubscriptionConfig, ServerSubscriptionContext } from "./ServerSubscription.js";
+import { ServerSubscription, ServerSubscriptionConfig, type ServerSubscriptionContext } from "./ServerSubscription.js";
 
 const logger = Logger.get("InteractionServer");
 

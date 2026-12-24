@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message, PacketHeader, SessionType } from "#codec/MessageCodec.js";
+import { Message, type PacketHeader, SessionType } from "#codec/MessageCodec.js";
 import { Mark } from "#common/Mark.js";
-import { NetworkProfile } from "#peer/NetworkProfile.js";
+import type { NetworkProfile } from "#peer/NetworkProfile.js";
 import {
     PeerAckMissingError,
     PeerMessageMissingError,
@@ -14,13 +14,13 @@ import {
 } from "#peer/PeerCommunicationError.js";
 import { GroupSession } from "#session/GroupSession.js";
 import { Session } from "#session/Session.js";
-import { SessionParameters } from "#session/SessionParameters.js";
+import type { SessionParameters } from "#session/SessionParameters.js";
 import {
     Abort,
     AbortedError,
     asError,
     AsyncObservableValue,
-    Bytes,
+    type Bytes,
     causedBy,
     ClosedError,
     createPromise,
@@ -32,30 +32,30 @@ import {
     hex,
     Instant,
     InternalError,
-    Lifetime,
+    type Lifetime,
     Logger,
     MatterFlowError,
     Millis,
     NetworkError,
     Seconds,
     ServerAddress,
-    ServerAddressUdp,
+    type ServerAddressUdp,
     Time,
     TimeoutError,
-    Timer,
+    type Timer,
     Timestamp,
 } from "@matter/general";
 import {
     BDX_PROTOCOL_ID,
     GroupId,
-    NodeId,
+    type NodeId,
     SECURE_CHANNEL_PROTOCOL_ID,
     SecureMessageType,
     Status,
     StatusResponseError,
 } from "@matter/types";
 import { SessionClosedError, UnexpectedMessageError } from "./errors.js";
-import { MessageChannel } from "./MessageChannel.js";
+import type { MessageChannel } from "./MessageChannel.js";
 import { MRP } from "./MRP.js";
 
 const logger = Logger.get("MessageExchange");

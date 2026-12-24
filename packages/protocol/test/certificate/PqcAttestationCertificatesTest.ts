@@ -13,7 +13,7 @@ import {
 import { DeviceCertification } from "#certificate/DeviceCertification.js";
 import { Dac, MlDsaAttestationDisabledError, Paa, Pai } from "#certificate/kinds/AttestationCertificates.js";
 import { Certificate } from "#certificate/kinds/Certificate.js";
-import { CertificatePublicKey, MlDsaSignature } from "#certificate/kinds/CertificateSignature.js";
+import { type CertificatePublicKey, MlDsaSignature } from "#certificate/kinds/CertificateSignature.js";
 import { CertificationDeclaration } from "#certificate/kinds/CertificationDeclaration.js";
 import { jsToMatterDate, matterToJsDate } from "#certificate/kinds/definitions/asn.js";
 import { Noc } from "#certificate/kinds/Noc.js";
@@ -38,7 +38,7 @@ import {
     MockStorageService,
     ObjectId,
     Pem,
-    PrivateKey,
+    type PrivateKey,
     StandardCrypto,
     Time,
     X509,

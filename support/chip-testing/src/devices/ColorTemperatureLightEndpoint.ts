@@ -7,7 +7,7 @@
 import { Endpoint } from "@matter/main";
 import { ColorControl } from "@matter/main/clusters";
 import { ColorTemperatureLightDevice } from "@matter/main/devices/color-temperature-light";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { TEST_SCENE_TABLE_SIZE } from "../cluster/scene-table.js";
 import { colorLightState } from "./color-light.js";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";

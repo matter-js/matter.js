@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DeviceClassification, ElementTag, EndpointComposition } from "../common/index.js";
+import { type DeviceClassification, ElementTag, type EndpointComposition } from "../common/index.js";
 import { BaseElement } from "./BaseElement.js";
-import { ConditionElement } from "./ConditionElement.js";
-import { FieldElement } from "./FieldElement.js";
-import { RequirementElement } from "./RequirementElement.js";
+import type { ConditionElement } from "./ConditionElement.js";
+import type { FieldElement } from "./FieldElement.js";
+import type { RequirementElement } from "./RequirementElement.js";
 
 /**
  * Details on a specific device as defined in the Matter specification.

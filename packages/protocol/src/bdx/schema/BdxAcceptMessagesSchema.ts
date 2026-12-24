@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, DataReader, DataWriter, Endian } from "@matter/general";
-import { BdxStatusCode, TypeFromPartialBitSchema } from "@matter/types";
+import { type Bytes, DataReader, DataWriter, Endian } from "@matter/general";
+import { BdxStatusCode, type TypeFromPartialBitSchema } from "@matter/types";
 import { BdxError } from "../BdxError.js";
 import {
     BDX_VERSION,
     BdxRangeControlSchema,
-    BdxTransferControlBitmap,
+    type BdxTransferControlBitmap,
     BdxTransferControlSchema,
 } from "./BdxInitMessagesSchema.js";
 import { BdxSchema } from "./BdxSchema.js";

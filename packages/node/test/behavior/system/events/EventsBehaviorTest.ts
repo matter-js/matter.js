@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import { MockSite } from "@matter/node/testing";
-import { NumberedOccurrence, OccurrenceManager } from "@matter/protocol";
+import { type NumberedOccurrence, OccurrenceManager } from "@matter/protocol";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 
 async function basicInformationEvents(node: ServerNode, event: "startUp" | "shutDown") {

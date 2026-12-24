@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AccessControl } from "./server/AccessControl.js";
+import type { AccessControl } from "./server/AccessControl.js";
 
 /**
  * Any JS value representing a value defined by Matter.

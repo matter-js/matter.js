@@ -6,16 +6,16 @@
 
 import { isClientBehavior } from "#behavior/cluster/cluster-behavior-utils.js";
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { ClientGroup } from "#node/ClientGroup.js";
-import { ClientNode } from "#node/ClientNode.js";
+import type { ClientNode } from "#node/ClientNode.js";
 import { Node } from "#node/Node.js";
 import type { ServerNode } from "#node/ServerNode.js";
-import { BasicMultiplex, Diagnostic, Environment, Environmental, InternalError, Logger } from "@matter/general";
+import { BasicMultiplex, Diagnostic, type Environment, Environmental, InternalError, Logger } from "@matter/general";
 import { Matter } from "@matter/model";
-import { Fabric, FabricManager, PeerAddress, PeerSet } from "@matter/protocol";
-import { FabricIndex, NodeId } from "@matter/types";
-import { Binding } from "@matter/types/clusters/binding";
+import { type Fabric, FabricManager, PeerAddress, PeerSet } from "@matter/protocol";
+import { type FabricIndex, NodeId } from "@matter/types";
+import type { Binding } from "@matter/types/clusters/binding";
 import { BindingServer } from "./BindingServer.js";
 
 const logger = Logger.get("BindingManager");

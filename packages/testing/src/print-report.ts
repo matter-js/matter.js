@@ -9,7 +9,7 @@ import colors from "ansi-colors";
 import { chip } from "./chip/chip.js";
 import { InvalidPicsExpressionError, PicsExpression } from "./chip/pics/expression.js";
 import { createNodejsMocha } from "./nodejs.js";
-import { TestRunner } from "./runner.js";
+import type { TestRunner } from "./runner.js";
 import { TestDescriptor } from "./test-descriptor.js";
 
 /**

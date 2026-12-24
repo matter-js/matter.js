@@ -7,7 +7,7 @@
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
 import { ThermostatServer } from "#behaviors/thermostat";
 import { ClusterModel, DataModelPath, FeatureMap, FeatureSet } from "@matter/model";
-import { Val } from "@matter/protocol";
+import type { Val } from "@matter/protocol";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 
 /**

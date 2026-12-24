@@ -5,11 +5,11 @@
  */
 
 import { IndexBehavior } from "#behavior/system/index/IndexBehavior.js";
-import { Construction, ImplementationError, Lifecycle, Logger, MutableSet } from "@matter/general";
+import { Construction, ImplementationError, Lifecycle, Logger, type MutableSet } from "@matter/general";
 import { Agent } from "../Agent.js";
 import { Endpoint } from "../Endpoint.js";
 import { EndpointPartsError, IdentityConflictError, PartNotFoundError } from "../errors.js";
-import { EndpointType } from "../type/EndpointType.js";
+import type { EndpointType } from "../type/EndpointType.js";
 import { EndpointContainer } from "./EndpointContainer.js";
 import { EndpointLifecycle } from "./EndpointLifecycle.js";
 

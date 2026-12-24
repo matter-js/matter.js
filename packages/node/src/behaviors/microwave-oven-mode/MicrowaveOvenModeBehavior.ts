@@ -8,7 +8,7 @@
 
 import { MicrowaveOvenMode } from "@matter/types/clusters/microwave-oven-mode";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * MicrowaveOvenModeBehavior is the base class for objects that support interaction with

@@ -12,10 +12,10 @@ import {
     DataModelPath,
     EventModel,
     Matter,
-    MatterModel,
-    Model,
+    type MatterModel,
+    type Model,
 } from "@matter/model";
-import { AttributePath, CommandPath, EventPath } from "@matter/types";
+import type { AttributePath, CommandPath, EventPath } from "@matter/types";
 
 /**
  * Creates a {@link DataModelPath} from a Matter wire-format {@link AttributePath}, {@link EventPath}, or

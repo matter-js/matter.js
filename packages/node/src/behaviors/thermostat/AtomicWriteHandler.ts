@@ -4,17 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
+import type { Behavior } from "#behavior/Behavior.js";
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import type { ClusterState } from "#behavior/cluster/ClusterState.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import {
     asError,
     BasicSet,
     Diagnostic,
-    Environment,
+    type Environment,
     Environmental,
     InternalError,
     Logger,
@@ -25,17 +25,17 @@ import { type AttributeModel, DataModelPath } from "@matter/model";
 import {
     AccessControl,
     assertRemoteActor,
-    Fabric,
+    type Fabric,
     FabricManager,
     hasRemoteActor,
     PeerAddress,
     Subject,
-    Val,
+    type Val,
 } from "@matter/protocol";
 import {
-    AtomicAttributeStatus,
-    AttributeId,
-    ClusterId,
+    type AtomicAttributeStatus,
+    type AttributeId,
+    type ClusterId,
     type ClusterTyping,
     NodeId,
     Status,

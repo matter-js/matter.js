@@ -17,11 +17,11 @@ import { MockExchange, MockServerNode } from "@matter/node/testing";
 import {
     AccessControl,
     CommandInvokeResponse,
-    InteractionSession,
+    type InteractionSession,
     Invoke,
-    InvokeRequest,
-    InvokeResult,
-    MessageExchange,
+    type InvokeRequest,
+    type InvokeResult,
+    type MessageExchange,
     ProtocolMocks,
     Subject,
 } from "@matter/protocol";

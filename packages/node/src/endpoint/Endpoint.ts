@@ -7,7 +7,7 @@
 import { Behavior } from "#behavior/Behavior.js";
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import type { GlobalAttributeState } from "#behavior/cluster/ClusterState.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { NodeActivity } from "#behavior/context/NodeActivity.js";
 import { ContextAgents } from "#behavior/context/server/ContextAgents.js";
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
@@ -18,20 +18,20 @@ import {
     Construction,
     Diagnostic,
     Environment,
-    Immutable,
+    type Immutable,
     ImplementationError,
     Lifecycle,
     Lifetime,
     Logger,
     MatterAggregateError,
     MaybePromise,
-    Observable,
+    type Observable,
     toHex,
     UninitializedDependencyError,
 } from "@matter/general";
 import { ClusterModel, DataModelPath } from "@matter/model";
-import { InteractionSettings, Read, ReadResult, Val } from "@matter/protocol";
-import { AttributeId, ClusterId, EndpointNumber, Status } from "@matter/types";
+import { type InteractionSettings, Read, type ReadResult, type Val } from "@matter/protocol";
+import { type AttributeId, type ClusterId, EndpointNumber, Status } from "@matter/types";
 import { RootEndpoint } from "../endpoints/root.js";
 import { Agent } from "./Agent.js";
 import {
@@ -39,16 +39,16 @@ import {
     EndpointBehaviorNotClusterError,
     EndpointBehaviorNotPresentError,
     EndpointReadFailedError,
-    EndpointReadFailure,
+    type EndpointReadFailure,
     InvalidGroupOperationError,
 } from "./errors.js";
 import { Behaviors } from "./properties/Behaviors.js";
 import { Commands } from "./properties/Commands.js";
-import { EndpointContainer } from "./properties/EndpointContainer.js";
+import type { EndpointContainer } from "./properties/EndpointContainer.js";
 import { EndpointInitializer } from "./properties/EndpointInitializer.js";
 import { EndpointLifecycle } from "./properties/EndpointLifecycle.js";
 import { Parts } from "./properties/Parts.js";
-import { SupportedBehaviors } from "./properties/SupportedBehaviors.js";
+import type { SupportedBehaviors } from "./properties/SupportedBehaviors.js";
 import { EndpointType } from "./type/EndpointType.js";
 
 const logger = Logger.get("Endpoint");

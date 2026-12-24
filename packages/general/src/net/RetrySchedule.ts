@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration } from "#time/Duration.js";
+import type { Duration } from "#time/Duration.js";
 import { Instant, Millis, Seconds } from "#time/TimeUnit.js";
-import { Entropy } from "#util/Entropy.js";
+import type { Entropy } from "#util/Entropy.js";
 
 /**
  * An iterable of retry values based on a scheduling configuration.

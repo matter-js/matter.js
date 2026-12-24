@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterElement as Cluster, FieldElement } from "@matter/model";
+import { ClusterElement as Cluster, type FieldElement } from "@matter/model";
 import { LocalMatter } from "../local.js";
 
 LocalMatter.children.push(

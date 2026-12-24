@@ -7,20 +7,20 @@
 import { ClientInteraction } from "#action/client/ClientInteraction.js";
 import { ClientSubscriptions } from "#action/client/subscription/ClientSubscriptions.js";
 import { Read } from "#action/request/Read.js";
-import { CertificateAuthority } from "#certificate/CertificateAuthority.js";
+import type { CertificateAuthority } from "#certificate/CertificateAuthority.js";
 import { Dac } from "#certificate/kinds/AttestationCertificates.js";
 import { Noc } from "#certificate/kinds/Noc.js";
 import { NocsrValidator } from "#certificate/NocsrValidator.js";
-import { Fabric } from "#fabric/Fabric.js";
-import { ExchangeManager } from "#protocol/ExchangeManager.js";
+import type { Fabric } from "#fabric/Fabric.js";
+import type { ExchangeManager } from "#protocol/ExchangeManager.js";
 import { DedicatedChannelExchangeProvider } from "#protocol/ExchangeProvider.js";
 import { NodeSession } from "#session/NodeSession.js";
-import { SessionManager } from "#session/SessionManager.js";
+import type { SessionManager } from "#session/SessionManager.js";
 import {
     Bytes,
-    Crypto,
+    type Crypto,
     Duration,
-    Environment,
+    type Environment,
     ImplementationError,
     isObject,
     Logger,
@@ -34,7 +34,7 @@ import {
     UnexpectedDataError,
 } from "@matter/general";
 import {
-    CaseAuthenticatedTag,
+    type CaseAuthenticatedTag,
     EndpointNumber,
     FabricIndex,
     NodeId,
@@ -44,9 +44,9 @@ import {
 import { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";
 import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
 import { AdministratorCommands } from "./AdministratorCommands.js";
-import { PeerAddress } from "./PeerAddress.js";
+import type { PeerAddress } from "./PeerAddress.js";
 import { FabricChangedError } from "./PeerCommunicationError.js";
-import { PeerSet } from "./PeerSet.js";
+import type { PeerSet } from "./PeerSet.js";
 
 const logger = Logger.get("OperationalCertificateUpdate");
 

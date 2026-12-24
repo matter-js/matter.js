@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Block, Documentation } from "#util/TsFile.js";
+import { Block, type Documentation } from "#util/TsFile.js";
 
 function documented(documentation: Documentation) {
     const block = new Block(undefined);

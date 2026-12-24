@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CrossReference } from "#models/CrossReference.js";
-import { ElementTag, Specification } from "../common/index.js";
+import type { CrossReference } from "#models/CrossReference.js";
+import type { ElementTag, Specification } from "../common/index.js";
 
 /**
  * Per the Matter specification, an element is a data construct that supports an instance of data.

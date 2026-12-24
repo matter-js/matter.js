@@ -5,7 +5,7 @@
  */
 
 import { Read } from "#action/request/Read.js";
-import { AttributeId, AttributePath, ClusterId, EndpointNumber } from "@matter/types";
+import { AttributeId, type AttributePath, ClusterId, EndpointNumber } from "@matter/types";
 
 describe("Read.AttributePaths", () => {
     function path(endpointId: number, clusterId: number, attributeId: number): AttributePath {

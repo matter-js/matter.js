@@ -21,21 +21,21 @@ import {
     ChannelType,
     ClosedError,
     Diagnostic,
-    DnssdNames,
-    Duration,
-    Identity,
+    type DnssdNames,
+    type Duration,
+    type Identity,
     Instant,
-    IpChannelType,
+    type IpChannelType,
     IpService,
     isIpNetworkChannel,
-    Lifetime,
+    type Lifetime,
     Logger,
     Millis,
     Observable,
     ObserverGroup,
     QuietObservable,
     Seconds,
-    ServerAddressIp,
+    type ServerAddressIp,
     Time,
     Timestamp,
 } from "@matter/general";
@@ -44,7 +44,7 @@ import type { NetworkProfiles } from "./NetworkProfile.js";
 import { PeerAddressMonitor } from "./PeerAddressMonitor.js";
 import { PeerUnreachableError } from "./PeerCommunicationError.js";
 import { type KickOrigin, PeerConnection } from "./PeerConnection.js";
-import { ObservablePeerDescriptor, PeerDescriptor } from "./PeerDescriptor.js";
+import { ObservablePeerDescriptor, type PeerDescriptor } from "./PeerDescriptor.js";
 import { PeerExchangeProvider } from "./PeerExchangeProvider.js";
 import { PeerTimingParameters } from "./PeerTimingParameters.js";
 import type { PhysicalDeviceProperties } from "./PhysicalDeviceProperties.js";

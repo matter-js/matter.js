@@ -16,7 +16,7 @@ import {
     fabricId,
     fabricIdx,
     groupId,
-    Model,
+    type Model,
     nodeId,
     percent,
     percent100ths,

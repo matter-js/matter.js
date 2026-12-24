@@ -19,9 +19,9 @@ import {
     NetworkSimulator,
     RuntimeService,
     Seconds,
-    StorageDriver,
+    type StorageDriver,
 } from "@matter/general";
-import { MatterModel } from "@matter/model";
+import type { MatterModel } from "@matter/model";
 import { FabricId } from "@matter/types";
 import { MockServerNode } from "./mock-server-node.js";
 

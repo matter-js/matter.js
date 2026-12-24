@@ -8,7 +8,7 @@
 
 import { NetworkCommissioning } from "@matter/types/clusters/network-commissioning";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const NetworkCommissioningClientConstructor = ClientBehavior(NetworkCommissioning);
 export interface NetworkCommissioningClient extends InstanceType<typeof NetworkCommissioningClientConstructor> {}

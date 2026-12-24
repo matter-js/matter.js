@@ -5,7 +5,7 @@
  */
 
 import { ImplementationError, MatterAggregateError } from "../MatterError.js";
-import { MaybePromise } from "../util/Promises.js";
+import type { MaybePromise } from "../util/Promises.js";
 
 export namespace Lifecycle {
     /**

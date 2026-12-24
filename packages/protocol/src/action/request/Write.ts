@@ -6,9 +6,16 @@
 
 import type { ClientWrite } from "#action/client/ClientWrite.js";
 import type { RequestFlagsOptions } from "#action/client/RequestFlagsOptions.js";
-import { Diagnostic, Duration } from "@matter/general";
+import { Diagnostic, type Duration } from "@matter/general";
 import { SecretRedaction, Specification } from "@matter/model";
-import { ArraySchema, AttributeData, AttributeId, ClusterId, TlvOfModel, WriteRequest } from "@matter/types";
+import {
+    ArraySchema,
+    type AttributeData,
+    type AttributeId,
+    type ClusterId,
+    TlvOfModel,
+    type WriteRequest,
+} from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 import { MalformedRequestError } from "./MalformedRequestError.js";
 import { resolvePathForSpecifier, Specifier } from "./Specifier.js";

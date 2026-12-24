@@ -24,7 +24,7 @@ import {
     X962,
 } from "@matter/general";
 import { DatatypeModel, FieldElement } from "@matter/model";
-import { RemoteInterface } from "./RemoteInterface.js";
+import type { RemoteInterface } from "./RemoteInterface.js";
 
 const logger = Logger.get("RemoteServer");
 

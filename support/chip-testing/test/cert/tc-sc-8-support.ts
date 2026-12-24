@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, InternalError, MAX_UDP_MESSAGE_SIZE, Millis, Seconds, Time } from "@matter/general";
+import { type Duration, InternalError, MAX_UDP_MESSAGE_SIZE, Millis, Seconds, Time } from "@matter/general";
 import { Matter } from "@matter/model";
 import { MATTER_MESSAGE_OVERHEAD } from "@matter/protocol";
 import type {
@@ -17,7 +17,7 @@ import type {
 import { flavorFamily } from "@matter/testing";
 import {
     CertCheckFailedError,
-    CommissionedRefs,
+    type CommissionedRefs,
     describeError,
     describeValue,
     expectSequence,

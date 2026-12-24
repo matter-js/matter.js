@@ -8,7 +8,7 @@
 
 import { MeterIdentification } from "@matter/types/clusters/meter-identification";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * MeterIdentificationBehavior is the base class for objects that support interaction with

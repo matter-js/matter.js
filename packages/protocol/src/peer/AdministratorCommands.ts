@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientInteraction } from "#action/client/ClientInteraction.js";
-import { ClientRequest } from "#action/client/ClientRequest.js";
+import type { ClientInteraction } from "#action/client/ClientInteraction.js";
+import type { ClientRequest } from "#action/client/ClientRequest.js";
 import { Invoke } from "#action/request/Invoke.js";
 import { InvokeResult } from "#action/response/InvokeResult.js";
-import { ClusterType } from "@matter/types";
+import type { ClusterType } from "@matter/types";
 
 /**
  * Helpers for the administrator commands that the commissioning flow and the operational certificate update send over

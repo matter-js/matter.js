@@ -1,15 +1,15 @@
 import {
     BdxBlockEofMessage,
     BdxBlockQueryMessage,
-    BdxBlockQueryWithSkip,
+    type BdxBlockQueryWithSkip,
     BdxBlockQueryWithSkipMessage,
     BdxClient,
     BdxError,
     BdxMessage,
     BdxMessenger,
-    BdxProtocol,
+    type BdxProtocol,
     BdxReceiveInitMessage,
-    BdxSession,
+    type BdxSession,
     BdxSessionConfiguration,
     BdxStatusResponseError,
     FileDesignator,
@@ -18,11 +18,17 @@ import {
 import { PersistedFileDesignator } from "#bdx/PersistedFileDesignator.js";
 import type { BdxInit } from "#bdx/schema/BdxInitMessagesSchema.js";
 import { ScopedStorage } from "#bdx/ScopedStorage.js";
-import { Message } from "#codec/MessageCodec.js";
+import type { Message } from "#codec/MessageCodec.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
 import { Bytes, ImplementationError, InternalError, MemoryBlobStorageDriver, StandardCrypto } from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxMessageType, BdxStatusCode, GeneralStatusCode, SecureMessageType } from "@matter/types";
-import { bdxTransfer, captureLogs, MessageRecords, ResponderContext, SentMessageLog } from "./bdx-helpers.js";
+import {
+    bdxTransfer,
+    captureLogs,
+    type MessageRecords,
+    type ResponderContext,
+    type SentMessageLog,
+} from "./bdx-helpers.js";
 
 /** Write raw bytes into blob storage under a ScopedStorage's context hierarchy using synchronous set. */
 function writeBlob(storage: ScopedStorage, key: string, data: Bytes) {

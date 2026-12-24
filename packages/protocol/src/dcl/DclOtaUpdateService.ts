@@ -9,11 +9,11 @@ import { ScopedStorage } from "#bdx/ScopedStorage.js";
 import { DclErrorCodes } from "#dcl/DclRestApiTypes.js";
 import {
     asError,
-    BlobStorageDriver,
+    type BlobStorageDriver,
     Construction,
     Crypto,
     Diagnostic,
-    Environment,
+    type Environment,
     hashAlgorithmForId,
     ImplementationError,
     Logger,
@@ -22,7 +22,7 @@ import {
     StorageError,
     StorageService,
 } from "@matter/general";
-import { DeviceSoftwareVersionModelDclSchema, VendorId } from "@matter/types";
+import { type DeviceSoftwareVersionModelDclSchema, VendorId } from "@matter/types";
 import { OtaImageReader } from "../ota/OtaImageReader.js";
 import { DclClient, MatterDclError, MatterDclResponseError } from "./DclClient.js";
 import { DclConfig } from "./DclConfig.js";

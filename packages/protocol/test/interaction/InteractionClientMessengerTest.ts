@@ -11,19 +11,19 @@ import {
     MessageType,
 } from "#interaction/InteractionMessenger.js";
 import { PeerMessageMissingError } from "#peer/PeerCommunicationError.js";
-import { ExchangeReceiveOptions, ExchangeSendOptions, MessageExchange } from "#protocol/MessageExchange.js";
+import type { ExchangeReceiveOptions, ExchangeSendOptions, MessageExchange } from "#protocol/MessageExchange.js";
 import { AbortedError, Bytes, DataReadQueue, MatterFlowError, Seconds } from "@matter/general";
 import { Specification } from "@matter/model";
 import {
-    AttributeData,
+    type AttributeData,
     AttributeId,
     ClusterId,
     EndpointNumber,
-    ReadRequest,
+    type ReadRequest,
     ReceivedStatusResponse,
     ReceivedStatusResponseError,
     Status,
-    SubscribeRequest,
+    type SubscribeRequest,
     TlvArray,
     TlvBoolean,
     TlvByteString,
@@ -35,7 +35,7 @@ import {
     TlvWriteRequest,
     TlvWriteResponse,
     UnknownStatusResponseError,
-    WriteRequest,
+    type WriteRequest,
 } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 import { createDummyMessageExchange } from "./interaction-utils.js";

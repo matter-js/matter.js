@@ -13,13 +13,13 @@ import {
     DnsRecordType,
     Millis,
     Minutes,
-    MockCrypto,
+    type MockCrypto,
     Seconds,
     Time,
 } from "@matter/general";
 import { Specification } from "@matter/model";
 import { MockSite } from "@matter/node/testing";
-import { Peer, PeerSet, SessionParameters } from "@matter/protocol";
+import { type Peer, PeerSet, SessionParameters } from "@matter/protocol";
 
 describe("Peer descriptor", () => {
     before(() => {

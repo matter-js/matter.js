@@ -6,9 +6,9 @@
 
 import { Bytes, Logger } from "@matter/general";
 import { DclCertificateService } from "@matter/protocol";
-import { Argv } from "yargs";
+import type { Argv } from "yargs";
 import { setLogLevel } from "../app.js";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 
 export default function commands(theNode: MatterNode) {
     return {

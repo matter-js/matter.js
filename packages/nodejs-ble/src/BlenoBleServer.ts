@@ -6,13 +6,13 @@
 
 import {
     Bytes,
-    Channel,
+    type Channel,
     DiagnosticPresentation,
     InternalError,
     Logger,
     Millis,
     Time,
-    Transport,
+    type Transport,
     createPromise,
 } from "@matter/general";
 import { require } from "@matter/nodejs-ble/require";
@@ -26,7 +26,7 @@ import {
     SessionClosedError,
 } from "@matter/protocol";
 import type { Bleno as BlenoType } from "@stoprocent/bleno";
-import { BleOptions } from "./NodeJsBle.js";
+import type { BleOptions } from "./NodeJsBle.js";
 
 const logger = Logger.get("BlenoBleServer");
 let Bleno: BlenoType;

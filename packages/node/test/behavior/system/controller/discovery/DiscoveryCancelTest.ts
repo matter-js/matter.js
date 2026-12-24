@@ -34,7 +34,7 @@ import {
     FailingScanner,
     FixedScanner,
     settle,
-    TestAttempt,
+    type TestAttempt,
     TestDiscovery,
     untilAborted,
 } from "./discovery-helpers.js";

@@ -8,7 +8,7 @@
 
 import { TemperatureMeasurement } from "@matter/types/clusters/temperature-measurement";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const TemperatureMeasurementClientConstructor = ClientBehavior(TemperatureMeasurement);
 export interface TemperatureMeasurementClient extends InstanceType<typeof TemperatureMeasurementClientConstructor> {}

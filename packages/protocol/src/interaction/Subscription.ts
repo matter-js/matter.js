@@ -5,7 +5,7 @@
  */
 
 import type { MessageExchange } from "#protocol/MessageExchange.js";
-import { Session } from "#session/Session.js";
+import type { Session } from "#session/Session.js";
 import { hex } from "@matter/general";
 
 export type SubscriptionId = number;

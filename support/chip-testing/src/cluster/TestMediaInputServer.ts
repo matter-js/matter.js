@@ -5,7 +5,7 @@
  */
 
 import { MediaInputServer } from "@matter/main/behaviors/media-input";
-import { MediaInput } from "@matter/main/clusters/media-input";
+import type { MediaInput } from "@matter/main/clusters/media-input";
 import { StatusResponse } from "@matter/main/types";
 
 /**

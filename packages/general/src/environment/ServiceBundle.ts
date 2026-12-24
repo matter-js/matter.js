@@ -6,7 +6,7 @@
 
 import { Logger } from "#log/Logger.js";
 import { BasicSet } from "#util/Set.js";
-import { Environment } from "./Environment.js";
+import type { Environment } from "./Environment.js";
 
 const logger = new Logger("ServiceBundle");
 

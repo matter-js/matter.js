@@ -58,7 +58,7 @@ import {
     readOwnFabricIndex,
     record,
     recordAll,
-    RecordedCheck,
+    type RecordedCheck,
     removeFabricSucceeded,
     runCleanups,
     withChecks,

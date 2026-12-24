@@ -8,7 +8,7 @@
 
 import { RelativeHumidityMeasurement } from "@matter/types/clusters/relative-humidity-measurement";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * RelativeHumidityMeasurementBehavior is the base class for objects that support interaction with

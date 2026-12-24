@@ -5,10 +5,10 @@
  */
 
 import { camelize, decamelize, ImplementationError, NodeJsStyleInspectable } from "@matter/general";
-import { DefinitionError, ElementTag, Metatype, Specification } from "../common/index.js";
-import { AnyElement, BaseElement } from "../elements/index.js";
+import { type DefinitionError, ElementTag, Metatype, Specification } from "../common/index.js";
+import type { AnyElement, BaseElement } from "../elements/index.js";
 import { ModelTraversal } from "../logic/ModelTraversal.js";
-import { Children, InternalChildren } from "./Children.js";
+import { Children, type InternalChildren } from "./Children.js";
 import { ModelTreePosition } from "./ModelTreePosition.js";
 import { Resource, ResourceBundle } from "./Resource.js";
 import type { ScopeModel } from "./ScopeModel.js";

@@ -15,7 +15,7 @@ import { ExchangeManager } from "#protocol/ExchangeManager.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
 import { ChannelStatusResponseError } from "#securechannel/SecureChannelMessenger.js";
 import { CaseClient } from "#session/case/CaseClient.js";
-import { NodeSession } from "#session/NodeSession.js";
+import type { NodeSession } from "#session/NodeSession.js";
 import { SessionManager } from "#session/SessionManager.js";
 import {
     Abort,
@@ -29,11 +29,11 @@ import {
     Network,
     NetworkSimulator,
     Seconds,
-    ServerAddressIp,
+    type ServerAddressIp,
     StandardCrypto,
     StorageContext,
     Time,
-    Timestamp,
+    type Timestamp,
     TransportSet,
 } from "@matter/general";
 import { GeneralStatusCode, NodeId, SecureChannelStatusCode } from "@matter/types";

@@ -5,7 +5,7 @@
  */
 
 // Must import these via index to ensure proper initialization
-import { DatatypeModel, FieldModel, Model } from "#models/index.js";
+import { DatatypeModel, type FieldModel, type Model } from "#models/index.js";
 
 import { Scope } from "#logic/Scope.js";
 import { any, struct } from "#standard/elements/models.js";

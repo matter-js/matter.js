@@ -8,7 +8,7 @@
 
 import { RefrigeratorAlarm } from "@matter/types/clusters/refrigerator-alarm";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const RefrigeratorAlarmClientConstructor = ClientBehavior(RefrigeratorAlarm);
 export interface RefrigeratorAlarmClient extends InstanceType<typeof RefrigeratorAlarmClientConstructor> {}

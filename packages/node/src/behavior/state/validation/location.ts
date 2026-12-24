@@ -5,8 +5,8 @@
  */
 
 import { asError } from "@matter/general";
-import { DataModelPath } from "@matter/model";
-import { Val } from "@matter/protocol";
+import type { DataModelPath } from "@matter/model";
+import type { Val } from "@matter/protocol";
 import type { Supervision } from "../../supervision/Supervision.js";
 import type { leaveErrorsToRemote } from "./remote-validation.js";
 

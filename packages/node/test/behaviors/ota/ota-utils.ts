@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { OtaUpdateAvailableDetails, SoftwareUpdateManager } from "#behavior/system/software-update/index.js";
+import { type OtaUpdateAvailableDetails, SoftwareUpdateManager } from "#behavior/system/software-update/index.js";
 import { BasicInformationServer } from "#behaviors/basic-information";
 import { OtaSoftwareUpdateProviderServer } from "#behaviors/ota-software-update-provider";
 import { OtaSoftwareUpdateRequestorServer } from "#behaviors/ota-software-update-requestor";
@@ -12,19 +12,19 @@ import type { Agent } from "#endpoint/Agent.js";
 import { OtaProviderEndpoint } from "#endpoints/ota-provider";
 import { OtaRequestorEndpoint } from "#endpoints/ota-requestor";
 import { ServerNode } from "#node/ServerNode.js";
-import { Bytes, createPromise, Crypto, Environment, MaybePromise, StandardCrypto } from "@matter/general";
+import { Bytes, createPromise, type Crypto, Environment, type MaybePromise, StandardCrypto } from "@matter/general";
 import { MockSite } from "@matter/node/testing";
 import {
     DclOtaUpdateService,
     OtaImageWriter,
-    OtaStorageMode,
-    OtaUpdateSource,
-    PeerAddress,
-    PersistedFileDesignator,
+    type OtaStorageMode,
+    type OtaUpdateSource,
+    type PeerAddress,
+    type PersistedFileDesignator,
 } from "@matter/protocol";
 import { VendorId } from "@matter/types";
-import { OtaSoftwareUpdateProvider } from "@matter/types/clusters/ota-software-update-provider";
-import { OtaSoftwareUpdateRequestor } from "@matter/types/clusters/ota-software-update-requestor";
+import type { OtaSoftwareUpdateProvider } from "@matter/types/clusters/ota-software-update-provider";
+import type { OtaSoftwareUpdateRequestor } from "@matter/types/clusters/ota-software-update-requestor";
 
 /**
  * Generate random test payload data of specified size.

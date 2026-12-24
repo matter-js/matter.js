@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { Node } from "#node/Node.js";
-import { ServerNode } from "#node/ServerNode.js";
-import { Abort, deepCopy, Duration, Gate, Millis, Timer } from "@matter/general";
+import type { ServerNode } from "#node/ServerNode.js";
+import { Abort, deepCopy, type Duration, Gate, Millis, type Timer } from "@matter/general";
 import { DatatypeModel, FieldElement } from "@matter/model";
-import { EndpointNumber } from "@matter/types";
+import type { EndpointNumber } from "@matter/types";
 import { ChangeNotificationService } from "./ChangeNotificationService.js";
 
 /**

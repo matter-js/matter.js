@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, DataReader, DataWriter, Endian } from "@matter/general";
+import { type Bytes, DataReader, DataWriter, Endian } from "@matter/general";
 import { BdxSchema } from "./BdxSchema.js";
 
 interface BdxCounterOnly {

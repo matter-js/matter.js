@@ -6,7 +6,7 @@
 
 import { Diagnostic, type Duration, Logger } from "@matter/main";
 import { LevelControlServer } from "@matter/main/behaviors/level-control";
-import { LevelControl } from "@matter/main/clusters/level-control";
+import type { LevelControl } from "@matter/main/clusters/level-control";
 
 const logger = Logger.get("TestLevelControlServer");
 

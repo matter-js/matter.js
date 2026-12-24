@@ -10,10 +10,10 @@ import {
     EndpointNumber,
     EventId,
     EventNumber,
-    TlvEventData,
+    type TlvEventData,
     TlvOfModel,
     TlvVoid,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 

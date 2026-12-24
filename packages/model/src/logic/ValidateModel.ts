@@ -5,8 +5,8 @@
  */
 
 import { Diagnostic, Logger } from "@matter/general";
-import { DefinitionError } from "../common/index.js";
-import { Model } from "../models/index.js";
+import type { DefinitionError } from "../common/index.js";
+import type { Model } from "../models/index.js";
 import { ModelValidator } from "./definition-validation/ModelValidator.js";
 import { ModelTraversal } from "./ModelTraversal.js";
 

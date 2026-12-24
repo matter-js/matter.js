@@ -9,10 +9,10 @@ import type { Endpoint } from "#endpoint/Endpoint.js";
 import { Node } from "#node/Node.js";
 import type { ServerNode } from "#node/ServerNode.js";
 import { Abort, ImplementationError, isDeepEqual, Logger, Observable, Seconds } from "@matter/general";
-import { assertRemoteActor, FabricAuthority, NodeSession, PeerAddress } from "@matter/protocol";
+import { assertRemoteActor, FabricAuthority, NodeSession, type PeerAddress } from "@matter/protocol";
 import { Status, StatusResponseError } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
-import { WebRtcTransportDefinitions } from "@matter/types/clusters/web-rtc-transport-definitions";
+import type { WebRtcTransportDefinitions } from "@matter/types/clusters/web-rtc-transport-definitions";
 import { WebRtcTransportRequestor } from "@matter/types/clusters/web-rtc-transport-requestor";
 import { WebRtcTransportRequestorBehavior } from "./WebRtcTransportRequestorBehavior.js";
 

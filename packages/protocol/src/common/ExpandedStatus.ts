@@ -5,8 +5,8 @@
  */
 
 import { decamelize } from "@matter/general";
-import { ClusterModel, Matter, MatterModel } from "@matter/model";
-import { ClusterId, Status, StatusResponseError } from "@matter/types";
+import { type ClusterModel, Matter, type MatterModel } from "@matter/model";
+import { type ClusterId, Status, StatusResponseError } from "@matter/types";
 
 /**
  * Detailed status information expanded from status codes.

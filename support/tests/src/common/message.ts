@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { LogLevel } from "@matter/general";
-import { NodeId } from "@matter/types";
+import type { LogLevel } from "@matter/general";
+import type { NodeId } from "@matter/types";
 
 /**
  * Messages sent to the controller process.

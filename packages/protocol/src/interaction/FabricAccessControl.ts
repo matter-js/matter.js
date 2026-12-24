@@ -9,17 +9,17 @@ import type { Fabric } from "#fabric/Fabric.js";
 import { Diagnostic, InternalError, Logger, MatterFlowError } from "@matter/general";
 import { AccessLevel } from "@matter/model";
 import {
-    ClusterId,
-    DeviceTypeId,
+    type ClusterId,
+    type DeviceTypeId,
     EndpointNumber,
     FabricIndex,
     NodeId,
     Status,
     StatusResponseError,
-    SubjectId,
+    type SubjectId,
 } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
-import { AccessControl as AccessControlContext } from "../action/server/AccessControl.js";
+import type { AccessControl as AccessControlContext } from "../action/server/AccessControl.js";
 import { subjectMatches } from "./subjectMatches.js";
 
 const logger = Logger.get("FabricAccessControl");

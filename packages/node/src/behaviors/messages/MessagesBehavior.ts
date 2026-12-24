@@ -8,7 +8,7 @@
 
 import { Messages } from "@matter/types/clusters/messages";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * MessagesBehavior is the base class for objects that support interaction with {@link Messages.Cluster}.

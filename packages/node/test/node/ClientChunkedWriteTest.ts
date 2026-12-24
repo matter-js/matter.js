@@ -6,12 +6,12 @@
 
 import { UserLabelServer } from "#behaviors/user-label";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { ClientNode } from "#node/ClientNode.js";
+import type { ClientNode } from "#node/ClientNode.js";
 import { ServerNode } from "#node/ServerNode.js";
 import { MAX_UDP_MESSAGE_SIZE, MockNetwork, Network } from "@matter/general";
 import { Specification } from "@matter/model";
 import { MockSite } from "@matter/node/testing";
-import { MATTER_MESSAGE_OVERHEAD, Read, ReadResult, Write } from "@matter/protocol";
+import { MATTER_MESSAGE_OVERHEAD, Read, type ReadResult, Write } from "@matter/protocol";
 import { AttributeId, ClusterId, EndpointNumber, Status, TlvString, TlvWriteRequest } from "@matter/types";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 import { UserLabel } from "@matter/types/clusters/user-label";

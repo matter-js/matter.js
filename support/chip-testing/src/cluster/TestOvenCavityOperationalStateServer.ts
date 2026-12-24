@@ -6,7 +6,7 @@
 
 import { OvenCavityOperationalStateServer } from "@matter/main/behaviors";
 import { OperationalState } from "@matter/main/clusters/operational-state";
-import { OvenCavityOperationalState } from "@matter/main/clusters/oven-cavity-operational-state";
+import type { OvenCavityOperationalState } from "@matter/main/clusters/oven-cavity-operational-state";
 
 export class TestOvenCavityOperationalStateServer extends OvenCavityOperationalStateServer.enable({
     events: { operationCompletion: true },

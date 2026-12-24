@@ -6,7 +6,7 @@
 
 import { isDeepEqual, NotImplementedError } from "@matter/general";
 import { Conformance } from "../../aspects/index.js";
-import { ClusterModel, FieldModel } from "../../models/index.js";
+import type { ClusterModel, FieldModel } from "../../models/index.js";
 import { FeatureBitmap } from "./FeatureBitmap.js";
 
 /**

@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CommissioningController } from "#CommissioningController.js";
+import type { CommissioningController } from "#CommissioningController.js";
 import { Lifecycle } from "@matter/general";
-import { ClientNode, LocalActorContext } from "@matter/node";
+import { type ClientNode, LocalActorContext } from "@matter/node";
 import { NodeId } from "@matter/types";
 import { LegacyControllerSite } from "./util/LegacyControllerSite.js";
 

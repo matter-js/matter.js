@@ -5,7 +5,7 @@
  */
 
 import type { Advertisement } from "#advertisement/Advertisement.js";
-import { ServiceDescription } from "#advertisement/ServiceDescription.js";
+import type { ServiceDescription } from "#advertisement/ServiceDescription.js";
 import {
     getFabricQname,
     getOperationalDeviceQname,

@@ -21,12 +21,12 @@ import {
 } from "@matter/general";
 import { Icac, Noc, PeerSet, Rcac, Vvsc } from "@matter/protocol";
 import {
-    FabricId,
-    FabricIndex,
+    type FabricId,
+    type FabricIndex,
     ReceivedStatusResponseError,
     StatusResponse,
     ValidationError,
-    VendorId,
+    type VendorId,
 } from "@matter/types";
 import type { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
 import { OperationalCredentialsClient } from "../operational-credentials/OperationalCredentialsClient.js";

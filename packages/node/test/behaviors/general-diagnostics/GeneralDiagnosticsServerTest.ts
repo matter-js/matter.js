@@ -9,7 +9,7 @@ import { TimeSynchronizationServer } from "#behaviors/time-synchronization";
 import { Bytes, ImplementationError, Time, Timestamp } from "@matter/general";
 import { AccessLevel } from "@matter/model";
 import { MockServerNode } from "@matter/node/testing";
-import { CommandInvokeResponse, Invoke, InvokeResult } from "@matter/protocol";
+import { CommandInvokeResponse, Invoke, type InvokeResult } from "@matter/protocol";
 import { Status, StatusResponseError, TlvByteString, TlvField, TlvNullable, TlvObject, TlvUInt64 } from "@matter/types";
 import { GeneralDiagnostics } from "@matter/types/clusters/general-diagnostics";
 

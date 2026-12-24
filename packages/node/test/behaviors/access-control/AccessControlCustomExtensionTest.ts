@@ -6,7 +6,7 @@
 
 import { ControllerBehavior } from "#behavior/system/controller/ControllerBehavior.js";
 import { AccessControlClient, AccessControlServer } from "#behaviors/access-control";
-import { MaybePromise } from "@matter/general";
+import type { MaybePromise } from "@matter/general";
 import {
     attribute,
     AttributeElement,
@@ -28,11 +28,11 @@ import {
     CommandId,
     EndpointNumber,
     TlvField,
-    TlvInvokeResponseData,
+    type TlvInvokeResponseData,
     TlvObject,
     TlvString,
     TlvUInt32,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 

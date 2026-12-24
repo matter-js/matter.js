@@ -6,8 +6,15 @@
 
 import { Diagnostic, UnexpectedDataError } from "@matter/general";
 import { ValidationDatatypeMismatchError } from "../common/ValidationError.js";
-import { TlvCodec, TlvTag, TlvType, TlvTypeLength } from "./TlvCodec.js";
-import { TlvArrayReader, TlvElement, TlvReader, TlvSchema, TlvStream, TlvWriter } from "./TlvSchema.js";
+import { TlvCodec, type TlvTag, TlvType, type TlvTypeLength } from "./TlvCodec.js";
+import {
+    TlvArrayReader,
+    type TlvElement,
+    type TlvReader,
+    TlvSchema,
+    type TlvStream,
+    type TlvWriter,
+} from "./TlvSchema.js";
 
 export class AnySchema extends TlvSchema<TlvStream> {
     getEncodedByteLength(tlvStream: TlvStream): number {

@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Model, Resource } from "#model";
-import { Block, TsFile } from "#util/TsFile.js";
+import { type Model, Resource } from "#model";
+import type { Block, TsFile } from "#util/TsFile.js";
 import { addDetails, addProperties } from "./element-generation.js";
 
 export function generateResource(target: TsFile, element: Model): boolean {

@@ -8,7 +8,7 @@
 
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const BasicInformationClientConstructor = ClientBehavior(BasicInformation);
 export interface BasicInformationClient extends InstanceType<typeof BasicInformationClientConstructor> {}

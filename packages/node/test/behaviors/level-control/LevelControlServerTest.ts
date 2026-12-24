@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
+import type { Behavior } from "#behavior/Behavior.js";
 import { Transitions } from "#behavior/Transitions.js";
 import { LevelControlBaseServer, LevelControlServer } from "#behaviors/level-control";
 import { ScenesManagementClient } from "#behaviors/scenes-management";
 import { DimmableLightDevice } from "#devices/dimmable-light";
 import { SpeakerDevice } from "#devices/speaker";
-import { Agent } from "#endpoint/Agent.js";
+import type { Agent } from "#endpoint/Agent.js";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { ServerNode } from "#node/ServerNode.js";
-import { MatterError, MaybePromise, Millis, Time } from "@matter/general";
+import { MatterError, type MaybePromise, Millis, Time } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import { AttributeId, ClusterId, GroupId, Status, StatusResponseError } from "@matter/types";
 import { GeneralDiagnostics } from "@matter/types/clusters/general-diagnostics";

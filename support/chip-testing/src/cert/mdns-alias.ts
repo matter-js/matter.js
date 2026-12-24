@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Crypto, Duration, Environment, InternalError, Millis, Time } from "@matter/main";
+import { Crypto, type Duration, Environment, InternalError, Millis, Time } from "@matter/main";
 import {
     CommissionableMdnsAdvertisement,
     MdnsAdvertisement,

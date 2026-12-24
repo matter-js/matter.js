@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Read } from "#action/request/Read.js";
-import { ClientRequest } from "./ClientRequest.js";
+import type { Read } from "#action/request/Read.js";
+import type { ClientRequest } from "./ClientRequest.js";
 
 export interface ClientRead extends Read, ClientRequest {
     /**

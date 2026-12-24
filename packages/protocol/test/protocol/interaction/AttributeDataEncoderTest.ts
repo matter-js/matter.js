@@ -5,7 +5,7 @@
  */
 
 import {
-    AttributeReportPayload,
+    type AttributeReportPayload,
     chunkAttributePayload,
     compressAttributeDataReportTags,
     encodeAttributePayload,

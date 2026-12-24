@@ -8,7 +8,7 @@
 
 import { AudioOutput } from "@matter/types/clusters/audio-output";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * AudioOutputBehavior is the base class for objects that support interaction with {@link AudioOutput.Cluster}.

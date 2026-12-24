@@ -5,11 +5,20 @@
  */
 
 import { ControllerBehavior } from "#behavior/system/controller/ControllerBehavior.js";
-import { Discovery } from "#behavior/system/controller/discovery/Discovery.js";
+import type { Discovery } from "#behavior/system/controller/discovery/Discovery.js";
 import { ParallelPaseDiscovery } from "#behavior/system/controller/discovery/ParallelPaseDiscovery.js";
 import type { ClientNode } from "#node/ClientNode.js";
 import type { ServerNode } from "#node/ServerNode.js";
-import { Abort, ChannelType, Diagnostic, Duration, Hours, LogDestination, Logger, LogLevel } from "@matter/general";
+import {
+    Abort,
+    ChannelType,
+    type Diagnostic,
+    type Duration,
+    Hours,
+    LogDestination,
+    Logger,
+    type LogLevel,
+} from "@matter/general";
 import {
     type CommissionableDevice,
     type CommissionableDeviceIdentifiers,

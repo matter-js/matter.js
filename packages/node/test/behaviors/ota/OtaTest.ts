@@ -8,7 +8,7 @@ import { NetworkClient } from "#behavior/system/network/NetworkClient.js";
 import { OtaUpdateStatus } from "#behavior/system/software-update/OtaProgress.js";
 import type { OtaUpdateAttempt } from "#behavior/system/software-update/OtaUpdateAttempts.js";
 import {
-    OtaUpdateAvailableDetails,
+    type OtaUpdateAvailableDetails,
     SoftwareUpdateManager,
 } from "#behavior/system/software-update/SoftwareUpdateManager.js";
 import { SubscriptionsServer } from "#behavior/system/subscriptions/SubscriptionsServer.js";
@@ -23,7 +23,7 @@ import {
     OtaSoftwareUpdateRequestorServer,
 } from "#behaviors/ota-software-update-requestor";
 import type { Agent } from "#endpoint/Agent.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { OtaProviderEndpoint } from "#endpoints/ota-provider";
 import { OtaRequestorEndpoint } from "#endpoints/ota-requestor";
 import { Node } from "#node/Node.js";
@@ -31,7 +31,7 @@ import { ServerNode } from "#node/ServerNode.js";
 import {
     Bytes,
     createPromise,
-    Diagnostic,
+    type Diagnostic,
     Duration,
     Hours,
     ImplementationError,
@@ -39,7 +39,7 @@ import {
     LogDestination,
     Logger,
     LogFormat,
-    MaybePromise,
+    type MaybePromise,
     MemoryBlobStorageDriver,
     Millis,
     Minutes,
@@ -56,21 +56,21 @@ import {
     BdxError,
     BdxMessenger,
     BdxProtocol,
-    BdxSession,
+    type BdxSession,
     BdxStatusResponseError,
     ClientSubscriptions,
     ExchangeManager,
     FabricAuthority,
     FileDesignator,
-    NodeSession,
-    OtaStorageMode,
+    type NodeSession,
+    type OtaStorageMode,
     OtaUpdateError,
-    OtaUpdateSource,
+    type OtaUpdateSource,
     PeerAddress,
     PersistedFileDesignator,
     RebootResubscribeArmer,
     ScopedStorage,
-    SecureSession,
+    type SecureSession,
     SessionManager,
     SustainedSubscription,
 } from "@matter/protocol";
@@ -87,7 +87,7 @@ import {
     restartDeviceFromStorage,
     storeOtaImage,
     streamFromBytes,
-    TestOtaImageResult,
+    type TestOtaImageResult,
 } from "./ota-utils.js";
 
 type UpdatePhase = SoftwareUpdateManager.Internal["updateQueue"][number]["phase"];

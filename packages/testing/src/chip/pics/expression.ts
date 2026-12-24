@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { PicsFile } from "./file.js";
+import type { PicsFile } from "./file.js";
 
 /**
  * A set of PICS specifiers, each of which must be true for the set to apply.

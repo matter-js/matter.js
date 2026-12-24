@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Diagnostic, LogFormat, Logger } from "#general";
+import { type Diagnostic, LogFormat, Logger } from "#general";
 import type { ConditionElement, DeviceTypeElement, RequirementElement } from "#model";
 import { loadDevices } from "#mom/spec/load-devices.js";
 import type { SpecReference } from "#mom/spec/spec-types.js";

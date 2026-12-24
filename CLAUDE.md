@@ -111,6 +111,12 @@ referent. One idea per sentence; keep sentences short. No hype or self-praise ("
   interfaces. If a cast is genuinely unavoidable, say so in the pull request.
 - No `ts-ignore` or comparable escapes — find and fix the real typing issue.
 - `new Array<T>()` for empty typed arrays, not `const x: T[] = []`.
+- Import a name that is used only as a type with `import type { X }`, or `import { type X, y }` when the
+  same import also brings in values. `npm run lint` enforces this. A value import is an edge of the
+  load-time module graph, and a cycle in that graph can fail with "Cannot access 'X' before
+  initialization" when one of its modules is loaded first; `npm run load-check` finds those. Before
+  you turn a type import into a value import (`instanceof`, a static member, `new X()`), check that it
+  does not close such a cycle. In codegen, pass `"type X"` to `TsFile.addImport` for a type-only name.
 - The base configuration is `"strict": true`; consumers need at least `strictNullChecks`.
 
 ## Errors

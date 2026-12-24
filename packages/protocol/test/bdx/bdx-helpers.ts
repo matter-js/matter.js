@@ -1,28 +1,28 @@
 import {
-    BdxClient,
+    type BdxClient,
     BdxMessage,
     BdxMessenger,
     BdxProtocol,
-    BdxSession,
+    type BdxSession,
     BdxStatusMessage,
     ScopedStorage,
 } from "#bdx/index.js";
-import { Message } from "#codec/MessageCodec.js";
-import { PeerAddress } from "#peer/PeerAddress.js";
+import type { Message } from "#codec/MessageCodec.js";
+import type { PeerAddress } from "#peer/PeerAddress.js";
 import type { ExchangeLogContext, ExchangeSendOptions } from "#protocol/MessageExchange.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
-import { SecureSession } from "#session/index.js";
+import type { SecureSession } from "#session/index.js";
 import {
-    Bytes,
+    type Bytes,
     ClosedError,
     createPromise,
-    Diagnostic,
+    type Diagnostic,
     ImplementationError,
     InternalError,
     Logger,
     LogFormat,
     LogLevel,
-    MaybePromise,
+    type MaybePromise,
     MemoryBlobStorageDriver,
 } from "@matter/general";
 import { BDX_PROTOCOL_ID, BdxMessageType, SecureMessageType } from "@matter/types";

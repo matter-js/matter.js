@@ -6,21 +6,21 @@
 
 import { decamelize, InternalError } from "#general";
 import {
-    ClusterModel,
+    type ClusterModel,
     ClusterVariance,
-    Conformance,
+    type Conformance,
     DeviceTypeConformance,
-    DeviceTypeFacts,
-    DeviceTypeModel,
+    type DeviceTypeFacts,
+    type DeviceTypeModel,
     DeviceTypeValidationPass,
     FeatureSelectionViolations,
     MatterModel,
-    RequirementModel,
+    type RequirementModel,
     RequirementResolver,
 } from "#model";
-import { Block } from "../util/TsFile.js";
+import type { Block } from "../util/TsFile.js";
 import { ClusterRequirements } from "./ClusterRequirements.js";
-import { EndpointFile } from "./EndpointFile.js";
+import type { EndpointFile } from "./EndpointFile.js";
 import { DESCRIPTOR_CLUSTER_ID, reportRequirementLost } from "./requirement-coverage.js";
 
 const MANDATORY_PART_ENDPOINTS = ["RootEndpoint", "AggregatorEndpoint", "BridgedNodeEndpoint"];

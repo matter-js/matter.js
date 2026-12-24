@@ -6,9 +6,9 @@
 
 import { collectDotSegments, Conformance } from "../../aspects/Conformance.js";
 import { DeviceClassification } from "../../common/DeviceClassification.js";
-import { EndpointComposition } from "../../common/EndpointComposition.js";
+import type { EndpointComposition } from "../../common/EndpointComposition.js";
 import { RequirementElement } from "../../elements/RequirementElement.js";
-import {
+import type {
     ClusterModel,
     ConditionModel,
     DeviceTypeModel,

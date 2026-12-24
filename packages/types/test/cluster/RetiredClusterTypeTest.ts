@@ -21,7 +21,7 @@ import { Priority } from "#globals/Priority.js";
 import { BitFlag } from "#schema/BitmapSchema.js";
 import { TlvArray } from "#tlv/TlvArray.js";
 import { TlvNullable } from "#tlv/TlvNullable.js";
-import { TlvNumericSchema, TlvUInt16, TlvUInt8 } from "#tlv/TlvNumber.js";
+import { type TlvNumericSchema, TlvUInt16, TlvUInt8 } from "#tlv/TlvNumber.js";
 import { TlvField, TlvObject } from "#tlv/TlvObject.js";
 import { TlvString } from "#tlv/TlvString.js";
 import { TlvVoid } from "#tlv/TlvVoid.js";

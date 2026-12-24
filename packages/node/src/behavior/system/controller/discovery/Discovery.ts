@@ -13,13 +13,18 @@ import {
     ChannelType,
     Diagnostic,
     asError,
-    Duration,
+    type Duration,
     Logger,
     MaybePromise,
     withTimeout,
 } from "@matter/general";
-import { CommissionableDevice, CommissionableDeviceIdentifiers, Scanner, ScannerSet } from "@matter/protocol";
-import { DiscoveryCapabilitiesBitmap, TypeFromPartialBitSchema, VendorId } from "@matter/types";
+import {
+    type CommissionableDevice,
+    type CommissionableDeviceIdentifiers,
+    type Scanner,
+    ScannerSet,
+} from "@matter/protocol";
+import type { DiscoveryCapabilitiesBitmap, TypeFromPartialBitSchema, VendorId } from "@matter/types";
 import { ControllerBehavior } from "../ControllerBehavior.js";
 import { ActiveDiscoveries } from "./ActiveDiscoveries.js";
 import { DeviceNotDiscoveredError, DiscoveryAggregateError, NoDiscoveryTransportError } from "./DiscoveryError.js";

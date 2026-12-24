@@ -11,7 +11,7 @@ import { ServerNode } from "#index.js";
 import { Bytes, Seconds } from "@matter/general";
 import { AccessLevel, Specification } from "@matter/model";
 import { MockExchange, MockServerNode, MockSite } from "@matter/node/testing";
-import { EventReadResponse, Read, ReadResult } from "@matter/protocol";
+import { EventReadResponse, Read, type ReadResult } from "@matter/protocol";
 import { ClusterId, EndpointNumber, EventId, EventNumber, FabricIndex, NodeId, Status } from "@matter/types";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 import { Messages } from "@matter/types/clusters/messages";

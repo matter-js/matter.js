@@ -5,7 +5,7 @@
  */
 
 import { InternalError } from "@matter/general";
-import { ClusterReference, GlobalReference, SpecReference } from "../spec-types.js";
+import type { ClusterReference, GlobalReference, SpecReference } from "../spec-types.js";
 
 export enum ScanDirective {
     // Ignore section in stream

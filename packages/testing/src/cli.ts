@@ -16,7 +16,7 @@ import { hideBin } from "yargs/helpers";
 import { chip } from "./chip/chip.js";
 import { defaultDescriptor, printReport } from "./print-report.js";
 import { TestRunner } from "./runner.js";
-import { TestDescriptor } from "./test-descriptor.js";
+import type { TestDescriptor } from "./test-descriptor.js";
 import { wtf } from "./util/wtf.js";
 
 function resolveShutdownTimeoutMs(): number {

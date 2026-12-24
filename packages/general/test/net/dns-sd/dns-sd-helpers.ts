@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DnsMessageType, DnsRecord, DnsRecordClass, DnsRecordType, SrvRecordValue } from "#codec/DnsCodec.js";
+import { DnsMessageType, type DnsRecord, DnsRecordClass, DnsRecordType, type SrvRecordValue } from "#codec/DnsCodec.js";
 import { MockCrypto } from "#crypto/MockCrypto.js";
 import { Diagnostic } from "#log/Diagnostic.js";
 import { DnssdNames } from "#net/dns-sd/DnssdNames.js";
 import { IpService } from "#net/dns-sd/IpService.js";
 import { MdnsSocket } from "#net/dns-sd/MdnsSocket.js";
-import { MockNetwork } from "#net/mock/MockNetwork.js";
+import type { MockNetwork } from "#net/mock/MockNetwork.js";
 import { NetworkSimulator } from "#net/mock/NetworkSimulator.js";
-import { ServerAddressIp } from "#net/ServerAddress.js";
+import type { ServerAddressIp } from "#net/ServerAddress.js";
 import { ServerAddressSet } from "#net/ServerAddressSet.js";
 import { Hours } from "#time/TimeUnit.js";
 import { hex } from "#util/String.js";

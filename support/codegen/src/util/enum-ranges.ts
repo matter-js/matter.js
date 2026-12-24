@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { FieldModel, Model } from "#model";
+import { FieldModel, type Model } from "#model";
 
 /**
  * Whether `member` is an enum member that stands for a range of values, such as a manufacturer-specific range, instead

@@ -8,7 +8,7 @@
 
 import { WebRtcTransportProvider } from "@matter/types/clusters/web-rtc-transport-provider";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * WebRtcTransportProviderBehavior is the base class for objects that support interaction with

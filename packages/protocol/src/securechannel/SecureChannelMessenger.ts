@@ -6,11 +6,11 @@
 
 import { TransientPeerCommunicationError } from "#peer/PeerCommunicationError.js";
 import {
-    Bytes,
+    type Bytes,
     DataReader,
     DataWriter,
     Diagnostic,
-    Duration,
+    type Duration,
     Endian,
     Millis,
     Seconds,
@@ -20,12 +20,12 @@ import {
     GeneralStatusCode,
     SecureChannelStatusCode,
     SecureMessageType,
-    TlvSchema,
+    type TlvSchema,
     ValidationError,
-    VendorId,
+    type VendorId,
 } from "@matter/types";
-import { Message, PayloadHeader } from "../codec/MessageCodec.js";
-import { ExchangeSendOptions, MessageExchange } from "../protocol/MessageExchange.js";
+import type { Message, PayloadHeader } from "../codec/MessageCodec.js";
+import type { ExchangeSendOptions, MessageExchange } from "../protocol/MessageExchange.js";
 import { SecureChannelStatusMessage } from "./SecureChannelStatusMessageSchema.js";
 
 /** Error base Class for all errors related to the status response messages. */

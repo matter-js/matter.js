@@ -6,9 +6,9 @@
  */
 
 import { ImplementationError, LogDestination, LogFormat, Logger, LogLevel, NotImplementedError } from "@matter/general";
-import { Environment, MaybePromise, Storage } from "@matter/main";
+import { Environment, MaybePromise, type Storage } from "@matter/main";
 import { ValidationError } from "@matter/main/types";
-import { BackchannelCommand, CommandPipe, PicsFile } from "@matter/testing";
+import { type BackchannelCommand, CommandPipe, type PicsFile } from "@matter/testing";
 import { openSync, writeSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { format } from "node:util";

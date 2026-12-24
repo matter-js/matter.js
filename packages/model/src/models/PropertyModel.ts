@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ValueElement } from "../elements/ValueElement.js";
+import type { ValueElement } from "../elements/ValueElement.js";
 import { ValueModel } from "./ValueModel.js";
 
 /**

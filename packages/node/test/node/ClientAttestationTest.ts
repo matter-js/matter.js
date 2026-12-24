@@ -11,7 +11,7 @@ import {
     DerCodec,
     DerType,
     ImplementationError,
-    MockCrypto,
+    type MockCrypto,
     MockFetch,
     Pem,
     PrivateKey,
@@ -23,12 +23,12 @@ import {
 } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import {
-    AttestationFinding,
+    type AttestationFinding,
     CommissioningError,
     DclCertificateService,
     DeviceAttestationCheck,
     DeviceAttestationError,
-    DeviceAttestationValidator,
+    type DeviceAttestationValidator,
     Paa,
     TestCert_PAA_FFF1_Cert,
     TestCert_PAA_NoVID_Cert,

@@ -5,7 +5,7 @@
  */
 
 import { StorageDriver, StorageError } from "./StorageDriver.js";
-import { SupportedStorageTypes, fromJson, toJson } from "./StringifyTools.js";
+import { type SupportedStorageTypes, fromJson, toJson } from "./StringifyTools.js";
 
 /**
  * Async key-value interface that web-style storage backends must implement.

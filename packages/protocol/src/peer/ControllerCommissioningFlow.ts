@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientInteraction } from "#action/client/ClientInteraction.js";
-import { ClientRead } from "#action/client/ClientRead.js";
-import { ClientRequest } from "#action/client/ClientRequest.js";
+import type { ClientInteraction } from "#action/client/ClientInteraction.js";
+import type { ClientRead } from "#action/client/ClientRead.js";
+import type { ClientRequest } from "#action/client/ClientRequest.js";
 import { WriteResult } from "#action/index.js";
-import { Invoke } from "#action/request/Invoke.js";
+import type { Invoke } from "#action/request/Invoke.js";
 import { Read } from "#action/request/Read.js";
 import { Write } from "#action/request/Write.js";
 import { BleDisconnectedError } from "#ble/Ble.js";
@@ -34,20 +34,20 @@ import {
     repackErrorAs,
     Seconds,
     Time,
-    Timer,
+    type Timer,
     Timespan,
     Timestamp,
     InternalError,
 } from "@matter/general";
 import {
-    ClusterId,
-    ClusterType,
+    type ClusterId,
+    type ClusterType,
     EndpointNumber,
-    FabricIndex,
+    type FabricIndex,
     Global,
-    NodeId,
+    type NodeId,
     StatusResponseError,
-    VendorId,
+    type VendorId,
 } from "@matter/types";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 import { Descriptor } from "@matter/types/clusters/descriptor";
@@ -56,19 +56,19 @@ import { NetworkCommissioning } from "@matter/types/clusters/network-commissioni
 import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
 import { OtaSoftwareUpdateRequestor } from "@matter/types/clusters/ota-software-update-requestor";
 import { TimeSynchronization } from "@matter/types/clusters/time-synchronization";
-import { CertificateAuthority } from "../certificate/CertificateAuthority.js";
+import type { CertificateAuthority } from "../certificate/CertificateAuthority.js";
 import {
-    AttestationFinding,
+    type AttestationFinding,
     DeviceAttestationCheck,
     DeviceAttestationError,
     DeviceAttestationValidator,
 } from "../certificate/DeviceAttestationValidator.js";
 import { Dac } from "../certificate/kinds/AttestationCertificates.js";
-import { DclCertificateService } from "../dcl/DclCertificateService.js";
-import { Fabric } from "../fabric/Fabric.js";
+import type { DclCertificateService } from "../dcl/DclCertificateService.js";
+import type { Fabric } from "../fabric/Fabric.js";
 import { AdministratorCommands } from "./AdministratorCommands.js";
 import { CommissioningError } from "./CommissioningError.js";
-import { PeerAddress } from "./PeerAddress.js";
+import type { PeerAddress } from "./PeerAddress.js";
 
 const logger = Logger.get("ControllerCommissioner");
 

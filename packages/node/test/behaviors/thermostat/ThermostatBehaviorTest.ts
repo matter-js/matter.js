@@ -15,9 +15,9 @@ import {
     CommandId,
     EndpointNumber,
     Status,
-    TlvInvokeResponseData,
+    type TlvInvokeResponseData,
     TlvOfModel,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { newPreset, PresetsThermostat, thermostatConfig } from "./preset-helpers.js";

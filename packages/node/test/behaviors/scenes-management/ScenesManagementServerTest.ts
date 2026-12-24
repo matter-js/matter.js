@@ -10,7 +10,7 @@ import { OnOffLightDevice } from "#devices/on-off-light";
 import { Endpoint } from "#endpoint/index.js";
 import { ServerNode } from "#node/index.js";
 import { interaction, MockServerNode, MockSite } from "@matter/node/testing";
-import { Fabric, Read } from "@matter/protocol";
+import { type Fabric, Read } from "@matter/protocol";
 import {
     AttributeId,
     ClusterId,
@@ -22,13 +22,13 @@ import {
     TlvArray,
     TlvEnum,
     TlvField,
-    TlvInvokeResponseData,
+    type TlvInvokeResponseData,
     TlvObject,
     TlvString,
     TlvUInt16,
     TlvUInt32,
     TlvUInt8,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { OnOff } from "@matter/types/clusters/on-off";
 import { ScenesManagement } from "@matter/types/clusters/scenes-management";

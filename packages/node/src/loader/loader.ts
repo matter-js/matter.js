@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { EndpointType } from "#endpoint/type/EndpointType.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { EndpointType } from "#endpoint/type/EndpointType.js";
 import { camelize, decamelize, ImportError, MaybePromise } from "@matter/general";
 
 // Must load from public export so node selects the correct format

@@ -5,7 +5,7 @@
  */
 
 import { Fabric } from "#fabric/Fabric.js";
-import { Bytes, Key, PrivateKey, StandardCrypto } from "@matter/general";
+import { Bytes, Key, type PrivateKey, StandardCrypto } from "@matter/general";
 import { FabricId, FabricIndex, GlobalFabricId, GroupId, NodeId, VendorId } from "@matter/types";
 
 const TEST_ROOT_PUBLIC_KEY = Bytes.fromHex(

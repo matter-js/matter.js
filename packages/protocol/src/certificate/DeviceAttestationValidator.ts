@@ -7,16 +7,16 @@
 import {
     asError,
     Bytes,
-    Crypto,
+    type Crypto,
     Diagnostic,
     EcdsaSignature,
     InternalError,
-    MaybePromise,
+    type MaybePromise,
     PublicKey,
 } from "@matter/general";
-import { MATTER_EPOCH_OFFSET_S, VendorId } from "@matter/types";
+import { MATTER_EPOCH_OFFSET_S, type VendorId } from "@matter/types";
 import { OPERATIONAL_CREDENTIALS_RESP_MAX, TlvAttestation } from "../common/OperationalCredentialsTypes.js";
-import { DclCertificateService } from "../dcl/DclCertificateService.js";
+import type { DclCertificateService } from "../dcl/DclCertificateService.js";
 import { CommissioningError } from "../peer/CommissioningError.js";
 import { CdSigners } from "./CdSigners.js";
 import { Dac, Paa, Pai } from "./kinds/AttestationCertificates.js";

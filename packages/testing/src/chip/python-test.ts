@@ -6,11 +6,11 @@
 
 import colors from "ansi-colors";
 import { basename, join } from "node:path";
-import { Subject } from "../device/subject.js";
+import type { Subject } from "../device/subject.js";
 import { BaseTest } from "../device/test.js";
 import type { Container } from "../docker/container.js";
 import { Terminal } from "../docker/terminal.js";
-import { TestFileDescriptor } from "../test-descriptor.js";
+import type { TestFileDescriptor } from "../test-descriptor.js";
 import { expandAppPlaceholders } from "./app-reference.js";
 import {
     ChipTestNoVerdictError,

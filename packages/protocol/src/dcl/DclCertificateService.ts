@@ -14,12 +14,12 @@ import {
     Crypto,
     Days,
     DerCodec,
-    DerNode,
+    type DerNode,
     DerTag,
     DerType,
     Diagnostic,
-    Duration,
-    Environment,
+    type Duration,
+    type Environment,
     Github,
     hashAlgorithmForId,
     Hours,
@@ -30,16 +30,16 @@ import {
     LogLevel,
     Pem,
     Seconds,
-    StorageContext,
-    StorageManager,
+    type StorageContext,
+    type StorageManager,
     StorageService,
     Time,
     Timestamp,
-    Timer,
+    type Timer,
 } from "@matter/general";
 import {
-    DeviceAttestationPkiRevocationDclSchema,
-    ProductAttestationDclSchema,
+    type DeviceAttestationPkiRevocationDclSchema,
+    type ProductAttestationDclSchema,
     RevocationTypeEnum,
 } from "@matter/types";
 import { CdSigners } from "../certificate/CdSigners.js";
@@ -49,7 +49,7 @@ import { certificateSignatureOf, verifyCertificateSignature } from "../certifica
 import { CertificationDeclaration } from "../certificate/kinds/CertificationDeclaration.js";
 import { DclClient, MatterDclError, MatterDclResponseError } from "./DclClient.js";
 import { DclConfig, DclGithubConfig } from "./DclConfig.js";
-import { DclPkiRootCertificateSubjectReference } from "./DclRestApiTypes.js";
+import type { DclPkiRootCertificateSubjectReference } from "./DclRestApiTypes.js";
 import type { CertSeedEntry, SeedSource } from "./SeedTypes.js";
 
 const logger = Logger.get("DclCertificateService");
