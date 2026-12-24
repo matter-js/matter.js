@@ -93,5 +93,8 @@
     },
     "publishConfig": {
         "access": "public"
+    },
+    "nacho": {
+        "loadCheck": false
     }
 }
