@@ -11,10 +11,10 @@ import type { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointLifecycle } from "#endpoint/properties/EndpointLifecycle.js";
 import type { Node } from "#node/Node.js";
 import type { ServerNode } from "#node/ServerNode.js";
-import { Lifecycle, Logger, Observable, Observer, ObserverGroup, Timestamp } from "@matter/general";
-import { EventModel } from "@matter/model";
-import { Val } from "@matter/protocol";
-import { EventNumber, Priority } from "@matter/types";
+import { Lifecycle, Logger, Observable, type Observer, ObserverGroup, type Timestamp } from "@matter/general";
+import type { EventModel } from "@matter/model";
+import type { Val } from "@matter/protocol";
+import type { EventNumber, Priority } from "@matter/types";
 
 const logger = Logger.get("ChangeNotificationService");
 

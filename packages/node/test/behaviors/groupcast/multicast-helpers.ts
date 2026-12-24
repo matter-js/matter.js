@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, MockNetwork, Network } from "@matter/general";
+import { type Environment, MockNetwork, Network } from "@matter/general";
 
 /** Records every multicast join and leave of the node's mock network from now on, as "join <ip>" / "leave <ip>". */
 export function recordMembershipChanges(node: { env: Environment }) {

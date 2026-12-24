@@ -7,8 +7,8 @@
 import { LevelControlBaseServer, LevelControlServer } from "#behaviors/level-control";
 import { OnOffServer } from "#behaviors/on-off";
 import { PowerSourceServer } from "#behaviors/power-source";
-import { ClusterModel } from "@matter/model";
-import { ClusterType } from "@matter/types";
+import type { ClusterModel } from "@matter/model";
+import type { ClusterType } from "@matter/types";
 import { OnOff } from "@matter/types/clusters/on-off";
 import { PowerSource } from "@matter/types/clusters/power-source";
 

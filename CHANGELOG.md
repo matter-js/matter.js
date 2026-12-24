@@ -11,37 +11,11 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 ## __WORK IN PROGRESS__
 
-- @matter/examples
-    - Fix: The controller examples log only the discovery options when commissioning, not the passcode or network credentials
-
 - @matter/general
-    - Feature: `Logger.logPayloads`, also set by the `log.payloads` variable, leaves decrypted message payloads out of message logs when set to false
-    - Feature: `Logger.redactSecrets`, also set by the `log.redactSecrets` variable, turns off the replacement of secret values in log output when set to false
-    - Feature: `Network.interfacesChanged` reports interface and address changes, checked every 60 seconds while observed
-    - Feature: The `mdns.statistics` variable (`MATTER_MDNS_STATISTICS`) logs the mDNS traffic counts at info level
-    - Feature: `Timestamp.toSeconds()` converts a timestamp to whole seconds
-    - Feature: `Bytes.utf8Length()` and `Bytes.truncateUtf8()` count and shorten strings by UTF-8 bytes
-    - Enhancement: WAL storage logs at notice level when an open restores entries from its log and when it has saved the restored state, with the time each took
-    - Enhancement: `MdnsSocket` logs some traffic statistics once per minute - set `mdns.statistics` (`MATTER_MDNS_STATISTICS`) to true for info loglevel, otherwise debug
-    - Adjustment: Removed the unused WAL storage history API (`WalStorageDriver.snapshotAtTime()`/`snapshotAtCommit()`, the `headSnapshot` and `cleanInterval` options) and the `WalSnapshot` export
+    - Feature: `DerCodec.decodeDate()` decodes a UTCTime or GeneralizedTime in the forms RFC 5280 allows
     - Adjustment: `Construction.crash()` of a subject that is being or has been destroyed keeps its status
+    - Fix: `DerCodec` encodes a date as UTCTime only for the UTC years 1950 to 2049, independent of the local time zone
     - Fix: A construction that crashes no longer causes an unhandled rejection through an `onSuccess()` listener
-    - Adjustment: Falling back to standard crypto, for example on Bun where Node.js crypto has no AES-CCM, logs one line at info level instead of two at notice level
-    - Adjustment: `UdpMulticastServer.send()` and `MdnsSocket.send()` with a named interface reject when every address family they tried failed or the interface has no address, and otherwise resolve to a `UdpMulticastServer.Reach` of kind `"all"`, `"some"` (with the first failure) or `"none"`
-    - Fix: WAL storage deletes old log segments after each periodic snapshot instead of only on close, and restores from the previous snapshot when the current one is unreadable
-    - Fix: WAL storage loads its data when it opens, so a write during the first reads after opening is no longer lost
-    - Fix: WAL storage starts a new log segment on every open, so a write after a crash that cut off the last log line is no longer lost
-    - Fix: WAL storage snapshots right after an open that replayed its log, and refuses to open when its log is incomplete instead of opening with partial data
-    - Fix: The Node.js implementation (`NodeJsStyleCrypto`) refuses AES-CCM nonces of 7 to 11 bytes, which Node.js accepted
-    - Fix: The Node.js implementation (`NodeJsStyleCrypto`) refuses AES-CCM AAD over 65535 bytes, which Node.js accepted
-    - Fix: Both crypto implementations throw `CryptoInputError` for AES-CCM input outside the limits in `CryptoConstants`, where the Node.js implementation threw `RangeError` or `TypeError`
-    - Fix: `StandardCrypto` encrypts and decrypts AES-CCM plaintext of 65521 to 65535 bytes, which Matter messages reach only with `network.tcp.maxMessageSize` raised above its 64000-byte default
-    - Fix: `StandardCrypto` computes the correct AES-CCM tag for AAD of 65280 bytes or more
-    - Fix: `X520.DomainComponent` encodes the domainComponent OID 0.9.2342.19200300.100.1.25 instead of the emailAddress OID with tag and length bytes in its content
-
-- @matter/model
-    - Feature: `ValueModel.fabricScopedList` tells whether a value is a fabric-scoped list
-    - Feature: The `isSecret` element property and the `secret` decorator mark a value as secret, and `SecretRedaction` replaces secret values for logging; standard fields that carry network credentials, keys, passcodes and PINs are marked secret
 
 - @matter/node
     - Breaking: `erase()` on an endpoint restarts it, if it was started, with its default values and options and keeps its endpoint number; on a server node the ConfigurationVersion increases
@@ -72,25 +46,13 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Breaking: The `ClientEndpointInitializer` constructor takes the store of the node
     - Breaking: The `ClientNodeStore` constructor no longer takes `onErase`
     - Breaking: `ClientNodeStores.knownIds` leaves out the nodes whose store is being erased
-    - Deprecation: `NetworkClient` state `isDisabled` mirrors `ClientNode.isDisabled`; writing it is deprecated, use `ClientNode.disable()` / `enable()`
-    - Feature: (@RaHehl) `ZoneManagementServer` implements the zone and trigger commands and refuses requests the specification does not allow
-    - Feature: (@lboue) `ThermostatServer` implements the `MatterScheduleConfiguration` (MSCH) feature with the `Schedules` and `ActiveScheduleHandle` attributes, atomic writes and `SetActiveScheduleRequest`; enable the feature with the `thermostat-msch` forward feature for certification purposes only
-    - Feature: `ThermostatServer` generates the Thermostat events when the provisional `Events` feature is selected and the events are switched on with `enable()`; enable the feature with the `thermostat-events` forward feature for certification purposes only
-    - Feature: `ThermostatServer` implements the `ThermostatSuggestions` (TSUGGEST) feature
-    - Feature: `ClientNode.updateOperationalCertificate()` replaces a commissioned node's operational certificate with one for a new key pair (UpdateNOC)
     - Enhancement: `EndpointInitializer.assertVerbAdmitted()` lets a node refuse an erase, delete or close of one of its endpoints
-    - Enhancement: Event change notifications carry `resolvedTimestamp`, the absolute event time on the reported clock, which for a delta timestamp is resolved against the prior event in the same report message
     - Enhancement: `delete()` also removes an endpoint or node that crashed
     - Enhancement: `start()` recovers a crashed `ServerNode` that the runtime did not close and first finishes a factory reset it crashed in, and finishes the erase of a `ClientNode` that crashed in `erase()`
     - Enhancement: A lifecycle operation of a node or endpoint that waits 10 seconds for another one logs a warning naming both
     - Enhancement: `ClientNode.isDisabled` tells whether the node is disabled
     - Enhancement: `ClientNode.start()` of a commissioned node starts its server node first if that is offline
     - Enhancement: `Peers.erase()` takes an optional storage erase, which runs before `forAddress()` can add a node again
-    - Enhancement: Added `SoftwareUpdateManager.dropUndeliverableUpdate()` for `checkUpdateAvailable()` overrides
-    - Enhancement: Added `SoftwareUpdateManager.mayDelegateConsentTo()`, the rule for when a node may obtain the user consent itself
-    - Enhancement: Added the `SoftwareUpdateManager` state `delegateConsentToRequestor`, which lets a requestor that can obtain user consent itself apply the newest stored image
-    - Enhancement: `ClientNode.fabricIndexOnPeer` returns our fabric index on the peer
-    - Enhancement: `RemoteDescriptor.legacyRecordToLongForm()` converts a peer record of the legacy controller storage
     - Adjustment: `EndpointInitializer.deactivateDescendant()` runs once the endpoint is destroyed, on close and on delete
     - Adjustment: `ServerNode.delete()` erases the node's storage and closes the node; it no longer restarts the node first
     - Adjustment: `delete()` removes the endpoint and releases its number also when the storage erase fails; the failure still rejects
@@ -119,6 +81,204 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: `DatasourceCache` persists only through a `ClientCacheBuffer` and applies values in memory before it persists them; `forgetVersion()` rejects when that persist fails
     - Adjustment: `MockSite` enables `MockTime` when it is created
     - Adjustment: Adding a part with a number that another endpoint of the node holds fails at once also while the parent resets, instead of when the parent restarts
+    - Deprecation: `NetworkClient` state `isDisabled` mirrors `ClientNode.isDisabled`; writing it is deprecated, use `ClientNode.disable()` / `enable()`
+    - Fix: `delete()` emits the `Destroying` lifecycle change once
+    - Fix: Deleting an endpoint of a server node increases the ConfigurationVersion of the nearest bridged endpoint above it and of the node, or only of the node when there is none
+    - Fix: `erase()`, `delete()` and `close()` of the endpoints of one node run one after another; `close()` waits for an erase or delete in progress, and a repeated call joins the one in progress
+    - Fix: A factory reset completes and restarts the node when its in-memory reset fails
+    - Fix: A factory reset or `delete()` of a server node waits for a peer that is closing before it erases the storage
+    - Fix: A factory reset of a server node no longer hangs when one of its peers starts meanwhile
+    - Fix: `start()` and `stop()` of a node take effect in call order; `start()` no longer returns at once while another start is in progress
+    - Fix: `enable()` and `disable()` of a `ClientNode` take effect in call order, also mixed with `start()` and `stop()`
+    - Fix: Erasing a peer waits for a running cache flush, so the flush no longer writes the erased values back
+    - Fix: A cache write or a commit that runs while a peer is erased or deleted, or while an endpoint the peer dropped is deleted, no longer writes its values back, so a deleted peer no longer returns on the next start
+    - Fix: A node that `Peers.forAddress()` adds during a factory reset keeps its store
+    - Fix: A value that a server node commits while it is erased no longer returns after the erase
+    - Fix: Removing a closing peer erases its storage also when the stores of its server node begin to close after the removal began
+    - Fix: A second erase of a removed peer no longer clears the storage of a new peer with the same ID
+    - Fix: Logging a deleted peer that has no address no longer creates a store for it
+    - Fix: With a flush interval, a cache flush that keeps failing warns once per kind of failure until a flush succeeds, not on every resubscribe
+    - Fix: A `start()` right after a failed start waits for the old network runtime to close instead of failing with "Handler for protocol 1 already registered"
+    - Fix: A peer whose network start fails no longer logs an unhandled error when it closes its network runtime
+
+- @matter/nodejs-shell
+    - Fix: A factory reset removes the legacy storage also when the erase of the node fails
+
+- @matter/protocol
+    - Enhancement: (@MikeMoulder) `DclCertificateService` stores the newest CRL of each distribution point and uses it when a later download fails, is rejected or is older
+    - Enhancement: `DclCertificateService` removes the stored CRLs of an issuer after 180 days without a lookup, or when its certificate is deleted
+    - Enhancement: (@MikeMoulder) `DclCertificateService` logs a notice once per CRL that is past its next update, states none, or is dated in the future
+    - Enhancement: `DclCertificateService` logs a distribution point whose CRL it cannot use as a notice once, then at debug level, instead of a warning on every lookup
+    - Enhancement: A certificate whose validity time is not in an RFC 5280 form fails to parse
+    - Fix: `DclCertificateService` downloads the CRLs of an issuer again an hour after it loaded them, also while they are looked up more often than hourly
+    - Fix: (@MikeMoulder) `DclCertificateService` ignores a CRL without `thisUpdate` or with a time not in an RFC 5280 form
+
+- @matter/testing
+    - Feature: With `MATTER_TEST_EVIDENCE_DIR` set, the CHIP python and YAML tests write per-test device and test-side logs with step banners, and a JSON record of their steps and verdict
+
+- @project-chip/matter.js
+    - Adjustment: `PairedNode.connect()` also starts a stopped peer, not only a disabled one
+    - Adjustment: `CommissioningController` start logs a warning instead of failing when it cannot apply `autoConnect` or `autoSubscribe` to a peer, and with `autoConnect` it enables disabled peers after the start
+
+## 0.18.2 (2026-12-13)
+
+- @matter/general
+    - Feature: (@nagisa) The `json` log format (`MATTER_LOG_FORMAT=json`) writes each log message as one line of JSON with its dictionary entries and flags as `attributes`
+    - Enhancement: `Diagnostic.flag` accepts a list of flag names; `Diagnostic.asFlags` passes its keys as such a list, so a key with a space stays one name
+    - Fix: `deepCopy` copies an `ArrayBuffer` with its bytes instead of turning it into an empty object
+    - Fix: `isDeepEqual` compares the bytes of two `ArrayBuffer`s instead of treating every pair as equal
+    - Fix: `addValueWithOverflow` includes both `min` and `max` in the range, so one above `max` is `min`
+    - Fix: The plain and ANSI log formats start a dictionary after a list item on its own line, and all log formats leave out an unset flag entry without an extra space or an empty HTML span
+    - Fix: A transaction participant that a post-commit handler adds without writing, or that joins without writing before the interaction fails, is rolled back and receives its `conclusion` instead of being dropped
+
+- @matter/model
+    - Adjustment: Thermostat `AtomicRequest` and `AtomicResponse` use the global `AtomicRequestTypeEnum` and `AtomicAttributeStatusStruct`; use `AtomicRequestType` and `AtomicAttributeStatus` from `@matter/types` instead of `Thermostat.RequestType` and `Thermostat.Entry`
+    - Fix: `SelectDefaultValue` returns null for a nullable struct or bitmap without a stated default, so `CommodityPrice` `currentPrice` and `DeviceEnergyManagement` `forecast` default to null instead of an incomplete struct
+
+- @matter/node
+    - Feature: `Transitions.Transition.onEnd` is called when a transition ends, and `Transitions.reportNow()` reports the held value of a property at once
+    - Adjustment: `ColorControlServer.stopColorTemperatureMovement()` stops a color temperature movement; MoveColorTemperature with MoveMode Stop uses it instead of `stopHueAndSaturationMovement()`
+    - Adjustment: While a color loop moves the enhanced hue (`ColorControlServer.colorLoopMovesHue`), a Move command with MoveMode Stop uses `stopMoveStepLogic()` instead of `stopHueAndSaturationMovement()`; an override of `stopMoveStepLogic()` must keep the enhanced hue moving then
+    - Adjustment: MoveColor with both rates 0 uses `ColorControlServer.stopMoveStepLogic()` instead of `stopAllColorMovement()`
+    - Adjustment: `ColorControlServer` calls `stopColorLoopLogic()` when a hue command or a color mode switch ends the movement of a color loop
+	- Adjustment: `Transitions.cancel()` takes the owner behavior and optionally the properties whose transitions end, instead of one property name, and reports at the conclusion of the owner's transaction
+    - Adjustment: `Transitions.PropertyState.suppressReportingRemainingTimeOnFinish` is deprecated and no longer read
+    - Adjustment: `GroupKeyManagementServer.createKeySetForGroupcast` takes a `FabricIndex` and returns synchronously; the key set becomes usable once the transaction commits
+    - Adjustment: The OTA requestor state `maxDownloadSize` (default 102,400,000 bytes) limits BDX and HTTPS downloads; a BDX download over it ends without a retry; vendors set it to what the device can store
+    - Adjustment: The `transitionTime` of the `LevelControlServer` and `ColorControlServer` `*Logic` methods is a `Duration` instead of a number in 1/10 s; an override that types it as `number` still compiles but receives milliseconds
+    - Adjustment: `LevelControlServer.couple()` no longer turns the On/Off cluster on; `transition()` does
+    - Adjustment: `LevelControlServer.handleOnOffChange()` is not called for an OnOff change that a "with On/Off" level command made
+    - Fix: The `AccessControlEntryChanged` event for a removed ACL entry carries the removed entry of the writing fabric
+    - Fix: `IdentifyServer` reports every `IdentifyTime` change that is not a countdown step at once, also one by a local `identify()` call
+    - Fix: `IdentifyServer` applies TriggerEffect to a running Identify countdown as the CHIP SDK does: `FinishEffect` ends it at the next countdown step, `StopEffect` ends it at once, and any other effect ends it before the effect is triggered
+    - Fix: `IdentifyServer` sets `IdentifyTime` to 0 at startup instead of keeping the stored value
+    - Fix: A change of UTCTime while a command holds the thermostat no longer fails the re-evaluation of the thermostat suggestions
+    - Fix: `ModeSelectServer` rejects a write of a `startUpMode` or `onMode` outside `supportedModes` with CONSTRAINT_ERROR, and an application write of such a `currentMode` with `UnsupportedModeError`
+    - Fix: Mode Select and the Mode Base derived servers replace a mode outside `supportedModes`, for example one stored before a firmware update, with a warning at startup instead of failing the node start
+    - Fix: A group invoke leaves the request object passed in unchanged
+    - Fix: `ColorControlServer` defaults `colorLoopDirection` to Decrement instead of Increment
+    - Fix: `ColorControlServer` leaves the color mode unchanged on MoveHue, MoveSaturation, EnhancedMoveHue and MoveColorTemperature with MoveMode Stop
+    - Fix: `ColorControlServer` keeps a moving color loop running on a Move command with MoveMode Stop and on MoveColor with both rates 0
+    - Fix: `ColorControlServer` stops the color temperature instead of hue and saturation on MoveColorTemperature with MoveMode Stop
+    - Fix: `ColorControlServer` reports the last color values and then RemainingTime 0 when StopMoveStep, MoveColor with both rates 0 or a Move command with MoveMode Stop stops a movement
+    - Fix: `ColorControlServer` clears `transitionEndTime` when a Stop ends the movement of the current color mode
+    - Fix: `ColorControlServer` sets EnhancedColorMode to CurrentHueAndCurrentSaturation on MoveToHue, MoveHue, StepHue and MoveToHueAndSaturation
+    - Fix: `ColorControlServer` restarts the color loop on a ColorLoopSet time or direction change only while the loop moves the enhanced hue
+    - Fix: ColorLoopSet with action Deactivate restores the stored enhanced hue only in the enhanced hue color mode, as the CHIP SDK does
+    - Fix: `ColorControlServer` sets the saturation, x and y to the bound of the move direction on MoveSaturation and MoveColor without managed transitions, instead of leaving them unchanged
+    - Fix: `ColorControlServer` takes the whole transition time to reach a range bound when StepSaturation, StepColor, MoveToColorTemperature or StepColorTemperature asks for a value beyond it, with managed transitions
+    - Fix: Transitions report every change of RemainingTime to 0, also one within 1 s of the last value a command reported
+    - Fix: `LevelControlServer` ignores MoveToLevel, Move, Step and Stop while the On/Off cluster of the endpoint is off and ExecuteIfOff is not set, also without the OnOff feature
+    - Fix: The `LevelControlServer` "with On/Off" commands set the OnOff attribute of the On/Off cluster of the endpoint also without the OnOff feature
+    - Fix: A running `LevelControlServer` "with On/Off" transition no longer turns the On/Off cluster on again after an Off command
+    - Fix: The `LevelControlServer` "with On/Off" commands turn the On/Off cluster on and off through `OnOffServer.on()` and `off()`
+    - Fix: A `LevelControlServer` "with On/Off" command that turns the device on starts from CurrentLevel instead of OnLevel
+    - Fix: `LevelControlServer` with the OnOff feature stops a running level transition when the OnOff attribute changes to off and no level command made that change
+    - Fix: `ColorControlServer` starts MoveHue, EnhancedMoveHue and the color loop when the hue is at its minimum moving down or at its maximum moving up
+    - Fix: `ColorControlServer` continues a hue transition from the highest hue to the lowest and back without skipping a value
+    - Fix: A transition that matter.js runs with its own timer takes the requested transition time and reports its end after the final value, instead of ending one step early or as soon as the rounded value equals the target
+    - Fix: A transition whose `applyUpdates` override leaves the state to hardware feedback sends the final value once instead of on every step, and reports a remaining time of 0 when the transition time is over
+    - Fix: A command that replaces a transition without starting a gradual one, such as one with transition time 0 or a target equal to the current value, reports the end of the transition after the new values, and so does a command shorter than a second once it is done
+    - Fix: The color temperature coupled to the level is reported when the level transition ends, not up to a second later
+    - Fix: The OTA provider lets a requestor only download the image it offered, and no longer write into the update storage
+    - Fix: The OTA provider makes no offer to a node while a BDX transfer of the node is still open
+    - Fix: The OTA provider cancels a BDX transfer of a node that has no update attempt any more
+    - Fix: Group keys, group endpoints, multicast policies and Groupcast auxiliary ACL entries follow committed state only
+    - Fix: Removing a fabric no longer waits five seconds when a fabric-scoped attribute was already cleaned up by a reactor
+    - Fix: The OTA requestor reports the downloaded bytes and the BDX status code of a failed BDX download in `DownloadError`, and no platform code when it has none
+    - Fix: The OTA requestor closes the BDX exchange of a failed download attempt
+    - Fix: `ColorControlServer` recalls the color of a scene on lights without the EnhancedHue feature and switches to the scene's color mode
+    - Fix: `ColorControlServer` moves to a recalled xy, color temperature or enhanced hue scene over its transition time instead of a 100 times longer time
+    - Fix: `ColorControlServer` stops a running color loop when a recalled scene stores the loop as inactive
+    - Fix: `ColorControlServer` converts xy to hue and saturation correctly when the color mode changes from xy
+    - Fix: `ColorControlServer` sets EnhancedCurrentHue and CurrentHue from the current color when the color mode changes
+    - Fix: `LevelControlServer` answers `Step` and `StepWithOnOff` with a `StepSize` of 0 with INVALID_COMMAND instead of SUCCESS
+    - Fix: `LevelControlServer` limits `CurrentLevel` to `MinLevel` and `MaxLevel` on every startup, including a retained level and after an OTA update
+    - Fix: `LevelControlServer` answers `Move` and `MoveWithOnOff` with FAILURE while `CurrentLevel` is null instead of jumping to `MinLevel` or `MaxLevel`
+    - Fix: `LevelControlServer` sets the level at once on `MoveToLevel`, `MoveToLevelWithOnOff` and scene recall with a transition time while `CurrentLevel` is null instead of answering FAILURE
+    - Fix: Level Control commands of `LevelControlServer` wait for an asynchronous `Transitions.applyUpdates` override and fail when it rejects
+    - Fix: A write request without AttributeDataIBs is answered with FAILURE, as the CHIP SDK does, and ends a chunked write
+    - Fix: A command invoked through `Endpoint.commands` returns a rejected promise where it throws, instead of throwing at the call, and a failing commit closes the transaction once
+    - Fix: `ColorControlServer` MoveColor and StepColor hold x or y where its rate or step is 0, instead of letting a previous movement of it continue
+    - Fix: `LevelControlServer` scene recall stops a transition that moves away from the scene level
+    - Fix: A behavior can read and write its state in `[Symbol.asyncDispose]`, so `IdentifyServer` emits `stopIdentifying` when its endpoint closes while identifying
+
+- @matter/protocol
+    - Feature: `Invoke()` and `Write()` accept `omitFalseFlags` to leave a false SuppressResponse and TimedRequest out of the request; use it only when all target nodes support Interaction Model revision 14 or later
+    - Feature: `BdxProtocol.enablePeerForScope()` accepts `allowedInitMessages` and `fileDesignators` to limit a peer to transfer directions and files
+    - Feature: `BdxSession.cancel()` ends a transfer and tells the peer with a StatusReport; a transfer whose last block is sent finishes
+    - Adjustment: `BdxProtocol.enablePeerForScope()` returns a registration whose `release()` removes it and cancels its transfer, and undefined instead of false when it refuses
+    - Adjustment: `BdxProtocol.sessionStarted` is an `AsyncObservable`; the transfer waits for its listeners, and a listener that fails cancels the transfer
+    - Adjustment: A peer enabled with `BdxProtocol.enablePeerForScope()` may only read files unless `allowedInitMessages` allows SendInit
+    - Adjustment: BDX receivers enforce `maxTransferSize` (default 102,400,000 bytes) and refuse or end a larger transfer with LENGTH_TOO_LARGE; a `maxTransferSize` that is not a finite number greater than 0 is refused
+    - Adjustment: `BtpSessionHandler.createFromHandshakeRequest()` no longer closes the BLE connection when it rejects a handshake request; the caller closes it
+    - Fix: Commissionable device discovery over mDNS and BLE handles a device that advertises a vendor ID outside the valid range instead of failing
+    - Fix: `MdnsServer` answers a truncated query at the latest 2 s after its first part, however many further truncated parts arrive
+    - Fix: A SUCCESS status for an attribute in a read or subscription report is ignored instead of delivered as an `attr-status` result
+    - Fix: `BdxProtocol` answers a file designator with an extra path part or an empty name part with FILE_DESIGNATOR_UNKNOWN
+    - Fix: `BdxProtocol` runs one transfer per peer and scope and answers a second Init with RESPONDER_BUSY
+    - Fix: A BDX receiver rejects a Block or BlockEof beyond the agreed block size or the agreed length before writing it, and sends the peer LENGTH_MISMATCH or BAD_MESSAGE_CONTENTS
+    - Fix: A BDX responder keeps the length that a SendInit announces and holds the upload to it
+    - Fix: A BDX initiator rejects an Accept that chooses more than one transfer mode, a mode it did not propose, or a larger block size than it proposed
+    - Fix: A BDX message with a 64-bit length of 0 counts as having no definite length
+    - Fix: A BDX responder rejects a ReceiveInit whose start offset is at or past the end of the file with START_OFFSET_NOT_SUPPORTED instead of sending an empty file
+    - Fix: The progress of a BDX transfer that starts at an offset without a definite length counts the bytes from the offset to the end of the file as total
+    - Fix: BDX answers a truncated BDX message with BAD_MESSAGE_CONTENTS and a BDX message of an unexpected type with UNEXPECTED_MESSAGE instead of ending the transfer without a status
+    - Fix: `BtpSessionHandler.createAsCentral()` rejects a handshake response with window size 0 or a segment size below 6 bytes
+    - Fix: The CASE responder uses the session parameters of a Sigma1 only once the Sigma1 matches a fabric or a resumption record, so the error report for a rejected Sigma1 uses the default MRP timing
+    - Fix: The PASE responder closes the exchange of a pairing attempt at its 60 s timeout without waiting for the peer
+    - Fix: A list write with a data version sends no ADD of the list when its REPLACE fails
+
+- @matter/testing
+    - Fix: An explicit `esm`, `cjs` or `web` test type skips packages that do not support it
+
+## 0.18.1 (2026-11-25)
+
+- @matter/examples
+    - Fix: The controller examples log only the discovery options when commissioning, not the passcode or network credentials
+
+- @matter/general
+    - Feature: `Logger.logPayloads`, also set by the `log.payloads` variable, leaves decrypted message payloads out of message logs when set to false
+    - Feature: `Logger.redactSecrets`, also set by the `log.redactSecrets` variable, turns off the replacement of secret values in log output when set to false
+    - Feature: `Network.interfacesChanged` reports interface and address changes, checked every 60 seconds while observed
+    - Feature: The `mdns.statistics` variable (`MATTER_MDNS_STATISTICS`) logs the mDNS traffic counts at info level
+    - Feature: `Timestamp.toSeconds()` converts a timestamp to whole seconds
+    - Feature: `Bytes.utf8Length()` and `Bytes.truncateUtf8()` count and shorten strings by UTF-8 bytes
+    - Enhancement: `MdnsSocket` logs some traffic statistics once per minute - set `mdns.statistics` (`MATTER_MDNS_STATISTICS`) to true for info loglevel, otherwise debug
+    - Enhancement: WAL storage logs at notice level when an open restores entries from its log and when it has saved the restored state, with the time each took
+    - Adjustment: Falling back to standard crypto, for example on Bun where Node.js crypto has no AES-CCM, logs one line at info level instead of two at notice level
+    - Adjustment: `UdpMulticastServer.send()` and `MdnsSocket.send()` with a named interface reject when every address family they tried failed or the interface has no address, and otherwise resolve to a `UdpMulticastServer.Reach` of kind `"all"`, `"some"` (with the first failure) or `"none"`
+    - Adjustment: Removed the unused WAL storage history API (`WalStorageDriver.snapshotAtTime()`/`snapshotAtCommit()`, the `headSnapshot` and `cleanInterval` options) and the `WalSnapshot` export
+    - Fix: WAL storage deletes old log segments after each periodic snapshot instead of only on close, and restores from the previous snapshot when the current one is unreadable
+    - Fix: WAL storage loads its data when it opens, so a write during the first reads after opening is no longer lost
+    - Fix: WAL storage starts a new log segment on every open, so a write after a crash that cut off the last log line is no longer lost
+    - Fix: WAL storage snapshots right after an open that replayed its log, and refuses to open when its log is incomplete instead of opening with partial data
+    - Fix: The Node.js implementation (`NodeJsStyleCrypto`) refuses AES-CCM nonces of 7 to 11 bytes, which Node.js accepted
+    - Fix: The Node.js implementation (`NodeJsStyleCrypto`) refuses AES-CCM AAD over 65535 bytes, which Node.js accepted
+    - Fix: Both crypto implementations throw `CryptoInputError` for AES-CCM input outside the limits in `CryptoConstants`, where the Node.js implementation threw `RangeError` or `TypeError`
+    - Fix: `StandardCrypto` encrypts and decrypts AES-CCM plaintext of 65521 to 65535 bytes, which Matter messages reach only with `network.tcp.maxMessageSize` raised above its 64000-byte default
+    - Fix: `StandardCrypto` computes the correct AES-CCM tag for AAD of 65280 bytes or more
+    - Fix: `X520.DomainComponent` encodes the domainComponent OID 0.9.2342.19200300.100.1.25 instead of the emailAddress OID with tag and length bytes in its content
+
+- @matter/model
+    - Feature: `ValueModel.fabricScopedList` tells whether a value is a fabric-scoped list
+    - Feature: The `isSecret` element property and the `secret` decorator mark a value as secret, and `SecretRedaction` replaces secret values for logging; standard fields that carry network credentials, keys, passcodes and PINs are marked secret
+
+- @matter/node
+    - Feature: (@RaHehl) `ZoneManagementServer` implements the zone and trigger commands and refuses requests the specification does not allow
+    - Feature: (@lboue) `ThermostatServer` implements the `MatterScheduleConfiguration` (MSCH) feature with the `Schedules` and `ActiveScheduleHandle` attributes, atomic writes and `SetActiveScheduleRequest`
+    - Feature: `ThermostatServer` generates the Thermostat events when the provisional `Events` feature is selected and the events are switched on with `enable()`; enable the feature with the `thermostat-events` forward feature for certification purposes only
+    - Feature: `ThermostatServer` implements the `ThermostatSuggestions` (TSUGGEST) feature
+    - Feature: `ClientNode.updateOperationalCertificate()` replaces a commissioned node's operational certificate with one for a new key pair (UpdateNOC)
+    - Feature: `WebRtcTransportRequestorServer.holdUnknownSignals()` lets a provider's signaling for a new session wait up to 5 seconds for its registration instead of being refused
+    - Enhancement: Added `SoftwareUpdateManager.dropUndeliverableUpdate()` for `checkUpdateAvailable()` overrides
+    - Enhancement: Added `SoftwareUpdateManager.mayDelegateConsentTo()`, the rule for when a node may obtain the user consent itself
+    - Enhancement: Added the `SoftwareUpdateManager` state `delegateConsentToRequestor`, which lets a requestor that can obtain user consent itself apply the newest stored image
+    - Enhancement: Event change notifications carry `resolvedTimestamp`, the absolute event time on the reported clock, which for a delta timestamp is resolved against the prior event in the same report message
+    - Enhancement: `ClientNode.fabricIndexOnPeer` returns our fabric index on the peer
+    - Enhancement: `RemoteDescriptor.legacyRecordToLongForm()` converts a peer record of the legacy controller storage
+    - Adjustment: `WebRtcTransportRequestorServer.upsertSession()` and `removeSession()` now return a Promise and lock the requestor; callers must await them
+    - Adjustment: `WebRtcTransportRequestorServer` command handlers no longer lock the behavior on invoke, so an override that writes state must lock it itself
     - Adjustment: Important: String limits count UTF-8 bytes, so ensure that configured values and values you set with `setStateOf` fit in bytes; use `Bytes.truncateUtf8()` instead of `String.slice()` to shorten them
     - Adjustment: `ThermostatServer.with(...)` types expose `handleSetActivePresetRequest`, `handleSetActiveScheduleRequest` and the thermostat suggestion hooks through `ExtensionInterface`; an override of them with `protected` no longer compiles
     - Adjustment: `SoftwareUpdateManager.Internal.consents` holds one consent per peer in a `PeerAddressMap` and is written only through the manager API, and the `Internal.updateQueue` entries have a new shape
@@ -152,26 +312,13 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: A ClientNode reads its root's PartsList as listing every endpoint, whatever device types the root reports
     - Adjustment: `ServerSubscriptionContext.initiateExchange()` takes only a `Session`, no longer a `PeerAddress`
     - Adjustment: `SessionsBehavior` events `opened` and `closed` no longer fire for a session whose handshake fails
-    - Fix: Nested lists and structs in state show the current values after a containing value was null or removed and set again, instead of stale entries or `PhantomReferenceError`
-    - Fix: Access through a held state proxy whose container was removed throws `PhantomReferenceError` (`ExpiredReferenceError` once its context has exited) instead of a `TypeError`, a stale `ExpiredReferenceError` or, for list reads, an empty list
-    - Fix: `delete()` emits the `Destroying` lifecycle change once
-    - Fix: Deleting an endpoint of a server node increases the ConfigurationVersion of the nearest bridged endpoint above it and of the node, or only of the node when there is none
-    - Fix: `erase()`, `delete()` and `close()` of the endpoints of one node run one after another; `close()` waits for an erase or delete in progress, and a repeated call joins the one in progress
-    - Fix: A factory reset completes and restarts the node when its in-memory reset fails
-    - Fix: A factory reset or `delete()` of a server node waits for a peer that is closing before it erases the storage
-    - Fix: A factory reset of a server node no longer hangs when one of its peers starts meanwhile
-    - Fix: `start()` and `stop()` of a node take effect in call order; `start()` no longer returns at once while another start is in progress
-    - Fix: `enable()` and `disable()` of a `ClientNode` take effect in call order, also mixed with `start()` and `stop()`
-    - Fix: Erasing a peer waits for a running cache flush, so the flush no longer writes the erased values back
-    - Fix: A cache write or a commit that runs while a peer is erased or deleted, or while an endpoint the peer dropped is deleted, no longer writes its values back, so a deleted peer no longer returns on the next start
-    - Fix: A node that `Peers.forAddress()` adds during a factory reset keeps its store
-    - Fix: A value that a server node commits while it is erased no longer returns after the erase
-    - Fix: Removing a closing peer erases its storage also when the stores of its server node begin to close after the removal began
-    - Fix: A second erase of a removed peer no longer clears the storage of a new peer with the same ID
-    - Fix: Logging a deleted peer that has no address no longer creates a store for it
-    - Fix: With a flush interval, a cache flush that keeps failing warns once per kind of failure until a flush succeeds, not on every resubscribe
-    - Fix: A `start()` right after a failed start waits for the old network runtime to close instead of failing with "Handler for protocol 1 already registered"
-    - Fix: A peer whose network start fails no longer logs an unhandled error when it closes its network runtime
+    - Adjustment: The `abort` option of `ClientNode.commission()` and `peers.commission()`, and `cancel()` on the commissioning, also stop the commissioning after PASE, until CommissioningComplete is sent
+    - Adjustment: `ParallelPaseDiscovery` passes each attempt its own abort signal to the `registerAttempt()` factory and no longer has the protected `abortSignal` getter
+    - Fix: A device accepts Invoke and Write requests that leave out a false SuppressResponse or TimedRequest, and group Write requests that leave out SuppressResponse, as the CHIP SDK sends them
+    - Fix: A client emits an event that arrives before the data of its cluster in the same read, instead of dropping it as an event of an unsupported cluster
+    - Fix: A derived cluster behavior drops the schema default of an attribute that is mandatory in its base and optional in the derivative, so the attribute is no longer exposed; a default the application set is kept
+    - Fix: A default changed with `alter()` takes effect for an attribute the base already supported
+    - Fix: A client behavior of a peer that reports a different cluster revision uses that revision as its `clusterRevision` default
     - Fix: `ThermostatServer` keeps the preset that the application activates with `setActivePresetRequest`
     - Fix: `ThermostatServer` treats `ControlSequenceOfOperation` CoolingWithReheat as the sequence without heating, instead of CoolingAndHeatingWithReheat, and automatic mode management in Auto turns the running mode off instead of failing when the sequence does not allow heating or cooling
     - Fix: `ThermostatServer` raises `NumberOfPresets` at startup to cover the stored presets, instead of failing to start after a configuration lowered it
@@ -196,6 +343,8 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: (@cmatte) A peer whose stored discovery TTL is invalid loads again
     - Fix: (@cmatte) A peer that fails to load no longer makes address lookups of the other peers fail
     - Fix: A discovered peer address expires after its TTL instead of after 1000 times its TTL
+    - Fix: Nested lists and structs in state show the current values after a containing value was null or removed and set again, instead of stale entries or `PhantomReferenceError`
+    - Fix: Access through a held state proxy whose container was removed throws `PhantomReferenceError` (`ExpiredReferenceError` once its context has exited) instead of a `TypeError`, a stale `ExpiredReferenceError` or, for list reads, an empty list
     - Fix: A local write that removes the last GroupKeyMap entry of a fabric also clears the fabric's operational group key map
     - Fix: Groupcast testing reports NoAvailableKey to the fabric under test when only an unmapped key set of another fabric authenticated a group message, instead of reporting nothing
     - Fix: Groupcast testing derives DestinationIpAddress from the fabric that owns the group id and the groups the node joins
@@ -238,28 +387,38 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `GroupsServer` checks the AddGroup group name length in UTF-8 bytes
     - Fix: `ScenesManagementServer` answers AddScene with CONSTRAINT_ERROR for a scene name over 16 UTF-8 bytes
     - Fix: `GeneralDiagnosticsServer` shortens network interface names to 32 UTF-8 bytes instead of 32 characters
+    - Fix: A device refuses a command request with an enum value the enum does not define with CONSTRAINT_ERROR instead of logging a warning and running the command
+    - Fix: Only a command with a `Supervision` `onValidationError` skips the TLV validation of its request, instead of every command of a cluster in which one command has `Supervision` configuration
+    - Fix: A request without command fields is validated against the data model as an empty struct
+    - Fix: `IdentifyServer` reports the default EffectVariant for a TriggerEffect variant the enum does not define
+    - Fix: `DoorLockServer` answers a GetWeekDaySchedule, GetYearDaySchedule, GetHolidaySchedule, ClearCredential or GetCredentialStatus request that fails validation with INVALID_COMMAND
+    - Fix: Validation accepts every value of an enum that defines no values, such as OnOff OffWithEffect.EffectVariant
+    - Fix: `Discovery.settled` resolves when read after the discovery finished
 
 - @matter/nodejs
     - Fix: (@delu999) SQLite storage accepts overlapping transactions instead of failing with "Transaction is in progress", so concurrent node state writes are no longer lost
 
+- @matter/nodejs-ble
+    - Fix: The BLE transport opens channels again after the controller went offline and online
+
 - @matter/nodejs-shell
-    - Enhancement: Event logs show the absolute time of events a device reported with a delta timestamp
     - Adjustment: `nodes ota apply` applies only production images while `config ota-test-images` is off
     - Adjustment: With `--local`, the OTA commands skip stored local images with `--mode prod`, and with `--mode auto` while `config ota-test-images` is off, and say so
     - Adjustment: `nodes ota known --local` lists stored local images only while `config ota-test-images` is set
     - Adjustment: `config ota-test-images` names local images in its output
-    - Fix: A factory reset removes the legacy storage also when the erase of the node fails
+    - Enhancement: Event logs show the absolute time of events a device reported with a delta timestamp
     - Fix: Migrating legacy storage no longer fails on a peer whose stored discovery TTL is invalid
     - Fix: `config fabricLabel set` checks the 32-byte limit in UTF-8 bytes instead of characters
     - Fix: A stored controller fabric label over 32 UTF-8 bytes is shortened on start with a warning
-    - Fix: `nodes ota apply --local --force` applies a stored image instead of downloading it again
     - Fix: Command and attribute write values may leave out optional struct or list fields and set nullable struct or list values to null, and `null` or a list given for a struct is refused with a clear error
+    - Fix: `nodes ota apply --local --force` applies a stored image instead of downloading it again
 
 - @matter/protocol
     - Feature: `ControllerCommissioner.updateOperationalCertificate()` and `OperationalCertificateUpdate.update()` replace a peer's operational certificate with one for a new key pair
     - Feature: `NocsrValidator` validates a CSRResponse and throws `NocsrError` when a check fails
-    - Enhancement: Event read results carry `resolvedTimestamp`, the absolute event time; client reads resolve delta timestamps against the prior event in the same report message
+    - Feature: `ControllerCommissioningFlowOptions.abort` cancels a commissioning flow until CommissioningComplete is sent
     - Enhancement: `ClientRequest.requireExistingSession` makes an interaction with a peer fail with `SessionClosedError` when the peer has no active session, instead of establishing one
+    - Enhancement: Event read results carry `resolvedTimestamp`, the absolute event time; client reads resolve delta timestamps against the prior event in the same report message
     - Enhancement: The commissioning attestation policy also receives the findings collected before a hard failure, and a policy rejection names the error findings
     - Enhancement: A connection to a peer logs at debug level which transports it tries and why
     - Enhancement: Device attestation reports a CD mismatch with the BasicInformation VendorID or ProductID, also an unreported value, as a finding instead of stopping validation
@@ -271,6 +430,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Enhancement: `SecureChannelMessenger.sendSuccess()` takes an optional `onTransmitted` callback
     - Enhancement: Message logs show the I flag in `msgFlags` for messages from the exchange initiator
     - Enhancement: Added `DclOtaUpdateService.findApplicable()` to list the stored update images a device can apply, in offer order
+    - Adjustment: `DclOtaUpdateService.checkForUpdate()` with `isProduction: true` no longer returns stored local images
     - Adjustment: Exchange logs show `maxTrans` and `retransTimeLimit` on the first transmission of a message that has its own retransmission budget, instead of always `maxTrans: 5` when the exchange opens
     - Adjustment: `DeviceAttestationValidator.validate()` returns a CD mismatch with the BasicInformation VendorID or ProductID, also an unreported value, as an error-level finding instead of throwing
     - Adjustment: A CSRResponse that is empty, lacks a field, has NOCSRElements over 900 bytes, or cannot be decoded fails commissioning with `NocsrError`
@@ -279,6 +439,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: `DclCertificateService.lookupCdSigner()` replaces `getOrFetchCdSigner()`, which is deprecated
     - Adjustment: Messages with unsupported message or secured extensions are logged at debug level instead of info
     - Adjustment: Several adjustments in internal APIs in `GroupSession`, `SessionManager`, `MessageCodec` and `ExchangeManager`
+    - Adjustment: `DeviceAttestationValidator.validate()` returns a CD mismatch with the BasicInformation VendorID or ProductID, also an unreported value, as an error-level finding instead of throwing
     - Adjustment: Peer loss and peer shutdown compare sessions by registration order instead of creation time; `PeerLossContext.asOf` is deprecated for `registeredBefore`
     - Adjustment: The first message that fails authentication on each unicast session is logged once at notice level
     - Adjustment: Device attestation refuses a Certification Declaration whose signer is not CSA-issued or the Matter test CD signer, also offline or without a DCL service
@@ -294,11 +455,13 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: The mDNS responder logs failed sends and sends that reach only some address families once per outage of an interface as a notice, then at debug level
     - Adjustment: A decoded certificate subject or issuer is frozen; build a changed copy instead of changing it in place
     - Adjustment: Encoding a subject or issuer built in code throws `ImplementationError` for a property that is not a DN attribute
-    - Adjustment: `DclOtaUpdateService.checkForUpdate()` with `isProduction: true` no longer returns stored local images
+    - Adjustment: The `abort` option of `ControllerCommissioner.commission()` cancels the whole commissioning until CommissioningComplete is sent, including the operational CASE connection
+    - Fix: A device closes its commissioning window after 20 failed commissioning attempts, counting abandoned commissionings whose fail-safe ends as well as failed PASE pairings
     - Fix: An ICD advertises SAI in its operational DNS-SD record, and SII while it operates as SIT, also when the value equals the MRP default, as the specification requires
     - Fix: A node sends its DNS-SD goodbyes when the runtime shuts down
     - Fix: The client stops its subscription timeout timer when its last peer subscription closes, so the timer no longer keeps the process running until it expires
     - Fix: A client subscription is replaced early when the peer does not acknowledge our status response to a report chunk, or to a final report while the replacement would prime compactly
+    - Fix: A client subscription is replaced when the peer stops sending the chunks of a report
     - Fix: Commissioning that stops on an unexpected error expires the device's fail-safe, so the device accepts a new commissioning attempt right away
     - Fix: `ClientInteraction.close()` closes only the subscriptions established through that interaction, no longer every subscription to the same peer
     - Fix: CASE sessions that matter.js initiates use the CATs from the peer's NOC for access checks
@@ -350,6 +513,15 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `DatatypeError` messages show the first 60 characters of a long value instead of the characters after them
     - Fix: `Fabric.setLabel()` and `FabricBuilder.setLabel()` check the 32-byte limit in UTF-8 bytes instead of characters
     - Fix: `FabricManager` shortens a stored fabric label over 32 UTF-8 bytes on load with a warning
+    - Fix: A commissioning that fails before the commissioner armed the fail-safe ends the fail-safe the device armed when PASE was established
+    - Fix: After a `finalizeCommissioning` callback completed the commissioning, the flow no longer re-arms the fail-safe or checks the commissioning time limit
+    - Fix: (@cwedgwood) After a BUSY response, no address of the peer sends a new Sigma1 before the minimum wait the peer requested has passed
+    - Fix: A PASE connection attempt without a winner rejects only after it closed a PASE session that completed late, so no PASE channel stays open after the rejection
+
+- @matter/react-native
+    - Fix: `openChannel()` of the BLE transport honors the abort signal and disconnects when the channel setup fails
+    - Fix: `ReactNativeBle.centralInterface` returns the same interface on every access, so the controller removes it again when it goes offline
+    - Fix: The BLE transport opens channels again after the controller went offline and online
 
 - @matter/testing
     - Feature: `ControllerAdapterOptions.sustainedSubscription` keeps the controller's own subscription to each commissioned node, set for a `certTest()` that declares `sustained-subscription`; `step()` refuses that capability
@@ -359,8 +531,6 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Fix: `TlvString` writes a matching length field for strings with multi-byte characters and counts UTF-8 bytes for its length limits
 
 - @project-chip/matter.js
-    - Adjustment: `PairedNode.connect()` also starts a stopped peer, not only a disabled one
-    - Adjustment: `CommissioningController` start logs a warning instead of failing when it cannot apply `autoConnect` or `autoSubscribe` to a peer, and with `autoConnect` it enables disabled peers after the start
     - Fix: Migrating a legacy controller's peers no longer fails on a stored discovery TTL that is invalid
     - Fix: (@cwedgwood) `PairedNode` waits for concurrent network state updates when it enables the subscription, so a lock conflict no longer leaves the node unsubscribed
     - Fix: Attribute write, attribute update and endpoint structure logs of the legacy controller show secret values as `(redacted)`

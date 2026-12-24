@@ -5,8 +5,8 @@
  */
 
 import { MaybePromise } from "../util/Promises.js";
-import { StorageDriver, StorageError } from "./StorageDriver.js";
-import { SupportedStorageTypes } from "./StringifyTools.js";
+import { type StorageDriver, StorageError } from "./StorageDriver.js";
+import type { SupportedStorageTypes } from "./StringifyTools.js";
 
 export interface StorageContextFactory {
     createContext(context: string): StorageContext;

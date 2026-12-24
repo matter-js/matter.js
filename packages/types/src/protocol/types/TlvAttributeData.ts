@@ -7,7 +7,7 @@
 import { TlvAny } from "../../tlv/TlvAny.js";
 import { TlvUInt32 } from "../../tlv/TlvNumber.js";
 import { TlvField, TlvObject, TlvOptionalField } from "../../tlv/TlvObject.js";
-import { TypeFromSchema } from "../../tlv/TlvSchema.js";
+import type { TypeFromSchema } from "../../tlv/TlvSchema.js";
 import { TlvAttributePath } from "./TlvAttributePath.js";
 
 /** @see {@link MatterSpecification.v161.Core}, section 10.6.4 */

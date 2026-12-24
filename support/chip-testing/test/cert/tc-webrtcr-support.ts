@@ -85,8 +85,8 @@ const VIDEO_STREAM = {
     maxFrameRate: 120,
     minResolution: { width: 640, height: 480 },
     maxResolution: { width: 1920, height: 1080 },
-    minBitRate: 10000,
-    maxBitRate: 10000,
+    minBitRate: 500000,
+    maxBitRate: 500000,
     keyFrameInterval: 4000,
     watermarkEnabled: false,
     osdEnabled: false,
@@ -517,13 +517,13 @@ function offerRequest(session: CameraSession) {
     };
 }
 
-/** Asks the provider for an offer, and resolves with the session it minted once the DUT holds it. */
+/** Asks the provider for an offer, and resolves with the session it allocated once the DUT holds it. */
 export async function solicitOffer(session: CameraSession): Promise<number> {
     return settled(session, "SolicitOffer", session.requestor.solicitOffer(offerRequest(session)));
 }
 
 /**
- * Offers the provider a session, and resolves with the session it minted once the DUT holds it. The
+ * Offers the provider a session, and resolves with the session it allocated once the DUT holds it. The
  * provider answers an offer it accepts, which is what the plan's `webrtc establish-session` does
  * without `--offer-type`.
  */

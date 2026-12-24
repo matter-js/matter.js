@@ -9,7 +9,7 @@ import { CommissioningClient } from "#behavior/system/commissioning/Commissionin
 import { BasicInformationClient, BasicInformationServer } from "#behaviors/basic-information";
 import { OperationalCredentialsClient } from "#behaviors/operational-credentials";
 import { EndpointLifecycle } from "#endpoint/properties/EndpointLifecycle.js";
-import { ClientNodeInteraction } from "#node/client/ClientNodeInteraction.js";
+import type { ClientNodeInteraction } from "#node/client/ClientNodeInteraction.js";
 import { FabricOperationInProgressError } from "#node/client/Peers.js";
 import type { ClientNode } from "#node/ClientNode.js";
 import { ServerNodeStore } from "#storage/server/ServerNodeStore.js";
@@ -18,13 +18,13 @@ import {
     CrashedDependencyError,
     Crypto,
     DestroyedDependencyError,
-    Diagnostic,
+    type Diagnostic,
     Lifecycle,
     LogDestination,
     Logger,
     LogLevel,
     MemoryStorageDriver,
-    MockCrypto,
+    type MockCrypto,
     Minutes,
     Seconds,
 } from "@matter/general";
@@ -35,7 +35,7 @@ import {
     PeerSet,
     PeerUnresponsiveError,
     Read,
-    ReadResult,
+    type ReadResult,
     Subscribe,
 } from "@matter/protocol";
 import { EndpointNumber, EventId, EventNumber, FabricIndex, Priority, TlvAny } from "@matter/types";

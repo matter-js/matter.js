@@ -6,7 +6,7 @@
 
 import { InternalError, isDeepEqual, Logger } from "#general";
 import {
-    AnyElement,
+    type AnyElement,
     AttributeModel,
     ClusterModel,
     CommandModel,
@@ -15,9 +15,9 @@ import {
     EventElement,
     EventModel,
     FieldModel,
-    MatterModel,
+    type MatterModel,
     Metatype,
-    Model,
+    type Model,
     SemanticNamespaceModel,
     status as statusType,
     ValidateModel,

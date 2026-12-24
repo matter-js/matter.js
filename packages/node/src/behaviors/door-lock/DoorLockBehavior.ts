@@ -8,7 +8,7 @@
 
 import { DoorLock } from "@matter/types/clusters/door-lock";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * DoorLockBehavior is the base class for objects that support interaction with {@link DoorLock.Cluster}.

@@ -5,14 +5,14 @@
  */
 
 import {
-    AttributeElement,
+    type AttributeElement,
     AttributeModel,
     ClusterModel,
     ConditionModel,
     DeviceTypeModel,
     FieldModel,
     MatterModel,
-    Model,
+    type Model,
     ModelDiff,
     RequirementModel,
 } from "#index.js";

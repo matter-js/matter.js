@@ -5,12 +5,11 @@
  */
 
 import { Behavior } from "#behavior/Behavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import { OccupancySensingServer } from "#behaviors/occupancy-sensing";
 import { TemperatureMeasurementServer } from "#behaviors/temperature-measurement";
-import { TimeSynchronizationBehavior } from "#behaviors/time-synchronization";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { Node } from "#node/Node.js";
 import { ServerNode } from "#node/ServerNode.js";
 import {
@@ -34,8 +33,8 @@ import {
 } from "@matter/general";
 import { FieldElement, Specification } from "@matter/model";
 import { hasLocalActor, Val } from "@matter/protocol";
-import { StatusResponse } from "@matter/types";
-import { OccupancySensing } from "@matter/types/clusters/occupancy-sensing";
+import { AtomicRequestType, StatusResponse } from "@matter/types";
+import type { OccupancySensing } from "@matter/types/clusters/occupancy-sensing";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { AtomicWriteHandler } from "./AtomicWriteHandler.js";
 import { ControlSequence } from "./ControlSequence.js";
@@ -174,9 +173,6 @@ const schema = ThermostatBehaviorLogicBase.schema.extend({
  * * Setback: This feature is considered deprecated.
  * * The use of the "setpointHoldExpiryTimestamp" attribute is currently not supported.
  *
- * MatterScheduleConfiguration is implemented but not released yet. Enable it with the "thermostat-msch" forward feature
- * (see {@link Specification.isForwardFeatureEnabled}) for certification purposes only.
- *
  * Events is implemented but provisional in the Matter specification. Enable it with the "thermostat-events" forward
  * feature for certification purposes only. The server generates an event only when the Events feature is
  * selected and the event exists on {@link ThermostatBaseServer.Events}. The event exists when its feature conformance
@@ -194,8 +190,7 @@ const schema = ThermostatBehaviorLogicBase.schema.extend({
  * measurement replaces null, or ActivePresetChange when initialization clears a handle that matches no preset.
  *
  * ThermostatSuggestions is implemented with these defaults, each of which an application can replace:
- * * hasSynchronizedTime: the UTCTime of a TimeSynchronization cluster on the node, otherwise the host clock, once it
- *   reads 2025 or later
+ * * hasSynchronizedTime: the host clock, once it reads 2025 or later
  * * selectThermostatSuggestion: the entry with the earliest EffectiveTime, like the CHIP reference thermostat
  * * suggestionNotFollowingReason: OngoingHold while TemperatureSetpointHold is SetpointHoldOn
  *
@@ -263,11 +258,6 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
         }
         if (this.features.setback) {
             throw new ImplementationError("Setback feature is deprecated and not allowed to be enabled");
-        }
-        if (this.features.matterScheduleConfiguration && !Specification.isForwardFeatureEnabled("thermostat-msch")) {
-            throw new ImplementationError(
-                `MatterScheduleConfiguration feature is not released yet. Enable it with the "thermostat-msch" forward feature for certification purposes only`,
-            );
         }
         if (this.features.events && !Specification.isForwardFeatureEnabled("thermostat-events")) {
             throw new ImplementationError(
@@ -405,7 +395,6 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
         this.#setupOccupancyIntegration();
 
         if (this.features.thermostatSuggestions) {
-            this.#setupSuggestionTimeSource();
             this.#reevaluateSuggestions();
         }
     }
@@ -667,7 +656,6 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
      * * when ThermostatSuggestions, the presets or TemperatureSetpointHold change, in the same transaction
      * * when a change of ActivePresetHandle starts or ends an override, in the same transaction
      * * when the timer expires
-     * * when the UTCTime of a TimeSynchronization cluster on the node changes
      *
      * Call this when anything else changes that the protected suggestion methods depend on, for example when the wall
      * clock steps or your {@link hasSynchronizedTime} changes.
@@ -686,12 +674,12 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
      * Whether the thermostat has its time synchronized.  Without synchronized time AddThermostatSuggestion fails with
      * INVALID_IN_STATE and there is no current thermostat suggestion.
      *
-     * The default uses the TimeSynchronization cluster on the node when there is one: the time is synchronized while
-     * its UTCTime is not null.  Without that cluster the host clock is trusted once it reads 2025 or later.  Either
-     * way the host clock ({@link Time.nowMs}) is the time that EffectiveTime and ExpirationTime are compared with.
+     * The default trusts the host clock ({@link Time.nowMs}) once it reads 2025 or later.  The host clock is the time
+     * that EffectiveTime and ExpirationTime are compared with.
      *
      * Override this to use your own time source, and call {@link reevaluateThermostatSuggestions} when its state
-     * changes.
+     * changes.  React to that change with `reactTo` options `offline: true` and `lock: true`: the re-evaluation writes
+     * thermostat state, and another transaction may hold it.
      *
      * Override without `protected`: the {@link ThermostatBaseServer.ExtensionInterface} makes it public on the server
      * types derived with `with()`.
@@ -699,10 +687,6 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
      * @see {@link MatterSpecification.v161.Cluster} § 4.3.4.3
      */
     protected hasSynchronizedTime(): boolean {
-        const node = Node.forEndpoint(this.endpoint);
-        if (node.behaviors.has(TimeSynchronizationBehavior)) {
-            return node.stateOf(TimeSynchronizationBehavior).utcTime !== null;
-        }
         return Time.nowMs >= EARLIEST_SYNCHRONIZED_TIME_MS;
     }
 
@@ -2348,17 +2332,6 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
     }
 
     /**
-     * Re-evaluates when the UTCTime of a TimeSynchronization cluster on the node changes: the default
-     * {@link hasSynchronizedTime} follows it, and a new time may pass an EffectiveTime or ExpirationTime.
-     */
-    #setupSuggestionTimeSource() {
-        const node = Node.forEndpoint(this.endpoint);
-        if (node.behaviors.has(TimeSynchronizationBehavior)) {
-            this.reactTo(node.eventsOf(TimeSynchronizationBehavior).utcTime$Changed, this.#reevaluateSuggestions);
-        }
-    }
-
-    /**
      * Writes the attributes a re-evaluation determines as a local actor, because the server, not the client whose
      * change triggered it, changes them.  The timer restarts once the transaction commits or rolls back, also when the
      * re-evaluation throws, so it always follows the stored entries.
@@ -3095,9 +3068,9 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
         const atomicWriteHandler = this.endpoint.env.get(AtomicWriteHandler);
         const { requestType } = request;
         switch (requestType) {
-            case Thermostat.RequestType.BeginWrite:
+            case AtomicRequestType.BeginWrite:
                 return atomicWriteHandler.beginWrite(request, this.context, this.endpoint, this.type);
-            case Thermostat.RequestType.CommitWrite:
+            case AtomicRequestType.CommitWrite:
                 return await atomicWriteHandler.commitWrite(
                     request,
                     this.context,
@@ -3105,7 +3078,7 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
                     this.type,
                     this.state,
                 );
-            case Thermostat.RequestType.RollbackWrite:
+            case AtomicRequestType.RollbackWrite:
                 return atomicWriteHandler.rollbackWrite(request, this.context, this.endpoint, this.type);
         }
     }

@@ -5,7 +5,7 @@
  */
 
 import { Environment } from "@matter/main";
-import { disableEndpointValidation } from "../src/NodeTestInstance.js";
+import { disableEndpointValidation } from "../../src/NodeTestInstance.js";
 
 describe("disableEndpointValidation", () => {
     it("turns validation off for its own environment only", () => {

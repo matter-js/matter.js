@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment } from "./Environment.js";
+import type { Environment } from "./Environment.js";
 import { Environmental } from "./Environmental.js";
-import { SharedEnvironmentServices } from "./SharedEnvironmentServices.js";
+import type { SharedEnvironmentServices } from "./SharedEnvironmentServices.js";
 
 /**
  * Centralized manager for shared service lifecycle tracking.

@@ -6,7 +6,7 @@
 
 import { CommandElement } from "#elements/CommandElement.js";
 import { CommandModel } from "#models/CommandModel.js";
-import { Decorator } from "@matter/general";
+import type { Decorator } from "@matter/general";
 import { element } from "./element.js";
 
 /**

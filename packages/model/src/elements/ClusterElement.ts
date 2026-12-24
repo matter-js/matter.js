@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Quality } from "../aspects/Quality.js";
+import type { Quality } from "../aspects/Quality.js";
 import { ElementTag } from "../common/index.js";
-import { Mei } from "../common/Mei.js";
-import { AttributeElement } from "./AttributeElement.js";
+import type { Mei } from "../common/Mei.js";
+import type { AttributeElement } from "./AttributeElement.js";
 import { BaseElement } from "./BaseElement.js";
-import { CommandElement } from "./CommandElement.js";
-import { DatatypeElement } from "./DatatypeElement.js";
-import { EventElement } from "./EventElement.js";
-import { FieldElement } from "./FieldElement.js";
+import type { CommandElement } from "./CommandElement.js";
+import type { DatatypeElement } from "./DatatypeElement.js";
+import type { EventElement } from "./EventElement.js";
+import type { FieldElement } from "./FieldElement.js";
 
 /**
  * A cluster describes a set of related functionality.

@@ -12,7 +12,7 @@ import { MaybePromise } from "../util/Promises.js";
 import { BaseStorageDriver, type StorageType } from "./BaseStorageDriver.js";
 import { DatafileRoot } from "./DatafileRoot.js";
 import type { DataNamespace } from "./DataNamespace.js";
-import { SupportedStorageTypes } from "./StringifyTools.js";
+import type { SupportedStorageTypes } from "./StringifyTools.js";
 
 export class StorageError extends MatterError {}
 

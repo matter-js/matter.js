@@ -8,7 +8,7 @@
 
 import { AmbientContextSensing } from "@matter/types/clusters/ambient-context-sensing";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * AmbientContextSensingBehavior is the base class for objects that support interaction with

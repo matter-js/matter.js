@@ -8,7 +8,7 @@
 
 import { OtaSoftwareUpdateRequestor } from "@matter/types/clusters/ota-software-update-requestor";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const OtaSoftwareUpdateRequestorClientConstructor = ClientBehavior(OtaSoftwareUpdateRequestor);
 export interface OtaSoftwareUpdateRequestorClient extends InstanceType<typeof OtaSoftwareUpdateRequestorClientConstructor> {}

@@ -4,35 +4,35 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
-import { OnlineEvent } from "#behavior/Events.js";
-import { NodeLifecycle } from "#node/NodeLifecycle.js";
-import { Bytes, deepCopy, Diagnostic, InternalError, isDeepEqual, Logger, ObservableValue } from "@matter/general";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
+import type { OnlineEvent } from "#behavior/Events.js";
+import type { NodeLifecycle } from "#node/NodeLifecycle.js";
+import { Bytes, deepCopy, Diagnostic, InternalError, isDeepEqual, Logger, type ObservableValue } from "@matter/general";
 import {
-    AccessControl,
-    AclEndpointContext,
-    AclEntry,
-    AclList,
-    Fabric,
+    type AccessControl,
+    type AclEndpointContext,
+    type AclEntry,
+    type AclList,
+    type Fabric,
     FabricManager,
     hasLocalActor,
     hasRemoteActor,
-    IncomingSubjectDescriptor,
-    MessageExchange,
+    type IncomingSubjectDescriptor,
+    type MessageExchange,
     NodeSession,
-    SecureSession,
+    type SecureSession,
 } from "@matter/protocol";
 import {
     CaseAuthenticatedTag,
     ClusterId,
     DeviceTypeId,
     EndpointNumber,
-    FabricIndex,
+    type FabricIndex,
     GroupId,
     NodeId,
     Status,
     StatusResponseError,
-    SubjectId,
+    type SubjectId,
     TlvTaggedList,
     TlvType,
 } from "@matter/types";
@@ -293,8 +293,7 @@ export class AccessControlServer extends AccessControlBase {
 
         const session = hasRemoteActor(this.context) ? this.context.session : undefined;
 
-        // TODO: This might be not really correct for local ACL changes because there the session fabric could be
-        //  different which would lead to missing events
+        // Only a change by an Administrator generates events (§ 9.10.9), so a local change has none
         const relevantFabricIndex = session?.associatedFabric.fabricIndex;
 
         if (relevantFabricIndex === undefined || this.events.accessControlEntryChanged === undefined) {
@@ -332,7 +331,7 @@ export class AccessControlServer extends AccessControlBase {
                         changeType: AccessControlTypes.ChangeType.Removed,
                         adminNodeId,
                         adminPasscodeId,
-                        latestValue: oldValue[j],
+                        latestValue: oldFabricAcls[j],
                         fabricIndex: relevantFabricIndex,
                     },
                     this.context,
@@ -371,8 +370,7 @@ export class AccessControlServer extends AccessControlBase {
 
         const session = hasRemoteActor(this.context) ? this.context.session : undefined;
 
-        // TODO: This might be not really correct for local ACL changes because there the session fabric could be
-        //  different which would lead to missing events of the relevant entries
+        // Only a change by an Administrator generates events (§ 9.10.9), so a local change has none
         const relevantFabricIndex = session?.associatedFabric.fabricIndex;
 
         if (relevantFabricIndex === undefined || this.events.accessControlExtensionChanged === undefined) {

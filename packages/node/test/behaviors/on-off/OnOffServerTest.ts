@@ -7,9 +7,16 @@
 import { OnOffServer } from "#behaviors/on-off";
 import { OnOffLightDevice } from "#devices/on-off-light";
 import { MutableEndpoint } from "#endpoint/type/MutableEndpoint.js";
-import { MaybePromise } from "@matter/general";
+import type { MaybePromise } from "@matter/general";
 import { interaction, MockServerNode } from "@matter/node/testing";
-import { ClusterId, CommandId, EndpointNumber, Status, TlvInvokeResponseData, TypeFromSchema } from "@matter/types";
+import {
+    ClusterId,
+    CommandId,
+    EndpointNumber,
+    Status,
+    type TlvInvokeResponseData,
+    type TypeFromSchema,
+} from "@matter/types";
 import { OnOff } from "@matter/types/clusters/on-off";
 
 const HOLD = 0xffff;

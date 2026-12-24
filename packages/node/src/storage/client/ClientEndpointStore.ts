@@ -7,7 +7,7 @@
 import { EndpointStore } from "#storage/EndpointStore.js";
 import { DatasourceStore } from "#storage/server/DatasourceStore.js";
 import { namingStoreFailure } from "#storage/StoreLifecycle.js";
-import { ImplementationError, StorageContext, StorageDriver } from "@matter/general";
+import { ImplementationError, type StorageContext, type StorageDriver } from "@matter/general";
 import type { Val } from "@matter/protocol";
 import type { EndpointNumber } from "@matter/types";
 import type { ClientNodeStore } from "./ClientNodeStore.js";

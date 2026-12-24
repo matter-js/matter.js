@@ -51,19 +51,23 @@ function BehaviorCommands(endpoint: Endpoint, type: Behavior.Type) {
 
 function Implementation(endpoint: Endpoint, type: Behavior.Type, name: string): Commands.Command {
     return {
-        [name](input: unknown, context?: Commands.CommandContext) {
+        async [name](input: unknown, context?: Commands.CommandContext) {
             // Invoke with existing context
             if (context && "transaction" in context) {
-                return Promise.resolve(invokerFor(context)(input, context));
+                return invokerFor(context)(input, context);
             }
 
             // Invoke with a dedicated context
             const context2 = LocalActorContext.open(`invoke-${name}`, { lifetime: endpoint.construction, ...context });
+            let result;
             try {
-                return Promise.resolve(context2.resolve(invokerFor(context2)(input, context)));
+                result = invokerFor(context2)(input, context);
             } catch (e) {
-                return Promise.resolve(context2.reject(e));
+                return context2.reject(e);
             }
+
+            // Closes the transaction itself where the commit fails
+            return context2.resolve(result);
 
             // Create a function to perform invocation
             function invokerFor(context: ActionContext) {

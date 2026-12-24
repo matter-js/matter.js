@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { Environment, isObject, VariableService } from "@matter/general";
-import { Endpoint } from "./Endpoint.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import { type Environment, isObject, type VariableService } from "@matter/general";
+import type { Endpoint } from "./Endpoint.js";
 
 /**
  * Prefix path segment for node-specific configuration values.

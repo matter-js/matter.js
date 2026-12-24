@@ -9,7 +9,7 @@ import { Specification } from "#model";
 import { camelize } from "../../util/string.js";
 import { ScanDirective, repairIncomingHtml } from "./repairs/cluster-html-repairs.js";
 import { scanSpec } from "./scan-spec.js";
-import { ClusterReference, GlobalReference, SpecReference } from "./spec-types.js";
+import type { ClusterReference, GlobalReference, SpecReference } from "./spec-types.js";
 
 const logger = Logger.get("load-clusters");
 

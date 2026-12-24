@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, InternalError, Millis, Seconds } from "@matter/general";
+import { type Duration, InternalError, Millis, Seconds } from "@matter/general";
 import type {
     CertNodeApi,
     CertStepContext,
@@ -22,7 +22,7 @@ import { join } from "node:path";
 import { env } from "node:process";
 import "../../src/cert/index.js";
 import {
-    CameraSession,
+    type CameraSession,
     certCameraCase,
     endSession,
     establishSession,

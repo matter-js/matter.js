@@ -6,10 +6,10 @@
 
 import { camelize, deepCopy, GeneratedClass, isObject } from "@matter/general";
 import type { Schema } from "@matter/model";
-import { ElementTag, FieldValue, MandatoryDefaultValue, Metatype, ValueModel } from "@matter/model";
-import { AccessControl, SchemaImplementationError, Val } from "@matter/protocol";
-import { FabricIndex } from "@matter/types";
-import { RootSupervisor } from "../../../supervision/RootSupervisor.js";
+import { ElementTag, FieldValue, MandatoryDefaultValue, Metatype, type ValueModel } from "@matter/model";
+import { type AccessControl, SchemaImplementationError, Val } from "@matter/protocol";
+import type { FabricIndex } from "@matter/types";
+import type { RootSupervisor } from "../../../supervision/RootSupervisor.js";
 import type { ValueSupervisor } from "../../../supervision/ValueSupervisor.js";
 import { Instrumentation } from "../Instrumentation.js";
 import { Internal } from "../Internal.js";

@@ -6,7 +6,7 @@
 
 import { Endpoint } from "@matter/main";
 import { FlowSensorDevice } from "@matter/main/devices/flow-sensor";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 registerDeviceType({

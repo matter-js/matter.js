@@ -6,7 +6,7 @@
 
 import { ClientFile } from "#endpoints/ClientFile.js";
 import { decamelize, Logger } from "#general";
-import { ClusterModel, ClusterVariance, MatterModel } from "#model";
+import { type ClusterModel, ClusterVariance, MatterModel } from "#model";
 import "@matter/model/resources";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";

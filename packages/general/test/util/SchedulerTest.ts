@@ -6,7 +6,7 @@
 
 import { ImplementationError } from "#MatterError.js";
 import { Time } from "#time/Time.js";
-import { Timestamp } from "#time/Timestamp.js";
+import type { Timestamp } from "#time/Timestamp.js";
 import { createPromise } from "#util/Promises.js";
 import { Scheduler } from "#util/Scheduler.js";
 

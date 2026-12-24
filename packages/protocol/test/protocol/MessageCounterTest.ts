@@ -10,7 +10,7 @@ import {
     InternalError,
     MemoryStorageDriver,
     StandardCrypto,
-    StorageContext,
+    type StorageContext,
     StorageManager,
 } from "@matter/general";
 

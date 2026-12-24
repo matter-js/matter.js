@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Priority } from "#globals/Priority.js";
-import { TypeFromSchema } from "#tlv/TlvSchema.js";
+import type { Priority } from "#globals/Priority.js";
+import type { TypeFromSchema } from "#tlv/TlvSchema.js";
 import { TlvEventNumber } from "../../datatype/EventNumber.js";
 import { TlvAny } from "../../tlv/TlvAny.js";
 import { TlvEnum, TlvPosixMs, TlvSysTimeMS } from "../../tlv/TlvNumber.js";

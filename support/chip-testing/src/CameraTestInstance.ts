@@ -8,7 +8,7 @@ import { Endpoint, ServerNode } from "@matter/main";
 import { BasicInformation, CameraAvStreamManagement } from "@matter/main/clusters";
 import { CameraDevice } from "@matter/main/devices/camera";
 import { DeviceTypeId, EndpointNumber, StreamUsage, VendorId } from "@matter/main/types";
-import { BackchannelCommand } from "@matter/testing";
+import type { BackchannelCommand } from "@matter/testing";
 import { TestZoneManagementServer } from "./cluster/TestZoneManagementServer.js";
 import { NodeTestInstance } from "./NodeTestInstance.js";
 

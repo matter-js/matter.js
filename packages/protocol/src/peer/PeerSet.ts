@@ -6,35 +6,35 @@
 
 import { MdnsService } from "#mdns/MdnsService.js";
 import { PeerAddress } from "#peer/PeerAddress.js";
-import { ExchangeManager } from "#protocol/ExchangeManager.js";
+import type { ExchangeManager } from "#protocol/ExchangeManager.js";
 import type { NodeSession } from "#session/NodeSession.js";
-import { Session } from "#session/Session.js";
+import type { Session } from "#session/Session.js";
 import { SessionManager } from "#session/SessionManager.js";
 import {
     Abort,
     AsyncObservable,
     BasicSet,
     ChannelType,
-    DeepPartial,
-    DnssdNames,
-    Environment,
+    type DeepPartial,
+    type DnssdNames,
+    type Environment,
     Environmental,
-    ImmutableSet,
+    type ImmutableSet,
     ImplementationError,
     isIpNetworkChannel,
     isIPv6,
-    Lifetime,
+    type Lifetime,
     MatterAggregateError,
     NetworkUnreachableError,
-    ObservableSet,
+    type ObservableSet,
     ObserverGroup,
-    RetrySchedule,
-    ServerAddressIp,
+    type RetrySchedule,
+    type ServerAddressIp,
 } from "@matter/general";
 import { NetworkProfiles } from "./NetworkProfile.js";
 import { Peer } from "./Peer.js";
-import { PeerConnection } from "./PeerConnection.js";
-import { OperationalAddress, PeerDescriptor } from "./PeerDescriptor.js";
+import type { PeerConnection } from "./PeerConnection.js";
+import type { OperationalAddress, PeerDescriptor } from "./PeerDescriptor.js";
 import { PeerTimingParameters } from "./PeerTimingParameters.js";
 
 /**

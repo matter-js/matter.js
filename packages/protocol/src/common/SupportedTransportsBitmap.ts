@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BitFlag, BitmapSchema, TypeFromBitSchema } from "@matter/types";
+import { BitFlag, BitmapSchema, type TypeFromBitSchema } from "@matter/types";
 
 export const SupportedTransportsBitmap = {
     // Bit 0 is reserved

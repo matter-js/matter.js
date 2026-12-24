@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { ClientNode } from "#node/ClientNode.js";
-import { InternalError, MatterAggregateError, StorageContext, StorageContextFactory } from "@matter/general";
+import { InternalError, MatterAggregateError, type StorageContext, type StorageContextFactory } from "@matter/general";
 import { EndpointNumber } from "@matter/types";
 import { NodeStore } from "../NodeStore.js";
 import { namingStoreFailure, StoreClosedError, StoreLifecycle } from "../StoreLifecycle.js";

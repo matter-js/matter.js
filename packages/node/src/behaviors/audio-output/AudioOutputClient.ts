@@ -8,7 +8,7 @@
 
 import { AudioOutput } from "@matter/types/clusters/audio-output";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const AudioOutputClientConstructor = ClientBehavior(AudioOutput);
 export interface AudioOutputClient extends InstanceType<typeof AudioOutputClientConstructor> {}

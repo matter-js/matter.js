@@ -8,7 +8,7 @@
 
 import { ScenesManagement } from "@matter/types/clusters/scenes-management";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ScenesManagementBehavior is the base class for objects that support interaction with

@@ -5,7 +5,7 @@
  */
 
 import { DirectoryBlobStorageDriver } from "#storage/fs/DirectoryBlobStorageDriver.js";
-import { Bytes, DatafileRoot } from "@matter/general";
+import { type Bytes, DatafileRoot } from "@matter/general";
 import * as assert from "node:assert";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

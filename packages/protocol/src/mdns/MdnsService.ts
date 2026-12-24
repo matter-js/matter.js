@@ -9,13 +9,13 @@ import {
     Diagnostic,
     DnssdNames,
     Entropy,
-    Environment,
+    type Environment,
     Environmental,
     Logger,
     MatterAggregateError,
     MdnsSocket,
     Network,
-    RuntimeService,
+    type RuntimeService,
     VariableService,
 } from "@matter/general";
 import { MdnsServer } from "../mdns/MdnsServer.js";

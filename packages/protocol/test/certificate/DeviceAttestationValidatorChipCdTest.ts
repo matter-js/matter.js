@@ -22,8 +22,8 @@ import { Bytes, Crypto, Environment, MockStorageService, PrivateKey, StandardCry
 import { VendorId } from "@matter/types";
 import {
     ChipCdAcceptedVectors,
-    ChipCdRefusedVectors,
-    ChipCdTestVector,
+    type ChipCdRefusedVectors,
+    type ChipCdTestVector,
     ChipCdTestVectors,
     ChipCsaSignedCdVector,
 } from "./ChipCdTestVectors.js";

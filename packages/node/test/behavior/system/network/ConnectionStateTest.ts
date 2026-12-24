@@ -7,7 +7,7 @@
 import { IcdClient } from "#behavior/system/icd/IcdClient.js";
 import { NetworkClient } from "#behavior/system/network/NetworkClient.js";
 import { IcdManagementServer } from "#behaviors/icd-management";
-import { ClientNode } from "#node/ClientNode.js";
+import type { ClientNode } from "#node/ClientNode.js";
 import { NodeConnectionState } from "#node/ClientNodeLifecycle.js";
 import { ServerNode } from "#node/ServerNode.js";
 import { ServerNodeStore } from "#storage/server/ServerNodeStore.js";
@@ -16,7 +16,7 @@ import {
     Crypto,
     ImplementationError,
     MatterAggregateError,
-    MockCrypto,
+    type MockCrypto,
     MockNetwork,
     Network,
     Seconds,

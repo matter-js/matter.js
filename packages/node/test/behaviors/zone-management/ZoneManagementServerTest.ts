@@ -10,7 +10,7 @@ import {
     Environment,
     ImplementationError,
     MatterAggregateError,
-    MaybePromise,
+    type MaybePromise,
     MockStorageService,
     StorageService,
 } from "@matter/general";

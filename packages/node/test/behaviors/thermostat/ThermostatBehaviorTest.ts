@@ -8,7 +8,17 @@ import { ThermostatBehavior, ThermostatServer } from "#behaviors/thermostat";
 import { ThermostatDevice } from "#devices/thermostat";
 import { Endpoint } from "#endpoint/index.js";
 import { Bytes, ImplementationError, MatterAggregateError } from "@matter/general";
-import { MockServerNode } from "@matter/node/testing";
+import { interaction, MockServerNode } from "@matter/node/testing";
+import {
+    AttributeId,
+    ClusterId,
+    CommandId,
+    EndpointNumber,
+    Status,
+    type TlvInvokeResponseData,
+    TlvOfModel,
+    type TypeFromSchema,
+} from "@matter/types";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { newPreset, PresetsThermostat, thermostatConfig } from "./preset-helpers.js";
 
@@ -52,6 +62,23 @@ describe("ThermostatBehavior", () => {
     it("correctly specifies Thermostat-specific value in defaults", () => {
         const msd = AutoThermo.defaults.minSetpointDeadBand;
         expect(msd).equals(20);
+    });
+
+    describe("ThermostatRunningMode", () => {
+        const THERMOSTAT_RUNNING_MODE_ID = AttributeId(0x1e);
+
+        it("is not exposed with AutoMode and without Events", async () => {
+            const { node, device } = await createAutoThermo();
+            expect(device.state.thermostat.thermostatRunningMode).undefined;
+            expect(device.globalsOf(ThermostatServer).attributeList).not.includes(THERMOSTAT_RUNNING_MODE_ID);
+            await node.close();
+        });
+
+        it("defaults to Off with AutoMode and Events", () => {
+            expect(
+                ThermostatServer.with("Heating", "Cooling", "AutoMode", "Events").defaults.thermostatRunningMode,
+            ).equals(Thermostat.ThermostatRunningMode.Off);
+        });
     });
 
     describe("startup reconciliation", () => {
@@ -284,6 +311,7 @@ describe("ThermostatBehavior", () => {
             const { node, device } = await createAutoThermo({
                 controlSequenceOfOperation: CoolingAndHeatingWithReheat,
                 useAutomaticModeManagement: true,
+                thermostatRunningMode: Thermostat.ThermostatRunningMode.Off,
             });
 
             await device.set({ thermostat: { externalMeasuredIndoorTemperature: 1500 } });
@@ -297,6 +325,7 @@ describe("ThermostatBehavior", () => {
             const { node, device } = await createAutoThermo({
                 controlSequenceOfOperation: CoolingWithReheat,
                 useAutomaticModeManagement: true,
+                thermostatRunningMode: Thermostat.ThermostatRunningMode.Off,
                 externalMeasuredIndoorTemperature: 1500,
             });
 
@@ -309,6 +338,7 @@ describe("ThermostatBehavior", () => {
             const { node, device } = await createAutoThermo({
                 controlSequenceOfOperation: HeatingWithReheat,
                 useAutomaticModeManagement: true,
+                thermostatRunningMode: Thermostat.ThermostatRunningMode.Off,
                 externalMeasuredIndoorTemperature: 3000,
             });
 
@@ -475,6 +505,48 @@ describe("ThermostatBehavior", () => {
             expect(occupiedCoolingSetpoint - occupiedHeatingSetpoint).greaterThanOrEqual(200);
 
             await node.close();
+        });
+    });
+
+    describe("SetpointRaiseLower through the interaction layer", () => {
+        async function raiseLowerOnCoolingThermostat(mode: number) {
+            const device = new Endpoint(ThermostatDevice.with(ThermostatServer.with("Cooling")), {
+                number: 1,
+                thermostat: {
+                    controlSequenceOfOperation: Thermostat.ControlSequenceOfOperation.CoolingOnly,
+                    systemMode: Thermostat.SystemMode.Cool,
+                },
+            });
+            await using node = await MockServerNode.createOnline(undefined, { device });
+            const command = Thermostat.schema.commands.require("SetpointRaiseLower");
+
+            let response: TypeFromSchema<typeof TlvInvokeResponseData> | undefined;
+            await interaction.invoke(
+                node,
+                await node.addFabric(),
+                {
+                    commandPath: {
+                        endpointId: EndpointNumber(1),
+                        clusterId: ClusterId(Thermostat.id),
+                        commandId: CommandId(command.id),
+                    },
+                    commandFields: TlvOfModel(command).encodeTlv({ mode, amount: 5 }),
+                },
+                r => {
+                    response = r;
+                },
+            );
+            return response?.status?.status.status;
+        }
+
+        it("leaves refusing Heat without the Heating feature to the handler, with INVALID_COMMAND", async () => {
+            expect(await raiseLowerOnCoolingThermostat(Thermostat.SetpointRaiseLowerMode.Heat)).equals(
+                Status.InvalidCommand,
+            );
+        });
+
+        it("refuses a mode the enum does not define with CONSTRAINT_ERROR", async () => {
+            expect(await raiseLowerOnCoolingThermostat(3)).equals(Status.ConstraintError);
         });
     });
 });

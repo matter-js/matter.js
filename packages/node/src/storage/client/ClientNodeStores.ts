@@ -12,7 +12,7 @@ import {
     Instant,
     MatterAggregateError,
     MemoryStorageDriver,
-    StorageContext,
+    type StorageContext,
     StorageManager,
 } from "@matter/general";
 import { StoreClosedError } from "../StoreLifecycle.js";

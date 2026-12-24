@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BackchannelCommand, CommandPipe } from "@matter/testing";
+import { type BackchannelCommand, CommandPipe } from "@matter/testing";
 import { access, writeFile } from "node:fs/promises";
-import { NamedPipeCommandHandler } from "../src/NamedPipeCommandHandler.js";
+import { NamedPipeCommandHandler } from "../../src/NamedPipeCommandHandler.js";
 
 describe("NamedPipeCommandHandler", () => {
     it("keeps receiving commands after a writer closes the FIFO", async () => {

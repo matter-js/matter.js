@@ -6,7 +6,7 @@
 
 import { DclClient, MatterDclError, MatterDclResponseError } from "#dcl/DclClient.js";
 import { DclConfig } from "#dcl/DclConfig.js";
-import { DclDeviceSoftwareVersionModelRaw } from "#dcl/DclRestApiTypes.js";
+import type { DclDeviceSoftwareVersionModelRaw } from "#dcl/DclRestApiTypes.js";
 import { MockFetch } from "@matter/general";
 import { VendorId } from "@matter/types";
 

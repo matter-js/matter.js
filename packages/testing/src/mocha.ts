@@ -6,13 +6,13 @@
 
 // Can't import Mocha in the browser so just import type here
 import type MochaType from "mocha";
-import { Test } from "mocha";
+import type { Test } from "mocha";
 import { FailureDetail } from "./failure-detail.js";
 import { Boot } from "./mocks/boot.js";
 import { LoggerHooks } from "./mocks/logging.js";
 import { TestTimeoutError } from "./mocks/time.js";
 import { TestOptions } from "./options.js";
-import { Reporter } from "./reporter.js";
+import type { Reporter } from "./reporter.js";
 import type { TestDescriptor } from "./test-descriptor.js";
 import { TextDiff } from "./text-diff.js";
 import { wtf } from "./util/wtf.js";
@@ -223,11 +223,18 @@ export async function runMocha(mocha: Mocha, options?: { skipBeforeHooks?: boole
     });
 
     if (!options?.skipAfterHooks) {
-        await onlyLogFailure(async () => {
-            for (const hook of afterRunHooks) {
-                await hook();
+        // Each hook cleans up something of its own, so one that fails must not skip the others
+        let failure: unknown;
+        for (const hook of afterRunHooks) {
+            try {
+                await onlyLogFailure(hook);
+            } catch (e) {
+                failure ??= e;
             }
-        });
+        }
+        if (failure !== undefined) {
+            throw failure;
+        }
     }
 
     wtf.dump();

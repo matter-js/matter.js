@@ -6,12 +6,12 @@
 
 import { PeerAddress } from "#peer/PeerAddress.js";
 import { SessionClosedError } from "#protocol/errors.js";
-import { ExchangeProvider, NewExchangeOptions, type ReachabilityReason } from "#protocol/ExchangeProvider.js";
+import { ExchangeProvider, type NewExchangeOptions, type ReachabilityReason } from "#protocol/ExchangeProvider.js";
 import type { MessageExchange } from "#protocol/MessageExchange.js";
 import { MRP } from "#protocol/MRP.js";
-import { ChannelType, Duration } from "@matter/general";
+import { ChannelType, type Duration } from "@matter/general";
 import { INTERACTION_PROTOCOL_ID } from "@matter/types";
-import { Peer } from "./Peer.js";
+import type { Peer } from "./Peer.js";
 import { PeerConnection } from "./PeerConnection.js";
 
 /**

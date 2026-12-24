@@ -28,7 +28,12 @@ All examples that have a name starting with `device-` are examples for different
 
 ### Controller Examples
 
-All examples that have a name starting with `controller-` are examples for different types of matter controllers. They show how to implement a controller. These can pair any matter device.
+These examples show how to implement a controller that can commission and control Matter devices.
+
+* [control-onoff](control-onoff) uses the controller API of `@matter/node`: a controller `ServerNode` whose commissioned devices are `ClientNode`s in `peers`. Use this API for new controllers.
+* [controller](controller), [controller-shared-fabric](controller-shared-fabric) and [electron-matter-controller](electron-matter-controller) still use the legacy controller API (`CommissioningController` and `PairedNode` of `@project-chip/matter.js`). That API is deprecated and will be removed in matter.js 0.19.
+
+The [controller migration guide](../docs/MIGRATION_CONTROLLER_018.md) maps the legacy API to the new one.
 
 ## Installation
 
@@ -50,7 +55,7 @@ You can use `npm run matter-device` to run the matter-node.js server. Please see
 Some command line parameters, for example those used to set the level of logging or the MDNS interface are now included in the new environment processing. These can be set by generic command line arguments or by using environment variables. These parameters are processed automatically so are no longer handled by the new example code directly. These are:
 
 * `--log-level=...` or environment variable `MATTER_LOG_LEVEL` or in code `environment.vars.set('log.level', Level.DEBUG)`. Allowed values are: Level.FATAL ("fatal"), Level.ERROR ("error"), Level.WARN ("warn"), Level.NOTICE ("notice"), Level.INFO ("info"), Level.DEBUG ("debug")
-* `--log-format=...` or environment variable `MATTER_LOG_FORMAT` or `environment.vars.set('log.format', Format.PLAIN)`. Allowed values are: Format.PLAIN ("plain"), Format.HTML ("html"), Format.ANSI ("ansi")
+* `--log-format=...` or environment variable `MATTER_LOG_FORMAT` or `environment.vars.set('log.format', LogFormat.PLAIN)`. Allowed values are: LogFormat.PLAIN ("plain"), LogFormat.HTML ("html"), LogFormat.ANSI ("ansi"), LogFormat.JSON_LINES ("json", one line of JSON per message for log collectors)
 * Environment variable `MATTER_LOG_PAYLOADS=false` or `environment.vars.set('log.payloads', false)` leaves the decrypted message payloads out of message logs. With the debug log level, these payloads can contain network credentials and keys in encoded TLV form.
 * Environment variable `MATTER_LOG_REDACTSECRETS=false` or `environment.vars.set('log.redactSecrets', false)` logs values the model marks as secret, such as keys, passcodes and network credentials, instead of a placeholder. Use it only for local debugging or where a test reads such values back from the log. With debug logging, message logs still contain these values TLV-encoded in the decrypted message payloads; set `MATTER_LOG_PAYLOADS=false` as well to keep them out of a debug log.
 * `--storage-path=...` or environment variable `MATTER_STORAGE_PATH` or `environment.vars.set('storage.path', "...")` allows to set the storage location. By default, it will be stored in the users home directory in `.matter/...`. If specified, the given path will be used relative to the current working directory.

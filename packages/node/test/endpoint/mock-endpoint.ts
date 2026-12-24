@@ -6,8 +6,8 @@
 
 import { Behavior } from "#behavior/Behavior.js";
 import { Endpoint } from "#endpoint/Endpoint.js";
-import { EndpointType } from "#endpoint/type/EndpointType.js";
-import { deepCopy, Environment, InternalError, Observer } from "@matter/general";
+import type { EndpointType } from "#endpoint/type/EndpointType.js";
+import { deepCopy, type Environment, InternalError, type Observer } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { MockEndpointType } from "../behavior/mock-behavior.js";
 

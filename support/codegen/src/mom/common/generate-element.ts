@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Model } from "#model";
+import type { Model } from "#model";
 import { camelize, serialize } from "../../util/string.js";
-import { Block } from "../../util/TsFile.js";
+import type { Block } from "../../util/TsFile.js";
 import { addDetails, addProperties } from "./element-generation.js";
 
 export function generateElement({

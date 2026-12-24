@@ -9,7 +9,7 @@ import { execSync } from "node:child_process";
 import { cp, mkdir, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { stderr } from "node:process";
-import { Config, Template, TEMPLATE_DIR } from "./config.js";
+import { Config, type Template, TEMPLATE_DIR } from "./config.js";
 import { bold } from "./formatting.js";
 import { notice } from "./messages.js";
 import { createAndValidateDest, install, ProjectError, TemplateNotFoundError } from "./new-project.js";

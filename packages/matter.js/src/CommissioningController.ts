@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionClient, NodeDiscoveryType } from "#cluster/client/InteractionClient.js";
+import { type InteractionClient, NodeDiscoveryType } from "#cluster/client/InteractionClient.js";
 import {
-    ClassExtends,
+    type ClassExtends,
     Crypto,
-    Duration,
+    type Duration,
     Environment,
     ImplementationError,
     Logger,
@@ -18,54 +18,54 @@ import {
     Observable,
     ObserverGroup,
     Seconds,
-    ServerAddress,
+    type ServerAddress,
     UnexpectedDataError,
     nextEmitOf,
 } from "@matter/general";
 import {
     ChangeNotificationService,
     ContinuousDiscovery,
-    Endpoint,
+    type Endpoint,
     NetworkClient,
     Node,
     RemoteDescriptor,
-    ServerNode,
+    type ServerNode,
     SoftwareUpdateManager,
 } from "@matter/node";
 import { OperationalCredentialsClient } from "@matter/node/behaviors/operational-credentials";
-import { OtaProviderEndpoint } from "@matter/node/endpoints/ota-provider";
+import type { OtaProviderEndpoint } from "@matter/node/endpoints/ota-provider";
 import {
-    ActiveSessionInformation,
+    type ActiveSessionInformation,
     Ble,
-    CertificateAuthority,
-    CommissionableDevice,
-    CommissionableDeviceIdentifiers,
-    CommissioningOptions,
-    ControllerCommissioningFlow,
-    DiscoveryData,
-    Fabric,
-    FabricGroups,
+    type CertificateAuthority,
+    type CommissionableDevice,
+    type CommissionableDeviceIdentifiers,
+    type CommissioningOptions,
+    type ControllerCommissioningFlow,
+    type DiscoveryData,
+    type Fabric,
+    type FabricGroups,
     FabricLabelConflictError,
-    NodeSession,
+    type NodeSession,
     PeerSet,
-    SecureSession,
+    type SecureSession,
     Session,
     SessionManager,
 } from "@matter/protocol";
 import {
-    CaseAuthenticatedTag,
-    DiscoveryCapabilitiesBitmap,
-    FabricId,
-    FabricIndex,
-    NodeId,
+    type CaseAuthenticatedTag,
+    type DiscoveryCapabilitiesBitmap,
+    type FabricId,
+    type FabricIndex,
+    type NodeId,
     StatusResponseError,
-    TypeFromPartialBitSchema,
-    VendorId,
+    type TypeFromPartialBitSchema,
+    type VendorId,
 } from "@matter/types";
-import { BasicInformation } from "@matter/types/clusters/basic-information";
+import type { BasicInformation } from "@matter/types/clusters/basic-information";
 import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
-import { CommissioningControllerNodeOptions, NodeStates, PairedNode } from "./device/PairedNode.js";
-import { MatterController, PairedNodeDetails } from "./MatterController.js";
+import { type CommissioningControllerNodeOptions, NodeStates, PairedNode } from "./device/PairedNode.js";
+import { MatterController, type PairedNodeDetails } from "./MatterController.js";
 
 const logger = new Logger("CommissioningController");
 

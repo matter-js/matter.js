@@ -13,15 +13,15 @@ import {
     createPromise,
     Crypto,
     deepCopy,
-    Duration,
+    type Duration,
     Instant,
     MemoryStorageDriver,
     Minutes,
-    MockCrypto,
+    type MockCrypto,
     Seconds,
     StorageDriver,
     StorageManager,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
     Time,
 } from "@matter/general";
 import { MockSite, subscribedPeer } from "@matter/node/testing";

@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { RvcRunMode } from "@matter/types/clusters/rvc-run-mode";
 import { RvcRunModeBehavior } from "./RvcRunModeBehavior.js";
@@ -16,7 +16,11 @@ import { RvcRunModeBehavior } from "./RvcRunModeBehavior.js";
 export class RvcRunModeServer extends RvcRunModeBehavior {
     override initialize(): MaybePromise {
         this.#assertSupportedModes();
-        ModeUtils.assertMode(this.state.supportedModes, this.state.currentMode);
+        this.state.currentMode = ModeUtils.supportedModeOrFirst(
+            this.state.supportedModes,
+            this.state.currentMode,
+            `${this.endpoint}.${this.type.id}`,
+        );
         this.reactTo(this.events.currentMode$Changing, this.#assertMode);
     }
 

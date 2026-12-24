@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DclDeviceSoftwareVersionModelRaw } from "#dcl/DclRestApiTypes.js";
+import type { DclDeviceSoftwareVersionModelRaw } from "#dcl/DclRestApiTypes.js";
 import { OtaImageWriter } from "#ota/OtaImageWriter.js";
-import { Crypto } from "@matter/general";
+import type { Crypto } from "@matter/general";
 import { VendorId } from "@matter/types";
 
 /**

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { CommissioningServer } from "#behavior/system/commissioning/CommissioningServer.js";
 import { EventsBehavior } from "#behavior/system/events/EventsBehavior.js";
 import { NetworkServer } from "#behavior/system/network/NetworkServer.js";
@@ -17,10 +17,17 @@ import { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointInitializer } from "#endpoint/properties/EndpointInitializer.js";
 import { ServerNodeStore } from "#storage/server/ServerNodeStore.js";
 import type { Environment } from "@matter/general";
-import { asyncNew, Construction, Diagnostic, DiagnosticSource, Identity, MatterAggregateError } from "@matter/general";
+import {
+    asyncNew,
+    Construction,
+    Diagnostic,
+    DiagnosticSource,
+    type Identity,
+    MatterAggregateError,
+} from "@matter/general";
 import {
     FabricManager,
-    Interactable,
+    type Interactable,
     OccurrenceManager,
     PeerSet,
     ServerInteraction,

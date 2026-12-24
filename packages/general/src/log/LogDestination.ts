@@ -6,7 +6,7 @@
 
 import { ImplementationError } from "#MatterError.js";
 import { Console } from "./Console.js";
-import { Diagnostic } from "./Diagnostic.js";
+import type { Diagnostic } from "./Diagnostic.js";
 import { LogFormat } from "./LogFormat.js";
 import { LogLevel } from "./LogLevel.js";
 

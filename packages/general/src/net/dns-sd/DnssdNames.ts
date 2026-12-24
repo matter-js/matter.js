@@ -6,17 +6,17 @@
 
 import { type DnsRecord, DnsMessageType, DnsRecordType } from "#codec/DnsCodec.js";
 import { ImplementationError } from "#MatterError.js";
-import { Duration } from "#time/Duration.js";
-import { Time, Timer } from "#time/Time.js";
-import { Timestamp } from "#time/Timestamp.js";
+import type { Duration } from "#time/Duration.js";
+import { Time, type Timer } from "#time/Time.js";
+import type { Timestamp } from "#time/Timestamp.js";
 import { Minutes, Seconds } from "#time/TimeUnit.js";
-import { Entropy } from "#util/Entropy.js";
+import type { Entropy } from "#util/Entropy.js";
 import { Lifetime } from "#util/Lifetime.js";
 import { Observable, ObserverGroup } from "#util/Observable.js";
 import { Scheduler } from "#util/Scheduler.js";
 import { DEFAULT_TTL_GRACE_FACTOR, DnssdName } from "./DnssdName.js";
 import { QueryMulticaster } from "./DnssdSolicitor.js";
-import { MdnsSocket } from "./MdnsSocket.js";
+import type { MdnsSocket } from "./MdnsSocket.js";
 
 const STAGED_IP_RECORDS_MAX_HOSTS = 250;
 const STAGED_IP_RECORDS_MIN_HOSTS = 200;

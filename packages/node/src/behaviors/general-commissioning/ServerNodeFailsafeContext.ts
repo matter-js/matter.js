@@ -5,10 +5,10 @@
  */
 
 import { NetworkCommissioningBehavior } from "#behaviors/network-commissioning";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { ServerNode } from "#node/ServerNode.js";
-import { Immutable, Lifecycle, UnsupportedDependencyError } from "@matter/general";
-import { FabricManager, FailsafeContext, MessageExchange } from "@matter/protocol";
+import { type Immutable, Lifecycle, UnsupportedDependencyError } from "@matter/general";
+import { FabricManager, FailsafeContext, type MessageExchange } from "@matter/protocol";
 
 /**
  * {@link FailsafeContext} for {@link ServerNode} API.

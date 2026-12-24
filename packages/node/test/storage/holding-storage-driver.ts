@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createPromise, MemoryStorageDriver, SupportedStorageTypes } from "@matter/general";
+import { createPromise, MemoryStorageDriver, type SupportedStorageTypes } from "@matter/general";
 
 /** Holds the first write to a context whose path ends with {@link suffix} once armed, until the test releases it */
 export class WriteHold {

@@ -5,7 +5,7 @@
  */
 
 import { NodeJsStyleInspectable } from "#log/NodeJsStyleInspectable.js";
-import { Duration } from "./Duration.js";
+import type { Duration } from "./Duration.js";
 
 /**
  * Details of a specific unit of time.

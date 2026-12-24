@@ -7,28 +7,28 @@
 import { GeneralCommissioningServer } from "#behaviors/general-commissioning";
 import { NetworkCommissioningServer } from "#behaviors/network-commissioning";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import {
     asError,
     Bytes,
     ChannelType,
     Crypto,
     MatterError,
-    MaybePromise,
+    type MaybePromise,
     Minutes,
-    MockCrypto,
+    type MockCrypto,
     Seconds,
     Time,
 } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import {
-    ClientInteraction,
+    type ClientInteraction,
     ControllerCommissioningFlow,
-    ControllerCommissioningFlowOptions,
+    type ControllerCommissioningFlowOptions,
     PeerUnresponsiveError,
 } from "@matter/protocol";
 import { StatusResponse } from "@matter/types";
-import { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";
+import type { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";
 import { NetworkCommissioning } from "@matter/types/clusters/network-commissioning";
 
 const networkCalls = new Array<string>();

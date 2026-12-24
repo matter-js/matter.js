@@ -11,22 +11,22 @@ import type { Subscription } from "#interaction/Subscription.js";
 import { PeerAddress, PeerAddressMap } from "#peer/PeerAddress.js";
 import { PeerAddressStore } from "#peer/PeerAddressStore.js";
 import { PeerShutdownError } from "#peer/PeerCommunicationError.js";
-import { PeerLossContext } from "#peer/PeerLossContext.js";
+import type { PeerLossContext } from "#peer/PeerLossContext.js";
 import { SessionClosedError } from "#protocol/errors.js";
-import { GroupMessageRejection, GroupSession, GroupSessionDecodeError } from "#session/GroupSession.js";
+import { type GroupMessageRejection, GroupSession, GroupSessionDecodeError } from "#session/GroupSession.js";
 import {
     Diagnostic,
     BasicSet,
     Bytes,
-    Channel,
+    type Channel,
     ClosedError,
     Construction,
-    Crypto,
-    Duration,
-    Environment,
+    type Crypto,
+    type Duration,
+    type Environment,
     Environmental,
     hex,
-    ImmutableSet,
+    type ImmutableSet,
     ImplementationError,
     InternalError,
     Lifecycle,
@@ -36,17 +36,25 @@ import {
     Millis,
     Mutex,
     Observable,
-    ObservableSet,
+    type ObservableSet,
     ObserverGroup,
-    StorageContext,
+    type StorageContext,
     StorageManager,
-    Timestamp,
+    type Timestamp,
     toHex,
-    Transport,
+    type Transport,
     UnexpectedDataError,
 } from "@matter/general";
-import { CaseAuthenticatedTag, ClusterId, EndpointNumber, FabricId, FabricIndex, GroupId, NodeId } from "@matter/types";
-import { Groupcast } from "@matter/types/clusters/groupcast";
+import {
+    type CaseAuthenticatedTag,
+    type ClusterId,
+    type EndpointNumber,
+    type FabricId,
+    type FabricIndex,
+    GroupId,
+    NodeId,
+} from "@matter/types";
+import type { Groupcast } from "@matter/types/clusters/groupcast";
 import type { ExposedFabricInformation, Fabric } from "../fabric/Fabric.js";
 import { MessageCounter, PersistedMessageCounter } from "../protocol/MessageCounter.js";
 import { NodeSession } from "./NodeSession.js";

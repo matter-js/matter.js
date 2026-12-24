@@ -5,7 +5,7 @@
  */
 
 import type { MaybePromise } from "../util/Promises.js";
-import { File } from "./File.js";
+import type { File } from "./File.js";
 import { FilesystemNode } from "./FilesystemNode.js";
 
 /**

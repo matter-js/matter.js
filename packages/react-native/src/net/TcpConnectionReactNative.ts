@@ -12,7 +12,7 @@ import {
     TCP_CONNECTION_TIMEOUT_MS,
     TCP_KEEP_ALIVE_INITIAL_DELAY_MS,
     tcpErrorFrom,
-    Transport,
+    type Transport,
     withTimeout,
     type TcpConnection,
 } from "@matter/general";

@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { type ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
+import type { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
 import { CommissioningClient } from "#behavior/system/commissioning/CommissioningClient.js";
 import { RemoteDescriptor } from "#behavior/system/commissioning/RemoteDescriptor.js";
 import { CommissioningDiscovery } from "#behavior/system/controller/discovery/CommissioningDiscovery.js";
 import { ContinuousDiscovery } from "#behavior/system/controller/discovery/ContinuousDiscovery.js";
-import { Discovery } from "#behavior/system/controller/discovery/Discovery.js";
+import type { Discovery } from "#behavior/system/controller/discovery/Discovery.js";
 import { InstanceDiscovery } from "#behavior/system/controller/discovery/InstanceDiscovery.js";
 import { PaseDiscovery } from "#behavior/system/controller/discovery/PaseDiscovery.js";
 import { IcdClient } from "#behavior/system/icd/IcdClient.js";
@@ -21,39 +21,39 @@ import { BridgedDeviceBasicInformationClient } from "#behaviors/bridged-device-b
 import { DescriptorClient } from "#behaviors/descriptor";
 import { IcdManagementClient } from "#behaviors/icd-management";
 import { OperationalCredentialsClient } from "#behaviors/operational-credentials";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointContainer } from "#endpoint/properties/EndpointContainer.js";
-import { EndpointType } from "#endpoint/type/EndpointType.js";
+import type { EndpointType } from "#endpoint/type/EndpointType.js";
 import { RootEndpoint } from "#endpoints/root";
 import { ClientGroup } from "#node/ClientGroup.js";
 import { InteractionServer } from "#node/server/InteractionServer.js";
 import { ServerNodeStore } from "#storage/server/ServerNodeStore.js";
 import {
     Bytes,
-    CancelablePromise,
+    type CancelablePromise,
     createPromise,
     DestroyedDependencyError,
     Diagnostic,
-    Duration,
+    type Duration,
     ImplementationError,
     Lifecycle,
     Logger,
     MatterAggregateError,
     MatterError,
-    MaybePromise,
+    type MaybePromise,
     Minutes,
     Mutex,
-    Observable,
+    type Observable,
     Time,
     Timestamp,
     UninitializedDependencyError,
 } from "@matter/general";
 import {
-    ClientInteraction,
+    type ClientInteraction,
     ClientSubscriptionHandler,
     ClientSubscriptions,
     CommissioningError,
-    DiscoveryData,
+    type DiscoveryData,
     FabricAuthority,
     FabricManager,
     Invoke,
@@ -62,9 +62,9 @@ import {
     PeerLeftError,
     ResultStatus,
     SessionManager,
-    SessionParameters,
+    type SessionParameters,
 } from "@matter/protocol";
-import { EndpointNumber, FabricIndex, NodeId, Status } from "@matter/types";
+import { EndpointNumber, type FabricIndex, type NodeId, Status } from "@matter/types";
 import { Descriptor } from "@matter/types/clusters/descriptor";
 import { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";
 import { ClientNode } from "../ClientNode.js";

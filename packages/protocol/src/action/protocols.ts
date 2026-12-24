@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionSession } from "#action/Interactable.js";
-import { OccurrenceManager } from "#events/OccurrenceManager.js";
-import { MaybePromise, Observable } from "@matter/general";
-import { AttributeModel, DataModelPath, MatterModel } from "@matter/model";
+import type { InteractionSession } from "#action/Interactable.js";
+import type { OccurrenceManager } from "#events/OccurrenceManager.js";
+import type { MaybePromise, Observable } from "@matter/general";
+import type { AttributeModel, DataModelPath, MatterModel } from "@matter/model";
 import type {
     AttributeId,
     ClusterId,
@@ -18,9 +18,9 @@ import type {
     NodeId,
     TlvSchema,
 } from "@matter/types";
-import { AttributePath, CommandPath, EventId, EventPath } from "@matter/types";
-import { AccessControl } from "./server/AccessControl.js";
-import { Val } from "./Val.js";
+import type { AttributePath, CommandPath, EventId, EventPath } from "@matter/types";
+import type { AccessControl } from "./server/AccessControl.js";
+import type { Val } from "./Val.js";
 
 export type CommandInvokeHandler = (
     args: Val.Struct | undefined,
@@ -143,12 +143,13 @@ export interface ClusterProtocol {
     commands: Record<CommandId, CommandInvokeHandler>;
 
     /**
-     * When true, the protocol layer skips TLV-level request validation for commands.  The node layer performs
-     * model-based validation instead, allowing {@link Supervision.onValidationError} handlers to intercept errors.
+     * Commands whose requests the protocol layer does not validate against their TLV schema.  For these commands the
+     * data model validation of the node layer is the only check, and the command's
+     * {@link Supervision.onValidationError} decides the status that refuses invalid input.
      *
      * TODO - remove once all clusters use model-based validation
      */
-    skipCommandValidation?: boolean;
+    modelValidatedCommands?: ReadonlySet<CommandId>;
 }
 
 /**

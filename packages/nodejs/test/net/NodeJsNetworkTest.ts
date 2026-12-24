@@ -6,7 +6,7 @@
 
 import { NodeJsNetwork } from "#net/NodeJsNetwork.js";
 import { INTERFACE_CHECK_INTERVAL, InterfaceType } from "@matter/general";
-import os, { NetworkInterfaceInfo, networkInterfaces } from "node:os";
+import os, { type NetworkInterfaceInfo, networkInterfaces } from "node:os";
 
 describe("NodeJsNetwork", () => {
     let network: NodeJsNetwork;

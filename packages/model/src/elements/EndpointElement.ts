@@ -6,7 +6,7 @@
 
 import { ElementTag } from "../common/index.js";
 import { BaseElement } from "./BaseElement.js";
-import { DeviceTypeElement } from "./DeviceTypeElement.js";
+import type { DeviceTypeElement } from "./DeviceTypeElement.js";
 
 /**
  * Runtime representation of an endpoint.

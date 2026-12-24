@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Crypto } from "@matter/general";
+import { Bytes, type Crypto } from "@matter/general";
 
 const ZERO_BLOCK = new Uint8Array(16);
 

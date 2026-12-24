@@ -6,7 +6,7 @@
 
 import type { Crypto } from "@matter/general";
 import { Bytes, ImplementationError, Logger, Millis, Observable, UnexpectedDataError } from "@matter/general";
-import { type SubjectId, NodeId } from "@matter/types";
+import type { SubjectId, NodeId } from "@matter/types";
 import type { IcdManagement } from "@matter/types/clusters/icd-management";
 import { CheckInMessage } from "./CheckInMessage.js";
 import { IcdPeerWakefulness } from "./IcdPeerWakefulness.js";

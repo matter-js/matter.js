@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment } from "#environment/Environment.js";
+import type { Environment } from "#environment/Environment.js";
 import { Environmental } from "#environment/Environmental.js";
 import { NoProviderError } from "#MatterError.js";
 import { NetworkError } from "#net/Network.js";

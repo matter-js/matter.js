@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Crypto, ImplementationError } from "@matter/general";
+import { Bytes, type Crypto, ImplementationError } from "@matter/general";
 import { AesCmacPrf128 } from "./AesCmacPrf128.js";
 
 const HLEN = 16;

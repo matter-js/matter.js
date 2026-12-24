@@ -13,7 +13,7 @@ import { IdentifyClient as BaseIdentifyClient } from "../behaviors/identify/Iden
 import { GroupsClient as BaseGroupsClient } from "../behaviors/groups/GroupsClient.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Window Covering Controller is a device that controls an automatic window covering.

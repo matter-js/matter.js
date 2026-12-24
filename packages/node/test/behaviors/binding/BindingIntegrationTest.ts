@@ -7,13 +7,13 @@
 import {
     Bytes,
     Crypto,
-    Diagnostic,
+    type Diagnostic,
     Lifecycle,
     LogDestination,
     LogFormat,
     LogLevel,
     Logger,
-    MockCrypto,
+    type MockCrypto,
     MockNetwork,
     Network,
     Seconds,
@@ -21,7 +21,7 @@ import {
 } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import {
-    ClientInvoke,
+    type ClientInvoke,
     GroupKeySetMissingError,
     Invoke,
     Read,
@@ -37,7 +37,7 @@ import { OnOff } from "@matter/types/clusters/on-off";
 import { NetworkClient } from "../../../src/behavior/system/network/NetworkClient.js";
 import { AccessControlServer } from "../../../src/behaviors/access-control/AccessControlServer.js";
 import { BasicInformationClient } from "../../../src/behaviors/basic-information/BasicInformationClient.js";
-import { BindingResolution } from "../../../src/behaviors/binding/BindingManager.js";
+import type { BindingResolution } from "../../../src/behaviors/binding/BindingManager.js";
 import { BindingServer } from "../../../src/behaviors/binding/BindingServer.js";
 import { DescriptorClient } from "../../../src/behaviors/descriptor/DescriptorClient.js";
 import { GroupsClient } from "../../../src/behaviors/groups/GroupsClient.js";

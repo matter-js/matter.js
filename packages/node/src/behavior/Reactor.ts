@@ -6,7 +6,7 @@
 
 import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { Observable, Observer, Transaction } from "@matter/general";
-import { MaybePromise } from "@matter/general";
+import type { MaybePromise } from "@matter/general";
 import type { Behavior } from "./Behavior.js";
 
 /**

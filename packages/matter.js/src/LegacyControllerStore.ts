@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { StorageContext } from "@matter/general";
-import { ControllerStoreInterface } from "./ControllerStore.js";
+import type { StorageContext } from "@matter/general";
+import type { ControllerStoreInterface } from "./ControllerStore.js";
 
 /**
  * Non-volatile state management for a {@link ControllerNode}.

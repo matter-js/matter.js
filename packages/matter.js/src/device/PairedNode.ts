@@ -5,18 +5,18 @@
  */
 
 import { ClusterClient } from "#cluster/client/ClusterClient.js";
-import { ClusterClientObj } from "#cluster/client/ClusterClientTypes.js";
-import { DecodedAttributeReportValue, DecodedEventReportValue } from "#cluster/client/DecodedDataReport.js";
-import { InteractionClient, UnknownNodeError } from "#cluster/client/InteractionClient.js";
+import type { ClusterClientObj } from "#cluster/client/ClusterClientTypes.js";
+import type { DecodedAttributeReportValue, DecodedEventReportValue } from "#cluster/client/DecodedDataReport.js";
+import { type InteractionClient, UnknownNodeError } from "#cluster/client/InteractionClient.js";
 import {
     AsyncObservable,
-    AtLeastOne,
+    type AtLeastOne,
     camelize,
     Construction,
-    Crypto,
+    type Crypto,
     CRYPTO_PBKDF_ITERATIONS_MIN,
     Diagnostic,
-    Immutable,
+    type Immutable,
     ImplementationError,
     InternalError,
     isObject,
@@ -39,30 +39,30 @@ import {
     SecretRedaction,
 } from "@matter/model";
 import {
-    Behavior,
-    ChangeNotificationService,
-    Endpoint as ClientEndpoint,
-    ClientNode,
+    type Behavior,
+    type ChangeNotificationService,
+    type Endpoint as ClientEndpoint,
+    type ClientNode,
     ClusterBehavior,
-    Commands,
+    type Commands,
     EndpointLifecycle,
     IcdClient,
     NetworkClient,
     type GlobalAttributeState,
 } from "@matter/node";
 import { DescriptorClient } from "@matter/node/behaviors/descriptor";
-import { PaseClient, Peer, PeerAddress, Read, SustainedSubscription, Val } from "@matter/protocol";
+import { PaseClient, type Peer, type PeerAddress, Read, SustainedSubscription, type Val } from "@matter/protocol";
 import {
-    AttributeId,
-    CaseAuthenticatedTag,
-    ClusterId,
+    type AttributeId,
+    type CaseAuthenticatedTag,
+    type ClusterId,
     ClusterType,
     CommissioningFlowType,
     DiscoveryCapabilitiesSchema,
     EndpointNumber,
-    EventId,
+    type EventId,
     ManualPairingCodeCodec,
-    NodeId,
+    type NodeId,
     QrPairingCodeCodec,
     Status,
     StatusResponseError,
@@ -70,13 +70,13 @@ import {
 import { AdministratorCommissioning } from "@matter/types/clusters/administrator-commissioning";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 import { Descriptor } from "@matter/types/clusters/descriptor";
-import { CommissioningController } from "../CommissioningController.js";
+import type { CommissioningController } from "../CommissioningController.js";
 import { Aggregator } from "./Aggregator.js";
 import { ComposedDevice } from "./ComposedDevice.js";
 import { PairedDevice, RootEndpoint } from "./Device.js";
-import { DeviceInformation, DeviceInformationData } from "./DeviceInformation.js";
-import { DeviceTypeDefinition, getDeviceTypeDefinitionFromModelByCode, UnknownDeviceType } from "./DeviceTypes.js";
-import { Endpoint } from "./Endpoint.js";
+import { DeviceInformation, type DeviceInformationData } from "./DeviceInformation.js";
+import { type DeviceTypeDefinition, getDeviceTypeDefinitionFromModelByCode, UnknownDeviceType } from "./DeviceTypes.js";
+import type { Endpoint } from "./Endpoint.js";
 import { asClusterClientInternal } from "./TypeHelpers.js";
 
 const logger = Logger.get("PairedNode");

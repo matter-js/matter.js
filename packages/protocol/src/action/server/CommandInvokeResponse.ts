@@ -4,23 +4,29 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionSession } from "#action/Interactable.js";
-import { CommandInvokeHandler, CommandTypeProtocol, EndpointProtocol, NodeProtocol } from "#action/protocols.js";
-import { Invoke } from "#action/request/Invoke.js";
-import { InvokeResult } from "#action/response/InvokeResult.js";
+import type { InteractionSession } from "#action/Interactable.js";
+import type { CommandInvokeHandler, CommandTypeProtocol, EndpointProtocol, NodeProtocol } from "#action/protocols.js";
+import type { Invoke } from "#action/request/Invoke.js";
+import type { InvokeResult } from "#action/response/InvokeResult.js";
 import { AccessControl, hasRemoteActor } from "#action/server/AccessControl.js";
 import { DataResponse, FallbackLimits } from "#action/server/DataResponse.js";
 import { Diagnostic, InternalError, Logger } from "@matter/general";
-import { AccessLevel, CommandModel, DataModelPath, ElementTag, FabricIndex as FabricIndexField } from "@matter/model";
 import {
-    CommandPath,
-    EndpointNumber,
+    AccessLevel,
+    type CommandModel,
+    DataModelPath,
+    ElementTag,
+    FabricIndex as FabricIndexField,
+} from "@matter/model";
+import {
+    type CommandPath,
+    type EndpointNumber,
     FabricIndex,
     Status,
     StatusResponse,
     StatusResponseError,
-    TlvSchema,
-    TlvStream,
+    type TlvSchema,
+    type TlvStream,
     ValidationError,
 } from "@matter/types";
 import { Subject } from "./Subject.js";
@@ -314,7 +320,7 @@ export class CommandInvokeResponse<
                 commandRef,
                 commandFields,
                 cluster.commands[command.id],
-                cluster.skipCommandValidation,
+                cluster.modelValidatedCommands?.has(command.id),
             );
         });
     }
@@ -356,7 +362,7 @@ export class CommandInvokeResponse<
             commandRef,
             commandFields,
             cluster.commands[command.id],
-            cluster.skipCommandValidation,
+            cluster.modelValidatedCommands?.has(command.id),
         );
     }
 

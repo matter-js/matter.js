@@ -9,7 +9,7 @@ import {
     AAAARecord,
     ARecord,
     DnsCodec,
-    DnsMessage,
+    type DnsMessage,
     DnsMessageType,
     DnsRecordClass,
     DnsRecordType,
@@ -20,7 +20,7 @@ import {
     Minutes,
     Millis,
     MockNetwork,
-    NetworkInterfaceDetails,
+    type NetworkInterfaceDetails,
     NetworkSimulator,
     NetworkUnreachableError,
     PtrRecord,
@@ -28,7 +28,7 @@ import {
     SrvRecord,
     Time,
     TxtRecord,
-    UdpSocketOptions,
+    type UdpSocketOptions,
 } from "@matter/general";
 
 const DEVICE_IPv4 = "192.168.200.1";

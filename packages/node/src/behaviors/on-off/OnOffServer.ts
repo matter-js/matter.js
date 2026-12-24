@@ -8,8 +8,8 @@ import { GeneralDiagnosticsBehavior } from "#behaviors/general-diagnostics";
 import { ScenesManagementServer } from "#behaviors/scenes-management";
 import { AggregatorEndpoint } from "#endpoints/aggregator";
 import { ServerNode } from "#node/ServerNode.js";
-import { BasicMultiplex, MaybePromise, Millis, Time, Timer } from "@matter/general";
-import { hasRemoteActor, Val } from "@matter/protocol";
+import { BasicMultiplex, type MaybePromise, Millis, Time, type Timer } from "@matter/general";
+import { hasRemoteActor, type Val } from "@matter/protocol";
 import { GeneralDiagnostics } from "@matter/types/clusters/general-diagnostics";
 import { OnOff } from "@matter/types/clusters/on-off";
 import { OnOffBehavior } from "./OnOffBehavior.js";
@@ -34,6 +34,7 @@ export class OnOffBaseServer extends OnOffLogicBase {
         if (
             this.features.lighting &&
             this.#getBootReason() !== GeneralDiagnostics.BootReason.SoftwareUpdateCompleted &&
+            // An endpoint under an aggregator belongs to a bridged device, which applies its own startup state
             !this.endpoint.ownerOfType(AggregatorEndpoint)
         ) {
             const startUpOnOffValue = this.state.startUpOnOff ?? null;

@@ -5,7 +5,7 @@
  */
 
 import { MatterError } from "@matter/general";
-import { DataModelPath } from "./DataModelPath.js";
+import type { DataModelPath } from "./DataModelPath.js";
 
 export type SchemaErrorPath = (DataModelPath & { path?: undefined }) | { path: DataModelPath | string };
 

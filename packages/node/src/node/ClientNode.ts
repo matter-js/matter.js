@@ -4,38 +4,38 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { CommissioningClient } from "#behavior/system/commissioning/CommissioningClient.js";
 import { ClientNetworkRuntime } from "#behavior/system/network/ClientNetworkRuntime.js";
 import { NetworkClient } from "#behavior/system/network/NetworkClient.js";
-import { NetworkRuntime } from "#behavior/system/network/NetworkRuntime.js";
+import type { NetworkRuntime } from "#behavior/system/network/NetworkRuntime.js";
 import { OperationalCredentialsClient } from "#behaviors/operational-credentials";
-import { Agent } from "#endpoint/Agent.js";
+import type { Agent } from "#endpoint/Agent.js";
 import type { Endpoint } from "#endpoint/Endpoint.js";
 import { ClientNodeEndpoints } from "#endpoint/properties/ClientNodeEndpoints.js";
 import { EndpointInitializer } from "#endpoint/properties/EndpointInitializer.js";
 import { awaitLifecycleOperation } from "#endpoint/properties/LifecycleMutex.js";
 import { EndpointType } from "#endpoint/type/EndpointType.js";
 import { MutableEndpoint } from "#endpoint/type/MutableEndpoint.js";
-import { ClientNodeStore } from "#storage/client/ClientNodeStore.js";
+import type { ClientNodeStore } from "#storage/client/ClientNodeStore.js";
 import type { ClientNodeStores } from "#storage/client/ClientNodeStores.js";
 import { RemoteWriter } from "#storage/client/RemoteWriter.js";
 import { ServerNodeStore } from "#storage/server/ServerNodeStore.js";
 import { StoreClosedError } from "#storage/StoreLifecycle.js";
 import {
     Diagnostic,
-    Duration,
-    Identity,
+    type Duration,
+    type Identity,
     ImplementationError,
     InternalError,
     Lifecycle,
     Logger,
     MatterAggregateError,
     MatterError,
-    MaybePromise,
+    type MaybePromise,
 } from "@matter/general";
 import { Matter, MatterModel } from "@matter/model";
-import { Interactable, OccurrenceManager, PeerAddress, PeerSet } from "@matter/protocol";
+import { type Interactable, OccurrenceManager, PeerAddress, PeerSet } from "@matter/protocol";
 import { FabricIndex } from "@matter/types";
 import { ClientEndpointInitializer } from "./client/ClientEndpointInitializer.js";
 import { ClientNodeInteraction } from "./client/ClientNodeInteraction.js";

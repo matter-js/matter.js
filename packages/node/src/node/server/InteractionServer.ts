@@ -5,7 +5,7 @@
  */
 
 import { NodeActivity } from "#behavior/context/NodeActivity.js";
-import { RemoteActorContext } from "#behavior/context/server/RemoteActorContext.js";
+import type { RemoteActorContext } from "#behavior/context/server/RemoteActorContext.js";
 import { AccessControlServer } from "#behaviors/access-control";
 import {
     Crypto,
@@ -13,7 +13,7 @@ import {
     Duration,
     Entropy,
     InternalError,
-    Lifetime,
+    type Lifetime,
     Logger,
     MatterError,
     MaybePromise,
@@ -23,59 +23,59 @@ import {
 } from "@matter/general";
 import { GLOBAL_IDS, Specification } from "@matter/model";
 import {
-    DataReport,
-    DataReportPayloadIterator,
+    type DataReport,
+    type DataReportPayloadIterator,
     ExchangeManager,
     GroupSession,
-    InteractionRecipient,
+    type InteractionRecipient,
     InteractionServerMessenger,
-    Invoke,
-    InvokeRequest,
-    InvokeResponseForSend,
-    InvokeResult,
+    type Invoke,
+    type InvokeRequest,
+    type InvokeResponseForSend,
+    type InvokeResult,
     Mark,
-    Message,
-    MessageExchange,
+    type Message,
+    type MessageExchange,
     MessageType,
     NodeSession,
     PeerAddress,
-    ProtocolHandler,
-    ReadRequest,
-    Session,
-    SessionManager,
+    type ProtocolHandler,
+    type ReadRequest,
+    type Session,
+    type SessionManager,
     SessionType,
     Subject,
-    SubscribeRequest,
+    type SubscribeRequest,
     Subscription,
-    TimedRequest,
-    WriteRequest,
-    WriteResponse,
-    WriteResult,
+    type TimedRequest,
+    type WriteRequest,
+    type WriteResponse,
+    type WriteResult,
 } from "@matter/protocol";
 import {
-    AttributeData,
-    AttributePath,
+    type AttributeData,
+    type AttributePath,
     DEFAULT_MAX_PATHS_PER_INVOKE,
-    DelayReportData,
-    EndpointNumber,
-    EventPath,
+    type DelayReportData,
+    type EndpointNumber,
+    type EventPath,
     GroupId,
     INTERACTION_PROTOCOL_ID,
-    InvokeResponseData,
+    type InvokeResponseData,
     ReceivedStatusResponseError,
     Status,
     StatusResponseError,
     TlvAny,
-    TlvClusterPath,
+    type TlvClusterPath,
     TlvInvokeResponseData,
     TlvInvokeResponseForSend,
     TlvSubscribeResponse,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { Groupcast } from "@matter/types/clusters/groupcast";
-import { ServerNode } from "../ServerNode.js";
+import type { ServerNode } from "../ServerNode.js";
 import { OnlineServerInteraction } from "./OnlineServerInteraction.js";
-import { ServerSubscription, ServerSubscriptionConfig, ServerSubscriptionContext } from "./ServerSubscription.js";
+import { ServerSubscription, ServerSubscriptionConfig, type ServerSubscriptionContext } from "./ServerSubscription.js";
 
 const logger = Logger.get("InteractionServer");
 
@@ -396,7 +396,7 @@ export class InteractionServer implements ProtocolHandler, InteractionRecipient 
         message: Message,
     ): Promise<void> {
         let { suppressResponse, writeRequests, moreChunkedMessages } = writeRequest;
-        const { timedRequest } = writeRequest;
+        const { timedRequest = false } = writeRequest;
         const sessionType = message.packetHeader.sessionType;
 
         logger.info(() => [
@@ -406,6 +406,11 @@ export class InteractionServer implements ProtocolHandler, InteractionRecipient 
             Diagnostic.asFlags({ suppressResponse, moreChunkedMessages }),
             Diagnostic.weak(writeRequests.map(req => this.#node.protocol.inspectPath(req.path)).join(", ")),
         ]);
+
+        if (sessionType === SessionType.Group && suppressResponse === undefined) {
+            // A group write is never answered, so a sender may leave the flag out
+            suppressResponse = true;
+        }
 
         if (moreChunkedMessages && suppressResponse) {
             throw new StatusResponseError(
@@ -550,6 +555,11 @@ export class InteractionServer implements ProtocolHandler, InteractionRecipient 
             if (suppressResponse) {
                 // No response to send, we are done
                 break;
+            }
+
+            // §8.7.2.1 requires one or more AttributeDataIBs; the CHIP SDK answers a request without any with FAILURE
+            if (!writeRequests.length) {
+                throw new StatusResponseError("Write request without AttributeDataIBs", Status.Failure);
             }
 
             if (moreChunkedMessages) {
@@ -968,7 +978,7 @@ export class InteractionServer implements ProtocolHandler, InteractionRecipient 
         messenger: InteractionServerMessenger,
         message: Message,
     ): Promise<void> {
-        const { invokeRequests, timedRequest, suppressResponse, delayReportData } = request;
+        const { invokeRequests, timedRequest = false, suppressResponse, delayReportData } = request;
         logger.info(() => [
             "Invoke",
             Mark.INBOUND,

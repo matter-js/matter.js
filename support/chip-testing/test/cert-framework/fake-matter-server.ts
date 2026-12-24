@@ -6,7 +6,7 @@
 
 import { InternalError, isObject } from "@matter/general";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { WebSocket, WebSocketServer } from "ws";
+import { type WebSocket, WebSocketServer } from "ws";
 import type { MatterServerInfo } from "../../src/matter-server/matter-server-client.js";
 import { parseBigIntAwareJson, toBigIntAwareJson } from "../../src/matter-server/matter-server-client.js";
 import { WEBSOCKET_PATH } from "../../src/matter-server/matter-server-process.js";

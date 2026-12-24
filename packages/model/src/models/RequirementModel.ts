@@ -7,7 +7,7 @@
 import { Access, Conformance, Constraint, Quality } from "../aspects/index.js";
 import { ElementTag } from "../common/index.js";
 import { RequirementElement } from "../elements/index.js";
-import { FieldModel } from "./FieldModel.js";
+import type { FieldModel } from "./FieldModel.js";
 import { Model } from "./Model.js";
 
 export class RequirementModel extends Model<RequirementElement, RequirementModel.Child> implements RequirementElement {

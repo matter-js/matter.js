@@ -8,7 +8,7 @@
 
 import { OvenMode } from "@matter/types/clusters/oven-mode";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const OvenModeClientConstructor = ClientBehavior(OvenMode);
 export interface OvenModeClient extends InstanceType<typeof OvenModeClientConstructor> {}

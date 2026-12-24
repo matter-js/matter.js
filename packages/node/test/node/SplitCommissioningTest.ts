@@ -7,7 +7,7 @@
 import { BasicInformationClient } from "#behaviors/basic-information";
 import { GeneralCommissioningServer } from "#behaviors/general-commissioning";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import {
     AbortedError,
     Crypto,
@@ -17,19 +17,20 @@ import {
     Millis,
     MockCrypto,
     Seconds,
+    Time,
 } from "@matter/general";
 import { MockServerNode, MockSite } from "@matter/node/testing";
 import {
     CertificateAuthority,
     CommissioningError,
     DeviceCommissioner,
-    DiscoveryData,
+    type DiscoveryData,
     Fabric,
     FabricAuthority,
     FabricManager,
     ObservablePeerDescriptor,
     Peer,
-    SessionParameters,
+    type SessionParameters,
 } from "@matter/protocol";
 import { NodeId, ReceivedStatusResponseError, Status, StatusResponse } from "@matter/types";
 import { GeneralCommissioning } from "@matter/types/clusters/general-commissioning";
@@ -230,6 +231,36 @@ describe("split commissioning", () => {
 
         expect(b.peers.commissioned).empty;
         expect(b.peers.size).equals(0);
+    });
+
+    it("completes when the hand-off outlasts the commissioning time limit", async () => {
+        await using site = new MockSite();
+
+        const a = await site.addController({ id: "controllerA", index: 1 });
+        const device = await site.addDevice({ index: 2 });
+
+        (a.env.get(Crypto) as MockCrypto).entropic = true;
+        (device.env.get(Crypto) as MockCrypto).entropic = true;
+
+        await a.start();
+
+        const { passcode, discriminator } = device.state.commissioning;
+        const node = await MockTime.resolve(
+            a.peers.commission({
+                passcode,
+                discriminator,
+                timeout: Seconds(90),
+                autoSubscribe: false,
+                autoStateInitialize: false,
+                // Longer than the 900 seconds the device allows as maximum cumulative failsafe time
+                finalizeCommissioning: async () => {
+                    await Time.sleep("hand-off", Seconds(905));
+                },
+            }),
+            { macrotasks: true },
+        );
+
+        expect(node.peerAddress).not.undefined;
     });
 
     it("throws CommissioningError and removes the peer when CommissioningComplete returns a non-Ok errorCode", async () => {

@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BackchannelCommand } from "../device/backchannel.js";
-import { Container } from "../docker/container.js";
+import type { BackchannelCommand } from "../device/backchannel.js";
+import type { Container } from "../docker/container.js";
 import { Terminal } from "../docker/terminal.js";
 import { CommandPipe } from "./command-pipe.js";
 

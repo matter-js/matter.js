@@ -5,7 +5,7 @@
  */
 
 import { camelize } from "@matter/general";
-import { ClusterModel } from "../../models/index.js";
+import type { ClusterModel } from "../../models/index.js";
 
 export type FeatureFlags = string[];
 export type FeatureBitmap = { [name: string]: boolean };

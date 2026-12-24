@@ -10,8 +10,15 @@ import { Endpoint } from "#endpoint/index.js";
 import { Bytes } from "@matter/general";
 import { AccessLevel, AttributeElement, AttributeModel } from "@matter/model";
 import { MockServerNode } from "@matter/node/testing";
-import { AttributeWriteResponse, CommandInvokeResponse, Fabric, Invoke, InvokeResult, Write } from "@matter/protocol";
-import { AttributeId, FabricIndex, NodeId, Status, TlvOfModel } from "@matter/types";
+import {
+    AttributeWriteResponse,
+    CommandInvokeResponse,
+    type Fabric,
+    Invoke,
+    type InvokeResult,
+    Write,
+} from "@matter/protocol";
+import { AtomicRequestType, AttributeId, FabricIndex, NodeId, Status, TlvOfModel } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { AtomicWriteHandler } from "../../../src/behaviors/thermostat/AtomicWriteHandler.js";
@@ -61,7 +68,7 @@ function beginWrite(
             cluster: Thermostat,
             command: "atomicRequest",
             fields: {
-                requestType: Thermostat.RequestType.BeginWrite,
+                requestType: AtomicRequestType.BeginWrite,
                 attributeRequests,
                 timeout,
             },
@@ -87,7 +94,7 @@ function commitWrite(endpoint: Endpoint, attributeRequests: number[]) {
             endpoint,
             cluster: Thermostat,
             command: "atomicRequest",
-            fields: { requestType: Thermostat.RequestType.CommitWrite, attributeRequests },
+            fields: { requestType: AtomicRequestType.CommitWrite, attributeRequests },
         }),
     );
 }
@@ -233,8 +240,6 @@ async function createNodeFor(device: Endpoint, privilege = AccessControl.AccessC
 }
 
 describe("AtomicWriteHandler", () => {
-    MockForwardFeatures.enable("thermostat-msch");
-
     it("rejects a second BeginWrite on the same cluster/endpoint with INVALID_IN_STATE (§7.15.6.4.1)", async () => {
         const { node, fabric, device } = await createNode();
 

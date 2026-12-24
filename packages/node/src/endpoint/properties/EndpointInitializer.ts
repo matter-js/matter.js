@@ -7,8 +7,8 @@
 import type { Behavior } from "#behavior/Behavior.js";
 import type { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
 import type { Agent } from "#endpoint/Agent.js";
-import { EndpointVariableService } from "#endpoint/EndpointVariableService.js";
-import { MaybePromise } from "@matter/general";
+import type { EndpointVariableService } from "#endpoint/EndpointVariableService.js";
+import type { MaybePromise } from "@matter/general";
 import type { Endpoint } from "../Endpoint.js";
 
 /**

@@ -32,8 +32,8 @@
     },
     "homepage": "https://github.com/matter-js/matter.js#readme",
     "devDependencies": {
-        "@nacho-iot/js-tools": "^0.2.0",
-        "@types/node": "^26.6.6",
+        "@nacho-iot/js-tools": "^0.3.1",
+        "@types/node": "^26.6.12",
         "@types/tar-stream": "^3.1.5"
     },
     "publishConfig": {

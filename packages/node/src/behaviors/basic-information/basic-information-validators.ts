@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ImplementationError, Logger } from "@matter/general";
+import { ImplementationError, type Logger } from "@matter/general";
 
 export const CHIP_DUMMY_MANUFACTURE_DATE = "20200101";
 

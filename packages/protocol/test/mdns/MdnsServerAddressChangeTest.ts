@@ -8,21 +8,21 @@ import { MdnsServer } from "#mdns/MdnsServer.js";
 import {
     AAAARecord,
     ARecord,
-    Bytes,
+    type Bytes,
     DnsCodec,
-    DnsMessage,
+    type DnsMessage,
     DnsMessageType,
     DnsRecordClass,
     DnsRecordType,
     MdnsSocket,
     Network,
     NetworkError,
-    NetworkInterfaceDetails,
+    type NetworkInterfaceDetails,
     PtrRecord,
     Seconds,
     SrvRecord,
-    UdpMulticastServer,
-    UdpSocket,
+    type UdpMulticastServer,
+    type UdpSocket,
 } from "@matter/general";
 
 const SERVICE = "_matter._tcp.local";

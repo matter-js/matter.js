@@ -8,7 +8,7 @@ import { Endpoint } from "@matter/main";
 import { ThermostatUserInterfaceConfigurationServer } from "@matter/main/behaviors/thermostat-user-interface-configuration";
 import { ThermostatUserInterfaceConfiguration } from "@matter/main/clusters";
 import { TemperatureSensorDevice } from "@matter/main/devices/temperature-sensor";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 const TemperatureSensor = TemperatureSensorDevice.with(ThermostatUserInterfaceConfigurationServer);

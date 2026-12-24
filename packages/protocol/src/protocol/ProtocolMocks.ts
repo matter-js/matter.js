@@ -4,17 +4,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message } from "#codec/MessageCodec.js";
+import type { Message } from "#codec/MessageCodec.js";
 import { Fabric as RealFabric } from "#fabric/Fabric.js";
 import { MessageType } from "#interaction/InteractionMessenger.js";
 import { NodeSession as RealNodeSession } from "#session/NodeSession.js";
-import { Session } from "#session/Session.js";
+import type { Session } from "#session/Session.js";
 import { SessionParameters } from "#session/SessionParameters.js";
 import {
-    AsyncObservable,
+    Abort,
+    type AsyncObservable,
     b$,
     Bytes,
-    Channel,
+    type Channel,
     ChannelType,
     Crypto,
     DataReadQueue,
@@ -23,11 +24,12 @@ import {
     MAX_UDP_MESSAGE_SIZE,
     MaybePromise,
     Millis,
+    Minutes,
     MockCrypto,
     Observable,
     ServerAddress,
-    ServerAddressUdp,
-    UdpNetworkChannel,
+    type ServerAddressUdp,
+    type UdpNetworkChannel,
 } from "@matter/general";
 import { Specification } from "@matter/model";
 import {
@@ -41,7 +43,7 @@ import {
     VendorId,
 } from "@matter/types";
 import { MessageChannel as RealMessageChannel } from "./MessageChannel.js";
-import { MessageExchange, MessageExchangeContext } from "./MessageExchange.js";
+import { type ExchangeReceiveOptions, MessageExchange, type MessageExchangeContext } from "./MessageExchange.js";
 
 export namespace ProtocolMocks {
     /**
@@ -301,8 +303,16 @@ export namespace ProtocolMocks {
             return this.#mockChannel.readReady;
         }
 
-        override nextMessage() {
-            return this.#responses.read();
+        /** Ends with `options.abort`, and after one minute like the mock queue without an abort. */
+        override async nextMessage(options?: ExchangeReceiveOptions) {
+            using abort = new Abort({ abort: options?.abort, timeout: Minutes.one });
+            return await this.#responses.read(abort);
+        }
+
+        /** Ends a pending {@link nextMessage}, as the real exchange does once it is closed. */
+        override async close(cause?: Error) {
+            this.#responses.close(cause);
+            await super.close(cause);
         }
 
         get #mockChannel() {

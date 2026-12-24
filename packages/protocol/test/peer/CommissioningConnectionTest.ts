@@ -5,7 +5,7 @@
  */
 
 import { BleChannelClosedError, BleError } from "#ble/Ble.js";
-import { CommissionableDevice } from "#common/Scanner.js";
+import type { CommissionableDevice } from "#common/Scanner.js";
 import { CommissioningConnection } from "#peer/CommissioningConnection.js";
 import { PairRetransmissionLimitReachedError } from "#peer/CommissioningError.js";
 import { PasscodeMismatchError } from "#session/pase/PaseClient.js";
@@ -17,8 +17,8 @@ import {
     NoResponseTimeoutError,
     Seconds,
     ServerAddress,
-    ServerAddressBle,
-    ServerAddressUdp,
+    type ServerAddressBle,
+    type ServerAddressUdp,
     Time,
     UnexpectedDataError,
 } from "@matter/general";
@@ -271,6 +271,28 @@ describe("CommissioningConnection", () => {
                     await new Promise<void>(resolve => setTimeout(resolve, 1000));
                     return {
                         initiateForceClose: async () => {
+                            sessionClosed = true;
+                        },
+                    } as any;
+                },
+            }),
+        ).rejectedWith(PairRetransmissionLimitReachedError);
+        expect(sessionClosed).equals(true);
+    });
+
+    it("rejects only after a session that completed after the timeout has been closed", async () => {
+        let sessionClosed = false;
+
+        await expect(
+            CommissioningConnection({
+                devices: [device("a", [udp("fd00::1")])],
+                timeout: Millis(50),
+                delayBeforeNextAddress: 0,
+                establishSession: async () => {
+                    await new Promise<void>(resolve => setTimeout(resolve, 100));
+                    return {
+                        initiateForceClose: async () => {
+                            await new Promise<void>(resolve => setTimeout(resolve, 100));
                             sessionClosed = true;
                         },
                     } as any;

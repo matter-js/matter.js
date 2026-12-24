@@ -4,6 +4,9 @@ This guide explains how to implement OTA (Over-The-Air) firmware updates for Mat
 
 ## Overview
 
+> [!WARNING]
+> The recipes in this guide use the legacy controller API (`CommissioningController` of `@project-chip/matter.js`). That API is deprecated and will be removed in matter.js 0.19. See the [controller migration guide](MIGRATION_CONTROLLER_018.md) for the controller API of `@matter/node`.
+
 The matter.js library provides a built-in OTA Provider functionality that automatically:
 1. Checks for official firmware updates from the CSA DCL (Distributed Compliance Ledger)
 2. Notifies you when updates are available for a node
@@ -16,7 +19,7 @@ The matter.js library provides a built-in OTA Provider functionality that automa
 
 ### 1. Enable OTA Provider on Controller Creation
 
-When creating your `CommissioningController` (current/legacy API), you need to enable the OTA provider:
+When creating your `CommissioningController` (legacy API), you need to enable the OTA provider:
 
 ```typescript
 const commissioningController = new CommissioningController({

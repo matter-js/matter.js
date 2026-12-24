@@ -6,7 +6,7 @@
 
 import { Logger } from "#general";
 import { scanSpec } from "./scan-spec.js";
-import { DeviceReference, SpecReference } from "./spec-types.js";
+import type { DeviceReference, SpecReference } from "./spec-types.js";
 
 const logger = Logger.get("load-devices");
 

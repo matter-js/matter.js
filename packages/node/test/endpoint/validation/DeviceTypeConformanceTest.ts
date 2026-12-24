@@ -19,7 +19,7 @@ import { DoorLockDevice } from "#devices/door-lock";
 import { OnOffLightDevice, OnOffLightRequirements } from "#devices/on-off-light";
 import { OnOffLightSwitchDevice, OnOffLightSwitchRequirements } from "#devices/on-off-light-switch";
 import { RainSensorDevice } from "#devices/rain-sensor";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { SupportedBehaviors } from "#endpoint/properties/SupportedBehaviors.js";
 import { SupportedClientClusters } from "#endpoint/properties/SupportedClientClusters.js";
 import { MutableEndpoint } from "#endpoint/type/MutableEndpoint.js";
@@ -37,7 +37,7 @@ import {
     DeviceClassification,
     DeviceTypeConformance,
     DeviceTypeModel,
-    DeviceTypeViolation,
+    type DeviceTypeViolation,
     FeatureMap,
     FieldModel,
     Matter,

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClosedError, MaybePromise, StorageError } from "@matter/general";
+import { ClosedError, type MaybePromise, StorageError } from "@matter/general";
 
 /**
  * Thrown when a store that is erased or closed, or is ending, is asked to write or to hand out a store for a behavior,

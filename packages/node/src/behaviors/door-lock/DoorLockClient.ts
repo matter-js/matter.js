@@ -8,7 +8,7 @@
 
 import { DoorLock } from "@matter/types/clusters/door-lock";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const DoorLockClientConstructor = ClientBehavior(DoorLock);
 export interface DoorLockClient extends InstanceType<typeof DoorLockClientConstructor> {}

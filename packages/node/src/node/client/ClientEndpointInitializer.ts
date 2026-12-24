@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
+import type { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
 import { ClientBehaviorBacking } from "#behavior/internal/ClientBehaviorBacking.js";
 import { ServerBehaviorBacking } from "#behavior/internal/ServerBehaviorBacking.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointInitializer } from "#endpoint/properties/EndpointInitializer.js";
 import { PeerBehavior } from "#node/client/PeerBehavior.js";
 import type { ClientNode } from "#node/ClientNode.js";

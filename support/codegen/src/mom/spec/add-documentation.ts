@@ -5,7 +5,7 @@
  */
 
 import { looksLikeListItem } from "@matter/general";
-import { DeviceReference, SpecReference } from "./spec-types.js";
+import type { DeviceReference, SpecReference } from "./spec-types.js";
 
 /**
  * Extraction terminates when it encounters these flags.  These are for places where we don't have an elegant way of

@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
+import type { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
 import type { Schema } from "@matter/model";
-import { ClusterModel, Model, ValueModel, type FieldValue } from "@matter/model";
-import { Val } from "@matter/protocol";
+import { ClusterModel, type Model, ValueModel, type FieldValue } from "@matter/model";
+import type { Val } from "@matter/protocol";
 import { Internal } from "./Internal.js";
 import { memberValueOf } from "./MemberKeys.js";
 

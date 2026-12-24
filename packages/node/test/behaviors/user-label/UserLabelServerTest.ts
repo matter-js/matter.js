@@ -10,7 +10,7 @@ import { OnOffLightDevice } from "#devices/on-off-light";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { ServerNode } from "#node/ServerNode.js";
 import { MockSite } from "@matter/node/testing";
-import { Read, ReadResult, Write } from "@matter/protocol";
+import { Read, type ReadResult, Write } from "@matter/protocol";
 import {
     AttributeId,
     EndpointNumber,
@@ -22,7 +22,7 @@ import {
     TlvString,
 } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";
-import { Label } from "@matter/types/clusters/label";
+import type { Label } from "@matter/types/clusters/label";
 import { UserLabel } from "@matter/types/clusters/user-label";
 
 const labelList = { endpoint: EndpointNumber(1), cluster: UserLabel, attributes: "labelList" as const };

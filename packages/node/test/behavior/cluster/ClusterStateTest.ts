@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { ClusterState } from "#behavior/cluster/ClusterState.js";
-import { ClusterTyping } from "@matter/types";
-import { MyClusterTyping } from "./cluster-behavior-test-util.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { ClusterState } from "#behavior/cluster/ClusterState.js";
+import type { ClusterTyping } from "@matter/types";
+import type { MyClusterTyping } from "./cluster-behavior-test-util.js";
 
 describe("ClusterState", () => {
     describe("base class", () => {

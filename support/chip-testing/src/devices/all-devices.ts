@@ -8,6 +8,7 @@
 // Adding a future device type is a one-line edit here plus a new file.
 import "./AggregatorEndpoint.js";
 import "./AirQualitySensorEndpoint.js";
+import "./BasicVideoPlayerEndpoint.js";
 import "./BridgedNodeEndpoint.js";
 import "./ChimeEndpoint.js";
 import "./ColorTemperatureLightEndpoint.js";
@@ -31,6 +32,7 @@ import "./MountedOnOffControlEndpoint.js";
 import "./OccupancySensorEndpoint.js";
 import "./OnOffLightEndpoint.js";
 import "./OnOffPlugInUnitEndpoint.js";
+import "./OnOffSensorEndpoint.js";
 import "./OvenEndpoint.js";
 import "./PowerSourceEndpoint.js";
 import "./PressureSensorEndpoint.js";

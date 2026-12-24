@@ -5,7 +5,7 @@
  */
 
 import { OperationalMdnsAdvertisement } from "#advertisement/mdns/OperationalMdnsAdvertisement.js";
-import { Fabric } from "#fabric/Fabric.js";
+import type { Fabric } from "#fabric/Fabric.js";
 import { TestFabric } from "#fabric/TestFabric.js";
 import { Advertisement, CommissioningMode, MdnsAdvertiser, MdnsServer, ServiceDescription } from "#index.js";
 import { SessionIntervals } from "#session/SessionIntervals.js";
@@ -13,11 +13,11 @@ import {
     Bytes,
     createPromise,
     DnsCodec,
-    DnsMessage,
+    type DnsMessage,
     DnsRecordClass,
     DnsMessageType,
     DnsRecordType,
-    Duration,
+    type Duration,
     Instant,
     InternalError,
     MatterAggregateError,
@@ -26,13 +26,13 @@ import {
     Millis,
     MockCrypto,
     MockNetwork,
-    MockRouter,
+    type MockRouter,
     MockUdpSocket,
     NetworkSimulator,
     Seconds,
     Time,
-    Transport,
-    UdpSocket,
+    type Transport,
+    type UdpSocket,
 } from "@matter/general";
 import { GlobalFabricId, NodeId, VendorId } from "@matter/types";
 import { IcdManagement } from "@matter/types/clusters/icd-management";

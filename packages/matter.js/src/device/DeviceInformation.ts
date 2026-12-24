@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { SupportedStorageTypes } from "@matter/general";
-import { ClientNode, ClientNodePhysicalProperties } from "@matter/node";
+import type { SupportedStorageTypes } from "@matter/general";
+import { type ClientNode, ClientNodePhysicalProperties } from "@matter/node";
 import { BasicInformationClient } from "@matter/node/behaviors/basic-information";
-import { PhysicalDeviceProperties } from "@matter/protocol";
+import type { PhysicalDeviceProperties } from "@matter/protocol";
 
 /**
  * @deprecated Scheduled for removal in 0.19.  Part of the legacy controller API superseded by `ClientNode` in `@matter/node`.

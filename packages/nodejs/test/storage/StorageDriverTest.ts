@@ -8,7 +8,7 @@ import { FileStorageDriver } from "#storage/fs/FileStorageDriver.js";
 import { SqliteStorageDriver } from "#storage/sqlite/SqliteStorageDriver.js";
 import { SqliteStorageDriverError } from "#storage/sqlite/SqliteStorageDriverError.js";
 import { supportsSqlite } from "#util/runtimeChecks.js";
-import { StorageDriver, StorageError } from "@matter/general";
+import type { StorageDriver, StorageError } from "@matter/general";
 import * as assert from "node:assert";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

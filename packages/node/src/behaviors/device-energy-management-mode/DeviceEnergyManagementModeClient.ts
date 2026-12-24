@@ -8,7 +8,7 @@
 
 import { DeviceEnergyManagementMode } from "@matter/types/clusters/device-energy-management-mode";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const DeviceEnergyManagementModeClientConstructor = ClientBehavior(DeviceEnergyManagementMode);
 export interface DeviceEnergyManagementModeClient extends InstanceType<typeof DeviceEnergyManagementModeClientConstructor> {}

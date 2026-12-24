@@ -5,14 +5,14 @@
  */
 
 import { ElementTag, type Specification } from "../common/index.js";
-import { AttributeElement } from "./AttributeElement.js";
+import type { AttributeElement } from "./AttributeElement.js";
 import { BaseElement } from "./BaseElement.js";
-import { ClusterElement } from "./ClusterElement.js";
-import { DatatypeElement } from "./DatatypeElement.js";
-import { DeviceTypeElement } from "./DeviceTypeElement.js";
-import { FabricElement } from "./FabricElement.js";
-import { FieldElement } from "./FieldElement.js";
-import { SemanticNamespaceElement } from "./SemanticNamespaceElement.js";
+import type { ClusterElement } from "./ClusterElement.js";
+import type { DatatypeElement } from "./DatatypeElement.js";
+import type { DeviceTypeElement } from "./DeviceTypeElement.js";
+import type { FabricElement } from "./FabricElement.js";
+import type { FieldElement } from "./FieldElement.js";
+import type { SemanticNamespaceElement } from "./SemanticNamespaceElement.js";
 
 /**
  * The root model element.

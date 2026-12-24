@@ -11,14 +11,14 @@ import "@matter/nodejs";
 import "@matter/nodejs-ws";
 
 import { asError, Bytes, Environment, MockStorageService } from "@matter/general";
-import { Endpoint, RemoteRequest, RemoteResponse, ServerNode, WebSocketServer } from "@matter/node";
+import { Endpoint, type RemoteRequest, type RemoteResponse, ServerNode, WebSocketServer } from "@matter/node";
 import { OnOffServer } from "@matter/node/behaviors/on-off";
 import { OnOffLightDevice } from "@matter/node/devices/on-off-light";
 import { WebSocketStreams } from "@matter/nodejs-ws";
-import { MdnsService, Val } from "@matter/protocol";
+import { MdnsService, type Val } from "@matter/protocol";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ErrorEvent, WebSocket } from "ws";
+import { type ErrorEvent, WebSocket } from "ws";
 
 let tempFileNum = 0;
 

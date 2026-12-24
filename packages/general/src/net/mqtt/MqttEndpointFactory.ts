@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MqttEndpoint } from "./MqttEndpoint.js";
+import type { MqttEndpoint } from "./MqttEndpoint.js";
 import type { MqttService } from "./MqttService.js";
 
 /**

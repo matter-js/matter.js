@@ -10,7 +10,7 @@ import { certTest } from "@matter/testing";
 import { CHIP_TV_SETUP_PIN } from "../../src/cluster/TestAccountLoginServer.js";
 import { commissionThStep } from "./tc-dd-support.js";
 import { CommissionedRefs } from "./tc-support.js";
-import { sendsTvCommand, TV_CONTENT_APP_ENDPOINT, TvCommandTarget } from "./tc-tv-client-support.js";
+import { sendsTvCommand, TV_CONTENT_APP_ENDPOINT, type TvCommandTarget } from "./tc-tv-client-support.js";
 
 const ACCOUNT_LOGIN = Matter.clusters.require("AccountLogin");
 

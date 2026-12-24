@@ -5,15 +5,16 @@
  */
 
 import { basename } from "node:path";
-import { Subject } from "../device/subject.js";
+import type { Subject } from "../device/subject.js";
 import { BaseTest } from "../device/test.js";
-import { Container } from "../docker/container.js";
+import type { Container } from "../docker/container.js";
 import { Terminal } from "../docker/terminal.js";
-import { TestFileDescriptor } from "../test-descriptor.js";
+import type { TestFileDescriptor } from "../test-descriptor.js";
 import { deansify } from "../util/text.js";
-import { parseStep } from "./chip-test-common.js";
+import { ChipTestNoVerdictError, parseStep } from "./chip-test-common.js";
 import { Constants, ContainerPaths } from "./config.js";
 import { PicsSource } from "./pics/source.js";
+import { TestEvidenceWriter } from "./test-evidence.js";
 
 export class YamlTest extends BaseTest {
     #localControllerPort?: number;
@@ -32,6 +33,7 @@ export class YamlTest extends BaseTest {
     }
 
     async #initializeSubjectViaChipTool(subject: Subject) {
+        const evidence = TestEvidenceWriter.current;
         const command = ["chip-tool", "pairing"];
 
         const { kind, passcode, discriminator, network } = subject.commissioning;
@@ -65,6 +67,7 @@ export class YamlTest extends BaseTest {
 
         try {
             for await (const line of terminal) {
+                evidence?.chipLine(line);
                 MockLogger.injectExternalMessage("PAIR", line);
             }
         } catch (e) {
@@ -77,6 +80,7 @@ export class YamlTest extends BaseTest {
      * host-side controller, which handles the `pairing code <nodeId> <qrCode>` text command.
      */
     async #initializeSubjectViaWebSocket(subject: Subject) {
+        const evidence = TestEvidenceWriter.current;
         const { qrPairingCode } = subject.commissioning;
 
         const terminal = await this.container.exec(
@@ -95,6 +99,7 @@ export class YamlTest extends BaseTest {
 
         try {
             for await (const line of terminal) {
+                evidence?.chipLine(line);
                 MockLogger.injectExternalMessage("PAIR", line);
             }
         } catch (e) {
@@ -103,6 +108,7 @@ export class YamlTest extends BaseTest {
     }
 
     async invoke(subject: Subject, step: (title: string) => void, args: string[]) {
+        const evidence = TestEvidenceWriter.current;
         if (!args.includes("--PICS")) {
             args.push("--PICS", await PicsSource.install(this.container, subject.pics));
         }
@@ -124,6 +130,8 @@ export class YamlTest extends BaseTest {
         for await (let line of terminal) {
             line = line.replaceAll("\r\n", "\n").replaceAll("\t", "  ");
 
+            evidence?.testScriptLine(line);
+
             line = parseStep(line, step);
 
             if (deansify(line).match(/Test finished.+ 0 errors .+/)) {
@@ -142,7 +150,7 @@ export class YamlTest extends BaseTest {
         }
 
         if (!passed) {
-            throw new Error("Yaml test exited without error but did not indicate successful test");
+            throw new ChipTestNoVerdictError("Yaml", this.descriptor.name);
         }
     }
 }

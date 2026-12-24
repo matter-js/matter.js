@@ -13,7 +13,7 @@ import { RemoteWriteParticipant } from "#storage/client/RemoteWriteParticipant.j
 import type { RemoteWriter } from "#storage/client/RemoteWriter.js";
 import { StoreClosedError } from "#storage/StoreLifecycle.js";
 import {
-    Duration,
+    type Duration,
     Instant,
     InternalError,
     Lifetime,
@@ -26,7 +26,7 @@ import {
     Transaction,
 } from "@matter/general";
 import { AttributeElement, ClusterModel, DataModelPath } from "@matter/model";
-import { Val, WriteError } from "@matter/protocol";
+import { type Val, WriteError } from "@matter/protocol";
 import { AttributeId, ClusterId, EndpointNumber, Status, StatusResponseError } from "@matter/types";
 import { captureAllLogOf, captureWarningsOf } from "../endpoint/validation/validation-helpers.js";
 import {

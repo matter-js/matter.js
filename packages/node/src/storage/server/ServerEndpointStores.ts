@@ -5,7 +5,7 @@
  */
 
 import type { Endpoint } from "#endpoint/Endpoint.js";
-import { type ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import type { StorageContext } from "@matter/general";
 import { ImplementationError, InternalError, Logger, MatterAggregateError } from "@matter/general";
 import type { Val } from "@matter/protocol";

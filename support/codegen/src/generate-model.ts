@@ -12,12 +12,12 @@ import {
     AttributeModel,
     DatatypeModel,
     ElementTag,
-    MatterElement,
+    type MatterElement,
     MatterModel,
     MergedModel,
-    Model,
-    Specification,
-    TraverseMap,
+    type Model,
+    type Specification,
+    type TraverseMap,
 } from "#model";
 import { generateResource } from "#mom/common/generate-resource.js";
 import { execFileSync } from "node:child_process";
@@ -30,7 +30,7 @@ import { DEFAULT_MATTER_VERSION } from "./mom/spec/md/load-markdown-files.js";
 import { checkNumberTlvMapping } from "./util/check-number-tlv-mapping.js";
 import { clean, OutputSession } from "./util/file.js";
 import { finalizeModel } from "./util/finalize-model.js";
-import { digestOf, findLosses, ModelDigest } from "./util/model-digest.js";
+import { digestOf, findLosses, type ModelDigest } from "./util/model-digest.js";
 import { normalizeRevision } from "./util/revision.js";
 import { camelize } from "./util/string.js";
 import "./util/setup.js";

@@ -5,8 +5,8 @@
  */
 
 import { SwitchServer } from "#behaviors/switch";
-import { EndpointType } from "#endpoint/type/EndpointType.js";
-import { Instant, MaybePromise, Millis } from "@matter/general";
+import type { EndpointType } from "#endpoint/type/EndpointType.js";
+import { Instant, type MaybePromise, Millis } from "@matter/general";
 import { Switch } from "@matter/types/clusters/switch";
 import { MockEndpoint } from "../../endpoint/mock-endpoint.js";
 

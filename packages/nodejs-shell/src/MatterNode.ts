@@ -7,7 +7,7 @@
 // Include this first to auto-register Crypto, Network and Time Node.js implementations
 import {
     Bytes,
-    Duration,
+    type Duration,
     Environment,
     Filesystem,
     ImplementationError,
@@ -15,12 +15,12 @@ import {
     Logger,
     ObserverGroup,
     Seconds,
-    StorageContext,
-    StorageManager,
+    type StorageContext,
+    type StorageManager,
     StorageService,
 } from "@matter/general";
 import {
-    ClientNode,
+    type ClientNode,
     ControllerBehavior,
     DclBehavior,
     Endpoint,

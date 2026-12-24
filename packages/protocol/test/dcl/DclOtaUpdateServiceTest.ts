@@ -7,13 +7,13 @@
 import { PersistedFileDesignator } from "#bdx/PersistedFileDesignator.js";
 import {
     DclOtaUpdateService,
-    DeviceSoftwareVersionModelDclSchemaWithSource,
+    type DeviceSoftwareVersionModelDclSchemaWithSource,
     OtaUpdateError,
 } from "#dcl/DclOtaUpdateService.js";
 import { OtaImageWriter } from "#ota/OtaImageWriter.js";
 import {
     type BlobStorageHandle,
-    Bytes,
+    type Bytes,
     Crypto,
     DataWriter,
     Endian,

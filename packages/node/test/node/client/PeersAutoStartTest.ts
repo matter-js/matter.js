@@ -6,7 +6,7 @@
 
 import { NetworkClient } from "#behavior/system/network/NetworkClient.js";
 import type { ServerNode } from "#node/ServerNode.js";
-import { createPromise, Crypto, Minutes, MockCrypto, Seconds, Time, Timestamp } from "@matter/general";
+import { createPromise, Crypto, Minutes, type MockCrypto, Seconds, Time, Timestamp } from "@matter/general";
 import { MockSite, subscribedPeer } from "@matter/node/testing";
 import { commission } from "../icd-helpers.js";
 

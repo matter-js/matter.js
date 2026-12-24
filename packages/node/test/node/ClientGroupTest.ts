@@ -15,11 +15,11 @@ import type { Endpoint } from "#endpoint/Endpoint.js";
 import { InvalidGroupOperationError } from "#node/client/ClientGroupInteraction.js";
 import { ClientStructure } from "#node/client/ClientStructure.js";
 import { ClientGroup } from "#node/ClientGroup.js";
-import { ClientNode } from "#node/ClientNode.js";
+import type { ClientNode } from "#node/ClientNode.js";
 import { ServerNodeStore } from "#storage/server/ServerNodeStore.js";
-import { Lifecycle, MaybePromise } from "@matter/general";
+import { Lifecycle, type MaybePromise } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
-import { Write } from "@matter/protocol";
+import { Invoke, type Write } from "@matter/protocol";
 import { EndpointNumber, FabricIndex, GroupId, NodeId } from "@matter/types";
 
 async function groupWithEndpoint() {
@@ -141,6 +141,36 @@ describe("ClientGroup", () => {
         expect(endpoint.construction.status).equals(Lifecycle.Status.Active);
         expect(group.endpoints.require(1)).equals(endpoint);
         expect(endpoint.stateOf(OnOffClient)).not.undefined;
+    });
+
+    it("leaves the caller's invoke request unchanged", async () => {
+        const node = await MockServerNode.createOnline();
+        try {
+            const fabric = await node.addFabric();
+            const group = await node.peers.forAddress({
+                fabricIndex: fabric.fabricIndex,
+                nodeId: NodeId.fromGroupId(GroupId(5)),
+            });
+            if (!(group instanceof ClientGroup)) {
+                expect.fail("Expected a group node");
+            }
+            const request = Invoke(Invoke.WildcardCommandRequest({ cluster: OnOffClient.cluster, command: "toggle" }));
+
+            // The mock node has no group key, so sending fails; the request is prepared before that
+            await expect(
+                MockTime.resolve(
+                    (async () => {
+                        for await (const _chunk of group.interaction.invoke(request)) {
+                            // A group invoke yields no response
+                        }
+                    })(),
+                ),
+            ).rejectedWith("No group key set found");
+
+            expect(request.suppressResponse).equals(false);
+        } finally {
+            await node.close();
+        }
     });
 
     describe("state write on a group endpoint", () => {

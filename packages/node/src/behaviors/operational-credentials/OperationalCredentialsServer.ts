@@ -4,11 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import { Supervision } from "#behavior/supervision/Supervision.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import { CommissioningServer } from "#behavior/system/commissioning/CommissioningServer.js";
 import { ProductDescriptionServer } from "#behavior/system/product-description/ProductDescriptionServer.js";
 import { AccessControlServer } from "#behaviors/access-control";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { Node } from "#node/Node.js";
 import {
     CertificateError,
@@ -16,14 +17,14 @@ import {
     CryptoVerifyError,
     Logger,
     MatterFlowError,
-    MaybePromise,
+    type MaybePromise,
     UnexpectedDataError,
 } from "@matter/general";
 import {
     assertRemoteActor,
     DeviceCertification,
     DeviceCommissioner,
-    Fabric,
+    type Fabric,
     FabricManager,
     FabricTableFullError,
     MatterFabricConflictError,
@@ -630,3 +631,8 @@ export namespace OperationalCredentialsServer {
         }
     }
 }
+
+// The cluster requires INVALID_COMMAND for a CertificateType that CertificateChainTypeEnum does not define
+Supervision(OperationalCredentialsServer, "certificateChainRequest").onValidationError = error => {
+    throw new StatusResponseError(`Invalid certificate chain request: ${error.message}`, Status.InvalidCommand);
+};

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Logger, Mutex, StorageContext, SupportedStorageTypes } from "@matter/general";
+import { Logger, Mutex, type StorageContext, type SupportedStorageTypes } from "@matter/general";
 import { FabricIndex, NodeId } from "@matter/types";
 import { PeerAddress, PeerAddressMap } from "./PeerAddress.js";
 

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Crypto, NodeJsStyleCrypto, StandardCrypto } from "@matter/general";
+import { Bytes, type Crypto, NodeJsStyleCrypto, StandardCrypto } from "@matter/general";
 import { TlsPrf } from "../src/dtls/prf/TlsPrf.js";
 import { data as tlsPrfVectors } from "./fixtures/dtls/tls-prf-vectors.json.js";
 

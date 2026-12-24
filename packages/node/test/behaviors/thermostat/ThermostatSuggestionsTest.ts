@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { ThermostatClient, ThermostatServer } from "#behaviors/thermostat";
 import { TimeSynchronizationServer } from "#behaviors/time-synchronization";
 import { ThermostatDevice } from "#devices/thermostat";
@@ -25,14 +25,15 @@ import {
 } from "@matter/general";
 import { captureLog, interaction, MockServerNode, MockSite, subscribedPeer } from "@matter/node/testing";
 import {
+    AtomicRequestType,
     ClusterId,
     CommandId,
     EndpointNumber,
     Status,
     StatusResponse,
-    TlvInvokeResponseData,
+    type TlvInvokeResponseData,
     TlvOfModel,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { newPreset } from "./preset-helpers.js";
@@ -794,37 +795,44 @@ describe("Thermostat suggestions", () => {
             }
         });
 
-        it("uses the UTCTime of a TimeSynchronization cluster on the node", async () => {
+        it("uses the host clock also when a TimeSynchronization cluster on the node has no UTCTime", async () => {
             await using ctx = await online(
                 {},
                 SuggestionsServer,
                 MockServerNode.RootEndpoint.with(TimeSynchronizationServer),
             );
-            const root = ctx.node;
-            const setUtcTime = (utcTime: number | null) =>
-                MockTime.resolve(root.setStateOf(TimeSynchronizationServer, { utcTime }), { macrotasks: true });
+            expect(ctx.node.stateOf(TimeSynchronizationServer).utcTime).equals(null);
 
-            await expect(ctx.add({ presetHandle: PRESET_B })).rejectedWith(StatusResponse.InvalidInStateError);
-
-            await setUtcTime(Time.nowMs * 1000);
             const { uniqueId } = await ctx.add({ presetHandle: PRESET_B });
+
             expect(ctx.state().currentThermostatSuggestion?.uniqueId).equals(uniqueId);
+        });
 
-            await setUtcTime(null);
-            expect(ctx.state().currentThermostatSuggestion).equals(null);
+        it("accepts a change of UTCTime while a transaction holds the thermostat", async () => {
+            await using ctx = await online(
+                {},
+                SuggestionsServer,
+                MockServerNode.RootEndpoint.with(TimeSynchronizationServer),
+            );
+            const { uniqueId } = await ctx.add({ presetHandle: PRESET_B });
+            using log = captureLog(LogLevel.DEBUG);
 
-            await setUtcTime(Time.nowMs * 1000);
+            await MockTime.resolve(
+                ctx.node.online({ command: true }, async agent => {
+                    await agent.context.transaction.addResources(
+                        ctx.device.agentFor(agent.context).get(SuggestionsServer),
+                    );
+                    await agent.context.transaction.begin();
+                    await ctx.node.setStateOf(TimeSynchronizationServer, { utcTime: Time.nowMs * 1000 });
+                }),
+                { macrotasks: true },
+            );
+
+            expect(ctx.node.stateOf(TimeSynchronizationServer).utcTime).not.equals(null);
             expect(ctx.state().currentThermostatSuggestion?.uniqueId).equals(uniqueId);
-
-            // A clock step leaves the monotonic timer behind; setting the new time re-evaluates
-            const step = Minutes(31);
-            MockTime.stepWallClock(step);
-            try {
-                await setUtcTime(Time.nowMs * 1000);
-                expect(ctx.state().thermostatSuggestions).deep.equals([]);
-            } finally {
-                MockTime.stepWallClock(0 - step);
-            }
+            expect(log.messages.filter(message => message.includes("synchronous-transaction-conflict"))).deep.equals(
+                [],
+            );
         });
     });
 
@@ -1256,26 +1264,22 @@ describe("Thermostat suggestions", () => {
 
         it("stays in effect while the time is not synchronized after the restart", async () => {
             const environment = storage();
-            const root = MockServerNode.RootEndpoint.with(TimeSynchronizationServer);
-            const setUtcTime = (ctx: Awaited<ReturnType<typeof online>>) =>
-                MockTime.resolve(ctx.node.setStateOf(TimeSynchronizationServer, { utcTime: Time.nowMs * 1000 }), {
-                    macrotasks: true,
-                });
 
             let uniqueId: number;
             {
-                await using ctx = await online({}, SuggestionsServer, root, environment);
-                await setUtcTime(ctx);
+                await using ctx = await online({}, ClockServer, MockServerNode.RootEndpoint, environment);
                 ({ uniqueId } = await ctx.add({ presetHandle: PRESET_B }));
                 await ctx.activate(PRESET_A);
                 await settle();
             }
 
-            await using ctx = await online({}, SuggestionsServer, root, environment);
+            synchronized = false;
+            await using ctx = await online({}, ClockServer, MockServerNode.RootEndpoint, environment);
             expect(ctx.state().currentThermostatSuggestion).equals(null);
             expect(ctx.state().overriddenSuggestionId).equals(uniqueId);
 
-            await setUtcTime(ctx);
+            synchronized = true;
+            await ctx.reevaluate();
 
             expect(ctx.state().currentThermostatSuggestion?.uniqueId).equals(uniqueId);
             expect(reasonsIn(ctx.state().thermostatSuggestionNotFollowingReason)).deep.equals([]);
@@ -1707,7 +1711,7 @@ describe("Thermostat suggestions", () => {
             );
             expect(device().thermostatSuggestions.length).equals(2);
 
-            const atomic = (requestType: Thermostat.RequestType, timeout?: number) =>
+            const atomic = (requestType: AtomicRequestType, timeout?: number) =>
                 MockTime.resolve(
                     commands.atomicRequest({
                         requestType,
@@ -1716,13 +1720,13 @@ describe("Thermostat suggestions", () => {
                     }),
                     { macrotasks: true },
                 );
-            await atomic(Thermostat.RequestType.BeginWrite, 5000);
+            await atomic(AtomicRequestType.BeginWrite, 5000);
             await MockTime.resolve(
                 ep1.act(agent => {
                     agent.get(ThermostatClient).state.presets = [presets()[1]];
                 }),
             );
-            expect((await atomic(Thermostat.RequestType.CommitWrite)).statusCode).equals(Status.Success);
+            expect((await atomic(AtomicRequestType.CommitWrite)).statusCode).equals(Status.Success);
 
             expect(device().thermostatSuggestions.map(({ presetHandle }) => presetHandle)).deep.equals([PRESET_B]);
             expect(device().currentThermostatSuggestion?.presetHandle).deep.equals(PRESET_B);

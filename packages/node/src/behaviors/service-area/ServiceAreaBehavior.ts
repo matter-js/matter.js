@@ -8,7 +8,7 @@
 
 import { ServiceArea } from "@matter/types/clusters/service-area";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ServiceAreaBehavior is the base class for objects that support interaction with {@link ServiceArea.Cluster}.

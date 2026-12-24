@@ -5,7 +5,7 @@
  */
 
 import { DerBitString, DerObject, ObjectId } from "#codec/DerCodec.js";
-import { Bytes } from "#util/Bytes.js";
+import type { Bytes } from "#util/Bytes.js";
 
 export namespace X962 {
     export const PublicKeyEcPrime256v1 = (key: Bytes) => ({

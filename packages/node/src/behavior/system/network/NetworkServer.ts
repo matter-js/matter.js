@@ -4,11 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ServerSubscriptionConfig } from "#node/server/ServerSubscription.js";
-import { DEFAULT_MAX_TCP_MESSAGE_SIZE, DeepPartial, Duration, Logger } from "@matter/general";
+import type { ServerSubscriptionConfig } from "#node/server/ServerSubscription.js";
+import { DEFAULT_MAX_TCP_MESSAGE_SIZE, type DeepPartial, type Duration, Logger } from "@matter/general";
 import { duration, field, uint16 } from "@matter/model";
-import { Ble, FabricManager, NetworkProfiles, PeerTimingParameters, SessionParameters } from "@matter/protocol";
-import { DiscoveryCapabilitiesBitmap, TypeFromPartialBitSchema } from "@matter/types";
+import {
+    Ble,
+    FabricManager,
+    type NetworkProfiles,
+    type PeerTimingParameters,
+    SessionParameters,
+} from "@matter/protocol";
+import type { DiscoveryCapabilitiesBitmap, TypeFromPartialBitSchema } from "@matter/types";
 import { CommissioningServer } from "../commissioning/CommissioningServer.js";
 import { NetworkBehavior } from "./NetworkBehavior.js";
 import type { ServerNetworkRuntime } from "./ServerNetworkRuntime.js";

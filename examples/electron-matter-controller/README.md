@@ -1,5 +1,8 @@
 # Matter Electron Example Application
 
+> [!WARNING]
+> This example uses the legacy controller API (`CommissioningController` and `PairedNode` of `@project-chip/matter.js`). That API is deprecated and will be removed in matter.js 0.19. New controllers should use the controller API of `@matter/node`: a controller `ServerNode` whose commissioned devices are `ClientNode`s in `peers`. See the [control-onoff example](https://github.com/matter-js/matter.js/blob/main/examples/control-onoff) for that API and the [controller migration guide](https://github.com/matter-js/matter.js/blob/main/docs/MIGRATION_CONTROLLER_018.md) for how to move existing code.
+
 This example application demonstrates a simple Matter controller using Electron and can be seen as a simple Proof-of-Concept to show the functionality of the matter.js library.
 
 > [!IMPORTANT]

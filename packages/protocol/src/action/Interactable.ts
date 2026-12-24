@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionSettings } from "./InteractionSettings.js";
-import { Invoke } from "./request/Invoke.js";
-import { Read } from "./request/Read.js";
-import { Subscribe } from "./request/Subscribe.js";
-import { Write } from "./request/Write.js";
-import { InvokeResult } from "./response/InvokeResult.js";
-import { ReadResult } from "./response/ReadResult.js";
-import { SubscribeResult } from "./response/SubscribeResult.js";
-import { WriteResult } from "./response/WriteResult.js";
-import { AccessControl } from "./server/AccessControl.js";
+import type { InteractionSettings } from "./InteractionSettings.js";
+import type { Invoke } from "./request/Invoke.js";
+import type { Read } from "./request/Read.js";
+import type { Subscribe } from "./request/Subscribe.js";
+import type { Write } from "./request/Write.js";
+import type { InvokeResult } from "./response/InvokeResult.js";
+import type { ReadResult } from "./response/ReadResult.js";
+import type { SubscribeResult } from "./response/SubscribeResult.js";
+import type { WriteResult } from "./response/WriteResult.js";
+import type { AccessControl } from "./server/AccessControl.js";
 
 export type InteractionSession = AccessControl.Session & InteractionSettings;
 

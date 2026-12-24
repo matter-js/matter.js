@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AppAddress, asError, HttpEndpoint, HttpEndpointFactory, Logger, NetworkError } from "@matter/general";
+import { AppAddress, asError, type HttpEndpoint, HttpEndpointFactory, Logger, NetworkError } from "@matter/general";
 import { existsSync, ReadStream, rmSync, statSync } from "node:fs";
 import type { Server, ServerResponse } from "node:http";
 import { createServer as createHttpServer, IncomingMessage } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
-import { ListenOptions } from "node:net";
+import type { ListenOptions } from "node:net";
 import { normalize } from "node:path";
-import { Duplex } from "node:stream";
+import type { Duplex } from "node:stream";
 
 // Node's ReadableStream type definition do not exactly match the standard version so we need to import to support casts
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";

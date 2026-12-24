@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ReceivedStatusResponseError, Status, StatusResponseError } from "@matter/types";
+import { ReceivedStatusResponseError, type Status, StatusResponseError } from "@matter/types";
 
 /**
  * The status of one entry in an interaction result.

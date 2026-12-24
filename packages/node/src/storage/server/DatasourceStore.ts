@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Datasource } from "#behavior/state/managed/Datasource.js";
+import type { Datasource } from "#behavior/state/managed/Datasource.js";
 import type { EndpointStore } from "#storage/EndpointStore.js";
-import { Logger, MaybePromise, Transaction } from "@matter/general";
-import { Val } from "@matter/protocol";
+import { Logger, type MaybePromise, type Transaction } from "@matter/general";
+import type { Val } from "@matter/protocol";
 import { StoreClosedError } from "../StoreLifecycle.js";
 import type { ServerEndpointStore } from "./ServerEndpointStore.js";
 

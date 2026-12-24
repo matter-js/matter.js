@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { IcdClient } from "#behavior/system/icd/IcdClient.js";
 import { OperationalCredentialsClient } from "#behaviors/operational-credentials";
 import { ClientNodeInteraction } from "#node/client/ClientNodeInteraction.js";
@@ -19,7 +19,7 @@ import {
     DestroyedDependencyError,
     InternalError,
     Logger,
-    MaybePromise,
+    type MaybePromise,
     Mutex,
     Observable,
 } from "@matter/general";
@@ -32,13 +32,13 @@ import {
     SustainedSubscription,
     type SustainedClientSubscribe,
     type Peer,
-    Val,
+    type Val,
 } from "@matter/protocol";
 import { EventNumber } from "@matter/types";
 import { OperationalCredentials } from "@matter/types/clusters/operational-credentials";
 
 const logger = Logger.get("NetworkClient");
-import { ClientNetworkRuntime } from "./ClientNetworkRuntime.js";
+import type { ClientNetworkRuntime } from "./ClientNetworkRuntime.js";
 import { NetworkBehavior } from "./NetworkBehavior.js";
 
 /**

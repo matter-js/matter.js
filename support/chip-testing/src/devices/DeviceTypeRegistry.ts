@@ -5,9 +5,9 @@
  */
 
 import { ImplementationError } from "@matter/general";
-import { Endpoint } from "@matter/main";
-import { EndpointNumber } from "@matter/main/types";
-import { BackchannelCommand } from "@matter/testing";
+import type { Endpoint } from "@matter/main";
+import type { EndpointNumber } from "@matter/main/types";
+import type { BackchannelCommand } from "@matter/testing";
 import type { EndpointNumberAllocator } from "./EndpointNumberAllocator.js";
 
 export interface EndpointHandle {

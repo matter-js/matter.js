@@ -8,7 +8,7 @@
 
 import { Switch } from "@matter/types/clusters/switch";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const SwitchClientConstructor = ClientBehavior(Switch);
 export interface SwitchClient extends InstanceType<typeof SwitchClientConstructor> {}

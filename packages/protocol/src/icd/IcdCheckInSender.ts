@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { OperationalAddress } from "#peer/PeerDescriptor.js";
-import { Bytes, Crypto, Logger } from "@matter/general";
-import { FabricIndex, NodeId, SecureMessageType } from "@matter/types";
+import type { OperationalAddress } from "#peer/PeerDescriptor.js";
+import { type Bytes, type Crypto, Logger } from "@matter/general";
+import { type FabricIndex, type NodeId, SecureMessageType } from "@matter/types";
 import { CheckInMessage } from "./CheckInMessage.js";
 
 const logger = Logger.get("IcdCheckInSender");

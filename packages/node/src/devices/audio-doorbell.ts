@@ -30,7 +30,7 @@ import {
 } from "../behaviors/web-rtc-transport-provider/WebRtcTransportProviderClient.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * An Audio Doorbell device is composed in all cases with a generic switch to provide a doorbell with Audio only

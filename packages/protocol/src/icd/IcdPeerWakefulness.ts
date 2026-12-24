@@ -8,12 +8,12 @@ import {
     Abort,
     AsyncObservable,
     AsyncObservableValue,
-    Duration,
+    type Duration,
     Millis,
     Time,
-    Timer,
+    type Timer,
     Timespan,
-    Timestamp,
+    type Timestamp,
 } from "@matter/general";
 import { IcdPeerSchedule } from "./IcdPeerSchedule.js";
 

@@ -9,23 +9,23 @@ import {
     Days,
     Diagnostic,
     Duration,
-    Environment,
+    type Environment,
     Logger,
-    StorageContext,
-    StorageManager,
+    type StorageContext,
+    type StorageManager,
     StorageService,
     Time,
-    Timer,
+    type Timer,
     asError,
 } from "@matter/general";
 import {
-    CommissioningFlowType,
-    DeviceModelDclSchema,
-    DeviceTypeId,
+    type CommissioningFlowType,
+    type DeviceModelDclSchema,
+    type DeviceTypeId,
     DiscoveryCapabilitiesSchema,
     EnhancedSetupFlowOptionsSchema,
-    TypeFromBitmapSchema,
-    VendorDclSchema,
+    type TypeFromBitmapSchema,
+    type VendorDclSchema,
 } from "@matter/types";
 import { PairingHintBitmapSchema } from "../advertisement/PairingHintBitmap.js";
 import { DclClient, MatterDclError, MatterDclResponseError } from "./DclClient.js";

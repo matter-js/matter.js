@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CommandId } from "@matter/types";
-import { BasePath } from "./BasePath.js";
+import type { CommandId } from "@matter/types";
+import type { BasePath } from "./BasePath.js";
 
 export namespace CommandPath {
     /**

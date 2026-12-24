@@ -8,7 +8,7 @@
 
 import { ThreadNetworkDirectory } from "@matter/types/clusters/thread-network-directory";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ThreadNetworkDirectoryClientConstructor = ClientBehavior(ThreadNetworkDirectory);
 export interface ThreadNetworkDirectoryClient extends InstanceType<typeof ThreadNetworkDirectoryClientConstructor> {}

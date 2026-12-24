@@ -8,7 +8,7 @@
 
 import { EcosystemInformation } from "@matter/types/clusters/ecosystem-information";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const EcosystemInformationClientConstructor = ClientBehavior(EcosystemInformation);
 export interface EcosystemInformationClient extends InstanceType<typeof EcosystemInformationClientConstructor> {}

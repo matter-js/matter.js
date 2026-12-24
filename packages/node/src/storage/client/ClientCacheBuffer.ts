@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Abort, Duration, Logger, Mutex, StorageDriver } from "@matter/general";
+import { Abort, type Duration, Logger, Mutex, type StorageDriver } from "@matter/general";
 import { StoreClosedError } from "../StoreLifecycle.js";
 import type { DatasourceCache } from "./DatasourceCache.js";
 import { FailureKinds } from "./FailureKinds.js";

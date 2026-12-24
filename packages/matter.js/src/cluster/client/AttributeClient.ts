@@ -7,8 +7,16 @@
 import { ImplementationError } from "@matter/general";
 import { FabricIndex as FabricIndexElement } from "@matter/model";
 import { NoAssociatedFabricError } from "@matter/protocol";
-import { AttributeId, ClusterId, ClusterType, EndpointNumber, FabricIndex, TlvOfModel, TlvSchema } from "@matter/types";
-import { InteractionClient } from "./InteractionClient.js";
+import {
+    type AttributeId,
+    type ClusterId,
+    type ClusterType,
+    type EndpointNumber,
+    FabricIndex,
+    TlvOfModel,
+    type TlvSchema,
+} from "@matter/types";
+import type { InteractionClient } from "./InteractionClient.js";
 
 /**
  * Factory function to create an AttributeClient for a given attribute.

@@ -5,7 +5,7 @@
  */
 
 import { Logger } from "#log/Logger.js";
-import { HttpEndpoint } from "./HttpEndpoint.js";
+import type { HttpEndpoint } from "./HttpEndpoint.js";
 
 const logger = Logger.get("HttpSharedEntpoint");
 

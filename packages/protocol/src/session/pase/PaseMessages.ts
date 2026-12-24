@@ -5,7 +5,7 @@
  */
 
 import { SupportedTransportsBitmap } from "#common/SupportedTransportsBitmap.js";
-import { SessionIntervals } from "#session/SessionIntervals.js";
+import type { SessionIntervals } from "#session/SessionIntervals.js";
 import {
     CRYPTO_HASH_LEN_BYTES,
     CRYPTO_PBKDF_ITERATIONS_MAX,
@@ -21,7 +21,7 @@ import {
     TlvOptionalField,
     TlvUInt16,
     TlvUInt32,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 
 /** @see {@link MatterSpecification.v161.Core} § 4.13.1 */

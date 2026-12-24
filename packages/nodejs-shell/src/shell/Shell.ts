@@ -7,11 +7,11 @@
 import { Logger, MatterError } from "@matter/general";
 import { createWriteStream, readFileSync } from "node:fs";
 import readline from "node:readline";
-import { Readable, Writable } from "node:stream";
+import type { Readable, Writable } from "node:stream";
 import { inspect } from "node:util";
 import yargs from "yargs/yargs";
 import { exit } from "../app.js";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 import { commandlineParser } from "../util/CommandlineParser.js";
 import cmdCert from "./cmd_cert.js";
 import cmdAttributes from "./cmd_cluster-attributes.js";

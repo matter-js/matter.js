@@ -7,7 +7,7 @@
 import { NetworkClient } from "#behavior/system/network/NetworkClient.js";
 import type { ClientNode } from "#node/ClientNode.js";
 import type { ServerNode } from "#node/ServerNode.js";
-import { Crypto, ImplementationError, LogDestination, Logger, LogLevel, MockCrypto } from "@matter/general";
+import { Crypto, ImplementationError, LogDestination, Logger, LogLevel, type MockCrypto } from "@matter/general";
 import { MockSite, subscribedPeer } from "@matter/node/testing";
 
 const PEER = "peer1";

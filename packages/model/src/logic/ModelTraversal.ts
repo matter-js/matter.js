@@ -5,10 +5,10 @@
  */
 
 import { InternalError } from "@matter/general";
-import { Access, Aspect, Constraint } from "../aspects/index.js";
-import { ElementTag, FieldValue, Metatype, Specification } from "../common/index.js";
-import { AnyElement } from "../elements/index.js";
-import { Children } from "../models/Children.js";
+import { Access, type Aspect, Constraint } from "../aspects/index.js";
+import { ElementTag, FieldValue, Metatype, type Specification } from "../common/index.js";
+import type { AnyElement } from "../elements/index.js";
+import type { Children } from "../models/Children.js";
 import {
     enum16,
     enum8,

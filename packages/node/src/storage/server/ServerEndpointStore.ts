@@ -4,9 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointStore } from "#storage/EndpointStore.js";
-import { ImplementationError, MatterAggregateError, StorageContext, SupportedStorageTypes } from "@matter/general";
+import {
+    ImplementationError,
+    MatterAggregateError,
+    type StorageContext,
+    type SupportedStorageTypes,
+} from "@matter/general";
 import type { Val } from "@matter/protocol";
 import { DatasourceStore } from "./DatasourceStore.js";
 

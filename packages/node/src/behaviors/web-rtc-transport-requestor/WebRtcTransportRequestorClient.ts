@@ -8,7 +8,7 @@
 
 import { WebRtcTransportRequestor } from "@matter/types/clusters/web-rtc-transport-requestor";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const WebRtcTransportRequestorClientConstructor = ClientBehavior(WebRtcTransportRequestor);
 export interface WebRtcTransportRequestorClient extends InstanceType<typeof WebRtcTransportRequestorClientConstructor> {}

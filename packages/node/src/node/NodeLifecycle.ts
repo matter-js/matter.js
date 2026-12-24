@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointLifecycle } from "#endpoint/properties/EndpointLifecycle.js";
 import { LifecycleMutex } from "#endpoint/properties/LifecycleMutex.js";
 import { AsyncObservable, isDeepEqual, Observable } from "@matter/general";

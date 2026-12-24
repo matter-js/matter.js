@@ -16,8 +16,8 @@
 
 import { NetworkCommissioningServer } from "#behaviors/network-commissioning";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { ServerNode } from "#node/ServerNode.js";
-import { Crypto, MockCrypto, Seconds } from "@matter/general";
+import type { ServerNode } from "#node/ServerNode.js";
+import { Crypto, type MockCrypto, Seconds } from "@matter/general";
 import { MockSite } from "@matter/node/testing";
 import { ControllerCommissioningFlow } from "@matter/protocol";
 import { NetworkCommissioning } from "@matter/types/clusters/network-commissioning";

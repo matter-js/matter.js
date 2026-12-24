@@ -5,8 +5,8 @@
  */
 
 import { Behavior } from "#behavior/Behavior.js";
-import { Reactor } from "#behavior/Reactor.js";
-import { Millis, Timer } from "@matter/general";
+import type { Reactor } from "#behavior/Reactor.js";
+import { Millis, type Timer } from "@matter/general";
 import { MockEndpoint } from "../endpoint/mock-endpoint.js";
 
 const reactions = new Array<number>();

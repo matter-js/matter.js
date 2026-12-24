@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Crypto, InternalError } from "@matter/general";
+import { Bytes, type Crypto, InternalError } from "@matter/general";
 import { p256 } from "@noble/curves/nist.js";
 import { DtlsError } from "../channel/DtlsChannel.js";
 import { SchnorrZkp, type SchnorrZkpGenerator } from "./SchnorrZkp.js";

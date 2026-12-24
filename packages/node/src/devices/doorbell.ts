@@ -12,7 +12,7 @@ import { BindingServer as BaseBindingServer } from "../behaviors/binding/Binding
 import { ChimeClient as BaseChimeClient } from "../behaviors/chime/ChimeClient.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Doorbell device is a switch which when pressed usually causes a Chime to activate.

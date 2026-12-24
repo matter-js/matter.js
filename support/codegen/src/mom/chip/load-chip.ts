@@ -5,7 +5,7 @@
  */
 
 import { Github, Logger, Seconds } from "#general";
-import { AnyElement, ClusterElement, DatatypeElement, Matter, Metatype, ValueElement } from "#model";
+import { type AnyElement, ClusterElement, DatatypeElement, Matter, Metatype, type ValueElement } from "#model";
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";

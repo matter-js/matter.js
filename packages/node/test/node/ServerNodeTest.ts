@@ -44,7 +44,7 @@ import {
     DestroyedDependencyError,
     DiagnosticSource,
     DnsCodec,
-    DnsMessage,
+    type DnsMessage,
     DnsRecordType,
     Environment,
     ImplementationError,
@@ -73,7 +73,7 @@ import {
     StorageManager,
     StorageService,
     Time,
-    UdpSocketOptions,
+    type UdpSocketOptions,
 } from "@matter/general";
 import { AccessLevel, BasicInformation, ElementTag, FeatureMap } from "@matter/model";
 import {
@@ -92,13 +92,13 @@ import {
     ClientSubscriptions,
     FabricManager,
     MdnsService,
-    NodeSession,
+    type NodeSession,
     OccurrenceManager,
     PeerAddress,
     PeerSet,
     ProtocolMocks,
     SessionManager,
-    Val,
+    type Val,
 } from "@matter/protocol";
 import { EndpointNumber, FabricId, FabricIndex, NodeId, StreamUsage, VendorId } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";

@@ -8,7 +8,7 @@
 
 import { LaundryDryerControls } from "@matter/types/clusters/laundry-dryer-controls";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const LaundryDryerControlsClientConstructor = ClientBehavior(LaundryDryerControls);
 export interface LaundryDryerControlsClient extends InstanceType<typeof LaundryDryerControlsClientConstructor> {}

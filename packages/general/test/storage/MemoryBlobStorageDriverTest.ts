@@ -5,7 +5,7 @@
  */
 
 import { MemoryBlobStorageDriver } from "#storage/MemoryBlobStorageDriver.js";
-import { Bytes } from "#util/Bytes.js";
+import type { Bytes } from "#util/Bytes.js";
 
 function createDriver() {
     const driver = new MemoryBlobStorageDriver();

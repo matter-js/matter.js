@@ -6,7 +6,7 @@
 
 import { ServerNode } from "@matter/node";
 import { TemperatureSensorDevice } from "@matter/node/devices/temperature-sensor";
-import { DeviceMessage } from "../common/message.js";
+import type { DeviceMessage } from "../common/message.js";
 import { boot } from "../common/process-child.js";
 import "../common/test-environment.js";
 

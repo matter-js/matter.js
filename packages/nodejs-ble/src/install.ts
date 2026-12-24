@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, ServiceBundle } from "@matter/general";
+import { type Environment, ServiceBundle } from "@matter/general";
 import { Ble } from "@matter/protocol";
 import { NodeJsBle } from "./NodeJsBle.js";
 

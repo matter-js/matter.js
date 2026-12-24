@@ -5,15 +5,15 @@
  */
 
 import { Bytes, UnexpectedDataError } from "@matter/general";
-import { SecureMessageType, TlvSchema } from "@matter/types";
-import { ExchangeSendOptions } from "../../protocol/MessageExchange.js";
+import { SecureMessageType, type TlvSchema } from "@matter/types";
+import type { ExchangeSendOptions } from "../../protocol/MessageExchange.js";
 import { DEFAULT_NORMAL_PROCESSING_TIME, SecureChannelMessenger } from "../../securechannel/SecureChannelMessenger.js";
 import {
-    PasePake1,
-    PasePake2,
-    PasePake3,
-    PbkdfParamRequest,
-    PbkdfParamResponse,
+    type PasePake1,
+    type PasePake2,
+    type PasePake3,
+    type PbkdfParamRequest,
+    type PbkdfParamResponse,
     TlvPasePake1,
     TlvPasePake2,
     TlvPasePake3,
@@ -56,9 +56,9 @@ export class PaseServerMessenger extends SecureChannelMessenger {
         return this.nextMessageDecoded(TlvPasePake3, { type: SecureMessageType.PasePake3 });
     }
 
-    override close() {
+    override close(cause?: Error) {
         this.#closed = true;
-        return super.close();
+        return super.close(cause);
     }
 
     override send<T>(message: T, type: number, schema: TlvSchema<T>, options?: ExchangeSendOptions) {

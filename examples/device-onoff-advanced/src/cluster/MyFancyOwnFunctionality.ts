@@ -6,7 +6,7 @@
 
 import { NotImplementedError, Observable } from "@matter/general";
 import type { ActionContext } from "@matter/main";
-import { ClusterBehavior, ClusterId, MaybePromise, VendorId } from "@matter/main";
+import { ClusterBehavior, ClusterId, type MaybePromise, VendorId } from "@matter/main";
 import { attribute, cluster, command, event, field, int16, nullable, response, string } from "@matter/main/model";
 
 /** Define the Cluster ID, custom clusters use a special extended format that also contains the Vendor Id */

@@ -10,7 +10,7 @@ import { IdentifyServer } from "@matter/main/behaviors/identify";
 import { OnOffServer } from "@matter/main/behaviors/on-off";
 import { CookSurfaceDevice } from "@matter/main/devices/cook-surface";
 import { CooktopDevice } from "@matter/main/devices/cooktop";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 import type { EndpointNumberAllocator } from "./EndpointNumberAllocator.js";
 

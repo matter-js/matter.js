@@ -9,9 +9,9 @@ import {
     Logger,
     Seconds,
     TCP_KEEP_ALIVE_INITIAL_DELAY_MS,
-    TcpConnection,
+    type TcpConnection,
     tcpErrorFrom,
-    Transport,
+    type Transport,
     withTimeout,
 } from "@matter/general";
 import type { Socket } from "node:net";

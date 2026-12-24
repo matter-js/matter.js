@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CaseAuthenticatedTag, NodeId, SubjectId } from "@matter/types";
+import { CaseAuthenticatedTag, NodeId, type SubjectId } from "@matter/types";
 
 /**
  * The Access-Control subject-matching function: true when `candidate` satisfies `target`. Exact match, else both must

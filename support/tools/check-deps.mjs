@@ -28,8 +28,8 @@ import {
     isLiteralTypeNode,
     isStringLiteral,
     SyntaxKind,
-} from "typescript/unstable/ast";
-import { API } from "typescript/unstable/sync";
+} from "typescript/ast";
+import { API } from "typescript/sync";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -155,7 +155,6 @@ const all = [...packages()];
 const findings = new Array();
 
 const api = new API();
-const snapshot = api.updateSnapshot({ openFiles: all.flatMap(pkg => pkg.files) });
 
 for (const pkg of all) {
     const declared = declarationsOf(pkg);
@@ -163,13 +162,15 @@ for (const pkg of all) {
     const undeclared = new Map();
 
     for (const file of pkg.files) {
-        const source = snapshot.getDefaultProjectForFile(file)?.program.getSourceFile(file);
-        if (source === undefined) {
-            console.error(`Cannot parse ${relative(REPO_ROOT, file)}; is it covered by a tsconfig?`);
-            process.exit(2);
+        const parsed = api.createSourceFileFromFile(file);
+        let specifiers;
+        try {
+            specifiers = specifiersOf(parsed.sourceFile);
+        } finally {
+            parsed[Symbol.dispose]();
         }
 
-        for (const specifier of specifiersOf(source)) {
+        for (const specifier of specifiers) {
             if (isInternal(specifier)) {
                 continue;
             }

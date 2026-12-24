@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterInterface } from "#behavior/cluster/ClusterInterface.js";
-import { MaybePromise } from "@matter/general";
-import { MyClusterTyping } from "./cluster-behavior-test-util.js";
+import type { ClusterInterface } from "#behavior/cluster/ClusterInterface.js";
+import type { MaybePromise } from "@matter/general";
+import type { MyClusterTyping } from "./cluster-behavior-test-util.js";
 
 type FeaturesInterface = {
     SupportedFeatures: { foo: true };

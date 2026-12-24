@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MaybePromise, Seconds, Time } from "@matter/general";
+import { type MaybePromise, Seconds, Time } from "@matter/general";
 import { NetworkClient } from "@matter/node";
 import { settled } from "@matter/node/testing";
 import { SustainedSubscription } from "@matter/protocol";

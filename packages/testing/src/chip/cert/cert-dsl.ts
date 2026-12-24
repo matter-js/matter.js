@@ -14,25 +14,25 @@ import type { Container } from "../../docker/container.js";
 import { Docker } from "../../docker/docker.js";
 import { Image } from "../../docker/image.js";
 import { afterOne, beforeOne } from "../../mocha.js";
-import { TestFileDescriptor } from "../../test-descriptor.js";
-import { ChipBinsSource, chipBinsSourceFor, resolveChipBinsSource } from "../chip-bins.js";
+import type { TestFileDescriptor } from "../../test-descriptor.js";
+import { type ChipBinsSource, chipBinsSourceFor, resolveChipBinsSource } from "../chip-bins.js";
 import { chip } from "../chip.js";
 import { PicsExpression } from "../pics/expression.js";
 import { State } from "../state.js";
 import { picsWithOverrides } from "./cert-app-pics.js";
 import {
-    CertDevice,
-    CertDeviceFactory,
-    CertStepContext,
-    CertStepDefinition,
-    CertStepSetting,
+    type CertDevice,
+    type CertDeviceFactory,
+    type CertStepContext,
+    type CertStepDefinition,
+    type CertStepSetting,
     appArgsFor,
-    CertAppArgs,
-    CertControllerGroupsSetting,
-    CertStepWiring,
-    CertTestDefinition,
-    DeviceFlavor,
-    SelectableDeviceFlavor,
+    type CertAppArgs,
+    type CertControllerGroupsSetting,
+    type CertStepWiring,
+    type CertTestDefinition,
+    type DeviceFlavor,
+    type SelectableDeviceFlavor,
 } from "./cert-context.js";
 import { CertControllerGapError, CertTest, registerCertTestFactory } from "./cert-test.js";
 import {
@@ -50,13 +50,13 @@ import type {
 } from "./controller-adapter.js";
 import {
     capabilitiesFor,
-    ControllerAdapter,
+    type ControllerAdapter,
     controllerCapabilityGap,
     controllerCapabilityOutOfScope,
     createControllerAdapter,
     resolveControllerSelection,
 } from "./controller-adapter.js";
-import { ControllerImplementation, resolveDeviceFlavor } from "./device-config.js";
+import { type ControllerImplementation, resolveDeviceFlavor } from "./device-config.js";
 import { EvidenceRecorder, type RunDeviceRecord } from "./evidence.js";
 import { matterJsCertSubjectFor } from "./matterjs-subject-registry.js";
 
@@ -628,6 +628,8 @@ function defineCertTest(
             if (unmetTestPics(definition, pics) !== undefined) {
                 this.skip();
             }
+
+            await State.mdnsWithdrawal.recordsExpired();
 
             // The primary role starts first and #buildContext starts the other roles after it
             if (flavor === "chip-local") {

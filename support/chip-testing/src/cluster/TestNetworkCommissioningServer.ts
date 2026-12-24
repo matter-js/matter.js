@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Agent, Bytes, Environment } from "@matter/main";
+import { type Agent, Bytes, type Environment } from "@matter/main";
 import { GeneralCommissioningServer } from "@matter/main/behaviors/general-commissioning";
 import { NetworkCommissioningServer } from "@matter/main/behaviors/network-commissioning";
 import { NetworkCommissioning } from "@matter/main/clusters/network-commissioning";

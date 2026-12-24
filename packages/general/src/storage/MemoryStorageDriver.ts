@@ -7,8 +7,8 @@
 import type { Duration } from "#time/Duration.js";
 import { Instant } from "#time/TimeUnit.js";
 import { deepCopy } from "#util/DeepCopy.js";
-import { CloneableStorage, StorageDriver, StorageError } from "./StorageDriver.js";
-import { SupportedStorageTypes } from "./StringifyTools.js";
+import { type CloneableStorage, StorageDriver, StorageError } from "./StorageDriver.js";
+import type { SupportedStorageTypes } from "./StringifyTools.js";
 
 export class MemoryStorageDriver extends StorageDriver implements CloneableStorage {
     static readonly id: string = "memory";

@@ -7,10 +7,10 @@
 import { ImplementationError } from "@matter/general";
 import { MockSite } from "@matter/node/testing";
 import {
-    ClientRead,
-    ClientSubscribe,
+    type ClientRead,
+    type ClientSubscribe,
     Read,
-    ReadResult,
+    type ReadResult,
     SessionClosedError,
     SessionManager,
     Subscribe,

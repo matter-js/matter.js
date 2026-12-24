@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint } from "#device/Endpoint.js";
+import type { Endpoint } from "#device/Endpoint.js";
 import type { Immutable, Observable } from "@matter/general";
-import { Behavior, ClusterBehavior, Commands, type GlobalAttributeState } from "@matter/node";
+import type { Behavior, ClusterBehavior, Commands, GlobalAttributeState } from "@matter/node";
 import type { Val } from "@matter/protocol";
 
 type FakeState = { value: number; label: string };

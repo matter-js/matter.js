@@ -8,7 +8,7 @@
 
 import { WindowCovering } from "@matter/types/clusters/window-covering";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const WindowCoveringClientConstructor = ClientBehavior(WindowCovering);
 export interface WindowCoveringClient extends InstanceType<typeof WindowCoveringClientConstructor> {}

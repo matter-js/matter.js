@@ -5,10 +5,10 @@
  */
 
 import { Datasource } from "#behavior/state/managed/Datasource.js";
-import { InternalError, Logger, MaybePromise, StorageDriver, Transaction } from "@matter/general";
+import { InternalError, Logger, type MaybePromise, type StorageDriver, type Transaction } from "@matter/general";
 import type { DataModelPath } from "@matter/model";
-import { Val } from "@matter/protocol";
-import { EndpointNumber } from "@matter/types";
+import type { Val } from "@matter/protocol";
+import type { EndpointNumber } from "@matter/types";
 import type { ClientCacheBuffer } from "./ClientCacheBuffer.js";
 import { RemoteWriteParticipant } from "./RemoteWriteParticipant.js";
 import type { RemoteWriter } from "./RemoteWriter.js";

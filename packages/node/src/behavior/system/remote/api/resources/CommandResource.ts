@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import { camelize, decamelize, ImplementationError, NotImplementedError } from "@matter/general";
-import { CommandModel } from "@matter/model";
+import type { CommandModel } from "@matter/model";
 import { ApiResource } from "../ApiResource.js";
 import { Envelope } from "../Envelope.js";
 

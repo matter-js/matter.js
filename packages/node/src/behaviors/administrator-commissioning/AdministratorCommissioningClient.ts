@@ -8,7 +8,7 @@
 
 import { AdministratorCommissioning } from "@matter/types/clusters/administrator-commissioning";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const AdministratorCommissioningClientConstructor = ClientBehavior(AdministratorCommissioning);
 export interface AdministratorCommissioningClient extends InstanceType<typeof AdministratorCommissioningClientConstructor> {}

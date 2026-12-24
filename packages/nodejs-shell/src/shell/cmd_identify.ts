@@ -6,7 +6,7 @@
 
 import { IdentifyClient } from "@matter/node/behaviors/identify";
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 import { awaitSeeded } from "../util/awaitSeeded.js";
 
 export default function commands(theNode: MatterNode) {

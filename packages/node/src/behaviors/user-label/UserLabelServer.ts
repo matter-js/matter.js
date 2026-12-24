@@ -5,7 +5,7 @@
  */
 
 import { Status, StatusResponseError } from "@matter/types";
-import { Label } from "@matter/types/clusters/label";
+import type { Label } from "@matter/types/clusters/label";
 import { UserLabelBehavior } from "./UserLabelBehavior.js";
 
 /**

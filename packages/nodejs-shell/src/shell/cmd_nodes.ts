@@ -16,7 +16,7 @@ import {
     ServerAddress,
 } from "@matter/general";
 import {
-    ClientNode,
+    type ClientNode,
     CommissioningClient,
     NetworkClient,
     NodeConnectionState,
@@ -24,9 +24,9 @@ import {
 } from "@matter/node";
 import { BasicInformationClient } from "@matter/node/behaviors/basic-information";
 import { FabricAuthority, PeerSet } from "@matter/protocol";
-import { NodeId, VendorId } from "@matter/types";
+import { NodeId, type VendorId } from "@matter/types";
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 import { awaitSeeded } from "../util/awaitSeeded.js";
 import { noteSkippedStoredImages, resolveDclMode, withDclModeOption } from "./ota-dcl-mode.js";
 

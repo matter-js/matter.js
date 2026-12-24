@@ -5,8 +5,8 @@
  */
 
 import { isDeepEqual, NotImplementedError } from "@matter/general";
-import { AttributeModel, ClusterModel, ValueModel } from "../../models/index.js";
-import { VarianceCondition } from "./VarianceCondition.js";
+import { AttributeModel, type ClusterModel, type ValueModel } from "../../models/index.js";
+import type { VarianceCondition } from "./VarianceCondition.js";
 
 /**
  * Lists mandatory and optional elements for a specific context.

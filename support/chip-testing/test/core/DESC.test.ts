@@ -35,5 +35,7 @@ describe("DESC", () => {
         "DESC/2.1/run21",
         "DESC/2.2/run21",
         "DESC/2.3/run3",
+        // Runs for the all-devices-app device type solar-power, which matter.js does not implement
+        "DESC/2.3/run4",
     );
 });

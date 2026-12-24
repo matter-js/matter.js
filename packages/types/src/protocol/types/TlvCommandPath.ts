@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { TypeFromSchema } from "#tlv/index.js";
+import type { TypeFromSchema } from "#tlv/index.js";
 import { TlvClusterId } from "../../datatype/ClusterId.js";
 import { TlvCommandId } from "../../datatype/CommandId.js";
 import { TlvEndpointNumber } from "../../datatype/EndpointNumber.js";

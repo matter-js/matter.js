@@ -8,13 +8,13 @@ import {
     BasicSet,
     decamelize,
     Diagnostic,
-    ImmutableSet,
+    type ImmutableSet,
     ImplementationError,
     MatterAggregateError,
-    MutableSet,
-    ObservableSet,
+    type MutableSet,
+    type ObservableSet,
 } from "@matter/general";
-import { Endpoint } from "../Endpoint.js";
+import type { Endpoint } from "../Endpoint.js";
 import { IdentityConflictError } from "../errors.js";
 
 /**

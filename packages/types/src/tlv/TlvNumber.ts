@@ -32,10 +32,10 @@ import {
 } from "@matter/general";
 import type { Constraint } from "@matter/model";
 import { ValidationDatatypeMismatchError, ValidationOutOfBoundsError } from "../common/ValidationError.js";
-import { BitSchema, BitmapSchema, TypeFromPartialBitSchema } from "../schema/BitmapSchema.js";
-import { Schema } from "../schema/Schema.js";
-import { TlvCodec, TlvLength, TlvTag, TlvType, TlvTypeLength } from "./TlvCodec.js";
-import { TlvReader, TlvSchema, TlvWriter } from "./TlvSchema.js";
+import { type BitSchema, BitmapSchema, type TypeFromPartialBitSchema } from "../schema/BitmapSchema.js";
+import type { Schema } from "../schema/Schema.js";
+import { TlvCodec, TlvLength, type TlvTag, TlvType, type TlvTypeLength } from "./TlvCodec.js";
+import { type TlvReader, TlvSchema, type TlvWriter } from "./TlvSchema.js";
 import { TlvWrapper } from "./TlvWrapper.js";
 
 const logger = Logger.get("TlvCodec");

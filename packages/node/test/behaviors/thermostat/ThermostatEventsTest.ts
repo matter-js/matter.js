@@ -7,7 +7,7 @@
 import { ThermostatServer } from "#behaviors/thermostat";
 import { ThermostatDevice } from "#devices/thermostat";
 import { Endpoint } from "#endpoint/index.js";
-import { Bytes, ImplementationError, Logger, LogLevel, Millis, Seconds, Time } from "@matter/general";
+import { type Bytes, ImplementationError, Logger, LogLevel, Millis, Seconds, Time } from "@matter/general";
 import { Specification } from "@matter/model";
 import { captureLog, MockServerNode } from "@matter/node/testing";
 import { OccurrenceManager } from "@matter/protocol";
@@ -158,7 +158,7 @@ function setTemperature(device: Endpoint<typeof BasicThermostat>, localTemperatu
 }
 
 describe("Thermostat events", () => {
-    MockForwardFeatures.enable("thermostat-events", "thermostat-msch");
+    MockForwardFeatures.enable("thermostat-events");
 
     before(() => MockTime.init());
 

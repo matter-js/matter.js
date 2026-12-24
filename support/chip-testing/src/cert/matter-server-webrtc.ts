@@ -19,6 +19,7 @@ import {
 } from "@matter/general";
 import { WebRtcTransportProvider } from "@matter/main/clusters";
 import type { NodeId } from "@matter/main/types";
+import { CertLogClosedError } from "@matter/testing";
 import type {
     CertNodeRef,
     LogFollower,
@@ -36,8 +37,6 @@ const logger = Logger.get("MatterServerWebRtc");
  * (`WebRtcTransportRequestorServer`, where it emits `refused`). The line carries no peer endpoint: a command does not
  * name the endpoint it was sent from, and no session was found to take it from. The server runs matter.js at debug
  * level; the line reaches a server build only with a matter.js version that logs it.
- *
- * Provisional until verified against a live server log.
  */
 export const WEBRTC_SIGNAL_REFUSED_LINE =
     /WebRtcTransportRequestorServer session refused signal=(?<kind>\w+) webRtcSessionId=(?<id>\d+) fabricIndex=\d+ peerNodeId=(?<peer>\d+) requestorEndpointId=(?<endpoint>\d+)/;
@@ -47,8 +46,6 @@ export const WEBRTC_SIGNAL_REFUSED_LINE =
  * commits, which is when the requestor starts to accept the peer's signaling for it. A changed registration logs it
  * again. The server runs matter.js at debug level; the line reaches a server build only with a matter.js version that
  * logs it.
- *
- * Provisional until verified against a live server log.
  */
 export const WEBRTC_SESSION_REGISTERED_LINE =
     /WebRtcTransportRequestorServer session upserted webRtcSessionId=(?<id>\d+) fabricIndex=\d+ peerNodeId=(?<peer>\d+) peerEndpointId=\d+ requestorEndpointId=(?<endpoint>\d+)/;
@@ -58,8 +55,6 @@ export const WEBRTC_SESSION_REGISTERED_LINE =
  * commits, whether the case, the server or the peer's `End` ended the session or its fabric was removed. The requestor
  * refuses the peer's signaling for it from then on. The server runs matter.js at debug level; the line reaches a server
  * build only with a matter.js version that logs it.
- *
- * Provisional until verified against a live server log.
  */
 export const WEBRTC_SESSION_REMOVED_LINE =
     /WebRtcTransportRequestorServer session removed webRtcSessionId=(?<id>\d+) fabricIndex=\d+ peerNodeId=(?<peer>\d+) peerEndpointId=\d+ requestorEndpointId=(?<endpoint>\d+)/;
@@ -68,8 +63,6 @@ export const WEBRTC_SESSION_REMOVED_LINE =
  * Matches the line matter.js's `Endpoint` logs once the server's camera-controller endpoint is ready, which carries the
  * endpoint's number. The server adds that endpoint with id `camera-controller` and lets matter.js number it, so the
  * number depends on the endpoints the server adds before it, and the WebSocket API does not report it.
- *
- * Provisional until verified against a live server log.
  */
 export const CAMERA_CONTROLLER_READY_LINE = /\bcamera-controller ready endpoint#: (?<number>\d+)\b/;
 
@@ -89,15 +82,17 @@ export class MatterServerWebRtcClosedError extends MatterServerWebRtcError {}
  * The number of the server's camera-controller endpoint, its WebRTC requestor, read from the server's log (see
  * {@link CAMERA_CONTROLLER_READY_LINE}). Reads the whole log, so call it on the log of the server's whole run.
  *
- * @throws MatterServerWebRtcError where the log does not show the endpoint within `timeout`
+ * @throws MatterServerWebRtcError where the log does not show the endpoint within `timeout`, or ends before it shows it
  */
 export async function cameraControllerEndpointOf(log: LogFollower, timeout: Duration = LOG_LAG): Promise<number> {
     let line;
     try {
         line = await log.expectPattern(CAMERA_CONTROLLER_READY_LINE, { from: 0, timeoutMs: timeout });
     } catch (error) {
+        const when = error instanceof CertLogClosedError ? "before it ended" : `within ${Duration.format(timeout)}`;
         throw new MatterServerWebRtcError(
-            `The server's log showed no ready camera-controller endpoint within ${Duration.format(timeout)}`,
+            `The server's log showed no ready camera-controller endpoint ${when}; is WebRTC enabled on the ` +
+                "server? The adapter needs a server that adds its camera-controller endpoint",
             { cause: error },
         );
     }
@@ -158,10 +153,10 @@ interface LogWait {
  * {@link WEBRTC_SESSION_REMOVED_LINE}. {@link solicitOffer}, {@link provideOffer} and {@link endSession} resolve only
  * once the log shows the registration or removal, and throw {@link MatterServerWebRtcError} where it does not.
  *
- * A session is held per peer node and session id, because each provider mints its own ids. The log is shared by every
- * peer and endpoint of the server, so its lines count only for peers this instance has sent a command to and for the
- * host's requestor endpoint. A `webrtc_callback` names the peer but not the requestor endpoint; the server routes it
- * to this connection, and it counts for every peer. Lines logged before construction are not read.
+ * A session is held per peer node and session id, because each provider allocates its own ids. The log is shared by
+ * every peer and endpoint of the server, so its lines count only for peers this instance has sent a command to and for
+ * the host's requestor endpoint. A `webrtc_callback` names the peer but not the requestor endpoint; the server routes
+ * it to this connection, and it counts for every peer. Lines logged before construction are not read.
  */
 export class MatterServerWebRtcRequestor implements WebRtcRequestorApi {
     readonly #host: MatterServerWebRtcHost;

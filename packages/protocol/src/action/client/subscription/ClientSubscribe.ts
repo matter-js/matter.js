@@ -1,9 +1,9 @@
-import { Subscribe } from "#action/request/Subscribe.js";
+import type { Subscribe } from "#action/request/Subscribe.js";
 import type { IcdPeerWakefulness } from "#icd/IcdPeerWakefulness.js";
 import type { MaybePromise, Observable } from "@matter/general";
 import type { EventNumber, NodeId } from "@matter/types";
 import type { ClientRead } from "../ClientRead.js";
-import { ClientRequest } from "../ClientRequest.js";
+import type { ClientRequest } from "../ClientRequest.js";
 import type { SustainedSubscription } from "./SustainedSubscription.js";
 
 export interface PlainClientSubscribe extends Subscribe, ClientRequest, Pick<ClientRead, "includeKnownVersions"> {

@@ -6,7 +6,7 @@
 
 import { Metatype } from "../../common/index.js";
 import { AttributeElement } from "../../elements/index.js";
-import { AttributeModel, FieldModel } from "../../models/index.js";
+import { type AttributeModel, FieldModel } from "../../models/index.js";
 import { ModelValidator } from "./ModelValidator.js";
 import { ValueValidator } from "./ValueValidator.js";
 

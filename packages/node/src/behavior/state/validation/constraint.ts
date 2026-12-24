@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
+import type { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
 import { Bytes, camelize, InternalError } from "@matter/general";
-import { Constraint, EncodedConstraint, FeatureMap, FieldValue, Metatype, ValueModel } from "@matter/model";
-import { ConstraintError, Val } from "@matter/protocol";
-import { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
+import { type Constraint, EncodedConstraint, FeatureMap, type FieldValue, Metatype, ValueModel } from "@matter/model";
+import { ConstraintError, type Val } from "@matter/protocol";
+import type { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
 import { NameResolver } from "../managed/NameResolver.js";
 import { assertArray, assertBoolean, assertNumeric, assertSequence, assertString } from "./assertions.js";
-import { ValidationLocation } from "./location.js";
+import type { ValidationLocation } from "./location.js";
 import { leaveErrorsToRemote } from "./remote-validation.js";
 
 interface NameResolverFactory {

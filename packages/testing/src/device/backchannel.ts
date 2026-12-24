@@ -21,6 +21,7 @@ export type BackchannelCommand =
     | BackchannelCommand.RvcRemoveArea
     | BackchannelCommand.RvcAddArea
     | BackchannelCommand.SetBooleanState
+    | BackchannelCommand.SetSimulatedSoilMoisture
     | BackchannelCommand.ZoneTriggered
     | BackchannelCommand.BridgeSimulation
     | BackchannelCommand.SendOnOffToBindings
@@ -132,6 +133,15 @@ export namespace BackchannelCommand {
         name: "setBooleanState";
         endpointId: number;
         newState: boolean;
+    };
+
+    /**
+     * Sets the soil moisture a soil sensor measures, as a percentage. `null` is "no measurement".
+     */
+    export type SetSimulatedSoilMoisture = {
+        name: "setSimulatedSoilMoisture";
+        endpointId: number;
+        soilMoistureValue: number | null;
     };
 
     /**

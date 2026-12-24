@@ -1218,7 +1218,7 @@ export interface ControllerAdapter {
      *
      * Each controller looks for as long as its own discovery does, and reports what it found then: matter.js for a
      * fixed window, matterjs-server for the window its `discover_commissionable_nodes` command uses, chip-tool until
-     * the first node that matches. A filter narrows the search where the controller can apply one; a controller that
+     * its 30-second command timeout. A filter narrows the search where the controller can apply one; a controller that
      * cannot reports every node it found, so a caller still selects the node it is looking for. Where the controller
      * found nothing, resolves with an empty list, or rejects where the controller reports such a search as a failure
      * (chip-tool).
@@ -1546,13 +1546,14 @@ export interface WebRtcRequestorApi {
     readonly endpoint: number;
 
     /**
-     * Sends `SolicitOffer` and resolves with the session id the provider minted, once the requestor
+     * Sends `SolicitOffer` and resolves with the session id the provider allocated, once the requestor
      * holds that session.
      *
      * The provider's signaling for the new session can arrive before its response is processed: chip's
-     * camera app schedules its `Offer` to run right after it handles `SolicitOffer`. An implementation
-     * must accept that signaling. Where it cannot establish which id the provider minted, it throws a harness error,
-     * not a verdict about the controller, and holds no session for that solicitation.
+     * camera app sends its `Offer` from its local-SDP callback, which it schedules apart from the response.
+     * Every implementation accepts that signaling: the in-process adapter holds unknown signaling from the provider
+     * while it sends the request, and matterjs-server takes the same hold itself. Where the response names no
+     * session id, it throws an error and holds no session for that solicitation.
      *
      * @see {@link MatterSpecification.v161.Cluster} § 11.5.6.1
      */
@@ -1602,7 +1603,10 @@ export interface WebRtcRequestorApi {
     /** The sessions the cluster tracks, which is what a refusal was judged against. */
     sessions(): Promise<readonly WebRtcSessionRecord[]>;
 
-    /** Every signaling command the provider addressed here since {@link ControllerAdapter.start}, in arrival order. */
+    /**
+     * Every signaling command the provider addressed here since {@link ControllerAdapter.start}, in the order the
+     * requestor delivered or refused them.
+     */
     signals(): readonly WebRtcSignalRecord[];
 
     /**

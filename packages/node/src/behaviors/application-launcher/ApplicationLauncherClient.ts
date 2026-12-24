@@ -8,7 +8,7 @@
 
 import { ApplicationLauncher } from "@matter/types/clusters/application-launcher";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ApplicationLauncherClientConstructor = ClientBehavior(ApplicationLauncher);
 export interface ApplicationLauncherClient extends InstanceType<typeof ApplicationLauncherClientConstructor> {}

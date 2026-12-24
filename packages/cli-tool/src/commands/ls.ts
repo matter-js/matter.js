@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Domain } from "#domain.js";
-import { Location } from "#location.js";
+import type { Domain } from "#domain.js";
+import type { Location } from "#location.js";
 import { MaybePromise } from "@matter/general";
 import colors from "ansi-colors";
 import { Command } from "./command.js";

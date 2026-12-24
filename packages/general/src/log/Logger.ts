@@ -50,7 +50,7 @@ function reportDestinationError(name: string, dest: LogDestination, error: unkno
  * You may adjust log verbosity and format by modifying the properties on destinations.  For example:
  *
  *   `Logger.format = LogFormat.PLAIN` sets all destinations to write plaintext
- *   `Logger.destinations.default.format = LogFormat.format.ansi` sets one destination to write ANSI
+ *   `Logger.destinations.default.format = LogFormat.formats.ansi` sets one destination to write ANSI
  *   `Logger.level = LogLevel.NOTICE` sets "notice" as the minimum level for all destinations
  *   `Logger.destinations.default.level = LogLevel.NOTICE` sets "notice" as level for one destination
  */

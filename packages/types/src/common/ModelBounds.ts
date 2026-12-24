@@ -22,7 +22,7 @@ import {
     UINT64_MAX,
     UINT8_MAX,
 } from "@matter/general";
-import { Constraint, EncodedConstraint, FieldValue, ValueModel } from "@matter/model";
+import { type Constraint, EncodedConstraint, FieldValue, type ValueModel } from "@matter/model";
 
 /**
  * Helpers for generation of TLV schema from models.

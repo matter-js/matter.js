@@ -4,23 +4,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionSession } from "#action/Interactable.js";
-import { AttributeTypeProtocol, ClusterProtocol, EndpointProtocol, NodeProtocol } from "#action/protocols.js";
-import { Read } from "#action/request/Read.js";
-import { ReadResult } from "#action/response/ReadResult.js";
+import type { InteractionSession } from "#action/Interactable.js";
+import type { AttributeTypeProtocol, ClusterProtocol, EndpointProtocol, NodeProtocol } from "#action/protocols.js";
+import type { Read } from "#action/request/Read.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
 import { AccessControl, hasLocalActor, hasRemoteActor } from "#action/server/AccessControl.js";
 import { DataResponse, FallbackLimits, WildcardPathFlagsCodec } from "#action/server/DataResponse.js";
-import { Val } from "#action/Val.js";
+import type { Val } from "#action/Val.js";
 import { InternalError, Logger, serialize } from "@matter/general";
 import { AccessLevel, AttributeModel, DataModelPath, ElementTag, SecretRedaction } from "@matter/model";
 import {
-    AttributePath,
-    ClusterId,
-    EndpointNumber,
+    type AttributePath,
+    type ClusterId,
+    type EndpointNumber,
     NodeId,
     Status,
     StatusResponseError,
-    TlvSchema,
+    type TlvSchema,
 } from "@matter/types";
 
 const logger = Logger.get("AttributeReadResponse");

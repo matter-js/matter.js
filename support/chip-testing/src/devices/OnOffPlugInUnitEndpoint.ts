@@ -6,7 +6,7 @@
 
 import { Endpoint } from "@matter/main";
 import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { TEST_SCENE_TABLE_SIZE } from "../cluster/scene-table.js";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 

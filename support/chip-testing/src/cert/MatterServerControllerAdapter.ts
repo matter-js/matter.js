@@ -5,6 +5,7 @@
  */
 
 import {
+    Abort,
     asError,
     ClosedError,
     Diagnostic,
@@ -70,7 +71,7 @@ import type {
     SubscribeOptions,
     TimedInteractionOptions,
 } from "@matter/testing";
-import { capabilitiesFor, CertConfigError, LogFollower, UnsupportedByControllerError } from "@matter/testing";
+import { capabilitiesFor, CertConfigError, type LogFollower, UnsupportedByControllerError } from "@matter/testing";
 import { env } from "node:process";
 import { type CertContextFile, certContextFor } from "../matter-server/matter-server-cert-context.js";
 import { type MatterServerClient, MatterServerCommandError } from "../matter-server/matter-server-client.js";
@@ -162,10 +163,6 @@ export const MATTERJS_SERVER_CAPABILITY_GAPS = {
         "Matter model",
     "batch-arrival-order":
         "batched_device_commands answers in request order, so the order the device's answers arrived in is not visible",
-    "webrtc-requestor":
-        "the server refuses a camera's Offer or Answer that arrives before it has processed the SolicitOffer or " +
-        "ProvideOffer response, and a CHIP camera can send it that early; this case runs once the server accepts " +
-        "that early signaling",
     "noc-update":
         "the WebSocket API has no command that replaces a node's operational certificate, and a device_command " +
         "UpdateNOC cannot stand in: the NOC must be issued by the server's certificate authority, which the API " +
@@ -426,12 +423,18 @@ export class MatterServerControllerAdapter implements ControllerAdapter {
 
         if (this.#hostsWebRtcRequestor) {
             const { client, log } = connection;
+            const endpoint = await Abort.race(this.#closing, cameraControllerEndpointOf(log));
+            if (endpoint === undefined) {
+                throw new ClosedError(
+                    `Controller adapter "${this.id}" was closed while it waited for the server's camera-controller endpoint`,
+                );
+            }
             this.#webRtcRequestor = new MatterServerWebRtcRequestor({
                 command: (command, args) => client.command(command, args),
                 events: client.events,
                 log,
                 nodeIdOf: ref => NodeId(BigInt(ref)),
-                endpoint: await cameraControllerEndpointOf(log),
+                endpoint,
             });
         }
     }
