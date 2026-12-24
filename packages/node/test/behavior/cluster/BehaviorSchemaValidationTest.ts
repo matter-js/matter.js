@@ -4,7 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterModel, DatatypeModel, DefinitionError, DeviceTypeModel, Matter, ValidateModel } from "@matter/model";
+import {
+    ClusterModel,
+    DatatypeModel,
+    type DefinitionError,
+    DeviceTypeModel,
+    Matter,
+    ValidateModel,
+} from "@matter/model";
 import * as behaviors from "../../../src/behaviors/index.js";
 
 /**

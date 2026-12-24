@@ -4,10 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterElement, ClusterModel, ClusterVariance, Conformance, FeatureMap, MatterModel } from "#index.js";
+import {
+    type ClusterElement,
+    ClusterModel,
+    ClusterVariance,
+    type Conformance,
+    FeatureMap,
+    MatterModel,
+} from "#index.js";
 import { IllegalFeatureCombinations } from "#logic/cluster-variance/IllegalFeatureCombinations.js";
-import { InferredComponent } from "#logic/cluster-variance/InferredComponents.js";
-import { VarianceCondition } from "#logic/cluster-variance/VarianceCondition.js";
+import type { InferredComponent } from "#logic/cluster-variance/InferredComponents.js";
+import type { VarianceCondition } from "#logic/cluster-variance/VarianceCondition.js";
 import { InternalError } from "@matter/general";
 
 describe("ClusterVariance", () => {

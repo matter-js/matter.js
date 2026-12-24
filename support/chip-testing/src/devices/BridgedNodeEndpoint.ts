@@ -6,7 +6,7 @@
 
 import { Endpoint } from "@matter/main";
 import { BridgedNodeEndpoint } from "@matter/main/endpoints/bridged-node";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 registerDeviceType({

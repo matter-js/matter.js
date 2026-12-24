@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Logger, MatterAggregateError, MaybePromise, StorageContext } from "@matter/general";
-import { EventNumber } from "@matter/types";
+import { Logger, MatterAggregateError, MaybePromise, type StorageContext } from "@matter/general";
+import type { EventNumber } from "@matter/types";
 import { BaseEventStore } from "./BaseEventStore.js";
 import { OccurrenceSummary } from "./EventStore.js";
-import { Occurrence } from "./Occurrence.js";
+import type { Occurrence } from "./Occurrence.js";
 
 const logger = Logger.get("NonvolatileEventStore");
 

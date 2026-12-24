@@ -13,7 +13,7 @@ import { InteractionServer } from "#node/server/InteractionServer.js";
 import { ServerNode } from "#node/ServerNode.js";
 import {
     Crypto,
-    Diagnostic,
+    type Diagnostic,
     Entropy,
     Environment,
     ImplementationError,
@@ -46,7 +46,7 @@ import {
     TlvInvokeResponseData,
     TlvNullable,
     TlvObject,
-    TlvStream,
+    type TlvStream,
     TlvString,
     TlvUInt16,
     TlvUInt8,

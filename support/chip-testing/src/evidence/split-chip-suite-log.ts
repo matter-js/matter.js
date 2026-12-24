@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { TestEvidenceSummaryEntry, TestEvidenceWriter, writeEvidenceSummary } from "@matter/testing";
+import { type TestEvidenceSummaryEntry, TestEvidenceWriter, writeEvidenceSummary } from "@matter/testing";
 
 export interface SplitChipSuiteLogOptions {
     /** The evidence root, as `MATTER_TEST_EVIDENCE_DIR` names it for the matter.js harness. */

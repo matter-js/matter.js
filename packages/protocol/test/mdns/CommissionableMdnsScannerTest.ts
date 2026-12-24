@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CommissionableDevice } from "#common/Scanner.js";
+import type { CommissionableDevice } from "#common/Scanner.js";
 import { CommissionableMdnsScanner } from "#mdns/CommissionableMdnsScanner.js";
 import {
     DnsMessageType,
-    DnsRecord,
+    type DnsRecord,
     DnsRecordClass,
     DnsRecordType,
     DnssdNames,

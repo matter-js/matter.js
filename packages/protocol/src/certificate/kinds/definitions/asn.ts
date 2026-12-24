@@ -5,7 +5,7 @@
  */
 
 import { Bytes, DerObject, hex, InternalError, X520 } from "@matter/general";
-import { FabricId, MATTER_EPOCH_OFFSET_S, NodeId, VendorId } from "@matter/types";
+import { type FabricId, MATTER_EPOCH_OFFSET_S, type NodeId, type VendorId } from "@matter/types";
 
 const YEAR_S = 365 * 24 * 60 * 60;
 

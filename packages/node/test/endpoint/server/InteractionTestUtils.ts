@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AsyncObservable, Bytes, DataReadQueue, Lifetime, MAX_UDP_MESSAGE_SIZE } from "@matter/general";
-import { interaction, MockServerNode } from "@matter/node/testing";
+import { AsyncObservable, type Bytes, DataReadQueue, Lifetime, MAX_UDP_MESSAGE_SIZE } from "@matter/general";
+import { interaction, type MockServerNode } from "@matter/node/testing";
 import {
-    ExchangeSendOptions,
+    type ExchangeSendOptions,
     MATTER_MESSAGE_OVERHEAD,
-    Message,
-    MessageExchange,
+    type Message,
+    type MessageExchange,
     ProtocolMocks,
-    SecureSession,
+    type SecureSession,
     SessionManager,
 } from "@matter/protocol";
 

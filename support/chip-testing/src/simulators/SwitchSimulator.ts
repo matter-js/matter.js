@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, InternalError, Logger, Millis, Time, Timer } from "@matter/general";
-import { Endpoint } from "@matter/main";
+import { type Duration, InternalError, Logger, Millis, Time, type Timer } from "@matter/general";
+import type { Endpoint } from "@matter/main";
 import { SwitchServer } from "@matter/main/behaviors/switch";
-import { BackchannelCommand } from "@matter/testing";
+import type { BackchannelCommand } from "@matter/testing";
 
 const logger = Logger.get("SwitchSimulator");
 

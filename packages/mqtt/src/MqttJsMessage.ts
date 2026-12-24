@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, MqttEndpoint } from "@matter/general";
-import { IClientPublishOptions, IPublishPacket } from "mqtt";
+import { Bytes, type MqttEndpoint } from "@matter/general";
+import type { IClientPublishOptions, IPublishPacket } from "mqtt";
 import { Buffer as SafeBuffer } from "safe-buffer";
 
 // We need safe-buffer for platforms that do not supply equivalent of Node.js Buffer.  The types are incompatible with

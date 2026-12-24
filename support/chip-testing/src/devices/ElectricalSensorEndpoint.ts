@@ -13,7 +13,7 @@ import { ElectricalEnergyMeasurement } from "@matter/main/clusters/electrical-en
 import { ElectricalPowerMeasurement } from "@matter/main/clusters/electrical-power-measurement";
 import { PowerTopology } from "@matter/main/clusters/power-topology";
 import { ElectricalSensorEndpoint } from "@matter/main/endpoints/electrical-sensor";
-import { EndpointNumber, MeasurementType } from "@matter/main/types";
+import { type EndpointNumber, MeasurementType } from "@matter/main/types";
 import { FakeElectricalReadingsHandler } from "../cluster/FakeElectricalReadingsHandler.js";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 

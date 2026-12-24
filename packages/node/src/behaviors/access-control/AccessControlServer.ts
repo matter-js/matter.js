@@ -4,35 +4,35 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
-import { OnlineEvent } from "#behavior/Events.js";
-import { NodeLifecycle } from "#node/NodeLifecycle.js";
-import { Bytes, deepCopy, Diagnostic, InternalError, isDeepEqual, Logger, ObservableValue } from "@matter/general";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
+import type { OnlineEvent } from "#behavior/Events.js";
+import type { NodeLifecycle } from "#node/NodeLifecycle.js";
+import { Bytes, deepCopy, Diagnostic, InternalError, isDeepEqual, Logger, type ObservableValue } from "@matter/general";
 import {
-    AccessControl,
-    AclEndpointContext,
-    AclEntry,
-    AclList,
-    Fabric,
+    type AccessControl,
+    type AclEndpointContext,
+    type AclEntry,
+    type AclList,
+    type Fabric,
     FabricManager,
     hasLocalActor,
     hasRemoteActor,
-    IncomingSubjectDescriptor,
-    MessageExchange,
+    type IncomingSubjectDescriptor,
+    type MessageExchange,
     NodeSession,
-    SecureSession,
+    type SecureSession,
 } from "@matter/protocol";
 import {
     CaseAuthenticatedTag,
     ClusterId,
     DeviceTypeId,
     EndpointNumber,
-    FabricIndex,
+    type FabricIndex,
     GroupId,
     NodeId,
     Status,
     StatusResponseError,
-    SubjectId,
+    type SubjectId,
     TlvTaggedList,
     TlvType,
 } from "@matter/types";

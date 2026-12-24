@@ -6,7 +6,7 @@
 
 import { Endpoint } from "@matter/main";
 import { ModeSelectDevice } from "@matter/main/devices/mode-select";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 // No OnOff feature and no StartUpMode, as CHIP's all-devices-app does

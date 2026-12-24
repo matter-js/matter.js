@@ -7,23 +7,23 @@
 import { capitalize, decamelize, InternalError } from "#general";
 import {
     ClusterModel,
-    CommandModel,
+    type CommandModel,
     DatatypeModel,
     ElementTag,
-    GeneratorScope,
+    type GeneratorScope,
     MatterModel,
     Metatype,
-    Model,
+    type Model,
     octstr,
     status,
-    ValueModel,
+    type ValueModel,
 } from "#model";
 import { ModelBounds } from "@matter/types";
 import { documentationOf } from "../util/documentation.js";
 import { isEnumRange } from "../util/enum-ranges.js";
-import { ScopeFile } from "../util/ScopeFile.js";
+import type { ScopeFile } from "../util/ScopeFile.js";
 import { asObjectKey, camelize, serialize } from "../util/string.js";
-import { Block, Entry } from "../util/TsFile.js";
+import type { Block, Entry } from "../util/TsFile.js";
 import { SpecializedNumbers, specializedNumberTypeFor } from "./NumberConstants.js";
 
 /**
@@ -173,7 +173,7 @@ export class TlvGenerator {
                         if (!m.children.length) {
                             continue;
                         }
-                        const dt = this.#defineSpecificDatatype(m);
+                        const dt = this.#defineSpecificDatatype(m, true);
                         if (dt !== undefined) {
                             dts.add(dt);
                         }
@@ -376,7 +376,7 @@ export class TlvGenerator {
         this.importTlv("tlv", "TlvObject");
 
         if (!this.skipTypeDefinitions) {
-            this.file.addImport("!types/tlv/TlvSchema.js", "TypeFromSchema");
+            this.file.addImport("!types/tlv/TlvSchema.js", "type TypeFromSchema");
             const intf = this.definitions.atom(
                 `export interface ${name.slice(3)} extends TypeFromSchema<typeof ${name}> {}`,
             );
@@ -438,7 +438,7 @@ export class TlvGenerator {
         return this.#defineSpecificDatatype(defining);
     }
 
-    #importGlobalStatus() {
+    #importGlobalStatus(typeOnly = false) {
         const owner = this.#file.model;
         if (owner instanceof DatatypeModel && owner.name === "status" && owner.isGlobal) {
             return "Status";
@@ -450,21 +450,25 @@ export class TlvGenerator {
             as = "GlobalStatus";
         }
 
-        this.importTlv("globals/Status", "Status", as);
+        this.importTlv("globals/Status", typeOnly ? "type Status" : "Status", as);
         return as ?? "Status";
     }
 
-    #defineSpecificDatatype(model: ValueModel) {
+    /**
+     * Name of the datatype for {@link model}, defined or imported as needed.  Set {@link typeOnly} if the caller uses
+     * the name only as a type.
+     */
+    #defineSpecificDatatype(model: ValueModel, typeOnly = false) {
         // A cluster's own status codes are a separate definition; the "status" type itself is always the global one
         if (model.isGlobal && model.name === status.name && this.file.scope.owner !== model) {
-            return this.#importGlobalStatus();
+            return this.#importGlobalStatus(typeOnly);
         }
 
         // If the model is not local, import rather than define
         const isObject = model.effectiveMetatype === Metatype.object;
         const location = this.#scope.locationOf(model, true);
         if (!location.isLocal) {
-            return this.#file.reference(model, isObject, true);
+            return this.#file.reference(model, isObject, true, typeOnly);
         }
 
         // If the type is already defined we reference the existing definition

@@ -7,7 +7,7 @@
 import {
     Abort,
     Bytes,
-    Channel,
+    type Channel,
     ChannelType,
     Diagnostic,
     InternalError,
@@ -18,15 +18,15 @@ import {
     Seconds,
     ServerAddress,
     Time,
-    Timer,
-    Transport,
+    type Timer,
+    type Transport,
     asError,
     createPromise,
     withTimeout,
 } from "@matter/general";
 import { BleChannel, BleDisconnectedError, BleError, BtpCodec, BtpSessionHandler, MatterBle } from "@matter/protocol";
 import type { Characteristic, Peripheral } from "@stoprocent/noble";
-import { BleScanner } from "./BleScanner.js";
+import type { BleScanner } from "./BleScanner.js";
 import { nobleDisconnectReason } from "./NobleBleClient.js";
 
 const logger = Logger.get("BleChannel");

@@ -6,7 +6,7 @@
 
 import { Behavior } from "#behavior/Behavior.js";
 import { Supervision } from "#behavior/supervision/Supervision.js";
-import { MaybePromise, Observable, Seconds, Time, Timer, Transaction } from "@matter/general";
+import { type MaybePromise, Observable, Seconds, Time, type Timer, type Transaction } from "@matter/general";
 import { Identify } from "@matter/types/clusters/identify";
 import { IdentifyBehavior } from "./IdentifyBehavior.js";
 

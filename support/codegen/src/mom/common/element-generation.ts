@@ -7,7 +7,7 @@
 import { FormattedText } from "#general";
 import { CrossReference } from "#model";
 import { serialize } from "#util/string.js";
-import { Block } from "#util/TsFile.js";
+import type { Block } from "#util/TsFile.js";
 
 export function addProperties(target: Block, ...sets: Record<string, unknown>[]) {
     const serializedSets = sets.map(set =>

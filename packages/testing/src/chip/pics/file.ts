@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { PicsValues } from "./values.js";
+import type { PicsValues } from "./values.js";
 
 /**
  * Thrown by a `Subject.pics` accessor (or `chip.defaultPics`) when no PICS file is available for

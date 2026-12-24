@@ -5,7 +5,7 @@
  */
 
 import { Constraint } from "#aspects/Constraint.js";
-import { FieldValue } from "#common/FieldValue.js";
+import type { FieldValue } from "#common/FieldValue.js";
 
 interface ValueTest {
     test: FieldValue;

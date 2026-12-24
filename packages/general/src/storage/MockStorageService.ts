@@ -5,12 +5,12 @@
  */
 
 import { InternalError } from "#MatterError.js";
-import { MaybePromise } from "#util/Promises.js";
-import { Environment } from "../environment/Environment.js";
+import type { MaybePromise } from "#util/Promises.js";
+import type { Environment } from "../environment/Environment.js";
 import type { DataNamespace } from "./DataNamespace.js";
 import { MemoryBlobStorageDriver } from "./MemoryBlobStorageDriver.js";
 import { MemoryStorageDriver } from "./MemoryStorageDriver.js";
-import { StorageDriver } from "./StorageDriver.js";
+import type { StorageDriver } from "./StorageDriver.js";
 import { StorageManager } from "./StorageManager.js";
 import { StorageService } from "./StorageService.js";
 

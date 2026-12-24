@@ -5,7 +5,7 @@
  */
 
 import { Conformance } from "#aspects/Conformance.js";
-import { ModelIndex } from "#logic/ModelIndex.js";
+import type { ModelIndex } from "#logic/ModelIndex.js";
 import { ModelTraversal } from "#logic/ModelTraversal.js";
 import { describeList } from "@matter/general";
 import { Access } from "../aspects/Access.js";

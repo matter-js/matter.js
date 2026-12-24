@@ -8,7 +8,7 @@
 
 import { SoftwareDiagnostics } from "@matter/types/clusters/software-diagnostics";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * SoftwareDiagnosticsBehavior is the base class for objects that support interaction with

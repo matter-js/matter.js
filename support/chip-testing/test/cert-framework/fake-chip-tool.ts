@@ -8,7 +8,7 @@ import { InternalError } from "@matter/general";
 import { writeFile } from "node:fs/promises";
 import { createServer, type Socket } from "node:net";
 import { join } from "node:path";
-import { WebSocket, WebSocketServer } from "ws";
+import { type WebSocket, WebSocketServer } from "ws";
 import { CHIP_TOOL_READY_MESSAGE, isAsyncReportFrame } from "../../src/chip-tool/chip-tool-client.js";
 
 export function delay(ms: number) {

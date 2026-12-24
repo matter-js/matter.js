@@ -5,12 +5,12 @@
  */
 
 import { IndexBehavior } from "#behavior/system/index/IndexBehavior.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointLifecycle } from "#endpoint/properties/EndpointLifecycle.js";
 import { ImplementationError, isDeepEqual, Logger } from "@matter/general";
 import { EndpointComposition, Matter } from "@matter/model";
-import { ClusterId, DeviceTypeId, EndpointNumber, Semtag } from "@matter/types";
-import { Descriptor } from "@matter/types/clusters/descriptor";
+import { type ClusterId, DeviceTypeId, type EndpointNumber, type Semtag } from "@matter/types";
+import type { Descriptor } from "@matter/types/clusters/descriptor";
 import { DescriptorBehavior } from "./DescriptorBehavior.js";
 
 const logger = Logger.get("DescriptorServer");

@@ -5,10 +5,10 @@
  */
 
 import type { SustainedClientSubscribe } from "#action/client/subscription/ClientSubscribe.js";
-import { Read } from "#action/request/Read.js";
-import { Subscribe } from "#action/request/Subscribe.js";
+import type { Read } from "#action/request/Read.js";
+import type { Subscribe } from "#action/request/Subscribe.js";
 import { EventNumberTracker } from "#action/response/EventNumberTracker.js";
-import { ReadResult } from "#action/response/ReadResult.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
 import type { ActiveSubscription } from "#action/response/SubscribeResult.js";
 import type { IcdPeerWakefulness } from "#icd/IcdPeerWakefulness.js";
 import type { ExchangeLogContext } from "#protocol/MessageExchange.js";
@@ -23,15 +23,15 @@ import {
     ImplementationError,
     Logger,
     MatterAggregateError,
-    Observable,
-    Observer,
-    RetrySchedule,
+    type Observable,
+    type Observer,
+    type RetrySchedule,
     Seconds,
     Time,
 } from "@matter/general";
-import { type EventNumber, type NodeId, SubscribeResponse } from "@matter/types";
+import type { EventNumber, NodeId, SubscribeResponse } from "@matter/types";
 import { ClientSubscription } from "./ClientSubscription.js";
-import { PeerSubscription } from "./PeerSubscription.js";
+import type { PeerSubscription } from "./PeerSubscription.js";
 
 const logger = Logger.get("ClientSubscription");
 

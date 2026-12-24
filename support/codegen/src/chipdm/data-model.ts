@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Access, Conformance, Constraint, ElementTag, FieldValue, Quality } from "#model";
+import type { Access, Conformance, Constraint, ElementTag, FieldValue, Quality } from "#model";
 
 /**
  * An element of the CHIP data model, reduced to the properties we validate.

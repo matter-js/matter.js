@@ -8,7 +8,7 @@
 
 import { Actions } from "@matter/types/clusters/actions";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ActionsBehavior is the base class for objects that support interaction with {@link Actions.Cluster}.

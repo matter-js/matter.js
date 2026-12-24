@@ -6,7 +6,7 @@
 
 import { ElementTag } from "../common/index.js";
 import { BaseElement } from "./BaseElement.js";
-import { EndpointElement } from "./EndpointElement.js";
+import type { EndpointElement } from "./EndpointElement.js";
 
 /**
  * Runtime representation of a node.

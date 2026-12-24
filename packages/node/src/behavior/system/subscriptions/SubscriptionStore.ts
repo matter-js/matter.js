@@ -5,8 +5,8 @@
  */
 
 import type { PeerSubscription } from "#node/server/InteractionServer.js";
-import { Environment, Environmental, Logger, StorageContext, StorageManager } from "@matter/general";
-import { PeerAddress, PeerAddressStore } from "@matter/protocol";
+import { type Environment, Environmental, Logger, type StorageContext, StorageManager } from "@matter/general";
+import { type PeerAddress, PeerAddressStore } from "@matter/protocol";
 
 const logger = Logger.get("SubscriptionStore");
 

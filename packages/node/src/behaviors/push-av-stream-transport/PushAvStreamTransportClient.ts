@@ -8,7 +8,7 @@
 
 import { PushAvStreamTransport } from "@matter/types/clusters/push-av-stream-transport";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const PushAvStreamTransportClientConstructor = ClientBehavior(PushAvStreamTransport);
 export interface PushAvStreamTransportClient extends InstanceType<typeof PushAvStreamTransportClientConstructor> {}

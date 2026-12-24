@@ -11,9 +11,9 @@ import {
     DerBitString,
     DerCodec,
     DerError,
-    DerNodeDefinition,
+    type DerNodeDefinition,
     DerObject,
-    DerSequenceDefinition,
+    type DerSequenceDefinition,
     DerType,
     ObjectId,
     RawBytes,
@@ -22,7 +22,7 @@ import { ImplementationError } from "#MatterError.js";
 import { Bytes } from "#util/Bytes.js";
 import type { Crypto } from "./Crypto.js";
 import { CertificateError } from "./CryptoError.js";
-import { Key } from "./Key.js";
+import type { Key } from "./Key.js";
 import type { MlDsa } from "./MlDsa.js";
 import { Pem } from "./Pem.js";
 import { X962 } from "./X962.js";

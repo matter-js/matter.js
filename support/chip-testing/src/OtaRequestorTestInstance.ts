@@ -14,7 +14,7 @@ import { OtaRequestorEndpoint } from "@matter/main/endpoints/ota-requestor";
 import type { OtaImageHeader, PersistedFileDesignator } from "@matter/main/protocol";
 import { OtaImageError, OtaImageReader } from "@matter/main/protocol";
 import { DeviceTypeId } from "@matter/main/types";
-import { DeviceTestInstanceConfig, log } from "./GenericTestApp.js";
+import { type DeviceTestInstanceConfig, log } from "./GenericTestApp.js";
 import { NodeTestInstance } from "./NodeTestInstance.js";
 import {
     isOtaTestSoftwareVersionString,

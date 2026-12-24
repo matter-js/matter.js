@@ -9,13 +9,13 @@ import { TransientPeerCommunicationError } from "#peer/PeerCommunicationError.js
 import { ExchangeManager } from "#protocol/ExchangeManager.js";
 import { MessageExchange } from "#protocol/MessageExchange.js";
 import { ProtocolMocks } from "#protocol/ProtocolMocks.js";
-import { Session } from "#session/Session.js";
+import type { Session } from "#session/Session.js";
 import { SessionManager } from "#session/SessionManager.js";
 import { SessionParameters } from "#session/SessionParameters.js";
 import {
-    Bytes,
+    type Bytes,
     causedBy,
-    Channel,
+    type Channel,
     ChannelType,
     Entropy,
     Environment,
@@ -27,7 +27,7 @@ import {
     StandardCrypto,
     StorageContext,
     Time,
-    Transport,
+    type Transport,
     TransportClosedError,
     TransportSet,
 } from "@matter/general";

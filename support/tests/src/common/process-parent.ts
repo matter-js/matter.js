@@ -6,9 +6,9 @@
 
 import { InternalError, Logger, SafePromise } from "@matter/main";
 import { afterRun } from "@matter/testing";
-import { ChildProcess, fork } from "node:child_process";
+import { type ChildProcess, fork } from "node:child_process";
 import { join } from "node:path";
-import { Message } from "./message.js";
+import type { Message } from "./message.js";
 
 const logger = Logger.get("parent-process");
 

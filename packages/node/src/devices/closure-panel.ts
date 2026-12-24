@@ -12,7 +12,7 @@ import {
 } from "../behaviors/closure-dimension/ClosureDimensionServer.js";
 import { MutableEndpoint } from "../endpoint/type/MutableEndpoint.js";
 import { SupportedBehaviors } from "../endpoint/properties/SupportedBehaviors.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * A Closure Panel shall ONLY exist as a part (child) of a Closure device type. It represents a single panel aspect

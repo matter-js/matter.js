@@ -6,7 +6,7 @@
 
 import type { Advertisement } from "#advertisement/Advertisement.js";
 import { PairingHintBitmapSchema } from "#advertisement/PairingHintBitmap.js";
-import { ServiceDescription } from "#advertisement/ServiceDescription.js";
+import type { ServiceDescription } from "#advertisement/ServiceDescription.js";
 import {
     DEFAULT_PAIRING_HINT,
     getCommissionableDeviceQname,

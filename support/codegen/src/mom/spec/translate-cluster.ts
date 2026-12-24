@@ -18,7 +18,7 @@ import {
 import { camelize } from "../../util/string.js";
 import { addDocumentation } from "./add-documentation.js";
 import { repairConformance } from "./repairs/aspect-repairs.js";
-import { ClusterReference, SpecReference, Table } from "./spec-types.js";
+import type { ClusterReference, SpecReference, Table } from "./spec-types.js";
 import {
     accessModifierOf,
     translateDatatype,

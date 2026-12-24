@@ -8,12 +8,12 @@ import { Package } from "@nacho-iot/js-tools";
 import { build } from "esbuild";
 import express from "express";
 import { writeFile } from "node:fs/promises";
-import http from "node:http";
-import { AddressInfo } from "node:net";
+import type http from "node:http";
+import type { AddressInfo } from "node:net";
 import { relative } from "node:path";
-import { Browser, chromium, ConsoleMessage, Page } from "playwright";
-import { TestOptions } from "./options.js";
-import { Reporter } from "./reporter.js";
+import { type Browser, chromium, type ConsoleMessage, type Page } from "playwright";
+import type { TestOptions } from "./options.js";
+import type { Reporter } from "./reporter.js";
 import type { TestRunner } from "./runner.js";
 import { WebReporter } from "./web-reporter.js";
 

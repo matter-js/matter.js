@@ -8,7 +8,7 @@
 
 import { Chime } from "@matter/types/clusters/chime";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ChimeClientConstructor = ClientBehavior(Chime);
 export interface ChimeClient extends InstanceType<typeof ChimeClientConstructor> {}

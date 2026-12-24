@@ -8,7 +8,7 @@
 
 import { ModeSelect } from "@matter/types/clusters/mode-select";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const ModeSelectClientConstructor = ClientBehavior(ModeSelect);
 export interface ModeSelectClient extends InstanceType<typeof ModeSelectClientConstructor> {}

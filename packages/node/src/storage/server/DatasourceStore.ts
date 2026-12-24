@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Datasource } from "#behavior/state/managed/Datasource.js";
+import type { Datasource } from "#behavior/state/managed/Datasource.js";
 import type { EndpointStore } from "#storage/EndpointStore.js";
-import { MaybePromise, Transaction } from "@matter/general";
-import { Val } from "@matter/protocol";
+import type { MaybePromise, Transaction } from "@matter/general";
+import type { Val } from "@matter/protocol";
 import type { ServerEndpointStore } from "./ServerEndpointStore.js";
 
 interface StorageParticipant extends Transaction.Participant {

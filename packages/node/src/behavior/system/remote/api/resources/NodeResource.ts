@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Agent } from "#endpoint/Agent.js";
-import { Node } from "#node/Node.js";
-import { ApiResource } from "../ApiResource.js";
+import type { Agent } from "#endpoint/Agent.js";
+import type { Node } from "#node/Node.js";
+import type { ApiResource } from "../ApiResource.js";
 import { EndpointContainerResource } from "./EndpointContainerResource.js";
 import { EndpointResource } from "./EndpointResource.js";
 

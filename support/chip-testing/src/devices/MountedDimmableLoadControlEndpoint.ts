@@ -6,7 +6,7 @@
 
 import { Endpoint } from "@matter/main";
 import { MountedDimmableLoadControlDevice } from "@matter/main/devices/mounted-dimmable-load-control";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { TEST_SCENE_TABLE_SIZE } from "../cluster/scene-table.js";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 import { DimmableLevelControlServer, dimmableLevelControlState } from "./dimmable-load.js";

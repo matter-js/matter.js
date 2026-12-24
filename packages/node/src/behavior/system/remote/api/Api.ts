@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Agent } from "#endpoint/Agent.js";
+import type { Agent } from "#endpoint/Agent.js";
 import { Node } from "#node/Node.js";
-import { ServerNode } from "#node/ServerNode.js";
-import { Abort, asError, Diagnostic, InternalError, Logger } from "@matter/general";
+import type { ServerNode } from "#node/ServerNode.js";
+import { type Abort, asError, Diagnostic, InternalError, Logger } from "@matter/general";
 import { Mark } from "@matter/protocol";
 import { StatusResponse, StatusResponseError } from "@matter/types";
 import { ApiPath } from "./ApiPath.js";
-import { ApiResource } from "./ApiResource.js";
-import { LocalResponse } from "./LocalResponse.js";
-import { RemoteRequest } from "./RemoteRequest.js";
+import type { ApiResource } from "./ApiResource.js";
+import type { LocalResponse } from "./LocalResponse.js";
+import type { RemoteRequest } from "./RemoteRequest.js";
 import { RemoteResponse } from "./RemoteResponse.js";
 import { EndpointResource } from "./resources/EndpointResource.js";
 import { NodeResource } from "./resources/NodeResource.js";

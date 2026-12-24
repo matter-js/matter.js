@@ -5,11 +5,11 @@
  */
 
 import { Behavior } from "#behavior/Behavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import { OccupancySensingServer } from "#behaviors/occupancy-sensing";
 import { TemperatureMeasurementServer } from "#behaviors/temperature-measurement";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import { Node } from "#node/Node.js";
 import { ServerNode } from "#node/ServerNode.js";
 import {
@@ -34,7 +34,7 @@ import {
 import { FieldElement, Specification } from "@matter/model";
 import { hasLocalActor, Val } from "@matter/protocol";
 import { AtomicRequestType, StatusResponse } from "@matter/types";
-import { OccupancySensing } from "@matter/types/clusters/occupancy-sensing";
+import type { OccupancySensing } from "@matter/types/clusters/occupancy-sensing";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { AtomicWriteHandler } from "./AtomicWriteHandler.js";
 import { ControlSequence } from "./ControlSequence.js";

@@ -12,13 +12,13 @@ import { ServerNode } from "#node/ServerNode.js";
 import {
     Bytes,
     deepCopy,
-    Diagnostic,
+    type Diagnostic,
     Environment,
     ipv6ToBytes,
     LogDestination,
     Logger,
     LogLevel,
-    MockNetwork,
+    type MockNetwork,
     Network,
     NetworkError,
 } from "@matter/general";

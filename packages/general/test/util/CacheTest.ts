@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Diagnostic, LogDestination, Logger, LogLevel } from "#index.js";
+import { type Diagnostic, LogDestination, Logger, LogLevel } from "#index.js";
 import { ClosedError, MatterAggregateError } from "#MatterError.js";
 import { Minutes } from "#time/TimeUnit.js";
 import { AsyncCache, Cache } from "#util/Cache.js";

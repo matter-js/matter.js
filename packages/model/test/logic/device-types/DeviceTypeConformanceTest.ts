@@ -10,9 +10,9 @@ import {
     ConditionModel,
     DeviceTypeConformance,
     DeviceTypeModel,
-    DeviceTypeScopeIndex,
+    type DeviceTypeScopeIndex,
     DeviceTypeValidationPass,
-    DeviceTypeViolation,
+    type DeviceTypeViolation,
     FeatureMap,
     FieldModel,
     Matter,
@@ -23,7 +23,7 @@ import {
 } from "#index.js";
 import { ConditionAssertions, conditionScopeOf, StructuralCondition } from "#logic/device-types/ConditionAssertions.js";
 import { ImplementationError, InternalError } from "@matter/general";
-import { endpoint, FakeEndpoint, FakeFacts, standardCluster, standardDeviceType } from "./fake-facts.js";
+import { endpoint, type FakeEndpoint, FakeFacts, standardCluster, standardDeviceType } from "./fake-facts.js";
 
 const ROOT_ID = 0x16;
 const LIGHT_ID = 0xfff1_0001;

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterClientObj, ClusterClientObjInternal } from "#cluster/client/ClusterClientTypes.js";
+import type { ClusterClientObj, ClusterClientObjInternal } from "#cluster/client/ClusterClientTypes.js";
 import { ImplementationError } from "@matter/general";
 
 /**

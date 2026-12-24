@@ -7,7 +7,7 @@
 import { ClusterId } from "#datatype/ClusterId.js";
 import { CommandId } from "#datatype/CommandId.js";
 import { EndpointNumber } from "#datatype/EndpointNumber.js";
-import { InvokeRequest, TlvInvokeRequest } from "#protocol/messages/TlvInvokeRequest.js";
+import { type InvokeRequest, TlvInvokeRequest } from "#protocol/messages/TlvInvokeRequest.js";
 import { TlvCommandData } from "#protocol/types/TlvCommandData.js";
 import { TlvDelayReportData } from "#protocol/types/TlvDelayReportData.js";
 import { TlvArray } from "#tlv/TlvArray.js";

@@ -11,11 +11,11 @@ import {
     conditionToBitmaps,
     DatatypeModel,
     EventModel,
-    FeatureBitmap,
-    InferredComponent,
+    type FeatureBitmap,
+    type InferredComponent,
     Metatype,
-    ValueModel,
-    VarianceCondition,
+    type ValueModel,
+    type VarianceCondition,
 } from "#model";
 import type { ClusterFile } from "../clusters/ClusterFile.js";
 import { documentationOf } from "../util/documentation.js";

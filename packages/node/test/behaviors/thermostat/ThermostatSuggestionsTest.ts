@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { ThermostatClient, ThermostatServer } from "#behaviors/thermostat";
 import { TimeSynchronizationServer } from "#behaviors/time-synchronization";
 import { ThermostatDevice } from "#devices/thermostat";
@@ -31,9 +31,9 @@ import {
     EndpointNumber,
     Status,
     StatusResponse,
-    TlvInvokeResponseData,
+    type TlvInvokeResponseData,
     TlvOfModel,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 import { Thermostat } from "@matter/types/clusters/thermostat";
 import { newPreset } from "./preset-helpers.js";

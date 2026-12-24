@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, CertificateError, EcdsaSignature, Logger, Time } from "@matter/general";
+import { type Bytes, CertificateError, type EcdsaSignature, Logger, Time } from "@matter/general";
 import { Certificate } from "./Certificate.js";
 import { MlDsaSignature } from "./CertificateSignature.js";
-import { Unsigned } from "./common.js";
-import { MatterCertificate } from "./definitions/base.js";
+import type { Unsigned } from "./common.js";
+import type { MatterCertificate } from "./definitions/base.js";
 import { DistinguishedName } from "./DistinguishedName.js";
 
 const logger = Logger.get("OperationalBaseCertificate");

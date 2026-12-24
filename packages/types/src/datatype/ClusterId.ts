@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Branded, hex } from "@matter/general";
+import { type Branded, hex } from "@matter/general";
 import { ValidationError, ValidationOutOfBoundsError, validatorOf } from "../common/ValidationError.js";
 import { TlvUInt32 } from "../tlv/TlvNumber.js";
 import { TlvWrapper } from "../tlv/TlvWrapper.js";
 import { Mei } from "./ManufacturerExtensibleIdentifier.js";
-import { VendorId } from "./VendorId.js";
+import type { VendorId } from "./VendorId.js";
 
 /**
  * A Cluster Identifier is a 32 bit number and SHALL reference a single cluster specification and

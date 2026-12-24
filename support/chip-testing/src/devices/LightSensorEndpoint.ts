@@ -7,7 +7,7 @@
 import { Endpoint } from "@matter/main";
 import { IlluminanceMeasurement } from "@matter/main/clusters";
 import { LightSensorDevice } from "@matter/main/devices/light-sensor";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 registerDeviceType({

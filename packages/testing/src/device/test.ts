@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Container } from "../docker/container.js";
-import { edit } from "../docker/edit.js";
-import { TestDescriptor, TestFileDescriptor } from "../test-descriptor.js";
-import { Subject } from "./subject.js";
+import type { Container } from "../docker/container.js";
+import type { edit } from "../docker/edit.js";
+import type { TestDescriptor, TestFileDescriptor } from "../test-descriptor.js";
+import type { Subject } from "./subject.js";
 
 /**
  * Details of how to run a specific test.

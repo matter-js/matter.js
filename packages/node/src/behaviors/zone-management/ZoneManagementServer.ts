@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { field, nonvolatile, uint16 } from "@matter/model";
 import { StatusResponse, ValidationError } from "@matter/types";
 import { ZoneManagement } from "@matter/types/clusters/zone-management";

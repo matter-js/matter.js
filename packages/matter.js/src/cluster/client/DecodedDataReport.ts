@@ -6,8 +6,8 @@
 
 import { Diagnostic, Logger, UnexpectedDataError } from "@matter/general";
 import { Matter } from "@matter/model";
-import { InputChunk, ReadResult } from "@matter/protocol";
-import {
+import { InputChunk, type ReadResult } from "@matter/protocol";
+import type {
     AttributeId,
     ClusterId,
     DataReport,

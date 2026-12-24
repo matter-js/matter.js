@@ -5,24 +5,31 @@
  */
 
 import { Subject } from "#action/server/Subject.js";
-import { DecodedMessage, DecodedPacket, Message, MessageCodec, Packet, SessionType } from "#codec/MessageCodec.js";
+import {
+    type DecodedMessage,
+    type DecodedPacket,
+    type Message,
+    MessageCodec,
+    type Packet,
+    SessionType,
+} from "#codec/MessageCodec.js";
 import { Mark } from "#common/Mark.js";
-import { Fabric } from "#fabric/Fabric.js";
-import { Subscription } from "#interaction/Subscription.js";
+import type { Fabric } from "#fabric/Fabric.js";
+import type { Subscription } from "#interaction/Subscription.js";
 import { PeerAddress } from "#peer/PeerAddress.js";
 import { PeerInitiatedCloseError } from "#peer/PeerCommunicationError.js";
-import { PeerLossContext } from "#peer/PeerLossContext.js";
+import type { PeerLossContext } from "#peer/PeerLossContext.js";
 import { NoAssociatedFabricError } from "#protocol/errors.js";
 import { MessageCounter } from "#protocol/MessageCounter.js";
-import { MessageExchange } from "#protocol/MessageExchange.js";
+import type { MessageExchange } from "#protocol/MessageExchange.js";
 import { MessageReceptionStateEncryptedWithoutRollover } from "#protocol/MessageReceptionState.js";
-import { SecureChannelMessenger } from "#securechannel/SecureChannelMessenger.js";
+import type { SecureChannelMessenger } from "#securechannel/SecureChannelMessenger.js";
 import {
     AsyncObservableValue,
     BasicSet,
     Bytes,
     ChannelType,
-    Crypto,
+    type Crypto,
     CRYPTO_SYMMETRIC_KEY_LENGTH,
     Diagnostic,
     Duration,
@@ -34,10 +41,10 @@ import {
     Mutex,
     Observable,
     Time,
-    Timer,
+    type Timer,
     UnexpectedDataError,
 } from "@matter/general";
-import { CaseAuthenticatedTag, FabricIndex, GlobalFabricId, NodeId } from "@matter/types";
+import { type CaseAuthenticatedTag, FabricIndex, GlobalFabricId, NodeId } from "@matter/types";
 import { SecureSession } from "./SecureSession.js";
 import { Session } from "./Session.js";
 import { SessionParameters } from "./SessionParameters.js";

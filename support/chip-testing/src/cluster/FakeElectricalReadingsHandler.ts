@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, Seconds, Timer, Timestamp } from "@matter/general";
+import { type Duration, Seconds, type Timer, Timestamp } from "@matter/general";
 import { ElectricalEnergyMeasurementServer } from "@matter/main/behaviors/electrical-energy-measurement";
 import { ElectricalPowerMeasurementServer } from "@matter/main/behaviors/electrical-power-measurement";
-import { ElectricalEnergyMeasurement } from "@matter/main/clusters/electrical-energy-measurement";
+import type { ElectricalEnergyMeasurement } from "@matter/main/clusters/electrical-energy-measurement";
 import { TestEventTriggerHandler } from "./TestEventTriggerHandler.js";
 
 /** The bits of a test event trigger that carry the endpoint.  Endpoint bits of 0 address every endpoint. */

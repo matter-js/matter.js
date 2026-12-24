@@ -7,9 +7,9 @@
 import { Progress } from "@nacho-iot/js-tools";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { FailureDetail } from "./failure-detail.js";
-import { Reporter, Stats } from "./reporter.js";
-import { TestDescriptor } from "./test-descriptor.js";
+import type { FailureDetail } from "./failure-detail.js";
+import type { Reporter, Stats } from "./reporter.js";
+import type { TestDescriptor } from "./test-descriptor.js";
 
 /**
  * Reporter that produces plain-text hierarchical output optimized for LLM ingestion.

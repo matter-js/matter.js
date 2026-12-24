@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration } from "./Duration.js";
+import type { Duration } from "./Duration.js";
 import { Timestamp } from "./Timestamp.js";
 
 /**

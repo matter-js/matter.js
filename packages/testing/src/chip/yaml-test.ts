@@ -5,11 +5,11 @@
  */
 
 import { basename } from "node:path";
-import { Subject } from "../device/subject.js";
+import type { Subject } from "../device/subject.js";
 import { BaseTest } from "../device/test.js";
-import { Container } from "../docker/container.js";
+import type { Container } from "../docker/container.js";
 import { Terminal } from "../docker/terminal.js";
-import { TestFileDescriptor } from "../test-descriptor.js";
+import type { TestFileDescriptor } from "../test-descriptor.js";
 import { deansify } from "../util/text.js";
 import { ChipTestNoVerdictError, parseStep } from "./chip-test-common.js";
 import { Constants, ContainerPaths } from "./config.js";

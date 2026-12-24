@@ -6,7 +6,7 @@
 
 import { Endpoint } from "@matter/main";
 import { OnOffSensorDevice } from "@matter/main/devices/on-off-sensor";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 registerDeviceType({

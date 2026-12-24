@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Constraint, Schema, SchemaErrorPath, ValueModel } from "@matter/model";
+import { type Constraint, type Schema, type SchemaErrorPath, ValueModel } from "@matter/model";
 import { Status, StatusResponseError } from "@matter/types";
 
 export { SchemaImplementationError } from "@matter/model";

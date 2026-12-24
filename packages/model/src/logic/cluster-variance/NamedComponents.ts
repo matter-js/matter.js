@@ -5,8 +5,8 @@
  */
 
 import { describeList } from "@matter/general";
-import { ClusterModel } from "../../models/index.js";
-import { InferredComponent, InferredComponents } from "./InferredComponents.js";
+import type { ClusterModel } from "../../models/index.js";
+import type { InferredComponent, InferredComponents } from "./InferredComponents.js";
 
 /**
  * An inferred component with generated name and documentation.

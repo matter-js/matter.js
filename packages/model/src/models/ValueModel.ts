@@ -5,16 +5,16 @@
  */
 
 import { Scope } from "#logic/Scope.js";
-import { Access, Aspect, Conformance, Constraint, Quality } from "../aspects/index.js";
-import { ElementTag, FieldValue, Metatype } from "../common/index.js";
-import { ValueElement } from "../elements/index.js";
+import { Access, type Aspect, Conformance, Constraint, Quality } from "../aspects/index.js";
+import { ElementTag, type FieldValue, Metatype } from "../common/index.js";
+import type { ValueElement } from "../elements/index.js";
 import { ModelTraversal } from "../logic/ModelTraversal.js";
 import { Model } from "./Model.js";
 import type { PropertyModel } from "./PropertyModel.js";
 
 // These are circular dependencies so just to be safe we only import the types.  We also need the class, though, at
 // runtime.  So we use the references in the Model.constructors factory pool.
-import { ModelIndex } from "#logic/ModelIndex.js";
+import type { ModelIndex } from "#logic/ModelIndex.js";
 import type { FieldModel } from "./FieldModel.js";
 
 /**

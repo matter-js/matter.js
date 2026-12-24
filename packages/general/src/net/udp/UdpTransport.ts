@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Channel, ChannelType, UdpNetworkChannel } from "#net/Channel.js";
-import { Network, NetworkError } from "#net/Network.js";
-import { Transport } from "#net/Transport.js";
-import { Bytes } from "#util/Bytes.js";
+import { type Channel, ChannelType, type UdpNetworkChannel } from "#net/Channel.js";
+import { type Network, NetworkError } from "#net/Network.js";
+import type { Transport } from "#net/Transport.js";
+import type { Bytes } from "#util/Bytes.js";
 import { Observable } from "#util/index.js";
-import { ServerAddress, ServerAddressUdp } from "../ServerAddress.js";
-import { UdpSocket } from "./UdpSocket.js";
+import { ServerAddress, type ServerAddressUdp } from "../ServerAddress.js";
+import type { UdpSocket } from "./UdpSocket.js";
 
 export class UdpTransport implements Transport {
     readonly #server: UdpSocket;

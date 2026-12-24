@@ -22,7 +22,7 @@ import { camelize, ImplementationError, InternalError } from "@matter/general";
 import {
     attribId,
     clusterId,
-    ClusterModel,
+    type ClusterModel,
     commandId,
     devtypeId,
     endpointNo,
@@ -71,7 +71,7 @@ import {
     TlvInt32,
     TlvInt64,
     TlvInt8,
-    TlvNumberSchema,
+    type TlvNumberSchema,
     TlvNumericSchema,
     TlvPercent,
     TlvPercent100ths,
@@ -85,7 +85,7 @@ import {
     TlvUInt8,
 } from "./TlvNumber.js";
 import { TlvField, TlvObject, TlvOptionalField } from "./TlvObject.js";
-import { TlvSchema } from "./TlvSchema.js";
+import type { TlvSchema } from "./TlvSchema.js";
 import { TlvByteString, TlvString } from "./TlvString.js";
 
 const cache = new WeakMap<ClusterModel | ValueModel, TlvSchema<unknown>>();

@@ -10,8 +10,8 @@ import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { SupportedElements } from "#endpoint/properties/Behaviors.js";
 import type { ServerNode } from "#node/ServerNode.js";
 import { isObject, Logger, MaybePromise } from "@matter/general";
-import { Access, ClusterModel, Schema } from "@matter/model";
-import { OccurrenceManager, Val } from "@matter/protocol";
+import { Access, type ClusterModel, Schema } from "@matter/model";
+import { OccurrenceManager, type Val } from "@matter/protocol";
 import type { ClusterType, FabricIndex } from "@matter/types";
 import type { ClusterBehavior } from "./ClusterBehavior.js";
 

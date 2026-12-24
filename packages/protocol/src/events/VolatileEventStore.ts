@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InternalError, Logger, MaybePromise, StorageContext } from "@matter/general";
-import { EventNumber } from "@matter/types";
+import { InternalError, Logger, MaybePromise, type StorageContext } from "@matter/general";
+import type { EventNumber } from "@matter/types";
 
 import { BaseEventStore } from "./BaseEventStore.js";
-import { EventStore, OccurrenceSummary } from "./EventStore.js";
-import { Occurrence } from "./Occurrence.js";
+import { type EventStore, OccurrenceSummary } from "./EventStore.js";
+import type { Occurrence } from "./Occurrence.js";
 
 const logger = Logger.get("EphemeralEventStore");
 

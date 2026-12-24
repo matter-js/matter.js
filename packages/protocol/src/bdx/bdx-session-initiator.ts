@@ -6,13 +6,13 @@
 
 import { FileDesignator } from "#bdx/FileDesignator.js";
 import { ImplementationError, InternalError, Logger, UINT16_MAX } from "@matter/general";
-import { BdxStatusCode, TypeFromPartialBitSchema } from "@matter/types";
+import { BdxStatusCode, type TypeFromPartialBitSchema } from "@matter/types";
 import { BdxError } from "./BdxError.js";
 import { BdxMessenger } from "./BdxMessenger.js";
-import { BdxSessionConfiguration } from "./BdxSessionConfiguration.js";
+import type { BdxSessionConfiguration } from "./BdxSessionConfiguration.js";
 import { Flow } from "./flow/Flow.js";
-import { BdxReceiveAccept, BdxSendAccept } from "./schema/BdxAcceptMessagesSchema.js";
-import { BDX_VERSION, BdxInit, BdxTransferControlBitmap } from "./schema/BdxInitMessagesSchema.js";
+import type { BdxReceiveAccept, BdxSendAccept } from "./schema/BdxAcceptMessagesSchema.js";
+import { BDX_VERSION, type BdxInit, type BdxTransferControlBitmap } from "./schema/BdxInitMessagesSchema.js";
 
 const logger = Logger.get("bdxSessionInitiator");
 

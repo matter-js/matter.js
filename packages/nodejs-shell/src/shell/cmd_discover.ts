@@ -5,10 +5,10 @@
  */
 
 import { Diagnostic, Seconds } from "@matter/general";
-import { CommissionableDeviceIdentifiers } from "@matter/protocol";
+import type { CommissionableDeviceIdentifiers } from "@matter/protocol";
 import { ManualPairingCodeCodec, VendorId } from "@matter/types";
 import type { Argv } from "yargs";
-import { MatterNode } from "../MatterNode.js";
+import type { MatterNode } from "../MatterNode.js";
 
 export default function commands(theNode: MatterNode) {
     return {

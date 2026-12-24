@@ -6,9 +6,9 @@
 
 import { ChannelType } from "#net/Channel.js";
 import { Time } from "#time/Time.js";
-import { Bytes } from "#util/Bytes.js";
+import type { Bytes } from "#util/Bytes.js";
 import { isIPv4, isIPv6 } from "#util/Ip.js";
-import { MAX_UDP_MESSAGE_SIZE, UdpSocket, UdpSocketOptions, UdpSocketType } from "../udp/UdpSocket.js";
+import { MAX_UDP_MESSAGE_SIZE, type UdpSocket, type UdpSocketOptions, type UdpSocketType } from "../udp/UdpSocket.js";
 import type { MockNetwork } from "./MockNetwork.js";
 import { MockRouter } from "./MockRouter.js";
 

@@ -11,13 +11,13 @@ import {
     Bytes,
     Construction,
     CRYPTO_SYMMETRIC_KEY_LENGTH,
-    Environment,
+    type Environment,
     Environmental,
     ImplementationError,
     Logger,
 } from "@matter/general";
-import { CaseAuthenticatedTag, FabricId, FabricIndex, NodeId, VendorId } from "@matter/types";
-import { Fabric, FabricBuilder } from "./Fabric.js";
+import { type CaseAuthenticatedTag, FabricId, type FabricIndex, NodeId, VendorId } from "@matter/types";
+import { type Fabric, FabricBuilder } from "./Fabric.js";
 import { FabricManager } from "./FabricManager.js";
 
 const logger = Logger.get("FabricAuthority");

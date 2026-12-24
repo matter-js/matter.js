@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, DataReadError } from "@matter/general";
+import { type Bytes, DataReadError } from "@matter/general";
 import { BdxStatusCode, Schema } from "@matter/types";
 import { BdxError } from "../BdxError.js";
 

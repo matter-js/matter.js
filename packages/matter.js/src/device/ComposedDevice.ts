@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint as NodeEndpoint } from "@matter/node";
-import { Device } from "./Device.js";
-import { DeviceTypeDefinition } from "./DeviceTypes.js";
-import { Endpoint, EndpointOptions } from "./Endpoint.js";
+import type { Endpoint as NodeEndpoint } from "@matter/node";
+import type { Device } from "./Device.js";
+import type { DeviceTypeDefinition } from "./DeviceTypes.js";
+import { Endpoint, type EndpointOptions } from "./Endpoint.js";
 
 /**
  * A ComposedDevice is a special endpoint that allows to combine multiple sub devices and expose this as one device

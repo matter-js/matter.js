@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { ClientNode } from "#node/ClientNode.js";
 import { Node } from "#node/Node.js";
 import type { CommandModel } from "@matter/model";
-import { ClientInteraction, Invoke, InvokeResult } from "@matter/protocol";
+import { type ClientInteraction, Invoke, InvokeResult } from "@matter/protocol";
 
 /**
  * Create the command method for a client behavior.

@@ -7,7 +7,7 @@
 import { Endpoint } from "@matter/main";
 import { WindowCovering } from "@matter/main/clusters/window-covering";
 import { WindowCoveringDevice } from "@matter/main/devices/window-covering";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { TestWindowCoveringServer } from "../cluster/TestWindowCoveringServer.js";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 

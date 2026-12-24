@@ -15,14 +15,14 @@ import {
     CommissioningMode,
     DeviceAdvertiser,
     DeviceCommissioner,
-    Fabric,
+    type Fabric,
     FabricManager,
     FailsafeContext,
     Invoke,
-    InvokeResult,
-    MessageExchange,
+    type InvokeResult,
+    type MessageExchange,
     PaseClient,
-    ServiceDescription,
+    type ServiceDescription,
     SessionManager,
 } from "@matter/protocol";
 import { NodeId, Status } from "@matter/types";

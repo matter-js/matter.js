@@ -6,8 +6,8 @@
 
 import { ServiceAreaServer } from "#behaviors/service-area";
 import { RoboticVacuumCleanerDevice } from "#devices/robotic-vacuum-cleaner";
-import { Endpoint } from "#endpoint/Endpoint.js";
-import { ServerNode } from "#node/ServerNode.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import { CommonAreaNamespaceTag } from "#tags/index.js";
 import { MockServerNode } from "@matter/node/testing";
 import { RvcOperationalState } from "@matter/types/clusters/rvc-operational-state";

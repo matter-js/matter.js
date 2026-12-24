@@ -6,9 +6,9 @@
 
 import { ChannelType } from "#net/Channel.js";
 import { isIPv4 } from "../../util/Ip.js";
-import { Network, NetworkError, NetworkInterface, NetworkInterfaceDetails } from "../Network.js";
+import { Network, NetworkError, type NetworkInterface, type NetworkInterfaceDetails } from "../Network.js";
 import type { TcpConnection, TcpListener, TcpListenerOptions } from "../tcp/TcpConnection.js";
-import { UdpSocketOptions } from "../udp/UdpSocket.js";
+import type { UdpSocketOptions } from "../udp/UdpSocket.js";
 import { MockRouter } from "./MockRouter.js";
 import { MockTcpListener } from "./MockTcpListener.js";
 import { MockUdpSocket } from "./MockUdpSocket.js";

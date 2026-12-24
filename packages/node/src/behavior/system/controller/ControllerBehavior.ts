@@ -14,16 +14,16 @@ import {
     DnsRecordType,
     ImplementationError,
     Logger,
-    SharedEnvironmentServices,
+    type SharedEnvironmentServices,
     TransportSet,
 } from "@matter/general";
 import { MatterModel } from "@matter/model";
 import {
     Ble,
     CommissionableMdnsScanner,
-    Fabric,
+    type Fabric,
     FabricAuthority,
-    FabricAuthorityConfiguration,
+    type FabricAuthorityConfiguration,
     FabricManager,
     MdnsService,
     PeerAddress,
@@ -31,7 +31,7 @@ import {
     ScannerSet,
     getFabricQname,
 } from "@matter/protocol";
-import { CaseAuthenticatedTag, FabricId, FabricIndex, NodeId } from "@matter/types";
+import { type CaseAuthenticatedTag, type FabricId, type FabricIndex, NodeId } from "@matter/types";
 import { CommissioningServer } from "../commissioning/CommissioningServer.js";
 import { NetworkServer } from "../network/NetworkServer.js";
 import { ActiveDiscoveries } from "./discovery/ActiveDiscoveries.js";

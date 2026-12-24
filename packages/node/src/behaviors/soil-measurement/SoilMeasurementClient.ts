@@ -8,7 +8,7 @@
 
 import { SoilMeasurement } from "@matter/types/clusters/soil-measurement";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const SoilMeasurementClientConstructor = ClientBehavior(SoilMeasurement);
 export interface SoilMeasurementClient extends InstanceType<typeof SoilMeasurementClientConstructor> {}

@@ -7,10 +7,10 @@
 import { ClientInteraction } from "#action/client/ClientInteraction.js";
 import { Read } from "#action/request/Read.js";
 import { MessageType } from "#interaction/InteractionMessenger.js";
-import { ExchangeManager } from "#protocol/ExchangeManager.js";
-import { ExchangeProvider, NewExchangeOptions } from "#protocol/ExchangeProvider.js";
-import { MessageExchange } from "#protocol/MessageExchange.js";
-import { ChannelType, Duration, Environment, Seconds } from "@matter/general";
+import type { ExchangeManager } from "#protocol/ExchangeManager.js";
+import { ExchangeProvider, type NewExchangeOptions } from "#protocol/ExchangeProvider.js";
+import type { MessageExchange } from "#protocol/MessageExchange.js";
+import { ChannelType, type Duration, Environment, Seconds } from "@matter/general";
 import { Specification } from "@matter/model";
 import { AttributeId, ClusterId, EndpointNumber, TlvDataReport } from "@matter/types";
 import { createDummyMessageExchange } from "../../interaction/interaction-utils.js";

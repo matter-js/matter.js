@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, ImplementationError } from "@matter/main";
+import { type Duration, ImplementationError } from "@matter/main";
 import type { CheckRecord, LogFlavor, LogFollower } from "@matter/testing";
 import { CertLogClosedError, CertLogTimeoutError, flavorFamily } from "@matter/testing";
 import { ChipFault } from "./fault-injection.js";

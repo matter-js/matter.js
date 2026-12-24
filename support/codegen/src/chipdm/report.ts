@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Category, Finding } from "./compare.js";
-import { DataModel } from "./data-model.js";
+import { Category, type Finding } from "./compare.js";
+import type { DataModel } from "./data-model.js";
 import { CALIBRATED_FOR, compareVersions } from "./version.js";
 
 const HEADINGS: Record<Category, string> = {

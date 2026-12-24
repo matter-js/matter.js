@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Envelope } from "./Envelope.js";
-import { RemoteResponse } from "./RemoteResponse.js";
+import type { Envelope } from "./Envelope.js";
+import type { RemoteResponse } from "./RemoteResponse.js";
 
 /**
  * The intermediate version of a {@link RemoteResponse}, transformed before transmission.

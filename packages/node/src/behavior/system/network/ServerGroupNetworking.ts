@@ -7,16 +7,16 @@
 import {
     Construction,
     Duration,
-    Environment,
+    type Environment,
     InternalError,
     Logger,
     ObserverGroup,
     Seconds,
     Time,
-    UdpTransport,
+    type UdpTransport,
 } from "@matter/general";
-import { Fabric, FabricManager } from "@matter/protocol";
-import { FabricIndex, GroupId } from "@matter/types";
+import { type Fabric, FabricManager } from "@matter/protocol";
+import type { FabricIndex, GroupId } from "@matter/types";
 
 const logger = Logger.get("ServerGroupNetworking");
 

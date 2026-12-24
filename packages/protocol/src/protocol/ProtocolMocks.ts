@@ -4,18 +4,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Message } from "#codec/MessageCodec.js";
+import type { Message } from "#codec/MessageCodec.js";
 import { Fabric as RealFabric } from "#fabric/Fabric.js";
 import { MessageType } from "#interaction/InteractionMessenger.js";
 import { NodeSession as RealNodeSession } from "#session/NodeSession.js";
-import { Session } from "#session/Session.js";
+import type { Session } from "#session/Session.js";
 import { SessionParameters } from "#session/SessionParameters.js";
 import {
     Abort,
-    AsyncObservable,
+    type AsyncObservable,
     b$,
     Bytes,
-    Channel,
+    type Channel,
     ChannelType,
     Crypto,
     DataReadQueue,
@@ -28,8 +28,8 @@ import {
     MockCrypto,
     Observable,
     ServerAddress,
-    ServerAddressUdp,
-    UdpNetworkChannel,
+    type ServerAddressUdp,
+    type UdpNetworkChannel,
 } from "@matter/general";
 import { Specification } from "@matter/model";
 import {
@@ -43,7 +43,7 @@ import {
     VendorId,
 } from "@matter/types";
 import { MessageChannel as RealMessageChannel } from "./MessageChannel.js";
-import { ExchangeReceiveOptions, MessageExchange, MessageExchangeContext } from "./MessageExchange.js";
+import { type ExchangeReceiveOptions, MessageExchange, type MessageExchangeContext } from "./MessageExchange.js";
 
 export namespace ProtocolMocks {
     /**

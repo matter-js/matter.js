@@ -5,7 +5,7 @@
  */
 
 import { ModeUtils } from "#behaviors/mode-base";
-import { ImplementationError, MaybePromise } from "@matter/general";
+import { ImplementationError, type MaybePromise } from "@matter/general";
 import { DishwasherMode } from "@matter/types/clusters/dishwasher-mode";
 import { ModeBase } from "@matter/types/clusters/mode-base";
 import { DishwasherModeBehavior } from "./DishwasherModeBehavior.js";

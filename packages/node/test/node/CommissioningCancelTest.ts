@@ -9,14 +9,14 @@ import { OperationalCredentialsServer } from "#behaviors/operational-credentials
 import { OnOffLightDevice } from "#devices/on-off-light";
 import {
     Crypto,
-    Diagnostic,
+    type Diagnostic,
     ImplementationError,
     InternalError,
     LogDestination,
     Logger,
     LogLevel,
     Millis,
-    MockCrypto,
+    type MockCrypto,
     MockNetwork,
     Network,
     Seconds,

@@ -6,7 +6,7 @@
 
 import { AbortedError, ClosedError } from "#MatterError.js";
 import { Duration } from "#time/Duration.js";
-import { Time, Timer } from "#time/Time.js";
+import { Time, type Timer } from "#time/Time.js";
 import { Instant } from "#time/TimeUnit.js";
 import { Logger } from "../log/Logger.js";
 import { Abort } from "./Abort.js";

@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Behavior } from "#behavior/Behavior.js";
-import { Transitions } from "#behavior/Transitions.js";
+import type { Behavior } from "#behavior/Behavior.js";
+import type { Transitions } from "#behavior/Transitions.js";
 import { ColorControlServer } from "#behaviors/color-control";
 import { LevelControlServer } from "#behaviors/level-control";
 import { ColorTemperatureLightDevice } from "#devices/color-temperature-light";
 import { ExtendedColorLightDevice } from "#devices/extended-color-light";
-import { MaybePromise, Time } from "@matter/general";
+import { type MaybePromise, Time } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { ColorControl } from "@matter/types/clusters/color-control";
 import { LevelControl } from "@matter/types/clusters/level-control";

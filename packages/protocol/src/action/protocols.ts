@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionSession } from "#action/Interactable.js";
-import { OccurrenceManager } from "#events/OccurrenceManager.js";
-import { MaybePromise, Observable } from "@matter/general";
-import { AttributeModel, DataModelPath, MatterModel } from "@matter/model";
+import type { InteractionSession } from "#action/Interactable.js";
+import type { OccurrenceManager } from "#events/OccurrenceManager.js";
+import type { MaybePromise, Observable } from "@matter/general";
+import type { AttributeModel, DataModelPath, MatterModel } from "@matter/model";
 import type {
     AttributeId,
     ClusterId,
@@ -18,9 +18,9 @@ import type {
     NodeId,
     TlvSchema,
 } from "@matter/types";
-import { AttributePath, CommandPath, EventId, EventPath } from "@matter/types";
-import { AccessControl } from "./server/AccessControl.js";
-import { Val } from "./Val.js";
+import type { AttributePath, CommandPath, EventId, EventPath } from "@matter/types";
+import type { AccessControl } from "./server/AccessControl.js";
+import type { Val } from "./Val.js";
 
 export type CommandInvokeHandler = (
     args: Val.Struct | undefined,

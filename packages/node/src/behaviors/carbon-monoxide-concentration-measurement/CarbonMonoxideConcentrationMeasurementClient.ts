@@ -8,7 +8,7 @@
 
 import { CarbonMonoxideConcentrationMeasurement } from "@matter/types/clusters/carbon-monoxide-concentration-measurement";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const CarbonMonoxideConcentrationMeasurementClientConstructor = ClientBehavior(
     CarbonMonoxideConcentrationMeasurement

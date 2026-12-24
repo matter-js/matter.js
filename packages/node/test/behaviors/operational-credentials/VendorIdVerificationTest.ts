@@ -5,7 +5,7 @@
  */
 
 import { VendorIdVerification } from "#behaviors/operational-credentials";
-import { Bytes, Crypto, MATTER_CRYPTO_PRIMITIVES_VERSION, StandardCrypto, Time } from "@matter/general";
+import { Bytes, type Crypto, MATTER_CRYPTO_PRIMITIVES_VERSION, StandardCrypto, Time } from "@matter/general";
 import { CertificateAuthority, Vvsc } from "@matter/protocol";
 import { FabricId, FabricIndex, NodeId, TlvAny, VendorId } from "@matter/types";
 

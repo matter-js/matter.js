@@ -8,7 +8,7 @@
 
 import { ElectricalPowerMeasurement } from "@matter/types/clusters/electrical-power-measurement";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ElectricalPowerMeasurementBehavior is the base class for objects that support interaction with

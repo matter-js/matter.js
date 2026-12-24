@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ImplementationError, Millis, Seconds, Timer } from "@matter/general";
-import { NodeLifecycle } from "@matter/main";
+import { ImplementationError, Millis, Seconds, type Timer } from "@matter/general";
+import type { NodeLifecycle } from "@matter/main";
 import { GeneralDiagnosticsServer } from "@matter/main/behaviors/general-diagnostics";
 import { IcdManagementServer } from "@matter/main/behaviors/icd-management";
 import { IcdManagement } from "@matter/main/clusters";

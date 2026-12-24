@@ -8,7 +8,7 @@ import {
     AAAARecord,
     AbortedError,
     DnsMessageType,
-    DnsRecord,
+    type DnsRecord,
     ImplementationError,
     MdnsSocket,
     Millis,
@@ -21,15 +21,15 @@ import {
     SrvRecord,
     Time,
     UdpMulticastServer,
-    UdpSocketOptions,
+    type UdpSocketOptions,
 } from "@matter/general";
 import { expect } from "chai";
 import { expectMdns } from "../../src/cert/mdns-check.js";
 import {
     commissionableTarget,
     MdnsControl,
-    MdnsProbeOptions,
-    MdnsProbeTarget,
+    type MdnsProbeOptions,
+    type MdnsProbeTarget,
     operationalTarget,
     probeMdns,
 } from "../../src/cert/mdns-probe.js";

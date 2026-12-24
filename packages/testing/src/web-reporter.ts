@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { FailureDetail } from "./failure-detail.js";
-import { Reporter, Stats } from "./reporter.js";
+import type { FailureDetail } from "./failure-detail.js";
+import type { Reporter, Stats } from "./reporter.js";
 
 // Save these so we can avoid any trapping logic and write directly to the console
 const actualConsole = console;

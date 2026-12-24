@@ -6,10 +6,10 @@
 
 import { deepCopy, ImplementationError, isObject } from "@matter/general";
 import type { Schema } from "@matter/model";
-import { DataModelPath, Metatype, StoredDefaultValue, ValueModel } from "@matter/model";
-import { SchemaImplementationError, Val, WriteError } from "@matter/protocol";
-import { RootSupervisor } from "../../../supervision/RootSupervisor.js";
-import { ValueSupervisor } from "../../../supervision/ValueSupervisor.js";
+import { DataModelPath, Metatype, StoredDefaultValue, type ValueModel } from "@matter/model";
+import { SchemaImplementationError, type Val, WriteError } from "@matter/protocol";
+import type { RootSupervisor } from "../../../supervision/RootSupervisor.js";
+import type { ValueSupervisor } from "../../../supervision/ValueSupervisor.js";
 import { Internal } from "../Internal.js";
 
 /**

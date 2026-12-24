@@ -5,8 +5,8 @@
  */
 
 import { Diagnostic } from "#log/Diagnostic.js";
-import { Duration } from "#time/Duration.js";
-import { Time, Timer } from "#time/Time.js";
+import type { Duration } from "#time/Duration.js";
+import { Time, type Timer } from "#time/Time.js";
 import { Instant, Millis, Seconds } from "#time/TimeUnit.js";
 import { Logger } from "../log/Logger.js";
 import { AbortedError, ImplementationError } from "../MatterError.js";

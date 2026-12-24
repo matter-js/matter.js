@@ -6,16 +6,16 @@
 
 import {
     Bytes,
-    Crypto,
+    type Crypto,
     DataReader,
     Endian,
     hashAlgorithmForId,
-    IdentifiedHashAlgorithm,
+    type IdentifiedHashAlgorithm,
     InternalError,
     Logger,
     MatterError,
 } from "@matter/general";
-import { OtaImageHeader, TlvOtaImageHeader } from "./OtaImageHeader.js";
+import { type OtaImageHeader, TlvOtaImageHeader } from "./OtaImageHeader.js";
 
 const logger = Logger.get("OtaImageReader");
 

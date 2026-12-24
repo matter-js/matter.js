@@ -33,7 +33,7 @@ import {
     ClusterModel,
     DeviceTypeConformance,
     DeviceTypeModel,
-    DeviceTypeValidationPass,
+    type DeviceTypeValidationPass,
     MatterModel,
     RequirementModel,
 } from "@matter/model";

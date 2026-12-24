@@ -5,8 +5,8 @@
  */
 
 import { describeList, InternalError, Logger } from "@matter/general";
-import { ClusterModel } from "../../models/ClusterModel.js";
-import { FeatureBitmap } from "./FeatureBitmap.js";
+import type { ClusterModel } from "../../models/ClusterModel.js";
+import type { FeatureBitmap } from "./FeatureBitmap.js";
 import { IllegalFeatureCombinations } from "./IllegalFeatureCombinations.js";
 
 const logger = Logger.get("FeatureSelectionErrors");

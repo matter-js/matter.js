@@ -18,7 +18,7 @@ import { BridgedNodeEndpoint } from "#endpoints/bridged-node";
 import type { Node } from "#node/Node.js";
 import { ImplementationError } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
-import { ClusterId, DeviceTypeId, EndpointNumber } from "@matter/types";
+import { type ClusterId, DeviceTypeId, type EndpointNumber } from "@matter/types";
 import { MockEndpointType } from "../../behavior/mock-behavior.js";
 import { MockEndpoint } from "../../endpoint/mock-endpoint.js";
 

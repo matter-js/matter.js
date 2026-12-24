@@ -6,7 +6,7 @@
 
 import { SqliteBlobStorageDriver } from "#storage/sqlite/SqliteBlobStorageDriver.js";
 import { supportsSqlite } from "#util/runtimeChecks.js";
-import { Bytes } from "@matter/general";
+import type { Bytes } from "@matter/general";
 import * as assert from "node:assert";
 
 if (supportsSqlite()) {

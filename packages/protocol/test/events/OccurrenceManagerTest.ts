@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { EventStore, OccurrenceSummary } from "#events/EventStore.js";
+import { type EventStore, OccurrenceSummary } from "#events/EventStore.js";
 import type { Occurrence } from "#events/Occurrence.js";
 import { OccurrenceManager } from "#events/OccurrenceManager.js";
 import { createPromise, InternalError, Timestamp } from "@matter/general";

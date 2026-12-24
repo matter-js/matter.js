@@ -6,7 +6,7 @@
 
 import { NetworkServer } from "#behavior/system/network/NetworkServer.js";
 import type { ClientNode } from "#node/ClientNode.js";
-import { Abort, Duration, Logger, Mutex, StorageDriver, StorageManager } from "@matter/general";
+import { Abort, type Duration, Logger, Mutex, type StorageDriver, StorageManager } from "@matter/general";
 import type { ClientNodeStore } from "./ClientNodeStore.js";
 import type { DatasourceCache } from "./DatasourceCache.js";
 

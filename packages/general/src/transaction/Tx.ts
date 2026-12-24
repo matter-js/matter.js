@@ -7,11 +7,11 @@
 import { Diagnostic } from "#log/Diagnostic.js";
 import { Logger } from "#log/Logger.js";
 import { ImplementationError, MatterAggregateError, ReadOnlyError } from "#MatterError.js";
-import { Time, Timer } from "#time/Time.js";
+import { Time, type Timer } from "#time/Time.js";
 import { Timestamp } from "#time/Timestamp.js";
 import { Millis } from "#time/TimeUnit.js";
 import { asError } from "#util/Error.js";
-import { Lifetime } from "#util/Lifetime.js";
+import type { Lifetime } from "#util/Lifetime.js";
 import { Observable } from "#util/Observable.js";
 import { MaybePromise } from "#util/Promises.js";
 import { describeList } from "#util/String.js";

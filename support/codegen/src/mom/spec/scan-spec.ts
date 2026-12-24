@@ -5,7 +5,7 @@
  */
 
 import { scanMarkdownDocument } from "./md/scan-markdown.js";
-import { SpecReference } from "./spec-types.js";
+import type { SpecReference } from "./spec-types.js";
 
 /**
  * Scan a spec reference and yield section references.

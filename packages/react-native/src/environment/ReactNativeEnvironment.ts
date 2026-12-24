@@ -5,7 +5,7 @@
  */
 
 import { ReactNativeBle } from "#ble/ReactNativeBle.js";
-import { Environment, Network, StorageService, VariableService } from "@matter/general";
+import { Environment, Network, StorageService, type VariableService } from "@matter/general";
 import { Ble } from "@matter/protocol";
 import { NetworkReactNative } from "../net/NetworkReactNative.js";
 import { ReactNativeWebStorageDriver } from "../storage/ReactNativeWebStorageDriver.js";

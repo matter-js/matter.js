@@ -6,8 +6,8 @@
 
 import { BleError } from "#ble/Ble.js";
 import { BleListeningClock } from "#common/BleListeningClock.js";
-import { BlePeripheral, BleScanner, BleScannerClient } from "#common/BleScanner.js";
-import { Bytes, createPromise, Duration, Minutes, PromiseTimeoutError, Seconds } from "@matter/general";
+import { type BlePeripheral, BleScanner, type BleScannerClient } from "#common/BleScanner.js";
+import { Bytes, createPromise, type Duration, Minutes, PromiseTimeoutError, Seconds } from "@matter/general";
 import { VendorId } from "@matter/types";
 
 const SERVICE_DATA_A = Bytes.fromHex("00c9067c11018000"); // D=1737, VP=4476+32769

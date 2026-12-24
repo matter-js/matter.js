@@ -24,7 +24,7 @@ import { LocalActorContext } from "#index.js";
 import { ChangeNotificationService } from "#node/integration/ChangeNotificationService.js";
 import { IdentityService } from "#node/server/IdentityService.js";
 import { ServerEnvironment } from "#node/server/ServerEnvironment.js";
-import { ServerNode } from "#node/ServerNode.js";
+import type { ServerNode } from "#node/ServerNode.js";
 import { ClientCacheBuffer } from "#storage/client/ClientCacheBuffer.js";
 import { ServerNodeStore } from "#storage/server/ServerNodeStore.js";
 import {
@@ -36,7 +36,7 @@ import {
     DiagnosticPresentation,
     DiagnosticSource,
     DnsCodec,
-    DnsMessage,
+    type DnsMessage,
     DnsRecordType,
     Environment,
     ImplementationError,
@@ -61,7 +61,7 @@ import {
     STANDARD_MATTER_PORT,
     StorageManager,
     StorageService,
-    UdpSocketOptions,
+    type UdpSocketOptions,
 } from "@matter/general";
 import { AccessLevel, BasicInformation, ElementTag, FeatureMap } from "@matter/model";
 import {
@@ -79,13 +79,13 @@ import {
     ClientSubscriptions,
     FabricManager,
     MdnsService,
-    NodeSession,
+    type NodeSession,
     OccurrenceManager,
     PeerAddress,
     PeerSet,
     ProtocolMocks,
     SessionManager,
-    Val,
+    type Val,
 } from "@matter/protocol";
 import { EndpointNumber, FabricId, FabricIndex, NodeId, StreamUsage, VendorId } from "@matter/types";
 import { AccessControl } from "@matter/types/clusters/access-control";

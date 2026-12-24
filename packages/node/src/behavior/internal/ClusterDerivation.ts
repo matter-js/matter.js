@@ -4,17 +4,25 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ElementEvent, Events, OfflineEvent, OnlineEvent, QuietEvent } from "#behavior/Events.js";
+import { ElementEvent, type Events, OfflineEvent, OnlineEvent, QuietEvent } from "#behavior/Events.js";
 import {
-    AsyncObservable,
+    type AsyncObservable,
     camelize,
-    EventEmitter,
+    type EventEmitter,
     GeneratedClass,
     ImplementationError,
     isDeepEqual,
 } from "@matter/general";
-import { ClusterModel, ElementTag, FeatureMap, Schema, Scope, SelectDefaultValue, ValueModel } from "@matter/model";
-import { Val } from "@matter/protocol";
+import {
+    type ClusterModel,
+    ElementTag,
+    FeatureMap,
+    type Schema,
+    Scope,
+    SelectDefaultValue,
+    type ValueModel,
+} from "@matter/model";
+import type { Val } from "@matter/protocol";
 import { ClusterType } from "@matter/types";
 import type { Behavior } from "../Behavior.js";
 import type { ClusterBehaviorType } from "../cluster/ClusterBehaviorType.js";

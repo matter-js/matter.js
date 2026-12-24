@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Specification } from "#model";
+import type { Specification } from "#model";
 
 /**
  * A parsed spec table with string cell values.

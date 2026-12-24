@@ -8,7 +8,7 @@
 
 import { WaterTankLevelMonitoring } from "@matter/types/clusters/water-tank-level-monitoring";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const WaterTankLevelMonitoringClientConstructor = ClientBehavior(WaterTankLevelMonitoring);
 export interface WaterTankLevelMonitoringClient extends InstanceType<typeof WaterTankLevelMonitoringClientConstructor> {}

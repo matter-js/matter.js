@@ -6,7 +6,7 @@
 
 import { Specification } from "@matter/model";
 import { MockServerNode } from "@matter/node/testing";
-import { AttributeSubscriptionResponse, DirtyState, Read } from "@matter/protocol";
+import { AttributeSubscriptionResponse, type DirtyState, Read } from "@matter/protocol";
 import { AttributeId, ClusterId, EndpointNumber } from "@matter/types";
 import { BasicInformation } from "@matter/types/clusters/basic-information";
 import { countAttrs } from "./read-helpers.js";

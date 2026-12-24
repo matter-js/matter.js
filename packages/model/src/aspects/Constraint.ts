@@ -5,7 +5,7 @@
  */
 
 import { Lexer } from "#parser/Lexer.js";
-import { BasicToken } from "#parser/Token.js";
+import type { BasicToken } from "#parser/Token.js";
 import { TokenStream } from "#parser/TokenStream.js";
 import { camelize, isObject } from "@matter/general";
 import { FieldValue } from "../common/index.js";

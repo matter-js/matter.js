@@ -6,7 +6,7 @@
 
 import { TcpChannel } from "#transport/tcp/TcpChannel.js";
 import { TcpTransport } from "#transport/tcp/TcpTransport.js";
-import { Bytes, Channel, ChannelType, NetworkSimulator } from "@matter/general";
+import { Bytes, type Channel, ChannelType, NetworkSimulator } from "@matter/general";
 
 const SERVER_PORT = 5540;
 

@@ -8,7 +8,7 @@
 
 import { FormaldehydeConcentrationMeasurement } from "@matter/types/clusters/formaldehyde-concentration-measurement";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const FormaldehydeConcentrationMeasurementClientConstructor = ClientBehavior(FormaldehydeConcentrationMeasurement);
 export interface FormaldehydeConcentrationMeasurementClient extends InstanceType<typeof FormaldehydeConcentrationMeasurementClientConstructor> {}

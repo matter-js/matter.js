@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Crypto, ImplementationError } from "@matter/general";
+import { Bytes, type Crypto, ImplementationError } from "@matter/general";
 import { pbkdf2AesCmac } from "./Pbkdf2AesCmac.js";
 
 const SALT_PREFIX = new TextEncoder().encode("Thread");

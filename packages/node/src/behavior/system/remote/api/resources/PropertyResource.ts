@@ -6,10 +6,10 @@
 
 import { ValReference } from "#behavior/state/managed/ValReference.js";
 import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
-import { type ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import { InternalError, NotImplementedError } from "@matter/general";
-import { DataModelPath, Metatype, Schema } from "@matter/model";
-import { Val } from "@matter/protocol";
+import { type DataModelPath, Metatype, type Schema } from "@matter/model";
+import type { Val } from "@matter/protocol";
 import { StatusResponse } from "@matter/types";
 import { ApiResource } from "../ApiResource.js";
 import { Envelope } from "../Envelope.js";

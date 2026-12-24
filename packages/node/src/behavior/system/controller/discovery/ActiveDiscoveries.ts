@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, Environmental } from "@matter/general";
+import { type Environment, Environmental } from "@matter/general";
 import type { Discovery } from "./Discovery.js";
 
 /**

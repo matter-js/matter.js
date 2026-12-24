@@ -5,14 +5,14 @@
  */
 
 import { IndexBehavior } from "#behavior/system/index/IndexBehavior.js";
-import { BasicInformationServer } from "#behaviors/basic-information";
+import type { BasicInformationServer } from "#behaviors/basic-information";
 import { OnOffBehavior, OnOffServer } from "#behaviors/on-off";
 import { PowerSourceServer } from "#behaviors/power-source";
 import { WindowCoveringServer } from "#behaviors/window-covering";
 import { OnOffLightDevice } from "#devices/on-off-light";
 import { TemperatureSensorDevice } from "#devices/temperature-sensor";
 import { WindowCoveringDevice } from "#devices/window-covering";
-import { Agent } from "#endpoint/Agent.js";
+import type { Agent } from "#endpoint/Agent.js";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { EndpointBehaviorsError } from "#endpoint/errors.js";
 import { AggregatorEndpoint } from "#endpoints/aggregator";

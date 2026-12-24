@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Endpoint, ServerNode } from "@matter/main";
+import type { Endpoint, ServerNode } from "@matter/main";
 import { KeypadInputServer } from "@matter/main/behaviors/keypad-input";
 import { MediaPlaybackServer } from "@matter/main/behaviors/media-playback";
 import { OnOffServer } from "@matter/main/behaviors/on-off";

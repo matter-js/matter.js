@@ -8,7 +8,7 @@
 
 import { WakeOnLan } from "@matter/types/clusters/wake-on-lan";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * WakeOnLanBehavior is the base class for objects that support interaction with {@link WakeOnLan.Cluster}.

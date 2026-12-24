@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { HttpEndpoint } from "./HttpEndpoint.js";
+import type { HttpEndpoint } from "./HttpEndpoint.js";
 import type { HttpService } from "./HttpService.js";
 
 /**

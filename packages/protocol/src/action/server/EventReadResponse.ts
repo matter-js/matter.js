@@ -4,24 +4,24 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { InteractionSession } from "#action/Interactable.js";
-import { ClusterProtocol, EndpointProtocol, EventTypeProtocol, NodeProtocol } from "#action/protocols.js";
-import { Read } from "#action/request/Read.js";
-import { ReadResult } from "#action/response/ReadResult.js";
+import type { InteractionSession } from "#action/Interactable.js";
+import type { ClusterProtocol, EndpointProtocol, EventTypeProtocol, NodeProtocol } from "#action/protocols.js";
+import type { Read } from "#action/request/Read.js";
+import type { ReadResult } from "#action/response/ReadResult.js";
 import { AccessControl, hasRemoteActor } from "#action/server/AccessControl.js";
 import { DataResponse, FallbackLimits } from "#action/server/DataResponse.js";
-import { NumberedOccurrence } from "#events/Occurrence.js";
+import type { NumberedOccurrence } from "#events/Occurrence.js";
 import { InternalError, isObject, Logger } from "@matter/general";
-import { AccessLevel, DataModelPath, ElementTag, EventModel } from "@matter/model";
+import { AccessLevel, DataModelPath, ElementTag, type EventModel } from "@matter/model";
 import {
     EventNumber,
-    EventPath,
+    type EventPath,
     FabricIndex,
     NodeId,
     ObjectSchema,
     Status,
     StatusResponseError,
-    TlvSchema,
+    type TlvSchema,
 } from "@matter/types";
 
 const logger = Logger.get("EventReadResponse");

@@ -6,10 +6,10 @@
 
 import { camelize, GeneratedClass, isObject } from "@matter/general";
 import type { FieldModel, Schema } from "@matter/model";
-import { DataModelPath, FeatureMap, ValueModel } from "@matter/model";
-import { ConstraintError, SchemaImplementationError, Val } from "@matter/protocol";
-import { RootSupervisor } from "../../../supervision/RootSupervisor.js";
-import { ValueSupervisor } from "../../../supervision/ValueSupervisor.js";
+import { DataModelPath, FeatureMap, type ValueModel } from "@matter/model";
+import { ConstraintError, SchemaImplementationError, type Val } from "@matter/protocol";
+import type { RootSupervisor } from "../../../supervision/RootSupervisor.js";
+import type { ValueSupervisor } from "../../../supervision/ValueSupervisor.js";
 import { assertBoolean, assertNumber } from "../../validation/assertions.js";
 import { Instrumentation } from "../Instrumentation.js";
 import { Internal } from "../Internal.js";

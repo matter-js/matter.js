@@ -8,7 +8,7 @@
 
 import { ModeSelect } from "@matter/types/clusters/mode-select";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ModeSelectBehavior is the base class for objects that support interaction with {@link ModeSelect.Cluster}.

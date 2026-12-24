@@ -8,7 +8,7 @@ import { Endpoint } from "@matter/main";
 import { IdentifyServer } from "@matter/main/behaviors/identify";
 import { FanControl } from "@matter/main/clusters";
 import { ExtractorHoodDevice } from "@matter/main/devices/extractor-hood";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 
 const ExtractorHood = ExtractorHoodDevice.with(IdentifyServer);

@@ -6,7 +6,7 @@
 
 import { Diagnostic } from "#log/Diagnostic.js";
 import { Duration } from "#time/Duration.js";
-import { Timestamp } from "#time/Timestamp.js";
+import type { Timestamp } from "#time/Timestamp.js";
 
 export interface AddressLifespan {
     /**

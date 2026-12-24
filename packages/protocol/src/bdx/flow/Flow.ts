@@ -7,8 +7,8 @@
 import { InternalError, Observable } from "@matter/general";
 import { BdxStatusCode } from "@matter/types";
 import { BdxError } from "../BdxError.js";
-import { BdxMessenger } from "../BdxMessenger.js";
-import { PersistedFileDesignator } from "../PersistedFileDesignator.js";
+import type { BdxMessenger } from "../BdxMessenger.js";
+import type { PersistedFileDesignator } from "../PersistedFileDesignator.js";
 
 /** Base class for BDX transfer flows. */
 export abstract class Flow {

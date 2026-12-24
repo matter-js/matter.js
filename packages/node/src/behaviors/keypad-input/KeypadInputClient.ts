@@ -8,7 +8,7 @@
 
 import { KeypadInput } from "@matter/types/clusters/keypad-input";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const KeypadInputClientConstructor = ClientBehavior(KeypadInput);
 export interface KeypadInputClient extends InstanceType<typeof KeypadInputClientConstructor> {}

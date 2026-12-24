@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Diagnostic, Lifetime, LogDestination, Logger, LogLevel } from "#index.js";
+import { type Diagnostic, Lifetime, LogDestination, Logger, LogLevel } from "#index.js";
 import { MatterAggregateError } from "#MatterError.js";
 import {
     SynchronousTransactionConflictError,

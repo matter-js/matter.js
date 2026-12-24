@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment } from "#environment/Environment.js";
+import type { Environment } from "#environment/Environment.js";
 import { Environmental } from "#environment/Environmental.js";
-import { Bytes } from "#util/Bytes.js";
+import type { Bytes } from "#util/Bytes.js";
 import { BasicSet } from "#util/Set.js";
-import { Channel, ChannelType } from "./Channel.js";
-import { ServerAddress } from "./ServerAddress.js";
+import type { Channel, ChannelType } from "./Channel.js";
+import type { ServerAddress } from "./ServerAddress.js";
 
 /**
  * A local network endpoint for message transport.

@@ -5,9 +5,9 @@
  */
 
 import { Metatype } from "../common/index.js";
-import { Mei } from "../common/Mei.js";
+import type { Mei } from "../common/Mei.js";
 import { FieldElement } from "../elements/index.js";
-import { Model } from "./Model.js";
+import type { Model } from "./Model.js";
 import { PropertyModel } from "./PropertyModel.js";
 import { ValueModel } from "./ValueModel.js";
 

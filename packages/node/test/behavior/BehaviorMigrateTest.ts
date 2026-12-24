@@ -11,7 +11,7 @@ import { OnOffLightDevice } from "#devices/on-off-light";
 import { Endpoint } from "#endpoint/Endpoint.js";
 import { field, nonvolatile, uint32 } from "@matter/model";
 import { MockSite } from "@matter/node/testing";
-import { Val } from "@matter/protocol";
+import type { Val } from "@matter/protocol";
 
 class CounterBehavior extends Behavior {
     static override readonly id = "counter";

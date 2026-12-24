@@ -5,7 +5,7 @@
  */
 
 import type { Crypto } from "@matter/general";
-import { Branded, Bytes, DataWriter, hex } from "@matter/general";
+import { type Branded, Bytes, DataWriter, hex } from "@matter/general";
 import type { FabricId } from "./FabricId.js";
 
 const COMPRESSED_FABRIC_ID_INFO = Bytes.fromString("CompressedFabric");

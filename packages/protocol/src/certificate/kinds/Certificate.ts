@@ -8,16 +8,16 @@ import {
     Bytes,
     CertificateError,
     ContextTagged,
-    Crypto,
+    type Crypto,
     DerBitString,
     DerCodec,
-    DerNode,
+    type DerNode,
     DerTag,
     DerType,
     Diagnostic,
     EcdsaSignature,
     ImplementationError,
-    Key,
+    type Key,
     MlDsa,
     PublicKey,
     RawBytes,
@@ -25,10 +25,10 @@ import {
     X520,
     X962,
 } from "@matter/general";
-import { CaseAuthenticatedTag, MATTER_EPOCH_OFFSET_S, TypeFromPartialBitSchema } from "@matter/types";
+import { CaseAuthenticatedTag, MATTER_EPOCH_OFFSET_S, type TypeFromPartialBitSchema } from "@matter/types";
 import {
-    CertificatePublicKey,
-    CertificateSignature,
+    type CertificatePublicKey,
+    type CertificateSignature,
     MlDsaSignature,
     verifyCertificateSignature,
 } from "./CertificateSignature.js";
@@ -36,15 +36,15 @@ import {
     assertCertificateDerSize,
     MAX_DER_CERTIFICATE_SIZE,
     MAX_PQC_DER_CERTIFICATE_SIZE,
-    Unsigned,
+    type Unsigned,
 } from "./common.js";
 import { MATTER_OID_TO_FIELD_MAP, matterToJsDate } from "./definitions/asn.js";
-import { ExtensionKeyUsageBitmap, ExtensionKeyUsageSchema, MatterCertificate } from "./definitions/base.js";
-import { CertificateExtension } from "./definitions/operational.js";
+import { type ExtensionKeyUsageBitmap, ExtensionKeyUsageSchema, type MatterCertificate } from "./definitions/base.js";
+import type { CertificateExtension } from "./definitions/operational.js";
 import {
     CertificateProfileError,
     decodeDistinguishedName,
-    DistinguishedName,
+    type DistinguishedName,
     distinguishedNameToAsn1,
     rdnOf,
 } from "./DistinguishedName.js";

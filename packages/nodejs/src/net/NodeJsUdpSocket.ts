@@ -25,9 +25,9 @@ import {
     repackErrorAs,
     Seconds,
     Time,
-    UdpSocket,
-    UdpSocketOptions,
-    UdpSocketType,
+    type UdpSocket,
+    type UdpSocketOptions,
+    type UdpSocketType,
 } from "@matter/general";
 import * as dgram from "node:dgram";
 import { NodeJsNetwork } from "./NodeJsNetwork.js";

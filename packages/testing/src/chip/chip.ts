@@ -4,19 +4,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Subject } from "../device/subject.js";
-import { Test } from "../device/test.js";
+import type { Subject } from "../device/subject.js";
+import type { Test } from "../device/test.js";
 import type { Container } from "../docker/container.js";
 import { afterOne, afterRun, beforeOne } from "../mocha.js";
 import { getCurrentNodejsMocha } from "../nodejs.js";
 import { TestDescriptor } from "../test-descriptor.js";
 import { ChipTestSkippedError } from "./chip-test-common.js";
-import { PicsFile } from "./pics/file.js";
+import type { PicsFile } from "./pics/file.js";
 import { splitShellArgs } from "./shell-args.js";
 import { State } from "./state.js";
 import {
     testEvidenceRoot,
-    TestEvidenceSummaryEntry,
+    type TestEvidenceSummaryEntry,
     TestEvidenceWriter,
     writeEvidenceSummary,
 } from "./test-evidence.js";

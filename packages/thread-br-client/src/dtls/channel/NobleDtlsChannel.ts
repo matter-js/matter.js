@@ -26,7 +26,7 @@ import {
 import { p256 } from "@noble/curves/nist.js";
 import { DtlsClient, type DtlsClientConfig } from "../handshake/DtlsClient.js";
 import { ContentType } from "../record/ContentType.js";
-import { type DtlsCipherState } from "../record/DtlsCipherState.js";
+import type { DtlsCipherState } from "../record/DtlsCipherState.js";
 import { DTLS_HEADER_LEN, DtlsRecord, DtlsReplayError } from "../record/DtlsRecord.js";
 import { type DtlsChannel, DtlsError } from "./DtlsChannel.js";
 import type { DtlsConnectOpts } from "./DtlsConnectOpts.js";

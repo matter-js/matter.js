@@ -9,7 +9,7 @@ import { AttributeModel, ClusterVariance, CommandModel, EventModel } from "#mode
 import { ComponentGenerator } from "../endpoints/ComponentGenerator.js";
 import { SPECIFICATION_NAMESPACE } from "../util/specification-namespace.js";
 import { camelize, serialize } from "../util/string.js";
-import { ClusterFile } from "./ClusterFile.js";
+import type { ClusterFile } from "./ClusterFile.js";
 
 const logger = Logger.get("generate-cluster");
 

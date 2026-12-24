@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment } from "#environment/Environment.js";
+import type { Environment } from "#environment/Environment.js";
 import { Environmental } from "#environment/Environmental.js";
 import { ImplementationError } from "#MatterError.js";
 import { AppAddress } from "#net/AppAddress.js";
-import { MqttEndpoint } from "./MqttEndpoint.js";
+import type { MqttEndpoint } from "./MqttEndpoint.js";
 import { MqttEndpointFactory } from "./MqttEndpointFactory.js";
 
 /**

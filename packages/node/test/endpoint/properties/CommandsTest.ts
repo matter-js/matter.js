@@ -6,7 +6,7 @@
 
 import { OnOffServer } from "#behaviors/on-off";
 import { OnOffLightDevice } from "#devices/on-off-light";
-import { Diagnostic, LogDestination, Logger, LogLevel, StorageError } from "@matter/general";
+import { type Diagnostic, LogDestination, Logger, LogLevel, StorageError } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { StatusResponseError } from "@matter/types";
 

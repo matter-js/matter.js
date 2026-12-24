@@ -5,7 +5,7 @@
  */
 
 import { ClientSubscriptions } from "#action/client/subscription/ClientSubscriptions.js";
-import { PeerSubscription } from "#action/client/subscription/PeerSubscription.js";
+import type { PeerSubscription } from "#action/client/subscription/PeerSubscription.js";
 import { FabricManager } from "#fabric/FabricManager.js";
 import { PeerAddress } from "#peer/PeerAddress.js";
 import type { NodeSession } from "#session/NodeSession.js";
@@ -13,7 +13,7 @@ import type { SecureSession } from "#session/SecureSession.js";
 import { SessionManager } from "#session/SessionManager.js";
 import { SessionParameters } from "#session/SessionParameters.js";
 import {
-    Duration,
+    type Duration,
     Hours,
     ImplementationError,
     Lifetime,

@@ -19,7 +19,7 @@ import {
     CertificateError,
     ClosedError,
     Crypto,
-    EcdsaSignature,
+    type EcdsaSignature,
     Environment,
     LogLevel,
     Minutes,

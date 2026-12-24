@@ -8,7 +8,7 @@
 
 import { RvcOperationalState } from "@matter/types/clusters/rvc-operational-state";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const RvcOperationalStateClientConstructor = ClientBehavior(RvcOperationalState);
 export interface RvcOperationalStateClient extends InstanceType<typeof RvcOperationalStateClientConstructor> {}

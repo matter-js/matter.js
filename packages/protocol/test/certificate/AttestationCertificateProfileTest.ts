@@ -12,7 +12,7 @@ import {
 import { DeviceCertification } from "#certificate/DeviceCertification.js";
 import { Dac, Paa, Pai } from "#certificate/kinds/AttestationCertificates.js";
 import { Certificate, CertificateProfileError } from "#certificate/kinds/Certificate.js";
-import { Bytes, CertificateError, DerCodec, DerNode, DerType, StandardCrypto } from "@matter/general";
+import { Bytes, CertificateError, DerCodec, type DerNode, DerType, StandardCrypto } from "@matter/general";
 import { VendorId } from "@matter/types";
 import { AcceptedAttestationVectors, RefusedDacVectors, RefusedPaiVectors } from "./ChipAttestationProfileVectors.js";
 

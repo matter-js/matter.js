@@ -10,7 +10,7 @@ import { ThermostatServer } from "@matter/main/behaviors/thermostat";
 import { ThermostatUserInterfaceConfigurationServer } from "@matter/main/behaviors/thermostat-user-interface-configuration";
 import { Thermostat, ThermostatUserInterfaceConfiguration } from "@matter/main/clusters";
 import { ThermostatDevice } from "@matter/main/devices/thermostat";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";
 import { thermostatScheduleState } from "./thermostat-schedules.js";
 

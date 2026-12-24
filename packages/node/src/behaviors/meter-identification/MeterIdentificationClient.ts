@@ -8,7 +8,7 @@
 
 import { MeterIdentification } from "@matter/types/clusters/meter-identification";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const MeterIdentificationClientConstructor = ClientBehavior(MeterIdentification);
 export interface MeterIdentificationClient extends InstanceType<typeof MeterIdentificationClientConstructor> {}

@@ -8,20 +8,20 @@ import { ClientInteraction } from "#action/client/ClientInteraction.js";
 import { PeerSubscription } from "#action/client/subscription/PeerSubscription.js";
 import type { Read } from "#action/request/Read.js";
 import { Subscribe } from "#action/request/Subscribe.js";
-import { Message } from "#codec/MessageCodec.js";
+import type { Message } from "#codec/MessageCodec.js";
 import { MessageType } from "#interaction/InteractionMessenger.js";
 import { PeerAddress } from "#peer/PeerAddress.js";
-import { ExchangeManager } from "#protocol/ExchangeManager.js";
-import { ExchangeProvider, NewExchangeOptions } from "#protocol/ExchangeProvider.js";
-import { ExchangeReceiveOptions, ExchangeSendOptions, MessageExchange } from "#protocol/MessageExchange.js";
+import type { ExchangeManager } from "#protocol/ExchangeManager.js";
+import { ExchangeProvider, type NewExchangeOptions } from "#protocol/ExchangeProvider.js";
+import type { ExchangeReceiveOptions, ExchangeSendOptions, MessageExchange } from "#protocol/MessageExchange.js";
 import {
     AbortedError,
-    Bytes,
+    type Bytes,
     ChannelType,
     ClosedError,
     createPromise,
     DataReadQueue,
-    Duration,
+    type Duration,
     Environment,
     Seconds,
 } from "@matter/general";

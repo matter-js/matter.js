@@ -6,7 +6,7 @@
 
 import { Behavior } from "#behavior/Behavior.js";
 import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
+import type { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
 import { MqttServer } from "#behavior/system/mqtt/MqttServer.js";
 import { GeneralDiagnosticsServer } from "#behaviors/general-diagnostics";
 import {
@@ -14,7 +14,7 @@ import {
     OtaSoftwareUpdateRequestorClient,
     OtaSoftwareUpdateRequestorServer,
 } from "#behaviors/ota-software-update-requestor";
-import { Agent } from "#endpoint/Agent.js";
+import type { Agent } from "#endpoint/Agent.js";
 import { BasicObservable, EventEmitter, ImplementationError, Observable } from "@matter/general";
 import { DatatypeModel, event, field, FieldElement, nonvolatile, Schema, Scope, uint32 } from "@matter/model";
 import { MockEndpoint } from "../endpoint/mock-endpoint.js";

@@ -8,7 +8,7 @@
 
 import { CameraAvStreamManagement } from "@matter/types/clusters/camera-av-stream-management";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const CameraAvStreamManagementClientConstructor = ClientBehavior(CameraAvStreamManagement);
 export interface CameraAvStreamManagementClient extends InstanceType<typeof CameraAvStreamManagementClientConstructor> {}

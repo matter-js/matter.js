@@ -5,7 +5,7 @@
  */
 
 import {
-    Diagnostic,
+    type Diagnostic,
     LogDestination,
     Logger,
     LogLevel,
@@ -14,7 +14,7 @@ import {
     NetworkSimulator,
     NoAddressAvailableError,
     UdpMulticastServer,
-    UdpSocketOptions,
+    type UdpSocketOptions,
 } from "#index.js";
 
 const BROADCAST_PORT = 5540;

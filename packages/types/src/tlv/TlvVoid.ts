@@ -6,8 +6,8 @@
 
 import { InternalError } from "@matter/general";
 import { ValidationDatatypeMismatchError } from "../common/ValidationError.js";
-import { TlvTag, TlvTypeLength } from "./TlvCodec.js";
-import { TlvReader, TlvSchema, TlvStream, TlvWriter } from "./TlvSchema.js";
+import type { TlvTag, TlvTypeLength } from "./TlvCodec.js";
+import { type TlvReader, TlvSchema, type TlvStream, type TlvWriter } from "./TlvSchema.js";
 
 /**
  * Schema to encode void.

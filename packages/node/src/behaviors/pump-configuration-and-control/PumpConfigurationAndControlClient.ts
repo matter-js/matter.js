@@ -8,7 +8,7 @@
 
 import { PumpConfigurationAndControl } from "@matter/types/clusters/pump-configuration-and-control";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const PumpConfigurationAndControlClientConstructor = ClientBehavior(PumpConfigurationAndControl);
 export interface PumpConfigurationAndControlClient extends InstanceType<typeof PumpConfigurationAndControlClientConstructor> {}

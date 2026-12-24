@@ -5,7 +5,7 @@
  */
 
 import {
-    Directory,
+    type Directory,
     FileNotFoundError,
     FileTypeError,
     type Bytes,

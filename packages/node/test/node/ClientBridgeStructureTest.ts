@@ -14,11 +14,11 @@ import { BridgedNodeEndpoint } from "#endpoints/bridged-node";
 import type { ClientEndpointInitializer } from "#node/client/ClientEndpointInitializer.js";
 import { ClientStructureEvents } from "#node/client/ClientStructureEvents.js";
 import { ServerNode } from "#node/ServerNode.js";
-import { Diagnostic, LogDestination, Logger, LogLevel } from "@matter/general";
+import { type Diagnostic, LogDestination, Logger, LogLevel } from "@matter/general";
 import { AcceptedCommandList, AttributeList, ClusterRevision, FeatureMap, GeneratedCommandList } from "@matter/model";
 import { clientStructureOf, MockSite } from "@matter/node/testing";
-import { Read, ReadResult } from "@matter/protocol";
-import { AttributeId, EndpointNumber, TlvAny } from "@matter/types";
+import { Read, type ReadResult } from "@matter/protocol";
+import { type AttributeId, EndpointNumber, TlvAny } from "@matter/types";
 import { Descriptor } from "@matter/types/clusters/descriptor";
 
 const BridgedLightDevice = OnOffLightDevice.with(BridgedDeviceBasicInformationServer);

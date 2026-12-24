@@ -7,7 +7,7 @@
 export const INTERMEDIATE_PATH = "models";
 
 import { Logger } from "#general";
-import { MatterElement, MatterModel } from "#model";
+import { type MatterElement, MatterModel } from "#model";
 import { finalizeModel } from "../../util/finalize-model.js";
 import { camelize } from "../../util/string.js";
 import { TsFile } from "../../util/TsFile.js";

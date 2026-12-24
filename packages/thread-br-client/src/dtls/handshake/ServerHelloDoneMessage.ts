@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes } from "@matter/general";
+import type { Bytes } from "@matter/general";
 import { DtlsError } from "../channel/DtlsChannel.js";
 
 /**

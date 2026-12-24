@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ZoneManagement } from "@matter/types/clusters/zone-management";
+import type { ZoneManagement } from "@matter/types/clusters/zone-management";
 
 type Vertex = ZoneManagement.TwoDCartesianVertex;
 

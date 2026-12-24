@@ -8,7 +8,7 @@ import { FabricManager } from "#fabric/FabricManager.js";
 import { ExchangeManager } from "#protocol/ExchangeManager.js";
 import { NodeSession } from "#session/NodeSession.js";
 import { SessionManager } from "#session/SessionManager.js";
-import { Environment, Environmental, Logger, MatterFlowError } from "@matter/general";
+import { type Environment, Environmental, Logger, MatterFlowError } from "@matter/general";
 import {
     GeneralStatusCode,
     SECURE_CHANNEL_PROTOCOL_ID,
@@ -17,11 +17,11 @@ import {
     Status,
     StatusResponseError,
 } from "@matter/types";
-import { Message } from "../codec/MessageCodec.js";
-import { MessageExchange } from "../protocol/MessageExchange.js";
-import { ProtocolHandler } from "../protocol/ProtocolHandler.js";
+import type { Message } from "../codec/MessageCodec.js";
+import type { MessageExchange } from "../protocol/MessageExchange.js";
+import type { ProtocolHandler } from "../protocol/ProtocolHandler.js";
 import { CaseServer } from "../session/case/CaseServer.js";
-import { PaseServer } from "../session/pase/PaseServer.js";
+import type { PaseServer } from "../session/pase/PaseServer.js";
 import { SecureChannelMessenger } from "./SecureChannelMessenger.js";
 import { SecureChannelStatusMessage } from "./SecureChannelStatusMessageSchema.js";
 

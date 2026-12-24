@@ -6,15 +6,15 @@
 
 import type { Behavior } from "#behavior/Behavior.js";
 import { isClientBehavior } from "#behavior/cluster/cluster-behavior-utils.js";
-import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { LocalActorContext } from "#behavior/context/server/LocalActorContext.js";
 import type { BehaviorBacking } from "#behavior/internal/BehaviorBacking.js";
-import { Datasource } from "#behavior/state/managed/Datasource.js";
-import { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
+import type { Datasource } from "#behavior/state/managed/Datasource.js";
+import type { RootSupervisor } from "#behavior/supervision/RootSupervisor.js";
 import type { Supervision } from "#behavior/supervision/Supervision.js";
 import { maybeConfigOfConstructor } from "#behavior/supervision/SupervisionConfig.js";
-import { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
+import type { ValueSupervisor } from "#behavior/supervision/ValueSupervisor.js";
 import type { DescriptorBehavior } from "#behaviors/descriptor";
 import type { Endpoint } from "#endpoint/Endpoint.js";
 import type { Node } from "#node/Node.js";
@@ -33,7 +33,7 @@ import {
     AcceptedCommandList,
     AttributeList,
     ClusterModel,
-    CommandModel,
+    type CommandModel,
     DataModelPath,
     ElementTag,
     GeneratedCommandList,
@@ -52,25 +52,25 @@ import type {
     NodeProtocol,
 } from "@matter/protocol";
 import {
-    EventTypeProtocol,
+    type EventTypeProtocol,
     FabricManager,
     hasRemoteActor,
     Mark,
     OccurrenceManager,
     UnknownEnumValueError,
-    Val,
+    type Val,
 } from "@matter/protocol";
 import {
-    AttributeId,
-    AttributePath,
+    type AttributeId,
+    type AttributePath,
     ClusterId,
     CommandId,
-    CommandPath,
-    DeviceTypeId,
-    EndpointNumber,
-    EventId,
-    EventPath,
-    FabricIndex,
+    type CommandPath,
+    type DeviceTypeId,
+    type EndpointNumber,
+    type EventId,
+    type EventPath,
+    type FabricIndex,
     StatusResponse,
     TlvOfModel,
     TlvVoid,

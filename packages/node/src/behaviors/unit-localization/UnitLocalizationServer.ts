@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Logger, MaybePromise } from "@matter/general";
+import { Logger, type MaybePromise } from "@matter/general";
 import { UnitLocalization } from "@matter/types/clusters/unit-localization";
 import { UnitLocalizationBehavior } from "./UnitLocalizationBehavior.js";
 

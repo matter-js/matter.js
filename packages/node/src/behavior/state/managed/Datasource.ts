@@ -8,7 +8,7 @@ import {
     Bytes,
     deepCopy,
     Diagnostic,
-    Entropy,
+    type Entropy,
     ImplementationError,
     InternalError,
     isDeepEqual,
@@ -16,16 +16,16 @@ import {
     Lifetime,
     Logger,
     MaybePromise,
-    Observable,
+    type Observable,
     Transaction,
 } from "@matter/general";
-import { AttributeModel, DataModelPath, Metatype, SecretRedaction, ValueModel } from "@matter/model";
-import { AccessControl, ExpiredReferenceError, hasRemoteActor, Val, ValidateError } from "@matter/protocol";
-import { RootSupervisor } from "../../supervision/RootSupervisor.js";
+import { AttributeModel, type DataModelPath, Metatype, SecretRedaction, type ValueModel } from "@matter/model";
+import { type AccessControl, ExpiredReferenceError, hasRemoteActor, Val, ValidateError } from "@matter/protocol";
+import type { RootSupervisor } from "../../supervision/RootSupervisor.js";
 import type { Supervision } from "../../supervision/Supervision.js";
 import { GlobalConfig, LocalConfig } from "../../supervision/SupervisionConfig.js";
-import { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
-import { StateType } from "../StateType.js";
+import type { ValueSupervisor } from "../../supervision/ValueSupervisor.js";
+import type { StateType } from "../StateType.js";
 import type { ValReference } from "./ValReference.js";
 
 const logger = Logger.get("Datasource");

@@ -8,7 +8,7 @@
 
 import { UnitLocalization } from "@matter/types/clusters/unit-localization";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const UnitLocalizationClientConstructor = ClientBehavior(UnitLocalization);
 export interface UnitLocalizationClient extends InstanceType<typeof UnitLocalizationClientConstructor> {}

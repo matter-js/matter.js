@@ -8,7 +8,7 @@
 
 import { Chime } from "@matter/types/clusters/chime";
 import { ClusterBehavior } from "../../behavior/cluster/ClusterBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 /**
  * ChimeBehavior is the base class for objects that support interaction with {@link Chime.Cluster}.

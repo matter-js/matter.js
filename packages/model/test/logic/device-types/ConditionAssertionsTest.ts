@@ -16,7 +16,7 @@ import {
 import { ConditionAssertions } from "#logic/device-types/ConditionAssertions.js";
 import { ResolvedEndpoint } from "#logic/device-types/ResolvedEndpoint.js";
 import { ImplementationError } from "@matter/general";
-import { endpoint, FakeEndpoint, FakeFacts, standardCluster, standardDeviceType } from "./fake-facts.js";
+import { endpoint, type FakeEndpoint, FakeFacts, standardCluster, standardDeviceType } from "./fake-facts.js";
 
 const ROOT_NODE = standardDeviceType("RootNode");
 const ON_OFF_LIGHT = standardDeviceType("OnOffLight");

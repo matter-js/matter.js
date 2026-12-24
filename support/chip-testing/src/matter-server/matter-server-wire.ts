@@ -12,10 +12,16 @@ import {
     TlvAny,
     TlvByteArrayWriter,
     TlvOfModel,
-    TlvSchema,
+    type TlvSchema,
     TlvUInt64,
 } from "@matter/main/types";
-import { AttributeModel, ClusterModel, Matter, SchemaImplementationError, ValueModel } from "@matter/model";
+import {
+    type AttributeModel,
+    type ClusterModel,
+    Matter,
+    SchemaImplementationError,
+    type ValueModel,
+} from "@matter/model";
 import { registerCertCustomCluster } from "../cert/custom-clusters.js";
 import { UnitTestingServer } from "../cert/unit-testing-cluster.js";
 

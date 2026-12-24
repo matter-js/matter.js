@@ -8,14 +8,14 @@ import { Noc } from "#certificate/kinds/Noc.js";
 import { Mark } from "#common/Mark.js";
 import { PeerUnresponsiveError, TransientPeerCommunicationError } from "#peer/PeerCommunicationError.js";
 import { NodeSession } from "#session/NodeSession.js";
-import { SessionParametersWithDurations } from "#session/pase/PaseMessages.js";
-import { ResumptionRecord, SessionManager, ShutdownError } from "#session/SessionManager.js";
+import type { SessionParametersWithDurations } from "#session/pase/PaseMessages.js";
+import { type ResumptionRecord, type SessionManager, ShutdownError } from "#session/SessionManager.js";
 import {
     asError,
     Bytes,
     causedBy,
-    Channel,
-    Crypto,
+    type Channel,
+    type Crypto,
     CryptoDecryptError,
     Diagnostic,
     EcdsaSignature,
@@ -24,13 +24,13 @@ import {
     UnexpectedDataError,
 } from "@matter/general";
 import { SECURE_CHANNEL_PROTOCOL_ID, SecureChannelStatusCode } from "@matter/types";
-import { FabricManager, FabricNotFoundError } from "../../fabric/FabricManager.js";
+import { type FabricManager, FabricNotFoundError } from "../../fabric/FabricManager.js";
 import { SessionClosedError } from "../../protocol/errors.js";
-import { MessageExchange } from "../../protocol/MessageExchange.js";
-import { ProtocolHandler } from "../../protocol/ProtocolHandler.js";
+import type { MessageExchange } from "../../protocol/MessageExchange.js";
+import type { ProtocolHandler } from "../../protocol/ProtocolHandler.js";
 import { ChannelStatusResponseError } from "../../securechannel/SecureChannelMessenger.js";
 import {
-    CaseSigma1,
+    type CaseSigma1,
     KDFSR1_KEY_INFO,
     KDFSR2_INFO,
     KDFSR2_KEY_INFO,

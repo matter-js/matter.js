@@ -7,8 +7,8 @@
 import { Endpoint } from "@matter/main";
 import { DishwasherMode, OperationalState } from "@matter/main/clusters";
 import { DishwasherDevice } from "@matter/main/devices/dishwasher";
-import { EndpointNumber } from "@matter/main/types";
-import { BackchannelCommand } from "@matter/testing";
+import type { EndpointNumber } from "@matter/main/types";
+import type { BackchannelCommand } from "@matter/testing";
 import { TestDishwasherModeServer } from "../cluster/TestDishwasherModeServer.js";
 import { TestOperationalStateServer } from "../cluster/TestOperationalStateServer.js";
 import { registerDeviceType } from "./DeviceTypeRegistry.js";

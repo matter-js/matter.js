@@ -8,7 +8,7 @@
 
 import { CameraAvSettingsUserLevelManagement } from "@matter/types/clusters/camera-av-settings-user-level-management";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const CameraAvSettingsUserLevelManagementClientConstructor = ClientBehavior(CameraAvSettingsUserLevelManagement);
 export interface CameraAvSettingsUserLevelManagementClient extends InstanceType<typeof CameraAvSettingsUserLevelManagementClientConstructor> {}

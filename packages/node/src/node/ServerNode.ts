@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ActionContext } from "#behavior/context/ActionContext.js";
+import type { ActionContext } from "#behavior/context/ActionContext.js";
 import { CommissioningServer } from "#behavior/system/commissioning/CommissioningServer.js";
 import { EventsBehavior } from "#behavior/system/events/EventsBehavior.js";
 import { NetworkServer } from "#behavior/system/network/NetworkServer.js";
@@ -23,13 +23,13 @@ import {
     Diagnostic,
     DiagnosticSource,
     errorOf,
-    Identity,
+    type Identity,
     MatterAggregateError,
     MatterError,
 } from "@matter/general";
 import {
     FabricManager,
-    Interactable,
+    type Interactable,
     OccurrenceManager,
     PeerSet,
     ServerInteraction,

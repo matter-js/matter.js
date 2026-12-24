@@ -4,30 +4,30 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Agent } from "#endpoint/Agent.js";
-import { Endpoint } from "#endpoint/Endpoint.js";
+import type { Agent } from "#endpoint/Agent.js";
+import type { Endpoint } from "#endpoint/Endpoint.js";
 import {
     addValueWithOverflow,
-    AsyncObservable,
+    type AsyncObservable,
     cropValueRange,
     Diagnostic,
-    Duration,
+    type Duration,
     ImplementationError,
     Logger,
     MaybePromise,
     Millis,
     ObserverGroup,
     Time,
-    Timer,
+    type Timer,
     Timespan,
-    Timestamp,
-    Transaction,
+    type Timestamp,
+    type Transaction,
 } from "@matter/general";
-import { Behavior } from "./Behavior.js";
-import { ClusterEvents } from "./cluster/ClusterEvents.js";
+import type { Behavior } from "./Behavior.js";
+import type { ClusterEvents } from "./cluster/ClusterEvents.js";
 import type { ActionContext } from "./context/ActionContext.js";
-import { Events } from "./Events.js";
-import { BehaviorBacking } from "./internal/BehaviorBacking.js";
+import type { Events } from "./Events.js";
+import type { BehaviorBacking } from "./internal/BehaviorBacking.js";
 
 const logger = Logger.get("Transition");
 

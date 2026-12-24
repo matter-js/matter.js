@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Datasource } from "#behavior/state/managed/Datasource.js";
+import type { Datasource } from "#behavior/state/managed/Datasource.js";
 import { ClientCacheBuffer } from "#storage/client/ClientCacheBuffer.js";
 import { DatasourceCache } from "#storage/client/DatasourceCache.js";
 import { createPromise, MemoryStorageDriver, Seconds } from "@matter/general";
-import { Val } from "@matter/protocol";
+import type { Val } from "@matter/protocol";
 import { EndpointNumber } from "@matter/types";
 import {
     attrs,

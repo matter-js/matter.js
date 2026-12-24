@@ -8,7 +8,7 @@ import { DescriptorServer } from "#behaviors/descriptor";
 import { ElectricalEnergyMeasurementBehavior } from "#behaviors/electrical-energy-measurement";
 import { ElectricalPowerMeasurementBehavior } from "#behaviors/electrical-power-measurement";
 import { ImplementationError } from "@matter/general";
-import { EndpointNumber } from "@matter/types";
+import type { EndpointNumber } from "@matter/types";
 import { PowerTopology } from "@matter/types/clusters/power-topology";
 import { PowerTopologyBehavior } from "./PowerTopologyBehavior.js";
 

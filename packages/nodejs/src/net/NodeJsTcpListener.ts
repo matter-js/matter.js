@@ -9,11 +9,11 @@ import {
     NetworkError,
     Seconds,
     TCP_KEEP_ALIVE_INITIAL_DELAY_MS,
-    TcpConnection,
+    type TcpConnection,
     tcpErrorFrom,
-    TcpListener,
-    TcpListenerOptions,
-    Transport,
+    type TcpListener,
+    type TcpListenerOptions,
+    type Transport,
     withTimeout,
 } from "@matter/general";
 import { createServer, type Server, type Socket } from "node:net";

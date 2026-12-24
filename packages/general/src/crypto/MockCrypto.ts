@@ -8,8 +8,8 @@ import { Logger } from "#log/Logger.js";
 import { ImplementationError } from "#MatterError.js";
 import { Bytes } from "#util/Bytes.js";
 import { asError } from "#util/Error.js";
-import { Crypto, ec } from "./Crypto.js";
-import { CurveType, Key, KeyType, PrivateKey } from "./Key.js";
+import { type Crypto, ec } from "./Crypto.js";
+import { CurveType, Key, KeyType, type PrivateKey } from "./Key.js";
 import { NodeJsStyleCrypto } from "./NodeJsStyleCrypto.js";
 import { StandardCrypto } from "./StandardCrypto.js";
 

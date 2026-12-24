@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Conformance, MatterModel, RequirementModel, RequirementResolver } from "#model";
+import { Conformance, type MatterModel, RequirementModel, RequirementResolver } from "#model";
 
 /**
  * Spell every condition a device type requirement's conformance references as the condition is declared.

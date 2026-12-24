@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Transport } from "#net/Transport.js";
-import { Bytes } from "#util/Bytes.js";
+import type { Transport } from "#net/Transport.js";
+import type { Bytes } from "#util/Bytes.js";
 
 /**
  * Default MAX_TCP_MESSAGE_SIZE: the largest Matter message carried over TCP, excluding the 4-byte length header.

@@ -12,8 +12,8 @@ import {
     EventEmitter,
     GeneratedClass,
     ImplementationError,
-    Lifetime,
-    MaybePromise,
+    type Lifetime,
+    type MaybePromise,
     NotImplementedError,
     Observable,
     Transaction,
@@ -23,7 +23,7 @@ import type { Val } from "@matter/protocol";
 import type { BehaviorBacking } from "./internal/BehaviorBacking.js";
 import { declaredSchemaOf, setDeclaredSchema } from "./internal/DeclaredSchema.js";
 import { setModeledClasses } from "./internal/ModeledState.js";
-import { Reactor } from "./Reactor.js";
+import type { Reactor } from "./Reactor.js";
 import { DerivedState, EmptyState } from "./state/StateType.js";
 import { RootSupervisor } from "./supervision/RootSupervisor.js";
 

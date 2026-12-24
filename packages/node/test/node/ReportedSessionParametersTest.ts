@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Crypto, Millis, MockCrypto, Seconds } from "@matter/general";
+import { Crypto, Millis, type MockCrypto, Seconds } from "@matter/general";
 import { MockSite } from "@matter/node/testing";
-import { NodeSession, PeerSet, SessionManager } from "@matter/protocol";
+import { type NodeSession, PeerSet, SessionManager } from "@matter/protocol";
 
 describe("Reported session parameters", () => {
     before(() => {

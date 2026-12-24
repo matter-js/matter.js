@@ -14,7 +14,7 @@ import {
     TlvUInt32,
     TlvUInt64,
     TlvUInt8,
-    TypeFromSchema,
+    type TypeFromSchema,
 } from "@matter/types";
 
 /**

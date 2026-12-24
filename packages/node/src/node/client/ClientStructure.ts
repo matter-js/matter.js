@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
+import type { ClusterBehavior } from "#behavior/cluster/ClusterBehavior.js";
 import type { ClusterBehaviorType } from "#behavior/cluster/ClusterBehaviorType.js";
 import { Datasource } from "#behavior/state/managed/Datasource.js";
 import { memberValueOf } from "#behavior/state/managed/MemberKeys.js";
@@ -39,7 +39,7 @@ import {
     GeneratedCommandList,
     type FeatureBitmap,
 } from "@matter/model";
-import { ReadScope, Val, type Read, type ReadResult } from "@matter/protocol";
+import { ReadScope, type Val, type Read, type ReadResult } from "@matter/protocol";
 import { AttributeId, EndpointNumber } from "@matter/types";
 import type { ClusterId, CommandId, DataVersionFilter, EventNumber } from "@matter/types";
 import { Status } from "@matter/types";

@@ -7,12 +7,12 @@
 import {
     Bytes,
     CertificateError,
-    Crypto,
+    type Crypto,
     DerCodec,
     DerType,
     EcdsaSignature,
     MlDsa,
-    PublicKey,
+    type PublicKey,
     X962,
 } from "@matter/general";
 

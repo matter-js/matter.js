@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Model, ValueModel } from "#model";
-import { Documentation } from "./TsFile.js";
+import { type Model, ValueModel } from "#model";
+import type { Documentation } from "./TsFile.js";
 
 /**
  * Documentation of a value, falling back to the definition it refines.

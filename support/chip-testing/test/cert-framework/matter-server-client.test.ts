@@ -6,7 +6,7 @@
 
 import {
     ClosedError,
-    Diagnostic,
+    type Diagnostic,
     InternalError,
     LogDestination,
     Logger,

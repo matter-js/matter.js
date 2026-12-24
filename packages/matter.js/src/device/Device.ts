@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterClientObj } from "#cluster/client/ClusterClientTypes.js";
-import { AtLeastOne, HandlerFunction, NamedHandler, NotImplementedError } from "@matter/general";
+import type { ClusterClientObj } from "#cluster/client/ClusterClientTypes.js";
+import { type AtLeastOne, type HandlerFunction, NamedHandler, NotImplementedError } from "@matter/general";
 import { RootNodeDt } from "@matter/model";
-import { Endpoint as NodeEndpoint } from "@matter/node";
-import { ClusterType, EndpointNumber } from "@matter/types";
-import { DeviceClasses, DeviceTypeDefinition, getDeviceTypeDefinitionFromModelByCode } from "./DeviceTypes.js";
-import { Endpoint, EndpointOptions } from "./Endpoint.js";
+import type { Endpoint as NodeEndpoint } from "@matter/node";
+import { type ClusterType, EndpointNumber } from "@matter/types";
+import { DeviceClasses, type DeviceTypeDefinition, getDeviceTypeDefinitionFromModelByCode } from "./DeviceTypes.js";
+import { Endpoint, type EndpointOptions } from "./Endpoint.js";
 
 /**
  * Temporary used device class for paired devices until we added a layer to choose the right specialized device class

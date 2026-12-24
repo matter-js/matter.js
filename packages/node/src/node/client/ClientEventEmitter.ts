@@ -7,8 +7,8 @@
 import type { ElementEvent, Events } from "#behavior/Events.js";
 import type { ClientNode } from "#node/ClientNode.js";
 import { ChangeNotificationService } from "#node/integration/ChangeNotificationService.js";
-import { Diagnostic, isObject, Logger, Timestamp } from "@matter/general";
-import { EventModel, MatterModel } from "@matter/model";
+import { Diagnostic, isObject, Logger, type Timestamp } from "@matter/general";
+import type { EventModel, MatterModel } from "@matter/model";
 import type { ReadResult, Val } from "@matter/protocol";
 import type { ClusterId, EventId } from "@matter/types";
 import type { ClientStructure } from "./ClientStructure.js";

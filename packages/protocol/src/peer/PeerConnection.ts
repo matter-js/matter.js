@@ -17,30 +17,30 @@ import {
     AbortedError,
     asError,
     BasicMultiplex,
-    Bytes,
+    type Bytes,
     causedBy,
-    Channel,
+    type Channel,
     ChannelType,
     Diagnostic,
     Duration,
     Heap,
-    IpChannelType,
+    type IpChannelType,
     Lifetime,
     Logger,
     Millis,
     NetworkError,
     Observable,
     ServerAddress,
-    ServerAddressIp,
+    type ServerAddressIp,
     ServerAddressSet,
-    ServerAddressTcp,
-    ServerAddressUdp,
+    type ServerAddressTcp,
+    type ServerAddressUdp,
     Time,
     Timestamp,
 } from "@matter/general";
 import { SECURE_CHANNEL_PROTOCOL_ID, SecureChannelStatusCode } from "@matter/types";
 import { InitialContactSchedule } from "./InitialContactSchedule.js";
-import { NetworkProfile, NetworkProfiles } from "./NetworkProfile.js";
+import type { NetworkProfile, NetworkProfiles } from "./NetworkProfile.js";
 import type { Peer } from "./Peer.js";
 import { TcpUnsupportedError, TransientPeerCommunicationError } from "./PeerCommunicationError.js";
 import { PeerTimingParameters } from "./PeerTimingParameters.js";

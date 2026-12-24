@@ -8,7 +8,7 @@
 
 import { SoftwareDiagnostics } from "@matter/types/clusters/software-diagnostics";
 import { ClientBehavior } from "../../behavior/cluster/ClientBehavior.js";
-import { Identity } from "@matter/general";
+import type { Identity } from "@matter/general";
 
 export const SoftwareDiagnosticsClientConstructor = ClientBehavior(SoftwareDiagnostics);
 export interface SoftwareDiagnosticsClient extends InstanceType<typeof SoftwareDiagnosticsClientConstructor> {}
