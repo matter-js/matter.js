@@ -25,7 +25,7 @@ import {
     Environment,
     Seconds,
 } from "@matter/general";
-import { Specification } from "@matter/model";
+import { FieldModel, Matter, MatterModel, Specification } from "@matter/model";
 import {
     AttributeId,
     ClusterId,
@@ -37,6 +37,8 @@ import {
     TlvDataReport,
     TlvStatusResponse,
     TlvSubscribeResponse,
+    TlvUInt32,
+    type TypeFromSchema,
 } from "@matter/types";
 import { createDummyMessageExchange } from "../../interaction/interaction-utils.js";
 
@@ -172,7 +174,7 @@ class ScriptedPeerExchangeProvider extends ExchangeProvider {
     }
 }
 
-function primingReport(): Message {
+function primingReport(attributeReports?: TypeFromSchema<typeof TlvDataReport>["attributeReports"]): Message {
     return {
         packetHeader: {},
         payloadHeader: { messageType: MessageType.ReportData },
@@ -180,6 +182,7 @@ function primingReport(): Message {
             interactionModelRevision: Specification.INTERACTION_MODEL_REVISION,
             subscriptionId: 1,
             suppressResponse: false,
+            attributeReports,
         }),
     } as Message;
 }
@@ -384,6 +387,54 @@ describe("ClientInteraction subscribe", () => {
 
         expect(await bdx).instanceOf(AbortedError);
     });
+
+    describe("model", () => {
+        const onOff = Matter.clusters(ON_OFF.clusterId)!.clone();
+        onOff.featureMap.children.push(new FieldModel({ name: "VF", title: "VendorFeature", constraint: "20" }));
+        const vendorModel = Matter.withClusters(onOff);
+
+        /** The FeatureMap a priming report with the vendor feature decodes to. */
+        async function primedFeatureMap(environment: Environment, matter?: MatterModel) {
+            const provider = new ScriptedPeerExchangeProvider();
+            const client = new ClientInteraction({ environment, exchangeProvider: provider, matter });
+            const values = new Array<unknown>();
+            const subscribing = client.subscribe({
+                ...Subscribe({ attributes: [ON_OFF] }),
+                updated: async chunks => {
+                    for await (const chunk of chunks) {
+                        for await (const report of chunk) {
+                            if (report.kind === "attr-value") {
+                                values.push(report.value);
+                            }
+                        }
+                    }
+                },
+            });
+            const exchange = await provider.nextExchange();
+            await exchange.requestSent;
+            const path = { ...ON_OFF, attributeId: AttributeId(0xfffc) };
+            exchange.deliver(
+                primingReport([{ attributeData: { path, dataVersion: 1, data: TlvUInt32.encodeTlv(1 << 20) } }]),
+            );
+            exchange.deliver(subscribeResponse());
+            await subscribing;
+            await client.close();
+            expect(values).length(1);
+            return values[0];
+        }
+
+        it("decodes the priming report", async () => {
+            expect(await primedFeatureMap(Environment.default, vendorModel)).deep.include({ vendorFeature: true });
+        });
+
+        it("is not taken from the environment", async () => {
+            const environment = new Environment("vendor model", Environment.default);
+            environment.set(MatterModel, vendorModel);
+
+            expect(await primedFeatureMap(environment)).not.property("vendorFeature");
+        });
+    });
+
     describe("compact priming", () => {
         it("counts a subscription of single attributes as compact", async () => {
             expect(

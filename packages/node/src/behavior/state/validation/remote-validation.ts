@@ -40,10 +40,12 @@ const logger = Logger.get("ValueValidator");
  * | {@link ConformanceError} (and subclasses)    | element or enum value violates conformance         | not thrown   |
  * | {@link ConstraintError}                      | model constraint: range, length, `in`, list size, …| not thrown   |
  * | {@link UnknownEnumValueError}                | enum value Matter does not define for this enum    | not thrown   |
- * | {@link DatatypeError} with CONSTRAINT_ERROR  | reserved bitmap bits set                           | not thrown   |
  * | {@link DatatypeError} with INVALID_DATA_TYPE | wrong JS type, unknown bitmap flag, bit field too  | thrown       |
  * |                                              | wide for its bits                                  |              |
  * | `IntegerRangeError`                          | integer outside its wire type (uint8, int16, …)    | thrown       |
+ *
+ * Reserved bitmap bits are not in the table: only a value a peer writes to this node is checked for them, so no such
+ * error is left to a device.
  *
  * The thrown errors stay local because the TLV encoder cannot write the value.  A bit field set directly through
  * `BitmapManager` throws {@link ConstraintError} from its setter, outside validation, so that error is also thrown.

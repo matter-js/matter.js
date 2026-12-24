@@ -15,7 +15,15 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Feature: `DerCodec.decodeDate()` decodes a UTCTime or GeneralizedTime in the forms RFC 5280 allows
     - Fix: `DerCodec` encodes a date as UTCTime only for the UTC years 1950 to 2049, independent of the local time zone
 
+- @matter/node
+    - Feature: `endpoint.behaviors.encodedFeatureMapOf()` returns the encoded FeatureMap a peer reported for a cluster, including bits the model does not name
+    - Feature: A client node reads a stored peer cluster again on the next subscription when its definition in the model changed; this happens once for all clusters after the update
+    - Adjustment: Reserved bitmap bits are refused only in a value a peer writes to the node, no longer in local values or initial state
+    - Fix: A client node with its own model decodes the attributes and events a peer reports with that model instead of the standard model
+    - Fix: A restarted controller uses its `matter` model for stored peers from the start, not only after its first discovery or commissioning
+
 - @matter/protocol
+    - Feature: `ClientInteraction`, `PeerSubscription` and `InputChunk()` accept a `matter` model that decodes the attributes and events a peer reports
     - Enhancement: (@MikeMoulder) `DclCertificateService` stores the newest CRL of each distribution point and uses it when a later download fails, is rejected or is older
     - Enhancement: `DclCertificateService` removes the stored CRLs of an issuer after 180 days without a lookup, or when its certificate is deleted
     - Enhancement: (@MikeMoulder) `DclCertificateService` logs a notice once per CRL that is past its next update, states none, or is dated in the future
@@ -26,6 +34,9 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 - @matter/testing
     - Feature: With `MATTER_TEST_EVIDENCE_DIR` set, the CHIP python and YAML tests write per-test device and test-side logs with step banners, and a JSON record of their steps and verdict
+
+- @matter/types
+    - Feature: `encodedBitmapValue()` returns the encoded value of a decoded bitmap, including bits the model does not name, such as every FeatureMap bit of a cluster outside the model
 
 ## 0.18.2 (2026-12-13)
 
