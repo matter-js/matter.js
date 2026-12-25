@@ -15,6 +15,9 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Feature: `DerCodec.decodeDate()` decodes a UTCTime or GeneralizedTime in the forms RFC 5280 allows
     - Fix: `DerCodec` encodes a date as UTCTime only for the UTC years 1950 to 2049, independent of the local time zone
 
+- @matter/node
+    - Feature: (@lboue) `ThermostatServer` updates the `SetpointHoldExpiryTimestamp` attribute, when enabled, on changes of the setpoint hold and its duration
+
 - @matter/protocol
     - Enhancement: (@MikeMoulder) `DclCertificateService` stores the newest CRL of each distribution point and uses it when a later download fails, is rejected or is older
     - Enhancement: `DclCertificateService` removes the stored CRLs of an issuer after 180 days without a lookup, or when its certificate is deleted
