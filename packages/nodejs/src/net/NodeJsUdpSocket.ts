@@ -7,6 +7,7 @@
 import {
     AddressInUseError,
     AddressUnreachableError,
+    asError,
     BindError,
     Bytes,
     ChannelType,
@@ -19,6 +20,7 @@ import {
     Logger,
     MAX_UDP_MESSAGE_SIZE,
     Millis,
+    MulticastMembershipError,
     NetworkError,
     NetworkUnreachableError,
     NoAddressAvailableError,
@@ -191,16 +193,23 @@ export class NodeJsUdpSocket implements UdpSocket {
             this.#netInterface,
             this.#type === "udp4",
         );
+        const failures = new Array<string>();
         for (const multicastInterface of multicastInterfaces) {
             try {
                 this.#socket.addMembership(membershipAddress, multicastInterface);
             } catch (error) {
-                logger.warn(
-                    `Error adding membership for address ${membershipAddress}${
-                        multicastInterface ? ` with interface ${multicastInterface}` : ""
-                    }: ${error}`,
-                );
+                failures.push(`${multicastInterface ?? "default interface"}: ${asError(error).message}`);
             }
+        }
+        if (failures.length === multicastInterfaces.length) {
+            throw new MulticastMembershipError(
+                failures.length
+                    ? `Cannot join ${membershipAddress} on any interface (${failures.join(", ")})`
+                    : `No interface to join ${membershipAddress} on`,
+            );
+        }
+        for (const failure of failures) {
+            logger.info(`Cannot join ${membershipAddress} on interface ${failure}`);
         }
     }
 

@@ -25,7 +25,6 @@ import {
     InterfaceType,
     isIPv6,
     Lifetime,
-    Logger,
     Minutes,
     Network,
     NetworkError,
@@ -43,8 +42,6 @@ import { fetch as fetchNetworkInfo } from "@react-native-community/netinfo";
 import { connectReactNativeTcp } from "./TcpConnectionReactNative.js";
 import { TcpListenerReactNative } from "./TcpListenerReactNative.js";
 import { UdpSocketReactNative } from "./UdpSocketReactNative.js";
-
-const logger = Logger.get("NetworkReactNative");
 
 type NetworkInterfaceInfo = {
     address: string;
@@ -106,13 +103,6 @@ export class NetworkReactNative extends Network {
                 const zone = netInterface;
                 return zone === undefined ? [] : [`::%${zone}`];
             });
-            if (multicastInterfaces.length === 0) {
-                logger.warn(
-                    `No IPv6 multicast interface found${
-                        netInterface !== undefined ? ` for interface ${netInterface}` : ""
-                    }.`,
-                );
-            }
             return multicastInterfaces;
         }
     }

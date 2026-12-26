@@ -13,7 +13,14 @@ The main work (all changes without a GitHub username in brackets in the below li
 
 - @matter/general
     - Feature: `DerCodec.decodeDate()` decodes a UTCTime or GeneralizedTime in the forms RFC 5280 allows
+    - Adjustment: `UdpSocket.addMembership` fails with `MulticastMembershipError` when the group is joined on no interface
     - Fix: `DerCodec` encodes a date as UTCTime only for the UTC years 1950 to 2049, independent of the local time zone
+    - Fix: `UdpMulticastServer` opens its listening sockets again when the network interfaces change, so mDNS is received on an interface that appeared after start
+    - Fix: `Network.interfacesChanged` reports an interface that was removed and added again with the same MAC and addresses, where the platform reports the interface index
+
+- @matter/nodejs
+    - Enhancement: `NodeJsNetwork.getIpMac` reports the interface index of an interface with a link-local IPv6 address
+    - Fix: `NodeJsUdpSocket.addMembership` reports a multicast group that it joined on no interface instead of only logging it
 
 - @matter/protocol
     - Enhancement: (@MikeMoulder) `DclCertificateService` stores the newest CRL of each distribution point and uses it when a later download fails, is rejected or is older
@@ -23,6 +30,10 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Enhancement: A certificate whose validity time is not in an RFC 5280 form fails to parse
     - Fix: `DclCertificateService` downloads the CRLs of an issuer again an hour after it loaded them, also while they are looked up more often than hourly
     - Fix: (@MikeMoulder) `DclCertificateService` ignores a CRL without `thisUpdate` or with a time not in an RFC 5280 form
+
+- @matter/react-native
+    - Fix: A UDP socket that cannot be set up for its network interface is closed instead of staying open
+    - Fix: `UdpSocketReactNative.addMembership` reports a multicast group that it joined on no interface instead of only logging it
 
 - @matter/testing
     - Feature: With `MATTER_TEST_EVIDENCE_DIR` set, the CHIP python and YAML tests write per-test device and test-side logs with step banners, and a JSON record of their steps and verdict
