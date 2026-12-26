@@ -342,10 +342,10 @@ describe("IdentifyServer countdown", () => {
         expect(log).deep.equals(["report 10", "start", "stop"]);
     });
 
-    it("stops identifying when the endpoint resets", async () => {
+    it("stops identifying when the endpoint is erased", async () => {
         await identify(10);
 
-        await MockTime.resolve(endpoint.reset());
+        await MockTime.resolve(endpoint.erase());
 
         expect(log).deep.equals(["report 10", "start", "stop"]);
     });

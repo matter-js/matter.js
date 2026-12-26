@@ -1021,13 +1021,13 @@ describe("WebRtcTransportRequestorServer", () => {
             expectNotFound(await held);
         });
 
-        it("refuses a held signal when the requestor's endpoint resets", async () => {
+        it("refuses a held signal when the requestor's endpoint is erased", async () => {
             hold();
 
             const held = offer(SESSION_ID);
             expect(await isSettled(held)).equals(false);
 
-            await MockTime.resolve(cameraEndpoint.reset(), { macrotasks: true });
+            await MockTime.resolve(cameraEndpoint.erase(), { macrotasks: true });
             expect(await settlesPromptly(held)).equals(true);
             expectNotFound(await held);
         });
