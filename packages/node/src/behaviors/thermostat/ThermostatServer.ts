@@ -171,7 +171,6 @@ const schema = ThermostatBehaviorLogicBase.schema.extend({
  * We implement all features beside the following:
  * * ScheduleConfiguration: removed from the Matter specification; enabling it throws an ImplementationError.
  * * Setback: This feature is considered deprecated.
- * * The use of the "setpointHoldExpiryTimestamp" attribute is currently not supported.
  *
  * Events is implemented but provisional in the Matter specification. Enable it with the "thermostat-events" forward
  * feature for certification purposes only. The server generates an event only when the Events feature is
@@ -212,6 +211,10 @@ const schema = ThermostatBehaviorLogicBase.schema.extend({
  * * Adjust the setpoints when a preset is activated
  * If this behavior is not desired, you can override the setActivePresetRequest method but should call
  * handleSetActivePresetRequest() to ensure compliance with the specification.
+ *
+ * When the SetpointHoldExpiryTimestamp attribute is enabled, the server updates it on each change of
+ * TemperatureSetpointHold and TemperatureSetpointHoldDuration.  Writing the current value again does not restart the
+ * hold.  The server does not end the hold at that time: the application sets TemperatureSetpointHold to SetpointHoldOff.
  *
  * For MatterScheduleConfiguration, setActiveScheduleRequest only records the requested ScheduleHandle; it does not
  * evaluate the schedule's transitions against wall-clock time to drive setpoints. An application that runs schedules
@@ -672,7 +675,8 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
 
     /**
      * Whether the thermostat has its time synchronized.  Without synchronized time AddThermostatSuggestion fails with
-     * INVALID_IN_STATE and there is no current thermostat suggestion.
+     * INVALID_IN_STATE, there is no current thermostat suggestion, and a setpoint hold that starts gets no
+     * SetpointHoldExpiryTimestamp.
      *
      * The default trusts the host clock ({@link Time.nowMs}) once it reads 2025 or later.  The host clock is the time
      * that EffectiveTime and ExpirationTime are compared with.
@@ -854,38 +858,33 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
                 this.state.temperatureSetpointHoldDuration = null;
             }
 
-            // TODO Add support for correct Time handling, leave disabled for now
-            if (this.state.setpointHoldExpiryTimestamp === undefined) {
-                //this.agent.asLocalActor(() => {
-                //    this.state.setpointHoldExpiryTimestamp = null;
-                //});
-            } else {
-                logger.warn(
-                    "Handling for setpointHoldExpiryTimestamp is not yet implemented. To use this attribute you need to install the needed logic yourself",
-                );
+            if (this.state.setpointHoldExpiryTimestamp !== undefined) {
+                this.maybeReactTo(this.events.temperatureSetpointHold$Changing, this.#updateSetpointHoldExpiry);
+                this.maybeReactTo(this.events.temperatureSetpointHoldDuration$Changing, this.#updateSetpointHoldExpiry);
             }
-            //this.maybeReactTo(this.events.temperatureSetpointHold$Changed, this.#handleTemperatureSetpointHoldChange);
         }
     }
 
-    // TODO Add when we adjusted the epoch-s handling to be correct
-    /*#handleTemperatureSetpointHoldChange(newValue: Thermostat.TemperatureSetpointHold) {
-        if (newValue === Thermostat.TemperatureSetpointHold.SetpointHoldOn) {
-            if (
-                this.state.temperatureSetpointHoldDuration !== null &&
-                this.state.temperatureSetpointHoldDuration! > 0
-            ) {
-                // TODO: convert to use of Seconds and such and real UTC time
-                //  Also requires adjustment in encoding/decoding of the attribute
-                const nowUtc = Time.nowMs - 946_684_800_000; // Still not really UTC, but ok for now
-                this.state.setpointHoldExpiryTimestamp = Math.floor(
-                    nowUtc / 1000 + this.state.temperatureSetpointHoldDuration! * 60,
-                );
-            }
-        } else {
-            this.state.setpointHoldExpiryTimestamp = null;
-        }
-    }*/
+    /**
+     * Sets SetpointHoldExpiryTimestamp in the transaction that changes the hold or its duration.  It is null when no
+     * expiry is known, which includes a hold that starts without synchronized time.
+     *
+     * @see {@link MatterSpecification.v161.Cluster} § 4.3.11.27, § 4.3.11.28 and § 4.3.11.52
+     */
+    #updateSetpointHoldExpiry() {
+        const { temperatureSetpointHold, temperatureSetpointHoldDuration: minutes } = this.state;
+        const expires =
+            temperatureSetpointHold === Thermostat.TemperatureSetpointHold.SetpointHoldOn &&
+            typeof minutes === "number" &&
+            this.hasSynchronizedTime();
+
+        // A client cannot write this read-only attribute, so the server writes it as a local actor
+        this.agent.asLocalActor(() => {
+            this.state.setpointHoldExpiryTimestamp = expires
+                ? Timestamp.toSeconds(Time.nowMs) + Seconds.of(Minutes(minutes))
+                : null;
+        });
+    }
 
     /** Whether heating is allowed in the current ControlSequenceOfOperation and features */
     protected get heatingAllowed() {
