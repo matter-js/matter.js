@@ -272,3 +272,4 @@ The following projects are available on any platform with access to Node.js 20+:
   - ... and more plugins
 - Web-Based [matter-controller](https://github.com/JimBuzbee/matter-controller): Examples of Matter Controllers that utilize a web socket to communicate with the Matter Shell
 - [Matter Bridge for Homey Pro](https://github.com/weejewel/net.weejewel.matter-bridge)
+- [Healthcore](https://github.com/janrakete/healthcore-bulp.io): Just an open architecture for healthcare devices - imagine something like Home Assistant or OpenHAB, but specialized for healthcare. 
