@@ -12,8 +12,12 @@ The main work (all changes without a GitHub username in brackets in the below li
 ## __WORK IN PROGRESS__
 
 - @matter/general
+    - Feature: `Transport.OpenChannelOptions.exclusive` opens a UDP channel on a socket of its own, on a new local port; `UdpTransport` closes that socket when the opening channel and every holder registered with the new `Channel.retain()` have released it, and opens at most 32 of them at the same time
     - Feature: `DerCodec.decodeDate()` decodes a UTCTime or GeneralizedTime in the forms RFC 5280 allows
     - Fix: `DerCodec` encodes a date as UTCTime only for the UTC years 1950 to 2049, independent of the local time zone
+
+- @matter/node
+    - Feature: `network.timing.maxFreshSigma1Sockets` configures `PeerTimingParameters.maxFreshSigma1Sockets`
 
 - @matter/protocol
     - Enhancement: (@MikeMoulder) `DclCertificateService` stores the newest CRL of each distribution point and uses it when a later download fails, is rejected or is older
@@ -23,6 +27,8 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Enhancement: A certificate whose validity time is not in an RFC 5280 form fails to parse
     - Fix: `DclCertificateService` downloads the CRLs of an issuer again an hour after it loaded them, also while they are looked up more often than hourly
     - Fix: (@MikeMoulder) `DclCertificateService` ignores a CRL without `thisUpdate` or with a time not in an RFC 5280 form
+    - Feature: With `PeerTimingParameters.maxFreshSigma1Sockets` above 0, fresh Sigma1 messages for an unacknowledged Sigma1 go out from new local UDP ports, so a border router or other device that drops the flow of the shared port no longer blocks the connection until restart; disabled by default
+    - Adjustment: A session holds a reference to the transport channel it uses (`Channel.retain()`)
 
 - @matter/testing
     - Feature: With `MATTER_TEST_EVIDENCE_DIR` set, the CHIP python and YAML tests write per-test device and test-side logs with step banners, and a JSON record of their steps and verdict
