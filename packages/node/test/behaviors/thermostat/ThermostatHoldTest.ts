@@ -8,7 +8,7 @@ import type { Behavior } from "#behavior/Behavior.js";
 import { ThermostatServer } from "#behaviors/thermostat";
 import { ThermostatDevice } from "#devices/thermostat";
 import { Endpoint } from "#endpoint/index.js";
-import { Minutes, Seconds, Time, Timestamp } from "@matter/general";
+import { Environment, Minutes, MockStorageService, Seconds, StorageService, Time, Timestamp } from "@matter/general";
 import { MockServerNode } from "@matter/node/testing";
 import { Write } from "@matter/protocol";
 import { EndpointNumber, Status } from "@matter/types";
@@ -24,7 +24,12 @@ class UnsynchronizedServer extends HeatingServer {
     }
 }
 
-async function online(thermostat: Record<string, unknown> = {}, server: Behavior.Type = HeatingServer) {
+/** Nodes created with the same environment share their storage, so the second one is a restart of the first */
+async function online(
+    thermostat: Record<string, unknown> = {},
+    server: Behavior.Type = HeatingServer,
+    environment?: Environment,
+) {
     const device = new Endpoint(ThermostatDevice.with(server), {
         id: "thermostat",
         number: 1,
@@ -37,7 +42,8 @@ async function online(thermostat: Record<string, unknown> = {}, server: Behavior
             ...thermostat,
         },
     });
-    const node = await MockServerNode.createOnline(undefined, { device });
+    const restartable = environment === undefined ? {} : { id: "hold-node", environment };
+    const node = await MockServerNode.createOnline(undefined, { device, ...restartable });
 
     return {
         node,
@@ -114,7 +120,8 @@ describe("Thermostat setpoint hold", () => {
     });
 
     it("clears an earlier expiry when a hold without a duration starts", async () => {
-        await using ctx = await online({ setpointHoldExpiryTimestamp: inMinutes(5) });
+        await using ctx = await online();
+        await ctx.set({ setpointHoldExpiryTimestamp: inMinutes(5) });
 
         await ctx.set({ temperatureSetpointHold: SetpointHoldOn });
 
@@ -162,5 +169,66 @@ describe("Thermostat setpoint hold", () => {
         await ctx.set({ temperatureSetpointHold: SetpointHoldOn });
 
         expect(ctx.expiry()).equals(undefined);
+    });
+
+    describe("at startup", () => {
+        it("sets the expiry of a timed hold that has none", async () => {
+            await using ctx = await online({
+                temperatureSetpointHold: SetpointHoldOn,
+                temperatureSetpointHoldDuration: 60,
+            });
+
+            expect(ctx.expiry()).equals(inMinutes(60));
+        });
+
+        it("keeps the expiry of a timed hold null without synchronized time", async () => {
+            await using ctx = await online(
+                { temperatureSetpointHold: SetpointHoldOn, temperatureSetpointHoldDuration: 60 },
+                UnsynchronizedServer,
+            );
+
+            expect(ctx.expiry()).equals(null);
+        });
+
+        it("clears the expiry when the hold is off", async () => {
+            await using ctx = await online({
+                temperatureSetpointHoldDuration: 60,
+                setpointHoldExpiryTimestamp: inMinutes(5),
+            });
+
+            expect(ctx.expiry()).equals(null);
+        });
+
+        it("clears the expiry of a hold without a duration", async () => {
+            await using ctx = await online({
+                temperatureSetpointHold: SetpointHoldOn,
+                setpointHoldExpiryTimestamp: inMinutes(5),
+            });
+
+            expect(ctx.expiry()).equals(null);
+        });
+
+        for (const [name, offline, server] of [
+            ["a running hold", 10, HeatingServer],
+            ["a hold that ended while the node was offline", 45, HeatingServer],
+            ["a running hold without synchronized time", 10, UnsynchronizedServer],
+        ] as const) {
+            it(`keeps the stored expiry of ${name}`, async () => {
+                const environment = new Environment("test");
+                environment.set(StorageService, new MockStorageService(environment));
+                let expiry;
+                {
+                    await using ctx = await online({}, HeatingServer, environment);
+                    await ctx.set({ temperatureSetpointHold: SetpointHoldOn, temperatureSetpointHoldDuration: 30 });
+                    expiry = ctx.expiry();
+                    expect(expiry).equals(inMinutes(30));
+                }
+                await MockTime.advance(Minutes(offline));
+
+                await using restarted = await online({}, server, environment);
+
+                expect(restarted.expiry()).equals(expiry);
+            });
+        }
     });
 });

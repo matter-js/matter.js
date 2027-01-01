@@ -214,7 +214,9 @@ const schema = ThermostatBehaviorLogicBase.schema.extend({
  *
  * When the SetpointHoldExpiryTimestamp attribute is enabled, the server updates it on each change of
  * TemperatureSetpointHold and TemperatureSetpointHoldDuration.  Writing the current value again does not restart the
- * hold.  The server does not end the hold at that time: the application sets TemperatureSetpointHold to SetpointHoldOff.
+ * hold.  At startup the server keeps the stored expiry of a timed hold, sets a missing one from the current time, and
+ * clears the expiry when there is no timed hold.  The server does not end the hold at the expiry time: the application
+ * sets TemperatureSetpointHold to SetpointHoldOff, also for a hold that expired while the node was offline.
  *
  * For MatterScheduleConfiguration, setActiveScheduleRequest only records the requested ScheduleHandle; it does not
  * evaluate the schedule's transitions against wall-clock time to drive setpoints. An application that runs schedules
@@ -859,10 +861,22 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
             }
 
             if (this.state.setpointHoldExpiryTimestamp !== undefined) {
+                // Keep the stored expiry of a timed hold: a new calculation would extend the hold on each restart
+                if (!this.#hasTimedHold || this.state.setpointHoldExpiryTimestamp === null) {
+                    this.#updateSetpointHoldExpiry();
+                }
                 this.maybeReactTo(this.events.temperatureSetpointHold$Changing, this.#updateSetpointHoldExpiry);
                 this.maybeReactTo(this.events.temperatureSetpointHoldDuration$Changing, this.#updateSetpointHoldExpiry);
             }
         }
+    }
+
+    /** Whether a setpoint hold with a duration is on */
+    get #hasTimedHold() {
+        return (
+            this.state.temperatureSetpointHold === Thermostat.TemperatureSetpointHold.SetpointHoldOn &&
+            typeof this.state.temperatureSetpointHoldDuration === "number"
+        );
     }
 
     /**
@@ -872,11 +886,8 @@ export class ThermostatBaseServer extends ThermostatBehaviorLogicBase {
      * @see {@link MatterSpecification.v161.Cluster} § 4.3.11.27, § 4.3.11.28 and § 4.3.11.52
      */
     #updateSetpointHoldExpiry() {
-        const { temperatureSetpointHold, temperatureSetpointHoldDuration: minutes } = this.state;
-        const expires =
-            temperatureSetpointHold === Thermostat.TemperatureSetpointHold.SetpointHoldOn &&
-            typeof minutes === "number" &&
-            this.hasSynchronizedTime();
+        const minutes = this.state.temperatureSetpointHoldDuration ?? 0;
+        const expires = this.#hasTimedHold && this.hasSynchronizedTime();
 
         // A client cannot write this read-only attribute, so the server writes it as a local actor
         this.agent.asLocalActor(() => {
