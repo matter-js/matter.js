@@ -69,6 +69,14 @@ def read_json_file(path):
     with open(path) as input:
         return json.load(input)
 
+def normalize_pics(expression):
+    """Convert the PICS operators CHIP writes to the single-character operators of the descriptor format."""
+    return expression.replace("&&", "&").replace("||", "|")
+
+def all_of_pics(expressions):
+    """Combine PICS expressions into one that requires all of them."""
+    return " & ".join(f"({item})" if re.search(r"[\s&|]", item) else item for item in map(normalize_pics, expressions))
+
 tests = []
 
 def load_yaml():
@@ -110,7 +118,7 @@ def load_yaml():
             props["config"] = definition["config"]
 
         if "PICS" in definition:
-            props["pics"] = " & ".join(map(lambda item: f"({item})" if " " in item else item, definition["PICS"]))
+            props["pics"] = all_of_pics(definition["PICS"])
 
         manual = True
         if "tests" in definition:
@@ -132,7 +140,7 @@ def load_yaml():
                     manual = False
 
                 if "PICS" in test and test["PICS"]:
-                    step["pics"] = test["PICS"].replace("&&", "&").replace("||", "|")
+                    step["pics"] = normalize_pics(test["PICS"])
 
                 members.append(step)
 
@@ -414,7 +422,7 @@ def load_python():
             try:
                 pics = instance.get_test_pics(test_method_name)
                 if pics:
-                    props["pics"] = " & ".join(pics)
+                    props["pics"] = all_of_pics(pics)
             except Exception as e:
                 sys.stderr.write(f"Error extracting PICS for {path}: {e}\n")
 
