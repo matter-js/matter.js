@@ -458,6 +458,11 @@ export namespace Datasource {
         version: number;
 
         /**
+         * The encoded FeatureMap the remote node reported, including bits no model names.  Undefined if none is known.
+         */
+        readonly encodedFeatureMap?: number;
+
+        /**
          * Forget the version so the next read requests the full data instead of only changes since that version.
          */
         invalidateVersion?(): void;

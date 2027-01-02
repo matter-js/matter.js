@@ -292,6 +292,13 @@ export abstract class BehaviorBacking {
         return this.#datasource;
     }
 
+    /**
+     * The encoded FeatureMap a remote node reported for the backed cluster.  Undefined for a local behavior.
+     */
+    get encodedFeatureMap(): number | undefined {
+        return Datasource.ExternallyMutableStore.is(this.store) ? this.store.encodedFeatureMap : undefined;
+    }
+
     protected get datasourceOptions(): Datasource.Options {
         assertModeledClasses(this.#type);
 

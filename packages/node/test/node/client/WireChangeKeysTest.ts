@@ -57,7 +57,12 @@ describe("wire change keys", () => {
                 },
             ]);
 
-            expect(Object.keys(stores.get("3") ?? {}).sort()).deep.equals(["0", "65533", "__version__"]);
+            expect(Object.keys(stores.get("3") ?? {}).sort()).deep.equals([
+                "0",
+                "65533",
+                "__definition__",
+                "__version__",
+            ]);
         } finally {
             await node.close();
         }
@@ -82,6 +87,7 @@ describe("wire change keys", () => {
             ]);
 
             expect(Object.keys(stores.get("somethingUnresolvable") ?? {}).sort()).deep.equals([
+                "__definition__",
                 "__version__",
                 "clusterRevision",
                 "identifyTime",

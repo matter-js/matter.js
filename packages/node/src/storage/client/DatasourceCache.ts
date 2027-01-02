@@ -39,6 +39,12 @@ export class DatasourceCache implements Datasource.ExternallyMutableStore, Remot
     #localWriter?: LocalWriter;
     #buffer?: ClientCacheBuffer;
     #version: number;
+
+    /**
+     * Metadata other than the version, by store key.
+     */
+    #metadata = new Map<string, Val>();
+
     #dirtyKeys = new Set<string>();
 
     /**
@@ -86,6 +92,10 @@ export class DatasourceCache implements Datasource.ExternallyMutableStore, Remot
 
         const version = options.initialValues?.[DatasourceCache.VERSION_KEY] as number;
         this.#version = typeof version === "number" ? version : Datasource.UNKNOWN_VERSION;
+
+        for (const key in options.initialValues) {
+            this.#noteMetadata(key, options.initialValues[key]);
+        }
     }
 
     get consumer() {
@@ -191,6 +201,10 @@ export class DatasourceCache implements Datasource.ExternallyMutableStore, Remot
         const versionVal = values.get(DatasourceCache.VERSION_KEY);
         if (typeof versionVal === "number") {
             this.#version = versionVal;
+        }
+
+        for (const [key, value] of values) {
+            this.#noteMetadata(String(key), value);
         }
 
         const announcement = this.#apply(values);
@@ -318,6 +332,17 @@ export class DatasourceCache implements Datasource.ExternallyMutableStore, Remot
         throw new InternalError("Datasource version must be set via externalSet");
     }
 
+    get encodedFeatureMap() {
+        const value = this.#metadata.get(DatasourceCache.ENCODED_FEATURE_MAP_KEY);
+        return typeof value === "number" ? value : undefined;
+    }
+
+    #noteMetadata(key: string, value: Val) {
+        if (key.startsWith("__") && key !== DatasourceCache.VERSION_KEY) {
+            this.#metadata.set(key, value);
+        }
+    }
+
     invalidateVersion() {
         this.#version = Datasource.UNKNOWN_VERSION;
     }
@@ -426,6 +451,11 @@ export class DatasourceCache implements Datasource.ExternallyMutableStore, Remot
 
         values ??= {};
         values[DatasourceCache.VERSION_KEY] = this.#version;
+        for (const [key, value] of this.#metadata) {
+            if (flushing.has(key)) {
+                values[key] = value;
+            }
+        }
 
         try {
             if (tx && this.#localWriter) {
@@ -452,6 +482,20 @@ export namespace DatasourceCache {
      * This conveys the version to the {@link Datasource}.
      */
     export const VERSION_KEY = "__version__";
+
+    /**
+     * Standard key for storing the encoded FeatureMap.
+     *
+     * The FeatureMap attribute value is an object that names only the bits the node's model knows.
+     */
+    export const ENCODED_FEATURE_MAP_KEY = "__encodedFeatureMap__";
+
+    /**
+     * Standard key for storing the fingerprint of the cluster definition that decoded the values.
+     *
+     * Stored together with the version: the version is valid only for values this definition decoded.
+     */
+    export const DEFINITION_KEY = "__definition__";
 
     export interface Options {
         writer: RemoteWriter;

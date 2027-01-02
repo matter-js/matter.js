@@ -53,12 +53,29 @@ type MaskOffsetFromBitSchema<T extends BitSchema> = {
 };
 
 /**
- * Non-enumerable carrier for the raw numeric value a bitmap was decoded from.
+ * Non-enumerable key that holds the encoded value a bitmap object was decoded from.
  *
- * Bitmap decode discards bits that map to no defined field (reserved bits).  We retain the original number here so
- * higher layers can detect reserved bits set on write; it is invisible to enumeration, serialization and re-encoding.
+ * Bitmap decode names only the bits the schema defines, so the object alone loses every other bit.  This happens for
+ * reserved bits, for a FeatureMap bit added by a later specification revision and for every bit of a bitmap whose
+ * cluster is not in the model.  Decode stores the complete encoded value under this key.
+ *
+ * The key is invisible to enumeration, serialization and re-encoding.  Read it with {@link encodedBitmapValue}.
  */
 export const BitmapEncodedValue = Symbol("BitmapEncodedValue");
+
+/**
+ * The encoded value a bitmap object was decoded from, including bits the schema does not name.
+ *
+ * Returns undefined for a value that is not an object and for a bitmap object that carries no encoded value, such as
+ * an object literal or a spread copy.
+ */
+export function encodedBitmapValue(value: unknown): number | undefined {
+    if (typeof value !== "object" || value === null) {
+        return undefined;
+    }
+    const encoded: unknown = Reflect.get(value, BitmapEncodedValue);
+    return typeof encoded === "number" ? encoded : undefined;
+}
 
 export class BitmapSchemaInternal<T extends BitSchema> extends Schema<TypeFromBitSchema<T>, number> {
     private readonly masks: MaskFromBitSchema<T>;

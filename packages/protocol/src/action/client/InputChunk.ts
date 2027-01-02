@@ -17,6 +17,7 @@ import {
     FeatureMap,
     GeneratedCommandList,
     Matter,
+    type MatterModel,
 } from "@matter/model";
 import {
     type AttributeId,
@@ -84,14 +85,18 @@ interface ClusterSchemaCache {
     events: Map<number, TlvSchema<unknown>>;
 }
 
-// Resolved schemas cached across reports, per known cluster. Report paths come from untrusted peers, so unknown
-// clusters and unresolved elements are never cached — keeping these maps bounded by the (immutable) standard model.
-const clusterCache = new Map<number, ClusterSchemaCache>();
+// Resolved schemas cached across reports, per model and known cluster. Report paths come from untrusted peers, so
+// unknown clusters and unresolved elements are never cached — keeping these maps bounded by the model.
+const clusterCaches = new WeakMap<MatterModel, Map<number, ClusterSchemaCache>>();
 
-function clusterCacheOf(clusterId: number): ClusterSchemaCache | undefined {
+function clusterCacheOf(matter: MatterModel, clusterId: number): ClusterSchemaCache | undefined {
+    let clusterCache = clusterCaches.get(matter);
+    if (clusterCache === undefined) {
+        clusterCaches.set(matter, (clusterCache = new Map()));
+    }
     let cache = clusterCache.get(clusterId);
     if (cache === undefined) {
-        const model = Matter.clusters(clusterId);
+        const model = matter.clusters(clusterId);
         if (model === undefined) {
             return undefined;
         }
@@ -102,8 +107,12 @@ function clusterCacheOf(clusterId: number): ClusterSchemaCache | undefined {
     return cache;
 }
 
-function attributeSchemaOf(clusterId: number, attributeId: number): TlvSchema<unknown> | undefined {
-    const cache = clusterCacheOf(clusterId);
+function attributeSchemaOf(
+    matter: MatterModel,
+    clusterId: number,
+    attributeId: number,
+): TlvSchema<unknown> | undefined {
+    const cache = clusterCacheOf(matter, clusterId);
     if (cache === undefined) {
         // Unknown cluster (e.g. vendor): still decode standard global attributes with their cluster-independent schema.
         return globalAttributeSchemas.get(attributeId);
@@ -123,8 +132,8 @@ function attributeSchemaOf(clusterId: number, attributeId: number): TlvSchema<un
     return schema;
 }
 
-function eventSchemaOf(clusterId: number, eventId: number): TlvSchema<unknown> | undefined {
-    const cache = clusterCacheOf(clusterId);
+function eventSchemaOf(matter: MatterModel, clusterId: number, eventId: number): TlvSchema<unknown> | undefined {
+    const cache = clusterCacheOf(matter, clusterId);
     if (cache === undefined) {
         return undefined;
     }
@@ -136,8 +145,10 @@ function eventSchemaOf(clusterId: number, eventId: number): TlvSchema<unknown> |
     if (eventModel === undefined) {
         return undefined;
     }
-    const schema = TlvOfModel(eventModel);
-    cache.events.set(eventId, schema);
+    const schema = schemaOfModel(eventModel);
+    if (schema !== undefined) {
+        cache.events.set(eventId, schema);
+    }
     return schema;
 }
 
@@ -165,16 +176,21 @@ interface AttributeDataGroup {
  *
  * An AttributeStatusIB with status SUCCESS carries neither data nor an error, so it is dropped. Matter uses SUCCESS
  * there only for write results, which do not pass through here.
+ *
+ * Attribute and event values decode with the clusters {@link matter} defines.  Resolved schemas are cached per model, so
+ * the model must not change after its first use here.
  */
 export async function* InputChunk(
     input: DataReport,
     leftoverAttributeReports?: TypeFromSchema<typeof TlvAttributeReport>[],
+    matter: MatterModel = Matter,
 ): AsyncGenerator<ReadResult.Report> {
-    yield* emitAttributes(input, leftoverAttributeReports);
-    yield* emitEvents(input);
+    yield* emitAttributes(matter, input, leftoverAttributeReports);
+    yield* emitEvents(matter, input);
 }
 
 function* emitAttributes(
+    matter: MatterModel,
     input: DataReport,
     leftover: TypeFromSchema<typeof TlvAttributeReport>[] | undefined,
 ): Generator<ReadResult.AttributeValue | ReadResult.AttributeStatus> {
@@ -206,7 +222,7 @@ function* emitAttributes(
                     lastPath = { ...resolved, dataVersion: data.dataVersion };
                 }
                 if (group !== undefined && !samePath(group.path, resolved)) {
-                    yield* flushDataGroup(group);
+                    yield* flushDataGroup(matter, group);
                     group = undefined;
                 }
                 if (group === undefined) {
@@ -228,7 +244,7 @@ function* emitAttributes(
                     continue;
                 }
                 if (group !== undefined) {
-                    yield* flushDataGroup(group);
+                    yield* flushDataGroup(matter, group);
                     group = undefined;
                 }
                 yield buildAttrStatus(resolved, statusSrc);
@@ -249,12 +265,12 @@ function* emitAttributes(
         return;
     }
     if (group !== undefined) {
-        yield* flushDataGroup(group);
+        yield* flushDataGroup(matter, group);
     }
 }
 
-function* flushDataGroup(group: AttributeDataGroup): Generator<ReadResult.AttributeValue> {
-    const value = decodeAttributeGroup(group.path, group.dataVersion, group.entries);
+function* flushDataGroup(matter: MatterModel, group: AttributeDataGroup): Generator<ReadResult.AttributeValue> {
+    const value = decodeAttributeGroup(matter, group.path, group.dataVersion, group.entries);
     if (value !== undefined) yield value;
 }
 
@@ -298,6 +314,7 @@ function mayContinueInNextReport(data: TypeFromSchema<typeof TlvAttributeData>):
 }
 
 function decodeAttributeGroup(
+    matter: MatterModel,
     path: ResolvedAttributePath,
     dataVersion: number | undefined,
     entries: TypeFromSchema<typeof TlvAttributeData>[],
@@ -305,7 +322,7 @@ function decodeAttributeGroup(
     const { nodeId, endpointId, clusterId, attributeId } = path;
 
     try {
-        const schema = attributeSchemaOf(clusterId, attributeId);
+        const schema = attributeSchemaOf(matter, clusterId, attributeId);
         const value =
             schema === undefined
                 ? decodeUnknownAttributeValue(entries)
@@ -343,7 +360,10 @@ function buildAttrStatus(
     };
 }
 
-function* emitEvents(input: DataReport): Generator<ReadResult.EventValue | ReadResult.EventStatus> {
+function* emitEvents(
+    matter: MatterModel,
+    input: DataReport,
+): Generator<ReadResult.EventValue | ReadResult.EventStatus> {
     const events = input.eventReports;
     if (events === undefined || events.length === 0) return;
 
@@ -352,7 +372,7 @@ function* emitEvents(input: DataReport): Generator<ReadResult.EventValue | ReadR
         try {
             if (entry.eventData !== undefined) {
                 const resolvedTimestamp = timestamps.resolve(entry.eventData);
-                const value = decodeEventValue(entry.eventData, resolvedTimestamp);
+                const value = decodeEventValue(matter, entry.eventData, resolvedTimestamp);
                 if (value !== undefined) yield value;
             } else if (entry.eventStatus !== undefined) {
                 const status = buildEventStatus(entry.eventStatus);
@@ -415,6 +435,7 @@ class EventTimestampChain {
 }
 
 function decodeEventValue(
+    matter: MatterModel,
     eventData: TypeFromSchema<typeof TlvEventData>,
     resolvedTimestamp: number | undefined,
 ): ReadResult.EventValue | undefined {
@@ -434,7 +455,7 @@ function decodeEventValue(
     }
 
     try {
-        const schema = eventSchemaOf(clusterId, eventId);
+        const schema = eventSchemaOf(matter, clusterId, eventId);
         if (schema === undefined) {
             logger.debug(
                 `Decode unknown event ${Diagnostic.hex(clusterId)}/${Diagnostic.hex(eventId)} via the AnySchema.`,

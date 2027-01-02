@@ -4,7 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BitField, BitFieldEnum, BitFlag, BitmapSchema, ByteArrayBitmapSchema } from "#schema/BitmapSchema.js";
+import {
+    BitField,
+    BitFieldEnum,
+    BitFlag,
+    BitmapSchema,
+    ByteArrayBitmapSchema,
+    encodedBitmapValue,
+} from "#schema/BitmapSchema.js";
 import { Bytes } from "@matter/general";
 
 describe("BitmapSchema", () => {
@@ -133,6 +140,23 @@ describe("ByteArrayBitmapSchema", () => {
                 flag2: true,
                 number: 0x2000,
             });
+        });
+    });
+
+    describe("encodedBitmapValue", () => {
+        it("returns the complete encoded value, including bits no field names", () => {
+            const decoded = BitmapSchema({ flag: BitFlag(2) }).decode(0b1000_0000_0000_0100);
+            expect(decoded.flag).equal(true);
+            expect(encodedBitmapValue(decoded)).equal(0b1000_0000_0000_0100);
+        });
+
+        it("returns undefined for a bitmap object that was not decoded", () => {
+            expect(encodedBitmapValue({ flag: true })).undefined;
+        });
+
+        it("returns undefined for a value that is not an object", () => {
+            expect(encodedBitmapValue(4)).undefined;
+            expect(encodedBitmapValue(null)).undefined;
         });
     });
 });

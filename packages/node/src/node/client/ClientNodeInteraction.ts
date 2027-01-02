@@ -277,6 +277,7 @@ export class ClientNodeInteraction implements Interactable<ActionContext> {
         this.#interactable = new ClientInteraction({
             environment: this.#node.env,
             exchangeProvider: peer.exchangeProvider,
+            matter: this.#node.matter,
         });
 
         return this.#interactable;
