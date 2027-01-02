@@ -21,6 +21,7 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Adjustment: Reserved bitmap bits are refused only in a value a peer writes to the node, no longer in local values or initial state
     - Fix: A client node with its own model decodes the attributes and events a peer reports with that model instead of the standard model
     - Fix: A restarted controller uses its `matter` model for stored peers from the start, not only after its first discovery or commissioning
+    - Fix: After a restart, a peer shows its stored endpoints before it reconnects, even if a stored `PartsList` names an endpoint without stored data
 
 - @matter/protocol
     - Feature: `ClientInteraction`, `PeerSubscription` and `InputChunk()` accept a `matter` model that decodes the attributes and events a peer reports

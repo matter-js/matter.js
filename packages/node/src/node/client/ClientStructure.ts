@@ -147,6 +147,11 @@ export class ClientStructure {
     /**
      * The endpoints on the node as of the last structural apply, or `undefined` while the root has not reported its
      * `PartsList`; see {@link #findEndpointsOnTheNode}.
+     *
+     * {@link loadCache} leaves out the endpoints without a stored DeviceTypeList or PartsList; they count again from the
+     * next structural apply that finds them.  We accept that a part whose owner was left out is placed below another
+     * endpoint that names it and stays there until the next restart, because a stored list may name a removed endpoint
+     * and waiting for one would hide the other endpoints until the peer connects.
      */
     #endpointsOnTheNode?: Set<EndpointNumber>;
 
@@ -255,7 +260,10 @@ export class ClientStructure {
             }
         }
 
-        this.#endpointsOnTheNode = this.#findEndpointsOnTheNode();
+        // Nothing more arrives before the peer connects, so an endpoint without stored lists must not hold back the others
+        const named = this.#findEndpointsOnTheNode();
+        this.#endpointsOnTheNode =
+            named && new Set([...named].filter(number => this.#hasReportedDescriptorList(number)));
         this.#checkRootPartsList();
         this.#placeParts();
 
@@ -1708,8 +1716,8 @@ export class ClientStructure {
 
     /**
      * Whether every endpoint `structure` names has reported a `PartsList` of its own, which is what
-     * makes the parts it names and nobody else's its own children. An endpoint that is not on the
-     * node reports nothing more, so it is not waited for.
+     * makes the parts it names and nobody else's its own children. An endpoint that does not
+     * count as on the node is not waited for; see {@link #endpointsOnTheNode}.
      */
     #partsAccountedFor(structure: EndpointStructure) {
         for (const partNo of this.#partsListOf.get(structure) ?? []) {
