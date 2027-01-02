@@ -92,6 +92,27 @@ describe("NodeJsNetwork", () => {
             expect(details).undefined;
         });
 
+        it("reports the scope id of the link-local address as the interface index", () => {
+            withInterfaces({ eth0: [ipv4("192.168.1.10"), ipv6LinkLocal("fe80::1", 7)] }, () => {
+                expect(network.getIpMac("eth0")).deep.equal({
+                    mac: "00:00:00:00:00:00",
+                    ipV4: ["192.168.1.10"],
+                    ipV6: ["fe80::1"],
+                    index: 7,
+                });
+            });
+        });
+
+        it("reports no interface index without a link-local address", () => {
+            withInterfaces({ eth0: [ipv4("192.168.1.10"), ipv6Global("2001:db8::1")] }, () => {
+                expect(network.getIpMac("eth0")).deep.equal({
+                    mac: "00:00:00:00:00:00",
+                    ipV4: ["192.168.1.10"],
+                    ipV6: ["2001:db8::1"],
+                });
+            });
+        });
+
         it("separates IPv4 and IPv6 addresses", () => {
             const allInterfaces = networkInterfaces();
             const interfaceName = Object.keys(allInterfaces).find(name => {
@@ -447,6 +468,10 @@ function ipv4(address: string): NetworkInterfaceInfo {
         internal: false,
         cidr: `${address}/24`,
     };
+}
+
+function ipv6Global(address: string): NetworkInterfaceInfo {
+    return ipv6LinkLocal(address, 0);
 }
 
 function ipv6LinkLocal(address: string, scopeid: number): NetworkInterfaceInfo {

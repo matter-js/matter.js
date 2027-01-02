@@ -60,7 +60,13 @@ export interface UdpSocketOptions {
 
 export interface UdpSocket {
     maxPayloadSize: number;
+
+    /**
+     * Join the multicast group {@link address} on the interfaces the socket uses.  A join that fails on some of
+     * several interfaces is logged.  Fails with `MulticastMembershipError` when the group is joined on no interface.
+     */
     addMembership(address: string): MaybePromise<void>;
+
     dropMembership(address: string): MaybePromise<void>;
     onData(listener: UdpSocket.Callback): Transport.Listener;
     send(host: string, port: number, data: Bytes): Promise<void>;
