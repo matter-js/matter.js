@@ -22,6 +22,9 @@ The main work (all changes without a GitHub username in brackets in the below li
     - Enhancement: `NodeJsNetwork.getIpMac` reports the interface index of an interface with a link-local IPv6 address
     - Fix: `NodeJsUdpSocket.addMembership` reports a multicast group that it joined on no interface instead of only logging it
 
+- @matter/node
+    - Fix: After a restart, a peer shows its stored endpoints before it reconnects, even if a stored `PartsList` names an endpoint without stored data
+
 - @matter/protocol
     - Enhancement: (@MikeMoulder) `DclCertificateService` stores the newest CRL of each distribution point and uses it when a later download fails, is rejected or is older
     - Enhancement: `DclCertificateService` removes the stored CRLs of an issuer after 180 days without a lookup, or when its certificate is deleted
